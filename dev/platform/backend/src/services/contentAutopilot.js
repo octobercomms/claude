@@ -23,9 +23,20 @@ const budget = require('./budget');
 const yoastScore = require('./yoastScore');
 const citationStructure = require('./citationStructure');
 const pageTypes = require('./pageTypes');
+const contentLinking = require('./contentLinking');
 
 const BUDGET_TASK = 'content_autopilot';
-const CADENCE_DAYS = { weekly: 6, fortnightly: 13, monthly: 27 };
+// 'daily' is 0 rather than 1: the elapsed-days check below uses >=, so 0 lets
+// a daily client run on consecutive days while still blocking two runs in one
+// day, which is what the check exists for.
+const CADENCE_DAYS = { daily: 0, weekly: 6, fortnightly: 13, monthly: 27 };
+
+// How many articles one run may write. 5 was a guess made when this only fed a
+// client blog. October's own engine wants 30 to 50 a week, and the thing that
+// actually has to hold is spend, which the per-article budget check inside the
+// loop already enforces — a run of 40 that hits the monthly cap at article 12
+// stops at 12 and says so.
+const MAX_PER_RUN = 60;
 
 /**
  * Is this client due a run today?
@@ -36,11 +47,31 @@ const CADENCE_DAYS = { weekly: 6, fortnightly: 13, monthly: 27 };
  */
 function isDue(cfg, now = new Date()) {
   if (!cfg?.enabled) return false;
-  const isoDay = now.getDay() === 0 ? 7 : now.getDay();
-  if (isoDay !== Number(cfg.day_of_week)) return false;
+
+  // A daily client runs every day, so there is no weekday to match. Checking
+  // one would mean "daily" quietly meant weekly, which is the kind of bug that
+  // looks like the cron is broken.
+  if (cfg.cadence !== 'daily') {
+    const isoDay = now.getDay() === 0 ? 7 : now.getDay();
+    if (isoDay !== Number(cfg.day_of_week)) return false;
+  }
+
   if (!cfg.last_run_at) return true;
-  const days = (now - new Date(cfg.last_run_at)) / 864e5;
+
+  // Same calendar day means it has already run today, whatever the cadence.
+  // Without this a daily client is written every time the cron fires rather
+  // than once a morning.
+  const last = new Date(cfg.last_run_at);
+  if (last.toDateString() === now.toDateString()) return false;
+
+  const days = (now - last) / 864e5;
   return days >= (CADENCE_DAYS[cfg.cadence] ?? CADENCE_DAYS.weekly);
+}
+
+/** How many articles this run may write. */
+function runSize(cfg) {
+  const wanted = Number(cfg?.daily_cap) > 0 ? Number(cfg.daily_cap) : Number(cfg?.posts_per_run) || 1;
+  return Math.max(1, Math.min(MAX_PER_RUN, wanted));
 }
 
 async function getConfig(clientId) {
@@ -115,7 +146,7 @@ async function runForClient(clientId, { force = false } = {}) {
         + 'Connect it under the client\'s Integrations.', 0, 0, []);
     }
 
-    const topics = await nextTopics(clientId, Math.max(1, Math.min(5, cfg.posts_per_run || 1)));
+    const topics = await nextTopics(clientId, runSize(cfg));
     if (!topics.length) {
       return finish('skipped',
         'No planned topics left on the topic map. Add more in Organic → Topic map and the next run will pick them up.',
@@ -141,11 +172,33 @@ async function runForClient(clientId, { force = false } = {}) {
       // this inserted a second copy from the returned object, so every
       // scheduled article appeared twice in Organic → Draft and the second one
       // had no slug or meta title.
+      // Neighbours already written, so the page links into the cluster rather
+      // than standing alone. Built per article rather than once per run
+      // because each new page becomes a neighbour for the next one, and a set
+      // generated from one snapshot would leave the first articles linking
+      // nowhere.
+      //
+      // Never fatal: a page with no internal links is worth less, a run that
+      // dies because a link query failed is worth nothing.
+      let links = '';
+      try {
+        links = contentLinking.renderForPrompt(
+          await contentLinking.siblingsFor(clientId, topic)
+        );
+      } catch (err) {
+        console.error(`[content-autopilot] sibling lookup failed for ${topic.id}: ${err.message}`);
+      }
+
       let saved = await contentDraft.generateDraft({
         clientId,
         brief,
         targetKeyword: topic.primary_keyword,
         pageType: topic.page_type,
+        links,
+        // So the page quotes the architect fee band and not the furniture
+        // brand's. Mixing them is how a page ends up citing a figure from a
+        // market it is not about.
+        sector: topic.sector || null,
       });
       await pool.query('UPDATE content_drafts SET autopilot_run_id = $1 WHERE id = $2', [run.id, saved.id]);
       draftIds.push(saved.id);
@@ -196,6 +249,9 @@ async function runForClient(clientId, { force = false } = {}) {
           connector,
           draft: { ...saved, body_html: html },
           publishMode: cfg.publish_mode,
+          postType: cfg.post_type || 'post',
+          sector: topic.sector || null,
+          kind: topic.page_type || null,
         });
         await pool.query(
           `INSERT INTO content_publications (draft_id, platform, status, external_url, platform_post_id, published_at)
@@ -293,7 +349,7 @@ async function scoreAndMend(draft) {
 // Posting to the plugin's draft-only route. Deliberately a separate, small
 // function rather than contentPublish.publish: that one can be asked to publish
 // live, and nothing the autopilot calls should be able to.
-async function pushDraft({ connector, draft, publishMode = 'draft' }) {
+async function pushDraft({ connector, draft, publishMode = 'draft', postType = 'post', sector = null, kind = null }) {
   const axios = require('axios');
   const { decrypt } = require('../utils/encryption');
   const creds = decrypt(connector.credentials);
@@ -306,7 +362,14 @@ async function pushDraft({ connector, draft, publishMode = 'draft' }) {
       title: draft.title,
       content: draft.body_html,
       excerpt: draft.meta_description || undefined,
-      type: 'post',
+      // The Answers post type when the site has that module on; a plain post
+      // otherwise. The plugin falls back to 'post' when the type does not
+      // exist, so sending it to a site without the module is safe.
+      type: postType || 'post',
+      // These build the internal link graph on the other side. An orphan page
+      // does not rank.
+      sector: sector || undefined,
+      kind: kind || undefined,
       // Asking, not telling. The plugin honours 'publish' only when the site
       // has switched it on itself, and reports back what it actually did.
       status: publishMode === 'auto' ? 'publish' : 'draft',
@@ -362,6 +425,6 @@ async function runDue(now = new Date()) {
 }
 
 module.exports = {
-  runForClient, runDue, isDue, getConfig, nextTopics, wordpressConnector,
-  _internals: { absoluteFor, escapeAttr, pushDraft, CADENCE_DAYS, BUDGET_TASK },
+  runForClient, runDue, isDue, runSize, getConfig, nextTopics, wordpressConnector,
+  _internals: { absoluteFor, escapeAttr, pushDraft, CADENCE_DAYS, BUDGET_TASK, MAX_PER_RUN },
 };

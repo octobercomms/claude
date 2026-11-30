@@ -16,6 +16,7 @@ const pool = require('../db');
 const claudeService = require('./claude');
 const brandVoice = require('./brandVoice');
 const pageTypes = require('./pageTypes');
+const contentKnowledge = require('./contentKnowledge');
 const yoastScore = require('./yoastScore');
 const { parseJsonLoose } = require('../utils/jsonParse');
 const playbooks = require('./playbooks');
@@ -164,7 +165,7 @@ ${targetKeyword ? `- "${targetKeyword}" in the first paragraph, in at least one 
 - A short questions-and-answers section near the end, using the questions a buyer actually asks.`;
 }
 
-async function generateDraft({ clientId, brief, targetKeyword, pageType = null }) {
+async function generateDraft({ clientId, brief, targetKeyword, pageType = null, sector = null, links = '' }) {
   if (!brief) throw new Error('brief required');
 
   const { rows: clientRows } = await pool.query(
@@ -180,6 +181,14 @@ async function generateDraft({ clientId, brief, targetKeyword, pageType = null }
   const voiceProfile = await brandVoice.loadActiveProfile(clientId);
   const voiceContext = brandVoice.renderForPrompt(voiceProfile);
 
+  // The facts only this client knows, for this sector. Loaded before the
+  // prompt rather than inside it so a database problem fails the generation
+  // instead of quietly producing a page with no figures in it — which is the
+  // failure that looks like success.
+  const knowledge = contentKnowledge.renderForPrompt(
+    await contentKnowledge.forSector(clientId, sector)
+  );
+
   const userPrompt = `Client: ${client.name}
 Domain: ${client.domain || '(not set)'}${voiceContext}
 Brand briefing / tone-of-voice:
@@ -194,6 +203,10 @@ ${typeof brief === 'string' ? brief : JSON.stringify(brief, null, 2)}
 ${targetKeyword ? `Primary target keyword: ${targetKeyword}` : ''}
 ${buildGeoDirectives(brief)}
 ${pageTypes.promptFor(pageType)}
+
+${knowledge}
+
+${links}
 
 ${yoastBrief(targetKeyword)}
 

@@ -1810,4 +1810,119 @@ router.post('/research/study', agencyOnly, async (req, res) => {
   }
 });
 
+
+// ─── THE QUESTION MATRIX ──────────────────────────────────────────────────
+const questionMatrix = require('../services/questionMatrix');
+const contentKnowledge = require('../services/contentKnowledge');
+
+// Harvest, classify and queue in one call. Deliberately one endpoint rather
+// than three: the intermediate states are not useful on their own, and three
+// calls means three chances to leave a half-built queue behind.
+router.post('/clients/:clientId/question-matrix', async (req, res) => {
+  const { seeds, sectors, dry_run } = req.body || {};
+  if (!Array.isArray(seeds) || !seeds.length) {
+    return res.status(400).json({ error: 'seeds must be a non-empty array of search queries' });
+  }
+  if (!Array.isArray(sectors) || !sectors.length) {
+    return res.status(400).json({ error: 'sectors must be a non-empty array' });
+  }
+  try {
+    const harvested = await questionMatrix.harvest(seeds.slice(0, 25));
+    if (!harvested.questions.length) {
+      return res.status(502).json({
+        error: 'No questions came back. Those seeds may be too narrow to show a '
+          + '"People also ask" block, or the SEO connector is not set up.',
+        failed: harvested.failed,
+      });
+    }
+    const classified = await questionMatrix.classify(req.params.clientId, harvested.questions, sectors);
+    const rows = questionMatrix.expand(classified, sectors);
+
+    // A dry run so the question set can be read before a thousand pages are
+    // queued off the back of it. Approving the set is the one judgement in
+    // this pipeline that has to stay human.
+    if (dry_run) {
+      return res.json({
+        dry_run: true,
+        harvested: harvested.questions.length,
+        failed_seeds: harvested.failed,
+        rows: rows.length,
+        sector_sensitive: classified.filter(c => c.sector_sensitive).length,
+        universal: classified.filter(c => !c.sector_sensitive).length,
+        preview: rows.slice(0, 40).map(r => ({ title: questionMatrix.titleFor(r), kind: r.kind, page_type: r.page_type })),
+      });
+    }
+
+    const queued = await questionMatrix.enqueue(req.params.clientId, rows);
+    res.status(201).json({ harvested: harvested.questions.length, failed_seeds: harvested.failed, ...queued });
+  } catch (err) {
+    res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+// ─── THE KNOWLEDGE BASE ───────────────────────────────────────────────────
+router.get('/clients/:clientId/knowledge', async (req, res) => {
+  try {
+    const [facts, staleRows] = await Promise.all([
+      contentKnowledge.list(req.params.clientId),
+      contentKnowledge.stale(req.params.clientId),
+    ]);
+    // Surfaced, not expired: a fee band from last year is often still right,
+    // and dropping it silently would strip the figures out of every page.
+    res.json({ facts, stale: staleRows, kinds: contentKnowledge.KINDS });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.put('/clients/:clientId/knowledge', async (req, res) => {
+  try {
+    res.json(await contentKnowledge.upsert(req.params.clientId, req.body || {}));
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+router.delete('/clients/:clientId/knowledge/:factId', async (req, res) => {
+  try {
+    await contentKnowledge.remove(req.params.clientId, req.params.factId);
+    res.status(204).end();
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+
+// ─── MIGRATING WHAT IS ALREADY THERE ──────────────────────────────────────
+const contentMigration = require('../services/contentMigration');
+
+// Pull page-level Search Console data. Separate from the plan because it is
+// the slow, paid part and the plan can be re-run against one snapshot.
+router.post('/clients/:clientId/migration/snapshot', async (req, res) => {
+  try {
+    res.json(await contentMigration.snapshotPages(req.params.clientId, {
+      days: Number(req.body?.days) || 90,
+    }));
+  } catch (err) { res.status(err.status || 502).json({ error: err.message }); }
+});
+
+// The plan, without writing it. A migration that applied itself the moment it
+// was computed would be the most expensive possible way to be wrong.
+router.get('/clients/:clientId/migration/plan', async (req, res) => {
+  try {
+    res.json(await contentMigration.plan(req.params.clientId));
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+router.put('/clients/:clientId/migration/decisions', async (req, res) => {
+  const { decisions } = req.body || {};
+  if (!Array.isArray(decisions)) return res.status(400).json({ error: 'decisions must be an array' });
+  try {
+    res.json(await contentMigration.saveDecisions(req.params.clientId, decisions));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// The list somebody puts into the site. OMI does not own the client's
+// redirects, and a redirect it thought it had made and had not is worse than
+// no redirect at all.
+router.get('/clients/:clientId/migration/redirects', async (req, res) => {
+  try {
+    res.json(await contentMigration.redirectList(req.params.clientId));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 module.exports = router;
