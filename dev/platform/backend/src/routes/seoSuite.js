@@ -17,6 +17,13 @@ const overviewReport = require('../services/overviewReport');
 const ownedOverviewReport = require('../services/ownedOverviewReport');
 const { decrypt } = require('../utils/encryption');
 const { parseJsonLoose } = require('../utils/jsonParse');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+// Same place brandAssets writes to, so the moodboard images are served by the
+// existing /api/brand/file/:clientId/:name route and read back by
+// generatedMedia.localPathFor without a second storage scheme.
+const UPLOAD_ROOT = path.join(__dirname, '../../uploads');
 
 const router = express.Router();
 router.use(authenticate);
@@ -1608,6 +1615,169 @@ router.get('/clients/:clientId/overview-report.pdf', async (req, res) => {
     console.error('[owned-overview] report failed:', err);
     res.status(err.status || 500).json({ error: err.message });
   }
+});
+
+
+
+// ─── AUTOPILOT: drafting to WordPress on a schedule ───────────────────────
+// Client access is already enforced for every :clientId route by the
+// requireClientAccess at the top of this router, so these add no checks of
+// their own.
+const contentAutopilot = require('../services/contentAutopilot');
+const contentStyle = require('../services/contentStyle');
+
+router.get('/clients/:clientId/autopilot', async (req, res) => {
+  try {
+    const [cfg, runs, connector] = await Promise.all([
+      contentAutopilot.getConfig(req.params.clientId),
+      pool.query(
+        `SELECT * FROM content_autopilot_runs WHERE client_id = $1 ORDER BY started_at DESC LIMIT 10`,
+        [req.params.clientId]
+      ).then(r => r.rows),
+      contentAutopilot.wordpressConnector(req.params.clientId, null),
+    ]);
+    const planned = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM content_topic_clusters WHERE client_id = $1 AND status = 'planned'`,
+      [req.params.clientId]
+    );
+    res.json({
+      config: cfg,
+      runs,
+      // What the screen needs to say why it cannot run, before it is switched
+      // on rather than after the first silent Monday.
+      wordpress_ready: !!connector,
+      planned_topics: planned.rows[0].n,
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.put('/clients/:clientId/autopilot', async (req, res) => {
+  const { enabled, cadence, day_of_week, posts_per_run, connector_id, with_image } = req.body || {};
+  if (cadence && !['weekly', 'fortnightly', 'monthly'].includes(cadence)) {
+    return res.status(400).json({ error: 'cadence must be weekly, fortnightly or monthly' });
+  }
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO content_autopilot (client_id, enabled, cadence, day_of_week, posts_per_run, connector_id, with_image)
+       VALUES ($1, COALESCE($2,false), COALESCE($3,'weekly'), COALESCE($4,1), COALESCE($5,1), $6, COALESCE($7,true))
+       ON CONFLICT (client_id) DO UPDATE SET
+         enabled       = COALESCE($2, content_autopilot.enabled),
+         cadence       = COALESCE($3, content_autopilot.cadence),
+         day_of_week   = COALESCE($4, content_autopilot.day_of_week),
+         posts_per_run = COALESCE($5, content_autopilot.posts_per_run),
+         connector_id  = $6,
+         with_image    = COALESCE($7, content_autopilot.with_image),
+         updated_at    = NOW()
+       RETURNING *`,
+      [req.params.clientId, enabled ?? null, cadence ?? null, day_of_week ?? null,
+       posts_per_run ?? null, connector_id ?? null, with_image ?? null]
+    );
+    res.json(rows[0]);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Run it now. The same code path the cron takes, with `force` so it runs while
+// switched off — the point is to see what it produces before trusting it to a
+// schedule.
+router.post('/clients/:clientId/autopilot/run', async (req, res) => {
+  try {
+    res.json(await contentAutopilot.runForClient(req.params.clientId, { force: true }));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ─── THE MOODBOARD ────────────────────────────────────────────────────────
+const styleStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const dir = path.join(UPLOAD_ROOT, req.params.clientId);
+    fs.mkdirSync(dir, { recursive: true });
+    cb(null, dir);
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase().replace(/[^a-z0-9.]/g, '');
+    cb(null, `style-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
+  },
+});
+// Raster only. An SVG reference tells Claude nothing about palette or texture
+// once rasterised, and Firefly will not take one as a styleReference.
+const styleUpload = multer({
+  storage: styleStorage,
+  limits: { fileSize: 12 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['image/png', 'image/jpeg', 'image/webp'].includes(file.mimetype);
+    cb(ok ? null : new Error(`Reference images must be PNG, JPEG or WebP (got ${file.mimetype})`), ok);
+  },
+});
+
+router.get('/clients/:clientId/image-style', async (req, res) => {
+  try {
+    const [style, references] = await Promise.all([
+      contentStyle.getStyle(req.params.clientId),
+      contentStyle.listReferences(req.params.clientId),
+    ]);
+    res.json({ style, references });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.put('/clients/:clientId/image-style', async (req, res) => {
+  const { notes, anchor_id } = req.body || {};
+  try {
+    const { rows } = await pool.query(
+      `INSERT INTO content_image_styles (client_id, notes, anchor_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (client_id) DO UPDATE SET
+         notes = COALESCE($2, content_image_styles.notes),
+         anchor_id = $3,
+         updated_at = NOW()
+       RETURNING *`,
+      [req.params.clientId, notes ?? null, anchor_id ?? null]
+    );
+    res.json(rows[0]);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.post('/clients/:clientId/image-style/references', styleUpload.array('files', 8), async (req, res) => {
+  try {
+    const files = req.files || [];
+    if (!files.length) return res.status(400).json({ error: 'No images uploaded' });
+    const out = [];
+    for (const f of files) {
+      const { rows } = await pool.query(
+        `INSERT INTO content_style_references (client_id, file_path, caption, position)
+         VALUES ($1, $2, $3,
+           COALESCE((SELECT MAX(position) + 1 FROM content_style_references WHERE client_id = $1), 0))
+         RETURNING *`,
+        [req.params.clientId, `/api/brand/file/${req.params.clientId}/${f.filename}`, f.originalname || null]
+      );
+      out.push(rows[0]);
+    }
+    res.status(201).json({ references: out });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.delete('/clients/:clientId/image-style/references/:refId', async (req, res) => {
+  try {
+    await pool.query(
+      'DELETE FROM content_style_references WHERE id = $1 AND client_id = $2',
+      [req.params.refId, req.params.clientId]
+    );
+    // A board whose anchor has been deleted falls back to its first image
+    // rather than silently losing its visual reference.
+    await pool.query(
+      'UPDATE content_image_styles SET anchor_id = NULL WHERE client_id = $1 AND anchor_id = $2',
+      [req.params.clientId, req.params.refId]
+    );
+    res.status(204).end();
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Read the board and write the style brief. Costs one Claude call with the
+// images attached, so it is explicit rather than automatic on upload: a board
+// is usually assembled over several uploads and deriving on each one pays for
+// readings of a half-finished board.
+router.post('/clients/:clientId/image-style/derive', async (req, res) => {
+  try {
+    res.json(await contentStyle.deriveBrief(req.params.clientId));
+  } catch (err) { res.status(err.status || 502).json({ error: err.message }); }
 });
 
 module.exports = router;
