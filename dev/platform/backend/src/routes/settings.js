@@ -69,6 +69,11 @@ const SETTINGS_KEYS = [
   // the Google Cloud console (PageSpeed Insights API). Used by services/pageSpeed.js.
   'PAGESPEED_API_KEY',
   'REPLICATE_API_TOKEN', 'IDEOGRAM_API_KEY',
+  // Adobe Firefly. ADOBE_CREDITS was on this list but the credentials
+  // themselves never were, so the connector threw "must be set in Settings"
+  // with nowhere in Settings to set them. It is used by Social, Ad creatives
+  // and the content autopilot's illustrations.
+  'ADOBE_CLIENT_ID', 'ADOBE_CLIENT_SECRET',
   // fal.ai — single-key media aggregator behind the Visualise studio (and the
   // consolidation target for the standalone image accounts). Used by
   // connectors/fal.js. Get a key from fal.ai → Settings → API keys.

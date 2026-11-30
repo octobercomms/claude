@@ -51,6 +51,16 @@ export const KEY_GROUPS = [
     ],
   },
   {
+    title: 'Adobe Firefly',
+    category: 'Generation',
+    hint: 'Image generation for the content autopilot\u2019s article illustrations, and available to Social and Ad creatives. Firefly is trained on licensed content, so its output is commercially safe to publish on a client site. It is also the only generator here that takes a style reference image, which is what keeps a client\u2019s illustrations to one look. Around $0.05 an image. Create credentials at developer.adobe.com \u2192 new project \u2192 Firefly Services API.',
+    keys: [
+      { key: 'ADOBE_CLIENT_ID', label: 'Adobe Client ID', placeholder: 'from developer.adobe.com \u2192 your project \u2192 credentials', type: 'password' },
+      { key: 'ADOBE_CLIENT_SECRET', label: 'Adobe Client Secret', placeholder: '\u2026', type: 'password' },
+      { key: 'ADOBE_CREDITS', label: 'Adobe credit balance (optional)', placeholder: 'e.g. 1000 \u2014 Costs & usage ticks it down per image. Re-enter after topping up.', type: 'text' },
+    ],
+  },
+  {
     title: 'Ideogram',
     category: 'Generation',
     hint: 'Alternative image generator used by the Social tab — best when the post needs clean legible on-image text. Around $0.08 per image. Get a key at ideogram.ai/manage-api.',
