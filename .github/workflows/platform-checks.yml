@@ -192,6 +192,8 @@ jobs:
         run: node tests/yoast-scoring.test.js
       - name: Guard — the research note publishes no figure below its sample floor
         run: node tests/benchmark-study.test.js
+      - name: Guard — a killed mutation runner leaves no mutation on disk
+        run: node tests/mutation-restore.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe
