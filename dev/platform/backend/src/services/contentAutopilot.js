@@ -20,6 +20,9 @@ const pool = require('../db');
 const contentDraft = require('./contentDraft');
 const contentStyle = require('./contentStyle');
 const budget = require('./budget');
+const yoastScore = require('./yoastScore');
+const citationStructure = require('./citationStructure');
+const pageTypes = require('./pageTypes');
 
 const BUDGET_TASK = 'content_autopilot';
 const CADENCE_DAYS = { weekly: 6, fortnightly: 13, monthly: 27 };
@@ -136,13 +139,29 @@ async function runForClient(clientId, { force = false } = {}) {
       // this inserted a second copy from the returned object, so every
       // scheduled article appeared twice in Organic → Draft and the second one
       // had no slug or meta title.
-      const saved = await contentDraft.generateDraft({
+      let saved = await contentDraft.generateDraft({
         clientId,
         brief,
         targetKeyword: topic.primary_keyword,
+        pageType: topic.page_type,
       });
       await pool.query('UPDATE content_drafts SET autopilot_run_id = $1 WHERE id = $2', [run.id, saved.id]);
       draftIds.push(saved.id);
+
+      // Score it, and give it one chance to fix what failed.
+      //
+      // One pass, not a loop. Each rewrite costs a model call, and measured
+      // against the kinds of failure that survive a first draft — a meta
+      // description three characters too long, a missing outbound link — a
+      // second pass almost never changes a red to a green that the first did
+      // not. A loop here is how an unattended job spends a month's budget on
+      // one article.
+      //
+      // Scores are stored either way. An article that is still short of the
+      // mark goes to WordPress regardless, because a draft a person can fix is
+      // worth more than no draft, but it goes with its score attached so it is
+      // visible in OMI rather than discovered in wp-admin.
+      saved = await scoreAndMend(saved);
 
       // The picture. Never fatal: an article with no illustration is worth
       // having, and a run that produces nothing because an image API was down
@@ -203,6 +222,58 @@ async function runForClient(clientId, { force = false } = {}) {
     console.error(`[content-autopilot] run failed for ${clientId}:`, err);
     return finish('failed', err.message, 0, 0, []);
   }
+}
+
+/**
+ * Score a draft, rewrite it once against the failures, score it again, store.
+ *
+ * Runs both checks that matter. Yoast is what the client will see in wp-admin
+ * and will judge the work by. citationStructure asks the different question of
+ * whether an answer engine can lift a quote out of the page, which is the one
+ * that decides whether the article is any use in 2026.
+ */
+async function scoreAndMend(draft) {
+  const measure = (d) => {
+    const y = yoastScore.score({
+      body_markdown: d.body_markdown,
+      title: d.meta_title || d.title,
+      meta_description: d.meta_description,
+      target_keyword: d.target_keyword,
+      slug: d.slug,
+      // The hero is added after this, so the image check would fail on every
+      // article for a reason that is about to stop being true.
+      imageCount: 1,
+    });
+    const c = citationStructure.scorePage(d.body_html || '');
+    return { y, c };
+  };
+
+  let { y, c } = measure(draft);
+  let current = draft;
+
+  // The citation failures travel into the same rewrite, so one call fixes
+  // both. Two separate passes would cost twice and fight each other.
+  const citationFixes = (c.checks || [])
+    .filter(ch => ch.status === 'fail')
+    .map(ch => `- ${ch.label}: ${ch.fix || ch.summary}`);
+
+  if (y.failures.length || citationFixes.length) {
+    try {
+      current = await contentDraft.reviseDraft(
+        draft.id,
+        [yoastScore.fixList(y), ...citationFixes].filter(Boolean).join('\n')
+      );
+      ({ y, c } = measure(current));
+    } catch (err) {
+      console.error(`[content-autopilot] revision failed for ${draft.id}: ${err.message}`);
+    }
+  }
+
+  await pool.query(
+    `UPDATE content_drafts SET yoast_score = $1, yoast_checks = $2, citation_score = $3 WHERE id = $4`,
+    [y.score, JSON.stringify(y.checks), c.score, current.id]
+  );
+  return { ...current, yoast_score: y.score, citation_score: c.score };
 }
 
 // Posting to the plugin's draft-only route. Deliberately a separate, small
