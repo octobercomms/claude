@@ -29,6 +29,11 @@ function restore() {
   fs.writeFileSync(MAP_PATH, mapOriginal);
 }
 
+// Also put the files back if this runner is killed. Node does not run a
+// `finally` on SIGTERM, so without this a `timeout` around the suite leaves
+// the mutation in the working tree, where it has already been committed once.
+require('./_restoreOnExit').restoreOnExit(restore);
+
 function testsPass(testFile) {
   try {
     execSync(`node ${testFile}`, { stdio: 'pipe', timeout: 30000 });

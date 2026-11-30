@@ -33,6 +33,11 @@ function restore() {
   for (const [p, text] of originals) fs.writeFileSync(p, text);
 }
 
+// Also put the files back if this runner is killed. Node does not run a
+// `finally` on SIGTERM, so without this a `timeout` around the suite leaves
+// the mutation in the working tree, where it has already been committed once.
+require('./_restoreOnExit').restoreOnExit(restore);
+
 function testsPass() {
   for (const t of [MATCH_TESTS, ANALYSIS_TESTS]) {
     try {
