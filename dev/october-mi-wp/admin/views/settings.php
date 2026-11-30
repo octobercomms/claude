@@ -144,6 +144,21 @@ foreach ( $log as $entry ) {
 			<?php endif; ?>
 		</div>
 
+		<?php if ( $integrated ) : ?>
+			<div class="octobermi-card">
+				<h2><?php esc_html_e( 'Publishing', 'october-mi' ); ?></h2>
+				<p>
+					<label>
+						<input type="checkbox" name="octobermi_allow_platform_publish" value="1" <?php checked( (bool) OctoberMI_Settings::get( 'allow_platform_publish', false ) ); ?> />
+						<strong><?php esc_html_e( 'Allow the platform to publish straight to this site', 'october-mi' ); ?></strong>
+					</label>
+				</p>
+				<p class="description">
+					<?php esc_html_e( 'Off by default. While it is off, anything October sends arrives as a draft for someone here to read and publish, whatever October asks for. Switch it on only if you are content for posts to go live on this site without being read first.', 'october-mi' ); ?>
+				</p>
+			</div>
+		<?php endif; ?>
+
 		<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Save settings', 'october-mi' ); ?></button></p>
 	</form>
 

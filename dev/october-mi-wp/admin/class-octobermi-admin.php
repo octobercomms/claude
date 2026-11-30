@@ -131,6 +131,7 @@ class OctoberMI_Admin {
 			'run_mode'         => $run_mode,
 			'monthly_cost_cap' => max( 0, $cost_cap ),
 			'hero_images'      => $hero_mode,
+			'allow_platform_publish' => ! empty( $_POST['octobermi_allow_platform_publish'] ),
 		);
 
 		// Write-only Gemini image key (same masking rule as the Claude key).

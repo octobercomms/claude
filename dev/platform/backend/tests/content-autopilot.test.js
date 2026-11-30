@@ -43,25 +43,70 @@ ok('the autopilot never calls the publisher that can go live', () => {
   assert.ok(!/contentPublish\.publish/.test(autopilotSrc));
 });
 
-ok('and posts only to the plugin route, which cannot publish', () => {
+ok('and posts only to the plugin route', () => {
   assert.ok(/october-mi\/v1\/draft/.test(autopilotSrc),
     'the autopilot is not posting to the plugin draft route');
   assert.ok(!/wp-json\/wp\/v2/.test(autopilotSrc),
-    'the autopilot posts to wp/v2, which can create a live post');
-  assert.ok(!/['"]publish['"]/.test(autopilotSrc.replace(/\/\/[^\n]*/g, '')),
-    'a literal "publish" status appears in the autopilot');
+    'the autopilot posts to wp/v2, which bypasses the plugin entirely');
 });
 
-ok('the plugin itself hard-codes draft, in PHP', () => {
-  // The guarantee is only as good as the thing on the other end. If the plugin
-  // ever accepts a status from the payload, every sentence above becomes a
-  // statement about OMI's intentions rather than about what can happen.
-  const php = fs.readFileSync(
-    path.join(__dirname, '../../../october-mi-wp/includes/class-octobermi-rest.php'), 'utf8');
-  assert.ok(/'post_status'\s*=>\s*'draft'/.test(php),
-    'the plugin no longer forces post_status = draft, so the draft-only guarantee is gone');
-  assert.ok(!/post_status.*\$request/.test(php),
-    'the plugin takes post_status from the request payload — a caller can now publish');
+// ── publishing live: two gates, and the site holds the second ───────────────
+//
+// This used to assert that nothing could publish, full stop. That is no longer
+// true and the claim was too broad even then: Google's scaled content abuse
+// policy is method-agnostic, so a review gate is a choice about who carries
+// the risk, not a rule. Daniel asked for the option, off by default.
+//
+// What has to stay true is subtler and more important. The platform may ASK to
+// publish; the SITE decides. If the plugin honoured a status simply because
+// the caller sent one, anyone holding a leaked pairing secret could post live
+// content to a client's site under their name.
+
+const PLUGIN_REST = fs.readFileSync(
+  path.join(__dirname, '../../../october-mi-wp/includes/class-octobermi-rest.php'), 'utf8');
+
+ok('the plugin decides the status from its own setting, not from the request', () => {
+  assert.ok(/allow_platform_publish/.test(PLUGIN_REST),
+    'the plugin no longer consults a site setting before publishing');
+  // The status must be computed from BOTH the request and the setting. A
+  // version that assigns the requested status directly is the failure.
+  assert.ok(/\$status\s*=\s*\(\s*'publish'\s*===\s*\$wanted\s*&&\s*\$allowed\s*\)/.test(PLUGIN_REST),
+    'the post status is not gated on the site setting — a leaked pairing secret could publish '
+    + "live content to a client's site");
+  assert.ok(!/'post_status'\s*=>\s*\$wanted/.test(PLUGIN_REST),
+    'the plugin passes the requested status straight to wp_insert_post');
+});
+
+ok('and defaults to draft when the site has not opted in', () => {
+  assert.ok(/\?\s*'publish'\s*:\s*'draft'/.test(PLUGIN_REST),
+    'the fallback is not draft');
+  const SETTINGS = fs.readFileSync(
+    path.join(__dirname, '../../../october-mi-wp/includes/class-octobermi-settings.php'), 'utf8');
+  assert.ok(/'allow_platform_publish'\s*=>\s*false/.test(SETTINGS),
+    'the site setting does not default to false, so a site publishes live the moment it pairs');
+});
+
+ok('OMI asks rather than tells, and defaults to draft', () => {
+  assert.ok(/status: publishMode === 'auto' \? 'publish' : 'draft'/.test(autopilotSrc),
+    'the push does not send a status derived from the configured publish mode');
+  assert.ok(/publishMode = 'draft'/.test(autopilotSrc),
+    "pushDraft's default publish mode is not draft");
+});
+
+ok('and records what the site did, not what it asked for', () => {
+  // A run that asks to publish against a site that has not opted in gets
+  // drafts. Recording the request would make a report claim articles are live
+  // when they are sitting in a queue.
+  const fn = autopilotSrc.slice(autopilotSrc.indexOf('async function pushDraft'));
+  assert.ok(/status: res\.data\?\.status === 'publish'/.test(fn),
+    'the result status is assumed rather than read from the plugin response');
+  assert.ok(/if \(res\.status === 'publish'\) publishedLive/.test(autopilotSrc),
+    'the live count is not driven by what the site actually did');
+});
+
+ok('and says so when the site refused', () => {
+  assert.ok(/has not allowed it/.test(autopilotSrc),
+    'a run that asked to publish and got drafts back says nothing, which reads as success');
 });
 
 // ── the schedule ────────────────────────────────────────────────────────────

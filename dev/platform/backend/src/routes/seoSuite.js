@@ -1652,14 +1652,17 @@ router.get('/clients/:clientId/autopilot', async (req, res) => {
 });
 
 router.put('/clients/:clientId/autopilot', async (req, res) => {
-  const { enabled, cadence, day_of_week, posts_per_run, connector_id, with_image } = req.body || {};
+  const { enabled, cadence, day_of_week, posts_per_run, connector_id, with_image, publish_mode } = req.body || {};
   if (cadence && !['weekly', 'fortnightly', 'monthly'].includes(cadence)) {
     return res.status(400).json({ error: 'cadence must be weekly, fortnightly or monthly' });
   }
+  if (publish_mode && !['draft', 'auto'].includes(publish_mode)) {
+    return res.status(400).json({ error: 'publish_mode must be draft or auto' });
+  }
   try {
     const { rows } = await pool.query(
-      `INSERT INTO content_autopilot (client_id, enabled, cadence, day_of_week, posts_per_run, connector_id, with_image)
-       VALUES ($1, COALESCE($2,false), COALESCE($3,'weekly'), COALESCE($4,1), COALESCE($5,1), $6, COALESCE($7,true))
+      `INSERT INTO content_autopilot (client_id, enabled, cadence, day_of_week, posts_per_run, connector_id, with_image, publish_mode)
+       VALUES ($1, COALESCE($2,false), COALESCE($3,'weekly'), COALESCE($4,1), COALESCE($5,1), $6, COALESCE($7,true), COALESCE($8,'draft'))
        ON CONFLICT (client_id) DO UPDATE SET
          enabled       = COALESCE($2, content_autopilot.enabled),
          cadence       = COALESCE($3, content_autopilot.cadence),
@@ -1667,10 +1670,11 @@ router.put('/clients/:clientId/autopilot', async (req, res) => {
          posts_per_run = COALESCE($5, content_autopilot.posts_per_run),
          connector_id  = $6,
          with_image    = COALESCE($7, content_autopilot.with_image),
+         publish_mode  = COALESCE($8, content_autopilot.publish_mode),
          updated_at    = NOW()
        RETURNING *`,
       [req.params.clientId, enabled ?? null, cadence ?? null, day_of_week ?? null,
-       posts_per_run ?? null, connector_id ?? null, with_image ?? null]
+       posts_per_run ?? null, connector_id ?? null, with_image ?? null, publish_mode ?? null]
     );
     res.json(rows[0]);
   } catch (err) { res.status(500).json({ error: err.message }); }

@@ -67,7 +67,7 @@ export default function AutopilotPanel({ clientId }) {
     try {
       const r = await api.post(`/seo/clients/${clientId}/autopilot/run`, {});
       toast(r.status === 'ok'
-        ? `${r.drafted} written, ${r.pushed} pushed to WordPress as drafts.`
+        ? `${r.drafted} written, ${r.pushed} to WordPress${r.published ? `, ${r.published} published live` : ' as drafts'}.`
         : (r.detail || 'Nothing to do.'), r.status === 'failed' ? 'error' : 'success');
       load();
     } catch (e) { toast(e.message, 'error'); }
@@ -178,6 +178,33 @@ export default function AutopilotPanel({ clientId }) {
                 disabled={readOnly || busy === 'run'} onClick={runNow}>
           {busy === 'run' ? 'Running…' : 'Run once now'}
         </button>
+      </div>
+
+      {/* Publishing live. Its own row, below the schedule, because it is a
+          different kind of decision from how often to run: everything above
+          fills a queue somebody reads, and this one puts work on a client's
+          public site under their name. */}
+      <div style={{ marginTop: 'var(--s4)' }}>
+        <label className="row body-xs" style={{ gap: 6, alignItems: 'center' }}>
+          <input
+            type="checkbox"
+            checked={cfg.publish_mode === 'auto'}
+            disabled={readOnly}
+            onChange={e => save({ publish_mode: e.target.checked ? 'auto' : 'draft' })}
+          />
+          Publish straight to the site, without review
+        </label>
+        <p className="body-xs text-muted" style={{ marginTop: 4, maxWidth: 640 }}>
+          {cfg.publish_mode === 'auto' ? (
+            <>
+              Articles go live under the client&rsquo;s name with nobody reading them first.
+              The site has to allow it too: switch on &ldquo;Allow the platform to publish&rdquo;
+              in the plugin&rsquo;s Settings, or they will keep arriving as drafts.
+            </>
+          ) : (
+            <>Articles arrive in the client&rsquo;s Drafts queue for someone to read and publish.</>
+          )}
+        </p>
       </div>
 
       <p className="body-xs text-muted" style={{ marginTop: 'var(--s3)' }}>
@@ -293,7 +320,7 @@ export default function AutopilotPanel({ clientId }) {
         <div style={{ borderTop: '1px solid var(--card-border)', marginTop: 'var(--s5)', paddingTop: 'var(--s4)' }}>
           <h4 className="h3" style={{ fontSize: 'var(--fs-body)', marginBottom: 'var(--s3)' }}>Recent runs</h4>
           <table className="table" style={{ width: '100%' }}>
-            <thead><tr><th>When</th><th>Result</th><th>Written</th><th>Pushed</th></tr></thead>
+            <thead><tr><th>When</th><th>Result</th><th>Written</th><th>Pushed</th><th>Live</th></tr></thead>
             <tbody>
               {data.runs.map(r => (
                 <tr key={r.id}>
@@ -307,6 +334,10 @@ export default function AutopilotPanel({ clientId }) {
                   </td>
                   <td className="body-xs">{r.drafted}</td>
                   <td className="body-xs">{r.pushed}</td>
+                  {/* Separate from "pushed" on purpose: a run can ask to
+                      publish and get drafts back because the site has not
+                      opted in. One number for both would hide that. */}
+                  <td className="body-xs">{r.published || 0}</td>
                 </tr>
               ))}
             </tbody>
