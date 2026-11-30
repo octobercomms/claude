@@ -193,4 +193,74 @@ ok('and reports which terms it actually applied', () => {
     + 'where it does not');
 });
 
+// ── internal linking ───────────────────────────────────────────────────────
+//
+// Orphan pages do not rank. A thousand pages that link to nothing and are
+// linked from nothing get crawled once and forgotten, and this is the part
+// most programmatic builds skip.
+
+const linking = require('../src/services/contentLinking');
+
+ok('links are given to the writer, not appended afterwards', () => {
+  // A link inside a sentence a reader is already following is worth more than
+  // a "related articles" block, which readers skip and Google discounts.
+  const out = linking.renderForPrompt([{ title: 'A', slug: 'a' }, { title: 'B', slug: 'b' }]);
+  assert.ok(/inside sentences that earn them/.test(out));
+  assert.ok(/Do not add a "related articles" list/.test(out),
+    'nothing stops the writer dumping the links in a block at the bottom');
+});
+
+ok('and there is a hub link, so the cluster has a centre', () => {
+  const out = linking.renderForPrompt([{ title: 'A', slug: 'a' }]);
+  assert.ok(/\(\/answers\)/.test(out), 'no link up to the archive, so nothing concentrates');
+});
+
+ok('the number of links is small and stated', () => {
+  // Twenty would be a link farm in the footer of every page, and the dilution
+  // makes each one worth less than three would have been.
+  assert.ok(linking.MAX_LINKS <= 5, `${linking.MAX_LINKS} links per page is a link block, not a link`);
+  assert.ok(new RegExp(`${linking.MAX_LINKS} is the`).test(
+    linking.renderForPrompt([{ title: 'A', slug: 'a' }])), 'the limit is not stated to the writer');
+});
+
+ok('no siblings renders to nothing', () => {
+  // The first page of a set has no neighbours. An empty instruction block
+  // invites the model to invent links to pages that do not exist.
+  assert.strictEqual(linking.renderForPrompt([]), '');
+  assert.strictEqual(linking.renderForPrompt(null), '');
+});
+
+ok('only pages that have actually been written are linked to', () => {
+  // Linking to a queued row produces a link to a page that does not exist yet,
+  // which is a 404 on the client's own site and goes unnoticed for months.
+  const src = fs.readFileSync(path.join(__dirname, '../src/services/contentLinking.js'), 'utf8');
+  assert.ok(/content_draft_id IS NOT NULL/.test(src), 'queued-but-unwritten rows can be linked to');
+  assert.ok(/d\.slug IS NOT NULL/.test(src), 'a draft with no slug can be linked to');
+});
+
+ok('siblings are chosen by sector and question type, not at random', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../src/services/contentLinking.js'), 'utf8');
+  assert.ok(/c\.sector IS NOT DISTINCT FROM/.test(src),
+    'sector is compared with = rather than IS NOT DISTINCT FROM, so universal pages — whose '
+    + 'sector is NULL — never match each other');
+  assert.ok(/c\.page_type = \$4/.test(src), 'question type is not part of the ordering');
+});
+
+ok('a failed link lookup does not lose the article', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../src/services/contentAutopilot.js'), 'utf8');
+  const chunk = src.slice(src.indexOf('contentLinking.renderForPrompt'));
+  assert.ok(/catch/.test(chunk.slice(0, 400)),
+    'a link query that throws takes the whole run with it — a page with no internal links is '
+    + 'worth less, a run that dies is worth nothing');
+});
+
+ok('links are rebuilt per article, not once per run', () => {
+  // Each new page becomes a neighbour for the next. Building the set once from
+  // a snapshot leaves the first articles of every run linking nowhere.
+  const src = fs.readFileSync(path.join(__dirname, '../src/services/contentAutopilot.js'), 'utf8');
+  const loop = src.slice(src.indexOf('for (const topic of topics)'));
+  assert.ok(/contentLinking\.siblingsFor/.test(loop),
+    'siblings are resolved outside the article loop');
+});
+
 console.log(`\n${passed} passed, 0 failed`);

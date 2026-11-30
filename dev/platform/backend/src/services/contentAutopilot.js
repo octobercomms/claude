@@ -23,6 +23,7 @@ const budget = require('./budget');
 const yoastScore = require('./yoastScore');
 const citationStructure = require('./citationStructure');
 const pageTypes = require('./pageTypes');
+const contentLinking = require('./contentLinking');
 
 const BUDGET_TASK = 'content_autopilot';
 // 'daily' is 0 rather than 1: the elapsed-days check below uses >=, so 0 lets
@@ -171,11 +172,29 @@ async function runForClient(clientId, { force = false } = {}) {
       // this inserted a second copy from the returned object, so every
       // scheduled article appeared twice in Organic → Draft and the second one
       // had no slug or meta title.
+      // Neighbours already written, so the page links into the cluster rather
+      // than standing alone. Built per article rather than once per run
+      // because each new page becomes a neighbour for the next one, and a set
+      // generated from one snapshot would leave the first articles linking
+      // nowhere.
+      //
+      // Never fatal: a page with no internal links is worth less, a run that
+      // dies because a link query failed is worth nothing.
+      let links = '';
+      try {
+        links = contentLinking.renderForPrompt(
+          await contentLinking.siblingsFor(clientId, topic)
+        );
+      } catch (err) {
+        console.error(`[content-autopilot] sibling lookup failed for ${topic.id}: ${err.message}`);
+      }
+
       let saved = await contentDraft.generateDraft({
         clientId,
         brief,
         targetKeyword: topic.primary_keyword,
         pageType: topic.page_type,
+        links,
         // So the page quotes the architect fee band and not the furniture
         // brand's. Mixing them is how a page ends up citing a figure from a
         // market it is not about.

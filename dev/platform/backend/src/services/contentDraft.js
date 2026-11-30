@@ -165,7 +165,7 @@ ${targetKeyword ? `- "${targetKeyword}" in the first paragraph, in at least one 
 - A short questions-and-answers section near the end, using the questions a buyer actually asks.`;
 }
 
-async function generateDraft({ clientId, brief, targetKeyword, pageType = null, sector = null }) {
+async function generateDraft({ clientId, brief, targetKeyword, pageType = null, sector = null, links = '' }) {
   if (!brief) throw new Error('brief required');
 
   const { rows: clientRows } = await pool.query(
@@ -205,6 +205,8 @@ ${buildGeoDirectives(brief)}
 ${pageTypes.promptFor(pageType)}
 
 ${knowledge}
+
+${links}
 
 ${yoastBrief(targetKeyword)}
 
