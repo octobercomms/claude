@@ -306,10 +306,15 @@ async function pushDraft({ connector, draft }) {
 // The image lives on OMI, and the post lives on the client's site, so the src
 // has to be absolute or every illustration is a broken image in wp-admin.
 function absoluteFor(p) {
-  const base = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
+  // Falls back to the known platform host, the way dmLinks.js does. Without a
+  // default this returned the relative path whenever PUBLIC_BASE_URL was
+  // unset, which is a broken image in every WordPress draft — and the env var
+  // not being set is the normal case rather than the exception, because
+  // nothing else in the autopilot path needs it.
+  const base = (process.env.PUBLIC_BASE_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
   if (!p) return '';
   if (/^https?:\/\//i.test(p)) return p;
-  return base ? `${base}/${String(p).replace(/^\/+/, '')}` : String(p);
+  return `${base}/${String(p).replace(/^\/+/, '')}`;
 }
 
 function escapeAttr(s) {

@@ -107,6 +107,26 @@ ok('a missed run happens at the next opportunity, not a cycle later', () => {
 
 const { absoluteFor, escapeAttr } = autopilot._internals;
 
+ok('the illustration is absolute even with no base URL configured', () => {
+  // The original read process.env.PUBLIC_BASE_URL with no fallback and
+  // returned the relative path when it was unset — a broken image in every
+  // WordPress draft. Unset is the normal case, not the exception: nothing
+  // else in the autopilot path needs that variable, so nobody would have set
+  // it, and the failure only appears on the client's site.
+  const saved = process.env.PUBLIC_BASE_URL;
+  delete process.env.PUBLIC_BASE_URL;
+  try {
+    const url = absoluteFor('/api/brand/file/c1/hero-123.png');
+    assert.ok(/^https:\/\//.test(url),
+      `with no PUBLIC_BASE_URL the image src is "${url}", which renders as a broken image on the `
+      + "client's own site");
+    assert.ok(!url.includes('.com//'), 'double slash between host and path');
+  } finally {
+    if (saved === undefined) delete process.env.PUBLIC_BASE_URL;
+    else process.env.PUBLIC_BASE_URL = saved;
+  }
+});
+
 ok('the illustration is linked absolutely', () => {
   // The post lives on the client's domain and the image lives on OMI. A
   // relative src renders as a broken image in wp-admin, which is exactly the
