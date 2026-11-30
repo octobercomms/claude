@@ -1886,4 +1886,43 @@ router.delete('/clients/:clientId/knowledge/:factId', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+
+// ─── MIGRATING WHAT IS ALREADY THERE ──────────────────────────────────────
+const contentMigration = require('../services/contentMigration');
+
+// Pull page-level Search Console data. Separate from the plan because it is
+// the slow, paid part and the plan can be re-run against one snapshot.
+router.post('/clients/:clientId/migration/snapshot', async (req, res) => {
+  try {
+    res.json(await contentMigration.snapshotPages(req.params.clientId, {
+      days: Number(req.body?.days) || 90,
+    }));
+  } catch (err) { res.status(err.status || 502).json({ error: err.message }); }
+});
+
+// The plan, without writing it. A migration that applied itself the moment it
+// was computed would be the most expensive possible way to be wrong.
+router.get('/clients/:clientId/migration/plan', async (req, res) => {
+  try {
+    res.json(await contentMigration.plan(req.params.clientId));
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+router.put('/clients/:clientId/migration/decisions', async (req, res) => {
+  const { decisions } = req.body || {};
+  if (!Array.isArray(decisions)) return res.status(400).json({ error: 'decisions must be an array' });
+  try {
+    res.json(await contentMigration.saveDecisions(req.params.clientId, decisions));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// The list somebody puts into the site. OMI does not own the client's
+// redirects, and a redirect it thought it had made and had not is worse than
+// no redirect at all.
+router.get('/clients/:clientId/migration/redirects', async (req, res) => {
+  try {
+    res.json(await contentMigration.redirectList(req.params.clientId));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 module.exports = router;

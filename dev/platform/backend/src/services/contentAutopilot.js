@@ -230,6 +230,9 @@ async function runForClient(clientId, { force = false } = {}) {
           connector,
           draft: { ...saved, body_html: html },
           publishMode: cfg.publish_mode,
+          postType: cfg.post_type || 'post',
+          sector: topic.sector || null,
+          kind: topic.page_type || null,
         });
         await pool.query(
           `INSERT INTO content_publications (draft_id, platform, status, external_url, platform_post_id, published_at)
@@ -327,7 +330,7 @@ async function scoreAndMend(draft) {
 // Posting to the plugin's draft-only route. Deliberately a separate, small
 // function rather than contentPublish.publish: that one can be asked to publish
 // live, and nothing the autopilot calls should be able to.
-async function pushDraft({ connector, draft, publishMode = 'draft' }) {
+async function pushDraft({ connector, draft, publishMode = 'draft', postType = 'post', sector = null, kind = null }) {
   const axios = require('axios');
   const { decrypt } = require('../utils/encryption');
   const creds = decrypt(connector.credentials);
@@ -340,7 +343,14 @@ async function pushDraft({ connector, draft, publishMode = 'draft' }) {
       title: draft.title,
       content: draft.body_html,
       excerpt: draft.meta_description || undefined,
-      type: 'post',
+      // The Answers post type when the site has that module on; a plain post
+      // otherwise. The plugin falls back to 'post' when the type does not
+      // exist, so sending it to a site without the module is safe.
+      type: postType || 'post',
+      // These build the internal link graph on the other side. An orphan page
+      // does not rank.
+      sector: sector || undefined,
+      kind: kind || undefined,
       // Asking, not telling. The plugin honours 'publish' only when the site
       // has switched it on itself, and reports back what it actually did.
       status: publishMode === 'auto' ? 'publish' : 'draft',

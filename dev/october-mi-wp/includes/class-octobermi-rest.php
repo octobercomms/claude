@@ -37,6 +37,8 @@ class OctoberMI_REST {
 				'excerpt' => array( 'required' => false, 'type' => 'string' ),
 				'type'    => array( 'required' => false, 'type' => 'string' ),
 				'status'  => array( 'required' => false, 'type' => 'string' ),
+				'sector'  => array( 'required' => false, 'type' => 'string' ),
+				'kind'    => array( 'required' => false, 'type' => 'string' ),
 			),
 		) );
 	}
@@ -114,6 +116,21 @@ class OctoberMI_REST {
 		// Mark provenance so a site owner can see this came from the platform.
 		update_post_meta( $post_id, '_octobermi_source', 'platform' );
 
+		// Sector and question type, for the Answers post type. These build the
+		// internal link graph: every page reaches its siblings and its hub
+		// through them, and an orphan page does not rank. Terms are created on
+		// demand because the platform knows the sector list and the site does
+		// not, and pre-creating six terms in wp-admin is a step that gets
+		// forgotten once and then debugged for an hour.
+		$terms = array();
+		if ( class_exists( 'OctoberMI_Answers' ) ) {
+			$terms = OctoberMI_Answers::apply_terms(
+				$post_id,
+				(string) $request->get_param( 'sector' ),
+				(string) $request->get_param( 'kind' )
+			);
+		}
+
 		return new WP_REST_Response( array(
 			'ok'        => true,
 			'post_id'   => $post_id,
@@ -122,6 +139,9 @@ class OctoberMI_REST {
 			// records the truth rather than claiming a post went live.
 			'status'    => $status,
 			'requested' => $wanted ? $wanted : 'draft',
+			// What was actually applied, so the platform records the truth
+			// rather than assuming a taxonomy exists on this site.
+			'terms'     => $terms,
 		), 201 );
 	}
 }
