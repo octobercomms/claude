@@ -3,6 +3,7 @@ import { api } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { roWrite } from '../../utils/readOnly';
 import PipelineStep from './PipelineStep';
+import AutopilotPanel from './AutopilotPanel';
 
 // Pipeline → Publish. Pick a saved draft → choose destination (WordPress,
 // Shopify blog, clipboard, DOCX export) → publish now or schedule. Every
@@ -96,6 +97,11 @@ export default function PublishPanel({ clientId, onNext }) {
       num={4} title="Publish" onNext={onNext} nextLabel="Promote it"
       tagline="Push the draft to WordPress or Shopify directly — schedule for later, or publish now. Squarespace and others: copy plain markdown to the clipboard or download as DOCX."
     >
+      {/* Above the empty-state branch, not inside it. The moment you most want
+          to switch the autopilot on is when there are no drafts yet, and a
+          control that disappears exactly then is a control nobody finds. */}
+      <AutopilotPanel clientId={clientId} />
+
       {!drafts.length ? (
         <div style={{ color: 'var(--text-subtle)', padding: 'var(--s5)', fontSize: 'var(--fs-body)' }}>
           No drafts yet. Generate one on the Draft step first.

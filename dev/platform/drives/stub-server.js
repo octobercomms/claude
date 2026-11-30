@@ -26,6 +26,37 @@ let LAST_REPORT = null;
 // The saved type scale, as two levels. Starts empty: nobody has overridden
 // anything, which is the state a fresh install is in.
 const TYPE_SCALE = { company: {}, user: {} };
+// The content autopilot: config, the moodboard, and what past runs did.
+// Seeded as a client that has it switched on with a style already written, so
+// the drive sees the populated screen rather than only the empty one.
+const AUTOPILOT = {
+  config: { client_id: 'c1', enabled: true, cadence: 'weekly', day_of_week: 1,
+            posts_per_run: 2, with_image: true, last_run_at: '2026-11-24T07:10:00Z' },
+  runs: [
+    { id: 'r1', started_at: '2026-11-24T07:10:00Z', status: 'ok', detail: null, drafted: 2, pushed: 2 },
+    { id: 'r2', started_at: '2026-11-17T07:10:00Z', status: 'skipped',
+      detail: 'No planned topics left on the topic map. Add more in Organic → Topic map and the next run will pick them up.',
+      drafted: 0, pushed: 0 },
+  ],
+  wordpress_ready: true,
+  planned_topics: 6,
+};
+const IMAGE_STYLE = {
+  style: { client_id: 'c1', notes: 'Two colours at most. Never show people.',
+           style_brief: 'Flat editorial illustration built from large, calm shapes. A narrow palette: '
+             + 'warm off-white ground, one deep ink tone, and a single ochre accent used sparingly. '
+             + 'Edges are clean and slightly irregular, as though cut rather than drawn. Forms are '
+             + 'reduced to their silhouette, with interior detail implied by one or two internal lines. '
+             + 'Compositions are generous with negative space and sit off-centre. Light is even and '
+             + 'unmodelled, with no cast shadows.\n\nAvoid: gradients, outlines of uniform weight, '
+             + 'and any attempt at depth through perspective.',
+           derived_at: '2026-11-25T11:02:00Z', anchor_id: 'sr1' },
+  references: [
+    { id: 'sr1', file_path: '/vite.svg', caption: 'cover-1.jpg', position: 0 },
+    { id: 'sr2', file_path: '/vite.svg', caption: 'cover-2.jpg', position: 1 },
+    { id: 'sr3', file_path: '/vite.svg', caption: 'spread.jpg', position: 2 },
+  ],
+};
 // The stored subreddit list. Starts empty, which is the state the screen's
 // first action exists for; STUB_SUBS=1 starts it populated.
 let SUBS = process.env.STUB_SUBS === '1' ? [
@@ -1030,6 +1061,29 @@ const handler = (req, res) => {
   // Backed by the real catalogue rather than a copy of it, so the drive
   // exercises the bounds, the presets and the clamping that production uses.
   // A copy here would let a drive pass against a scale the server rejects.
+  if (/^\/api\/seo\/clients\/[^/]+\/autopilot$/.test(url)) {
+    if (req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(AUTOPILOT));
+    }
+    if (req.method === 'PUT') {
+      let raw = ''; req.on('data', c => raw += c);
+      return req.on('end', () => {
+        try { Object.assign(AUTOPILOT.config, JSON.parse(raw || '{}')); } catch { /* keep */ }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(AUTOPILOT.config));
+      });
+    }
+  }
+  if (/\/autopilot\/run$/.test(url) && req.method === 'POST') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ status: 'ok', drafted: 2, pushed: 2, draft_ids: ['d1', 'd2'] }));
+  }
+  if (/^\/api\/seo\/clients\/[^/]+\/image-style$/.test(url) && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify(IMAGE_STYLE));
+  }
+
   if (url === '/api/ui/type-scale' || url.startsWith('/api/ui/type-scale/')) {
     const ts = require('../backend/src/services/typeScale');
     const answer = () => ({
