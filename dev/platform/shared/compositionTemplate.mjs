@@ -713,7 +713,7 @@ export function bindTemplate(template, content = {}, opts = {}) {
         });
         comp = made.comp;
         const placed = addItem(comp, trackIds.get(e.track ?? 1), {
-          at: 0.5,
+          at: 0,
           len: bound,
           source: made.id,
           ...(e.opacity != null ? { opacity: e.opacity } : {}),
