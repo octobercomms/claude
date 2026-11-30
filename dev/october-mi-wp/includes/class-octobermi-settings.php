@@ -55,6 +55,17 @@ class OctoberMI_Settings {
 			'hero_images'      => 'library_generate',
 			'gemini_api_key'   => '',
 
+			// May the platform publish straight to this site, or only draft?
+			//
+			// OFF by default, and deliberately a SITE setting rather than a
+			// parameter the platform can simply send. The pairing secret is
+			// what authenticates an inbound draft, so if 'publish' were
+			// honoured purely because the caller asked for it, anyone holding
+			// a leaked secret could post live content to a client's site. This
+			// way the decision belongs to whoever administers the site, and a
+			// leaked secret still cannot do more than fill the Drafts queue.
+			'allow_platform_publish' => false,
+
 			// --- Self-updater (GitHub repo) ---------------------------------
 			'github_token'    => '',
 

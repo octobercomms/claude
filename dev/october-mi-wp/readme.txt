@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.8.3
+Stable tag: 1.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,9 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.9.0 =
+* The platform can now publish straight to this site, if this site allows it. Off by default: while it is off, anything October sends arrives as a draft whatever October asks for. The switch is in Settings, under Publishing, and only appears in integrated mode.
 
 = 1.8.3 =
 * Report the site's PHP and WordPress versions to the platform on every signed

@@ -10,9 +10,12 @@
  *     POST /wp-json/october-mi/v1/draft
  *
  * Authentication: a bearer token in the Authorization header that must match
- * the stored refresh_secret (compared with hash_equals). The route only ever
- * creates a *draft* — nothing is published live without a human in wp-admin —
- * so even a leaked secret cannot push live content.
+ * the stored refresh_secret (compared with hash_equals).
+ *
+ * The route creates a DRAFT unless this site has switched on
+ * "allow_platform_publish" in Settings, which is off by default. The status is
+ * decided here rather than taken from the request, so a leaked secret still
+ * cannot push live content to a site that has not opted in.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -33,6 +36,7 @@ class OctoberMI_REST {
 				'content' => array( 'required' => false, 'type' => 'string' ),
 				'excerpt' => array( 'required' => false, 'type' => 'string' ),
 				'type'    => array( 'required' => false, 'type' => 'string' ),
+				'status'  => array( 'required' => false, 'type' => 'string' ),
 			),
 		) );
 	}
@@ -76,11 +80,29 @@ class OctoberMI_REST {
 
 		$post_type = ( $type && post_type_exists( $type ) ) ? $type : 'post';
 
+		// The platform may ASK to publish. Whether it may is decided here, by
+		// the site, not by the caller: 'publish' is honoured only when this
+		// site has switched it on in Settings. Anything else, including an
+		// unrecognised value, becomes a draft.
+		//
+		// This is what keeps the old guarantee intact. The pairing secret
+		// authenticates an inbound draft, so a status the caller could simply
+		// assert would mean a leaked secret could post live content to a
+		// client's site. Opt-in on the site means the worst a leaked secret
+		// can still do is fill the Drafts queue.
+		$wanted  = sanitize_key( (string) $request->get_param( 'status' ) );
+		$allowed = (bool) OctoberMI_Settings::get( 'allow_platform_publish', false );
+		$status  = ( 'publish' === $wanted && $allowed ) ? 'publish' : 'draft';
+
+		if ( 'publish' === $wanted && ! $allowed ) {
+			OctoberMI_Log::warning( 'rest.draft', 'Platform asked to publish; this site allows drafts only.' );
+		}
+
 		$post_id = wp_insert_post( array(
 			'post_title'   => $title,
 			'post_content' => wp_kses_post( $content ),
 			'post_excerpt' => $excerpt,
-			'post_status'  => 'draft',
+			'post_status'  => $status,
 			'post_type'    => $post_type,
 		), true );
 
@@ -96,7 +118,10 @@ class OctoberMI_REST {
 			'ok'        => true,
 			'post_id'   => $post_id,
 			'edit_link' => get_edit_post_link( $post_id, 'raw' ),
-			'status'    => 'draft',
+			// What actually happened, not what was asked for, so the platform
+			// records the truth rather than claiming a post went live.
+			'status'    => $status,
+			'requested' => $wanted ? $wanted : 'draft',
 		), 201 );
 	}
 }

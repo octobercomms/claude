@@ -90,18 +90,19 @@ async function runForClient(clientId, { force = false } = {}) {
   const { rows: [run] } = await pool.query(
     `INSERT INTO content_autopilot_runs (client_id) VALUES ($1) RETURNING *`, [clientId]
   );
-  const finish = async (status, detail, drafted, pushed, draftIds) => {
+  const finish = async (status, detail, drafted, pushed, draftIds, published = 0) => {
     await pool.query(
       `UPDATE content_autopilot_runs
-          SET status = $1, detail = $2, drafted = $3, pushed = $4, draft_ids = $5, finished_at = NOW()
-        WHERE id = $6`,
-      [status, detail || null, drafted, pushed, JSON.stringify(draftIds), run.id]
+          SET status = $1, detail = $2, drafted = $3, pushed = $4, draft_ids = $5,
+              published = $6, finished_at = NOW()
+        WHERE id = $7`,
+      [status, detail || null, drafted, pushed, JSON.stringify(draftIds), published, run.id]
     );
     await pool.query(
       `UPDATE content_autopilot SET last_run_at = NOW(), last_error = $2, updated_at = NOW() WHERE client_id = $1`,
       [clientId, status === 'failed' ? (detail || 'failed') : null]
     );
-    return { status, detail, drafted, pushed, draft_ids: draftIds, run_id: run.id };
+    return { status, detail, drafted, pushed, published, draft_ids: draftIds, run_id: run.id };
   };
 
   try {
@@ -123,6 +124,7 @@ async function runForClient(clientId, { force = false } = {}) {
 
     const draftIds = [];
     let pushed = 0;
+    let publishedLive = 0;
     let stoppedForBudget = false;
 
     for (const topic of topics) {
@@ -190,13 +192,18 @@ async function runForClient(clientId, { force = false } = {}) {
         : (saved.body_html || '');
 
       try {
-        const res = await pushDraft({ connector, draft: { ...saved, body_html: html } });
+        const res = await pushDraft({
+          connector,
+          draft: { ...saved, body_html: html },
+          publishMode: cfg.publish_mode,
+        });
         await pool.query(
           `INSERT INTO content_publications (draft_id, platform, status, external_url, platform_post_id, published_at)
-           VALUES ($1, 'wordpress', 'published', $2, $3, NOW())`,
-          [saved.id, res.external_url, res.platform_post_id]
+           VALUES ($1, 'wordpress', $2, $3, $4, NOW())`,
+          [saved.id, res.status === 'publish' ? 'published' : 'draft', res.external_url, res.platform_post_id]
         );
         pushed += 1;
+        if (res.status === 'publish') publishedLive += 1;
       } catch (err) {
         console.error(`[content-autopilot] push failed for draft ${saved.id}: ${err.message}`);
         await pool.query(
@@ -212,12 +219,19 @@ async function runForClient(clientId, { force = false } = {}) {
       );
     }
 
+    // The case worth naming: the run asked to publish and the site said no.
+    // Silence here reads as "it published", and it did not.
+    const askedToPublish = cfg.publish_mode === 'auto';
     const detail = stoppedForBudget
       ? `Stopped early: the ${BUDGET_TASK} budget is spent for this month.`
       : (pushed < draftIds.length
         ? `${draftIds.length} written, ${pushed} reached WordPress. The rest are in Organic → Draft.`
-        : null);
-    return finish(draftIds.length ? 'ok' : 'skipped', detail, draftIds.length, pushed, draftIds);
+        : (askedToPublish && pushed && !publishedLive
+          ? 'Published live is switched on here, but the site has not allowed it. '
+            + 'They went in as drafts. Turn on "Allow the platform to publish" in the '
+            + 'plugin\u2019s Settings on the client\u2019s WordPress.'
+          : null));
+    return finish(draftIds.length ? 'ok' : 'skipped', detail, draftIds.length, pushed, draftIds, publishedLive);
   } catch (err) {
     console.error(`[content-autopilot] run failed for ${clientId}:`, err);
     return finish('failed', err.message, 0, 0, []);
@@ -279,7 +293,7 @@ async function scoreAndMend(draft) {
 // Posting to the plugin's draft-only route. Deliberately a separate, small
 // function rather than contentPublish.publish: that one can be asked to publish
 // live, and nothing the autopilot calls should be able to.
-async function pushDraft({ connector, draft }) {
+async function pushDraft({ connector, draft, publishMode = 'draft' }) {
   const axios = require('axios');
   const { decrypt } = require('../utils/encryption');
   const creds = decrypt(connector.credentials);
@@ -288,7 +302,15 @@ async function pushDraft({ connector, draft }) {
   }
   const res = await axios.post(
     creds.site_url.replace(/\/$/, '') + '/wp-json/october-mi/v1/draft',
-    { title: draft.title, content: draft.body_html, excerpt: draft.meta_description || undefined, type: 'post' },
+    {
+      title: draft.title,
+      content: draft.body_html,
+      excerpt: draft.meta_description || undefined,
+      type: 'post',
+      // Asking, not telling. The plugin honours 'publish' only when the site
+      // has switched it on itself, and reports back what it actually did.
+      status: publishMode === 'auto' ? 'publish' : 'draft',
+    },
     {
       headers: { Authorization: `Bearer ${creds.refresh_secret}`, 'Content-Type': 'application/json',
                  'User-Agent': 'OctoberMI-Platform/1.0' },
@@ -300,6 +322,11 @@ async function pushDraft({ connector, draft }) {
   return {
     platform_post_id: res.data?.post_id != null ? String(res.data.post_id) : null,
     external_url: res.data?.edit_link || null,
+    // What the site did, which is not always what was asked. A site that has
+    // not opted in returns 'draft' for a run that asked to publish, and
+    // recording the request instead of the result is how a report comes to
+    // claim articles are live when they are sitting in a queue.
+    status: res.data?.status === 'publish' ? 'publish' : 'draft',
   };
 }
 
