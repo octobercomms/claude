@@ -5,6 +5,15 @@
 #
 # The plugin's built-in self-updater then offers that release to the live site
 # as a one-click update.
+#
+# Triggers: a normal human/PAT merge fires the `push` trigger below. But the
+# Auto-merge Claude PRs workflow merges with the default GITHUB_TOKEN, and GitHub
+# does not run `push` workflows for GITHUB_TOKEN pushes (loop protection), so
+# those merges would never publish. The `workflow_run` trigger covers that case:
+# it runs after auto-merge completes regardless of the token used. `workflow_run`
+# ignores the `paths` filter, so this fires on every auto-merge, but the job is
+# idempotent (it skips when the release tag already exists) and only builds when
+# the plugin version has been bumped, so an unrelated merge costs one cheap check.
 name: October Popups — Release
 
 on:
@@ -13,6 +22,9 @@ on:
     paths:
       - 'dev/oc-popups/**'
       - '.github/workflows/october-popups-release.yml'
+  workflow_run:
+    workflows: ["Auto-merge Claude PRs"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -22,8 +34,13 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      # Always release from main's current tip. Under workflow_run the event SHA
+      # can be a PR head (auto-merge also runs on pull_request events), so pin the
+      # ref rather than trusting the trigger's default checkout.
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Read plugin version
         id: ver
@@ -61,6 +78,6 @@ jobs:
           gh release create "${{ steps.ver.outputs.tag }}" \
             "$GITHUB_WORKSPACE/dist/october-popups-${{ steps.ver.outputs.version }}.zip" \
             -R "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
+            --target main \
             --title "October Popups ${{ steps.ver.outputs.version }}" \
             --generate-notes

@@ -8,36 +8,125 @@
 #   3. Point the custom domain platform.atlantadesignfestival.net at the project.
 #
 # Uses the first-party wrangler CLI via npx (no third-party action to allow-list).
+#
+# Triggers: a human/PAT merge fires the `push` trigger. But Auto-merge Claude PRs
+# merges with the default GITHUB_TOKEN, and GitHub does not run `push` workflows
+# for GITHUB_TOKEN pushes (loop protection), so auto-merged work never deployed
+# itself — this last ran on 16 July 2026.
+#
+# `workflow_run` closes that, but it ignores the `paths` filter above and
+# auto-merge also runs on pull_request events, so it fires on work that changes
+# nothing here and fires repeatedly for the same tip. The gate below records the
+# published commit as the `deployed/october-platform` tag and publishes only when
+# something under dev/october-platform has changed since it.
 name: October Platform — Deploy
 
 on:
   push:
     branches: [ main ]
     paths:
+      # Keep this list and DEPLOY_PATHS below in step: under workflow_run the
+      # gate does this filtering itself, because GitHub will not.
       - 'dev/october-platform/**'
       - '.github/workflows/october-platform-deploy.yml'
+  workflow_run:
+    workflows: ["Auto-merge Claude PRs"]
+    types: [completed]
   workflow_dispatch:
 
+# write is for the deployed/october-platform marker tag, nothing else.
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: october-platform-deploy
+  cancel-in-progress: false
+
+env:
+  MARKER_TAG: deployed/october-platform
+  DEPLOY_PATHS: dev/october-platform .github/workflows/october-platform-deploy.yml
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      # Always publish main's current tip. Under workflow_run the event SHA can
+      # be a PR head (auto-merge also runs on pull_request events), so pin the
+      # ref. Full history and tags: the gate diffs against the last published
+      # commit, which can be several merges back.
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Decide whether this deploy is needed
+        id: gate
+        run: |
+          TIP="$(git rev-parse HEAD)"
+          echo "main tip: $TIP"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Manual dispatch — publishing main's tip regardless of what changed."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          MARKER="$(git rev-parse -q --verify "refs/tags/$MARKER_TAG^{commit}" || true)"
+          if [ -z "$MARKER" ]; then
+            echo "No $MARKER_TAG tag yet — publishing once to establish it."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "last published: $MARKER"
+          if [ "$MARKER" = "$TIP" ]; then
+            echo "main's tip is already published — nothing to do."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Diff from the last published commit, not from HEAD^. If an app merge
+          # is followed by a docs-only merge before this runs, HEAD^ would show
+          # only the docs and the app change would never ship.
+          if git diff --quiet "$MARKER" HEAD -- $DEPLOY_PATHS; then
+            echo "main moved but nothing under the deployed paths changed."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Changed since the last deploy:"
+            git diff --name-only "$MARKER" HEAD -- $DEPLOY_PATHS | sed 's/^/  /'
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish to Cloudflare Pages
+        id: publish
+        if: steps.gate.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::warning::Cloudflare secrets not set — skipping deploy. Add CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID."
+            # Not an error, as before — but say so, so the marker below does not
+            # record this commit as published when nothing was published.
+            echo "published=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           npx --yes wrangler@3 pages deploy dev/october-platform \
             --project-name=october-platform \
             --branch=main \
             --commit-dirty=true
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      # Move the marker when something was actually published, and on a clean
+      # skip (which records that this tip needs nothing, so the next firing stops
+      # at the cheap SHA check). NOT when the publish was itself skipped for
+      # missing secrets — marking those commits as published would mean they are
+      # never retried once the secrets are added.
+      - name: Record what is published
+        if: >-
+          steps.gate.outputs.deploy == 'false'
+          || steps.publish.outputs.published == 'true'
+        run: |
+          git push -f origin "HEAD:refs/tags/$MARKER_TAG"
+          echo "$MARKER_TAG -> $(git rev-parse HEAD)"
