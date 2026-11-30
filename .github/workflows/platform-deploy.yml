@@ -1,4 +1,4 @@
-# Auto-deploy October Marketing Intelligence on every merge to main.
+# Auto-deploy October Marketing Intelligence on every push to main.
 #
 # Replaces the manual "paste update.sh into terminal" step. Runs the same
 # script that lives at dev/platform/update.sh — pulls main on the box,
@@ -16,21 +16,6 @@
 #
 # Manual trigger: workflow_dispatch lets you re-run the deploy from the
 # Actions tab if a manual debug step is needed after a merged PR.
-#
-# Triggers: a human/PAT merge fires the `push` trigger. But Auto-merge Claude
-# PRs merges with the default GITHUB_TOKEN, and GitHub does not run `push`
-# workflows for GITHUB_TOKEN pushes (loop protection), so auto-merged work never
-# deployed itself. 27 of the 30 runs before this was fixed were manual dispatches
-# — the deploy only happened because somebody remembered to press it, and a merge
-# nobody dispatched sat on main undeployed with nothing saying so.
-#
-# `workflow_run` closes that, but it needs a gate. It ignores the `paths` filter
-# above, and auto-merge also runs on pull_request events, so it fires on work
-# that changes nothing here and fires repeatedly for the same tip. Deploying
-# anyway would mean an SSH rebuild and a pm2 reload on production several times
-# a day for merges that touched only docs. The gate below is what stops that: it
-# records the deployed commit as the `deployed/platform` tag and deploys only
-# when something under the paths above has changed since it.
 
 name: Deploy October MI platform
 
@@ -49,87 +34,21 @@ on:
       # zip, and every paired site stayed on the old version — which is what
       # happened to 1.8.3 on 26 Oct 2026, a release whose whole point was to
       # start reporting PHP versions after two unauthenticated RCEs in PHP.
-      #
-      # Keep this list and the DEPLOY_PATHS below in step: under workflow_run
-      # the gate does this filtering itself, because GitHub will not.
       - 'dev/platform/**'
       - 'dev/october-mi-shopify/**'
       - 'dev/october-mi-wp/**'
       - '.github/workflows/platform-deploy.yml'
-  workflow_run:
-    workflows: ["Auto-merge Claude PRs"]
-    types: [completed]
   workflow_dispatch: {}
-
-# contents: write is for the deployed/platform marker tag, nothing else.
-permissions:
-  contents: write
 
 concurrency:
   group: platform-deploy
   cancel-in-progress: false
 
-env:
-  MARKER_TAG: deployed/platform
-  # Mirror of the `paths` filter above, as a git pathspec.
-  DEPLOY_PATHS: dev/platform dev/october-mi-shopify dev/october-mi-wp .github/workflows/platform-deploy.yml
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      # Always deploy main's current tip. Under workflow_run the event SHA can be
-      # a PR head (auto-merge also runs on pull_request events), so pin the ref.
-      # Full history and tags: the gate diffs against the last deployed commit,
-      # which can be several merges back, and a shallow clone cannot see it.
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Decide whether this deploy is needed
-        id: gate
-        run: |
-          TIP="$(git rev-parse HEAD)"
-          echo "main tip: $TIP"
-
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "Manual dispatch — deploying main's tip regardless of what changed."
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          MARKER="$(git rev-parse -q --verify "refs/tags/$MARKER_TAG^{commit}" || true)"
-          if [ -z "$MARKER" ]; then
-            # First run after this gate was added. Nothing records what is on the
-            # box, so deploy once to establish the marker rather than guess.
-            echo "No $MARKER_TAG tag yet — deploying once to establish it."
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "last deployed: $MARKER"
-          if [ "$MARKER" = "$TIP" ]; then
-            echo "main's tip is already deployed — nothing to do."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Diff from the last deployed commit, not from HEAD^. If a platform
-          # merge is followed by a docs-only merge before this runs, HEAD^ would
-          # show only the docs and the platform change would never ship.
-          if git diff --quiet "$MARKER" HEAD -- $DEPLOY_PATHS; then
-            echo "main moved but nothing under the deployed paths changed."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Changed since the last deploy:"
-            git diff --name-only "$MARKER" HEAD -- $DEPLOY_PATHS | sed 's/^/  /'
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: SSH into box and run update.sh
-        if: steps.gate.outputs.deploy == 'true'
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.DEPLOY_HOST }}
@@ -149,14 +68,3 @@ jobs:
           # 30m leaves generous headroom while still flagging a truly stuck
           # process.
           command_timeout: 30m
-
-      # Move the marker on a successful deploy, and also on a clean skip — a skip
-      # records that this tip needs nothing, so the next firing stops at the cheap
-      # SHA check instead of re-diffing the same commit. A FAILED deploy fails the
-      # job before this step, leaving the marker where it was, so the next run
-      # retries rather than treating the failure as shipped.
-      - name: Record what is on the box
-        if: success()
-        run: |
-          git push -f origin "HEAD:refs/tags/$MARKER_TAG"
-          echo "$MARKER_TAG -> $(git rev-parse HEAD)"
