@@ -25,7 +25,17 @@ const citationStructure = require('./citationStructure');
 const pageTypes = require('./pageTypes');
 
 const BUDGET_TASK = 'content_autopilot';
-const CADENCE_DAYS = { weekly: 6, fortnightly: 13, monthly: 27 };
+// 'daily' is 0 rather than 1: the elapsed-days check below uses >=, so 0 lets
+// a daily client run on consecutive days while still blocking two runs in one
+// day, which is what the check exists for.
+const CADENCE_DAYS = { daily: 0, weekly: 6, fortnightly: 13, monthly: 27 };
+
+// How many articles one run may write. 5 was a guess made when this only fed a
+// client blog. October's own engine wants 30 to 50 a week, and the thing that
+// actually has to hold is spend, which the per-article budget check inside the
+// loop already enforces — a run of 40 that hits the monthly cap at article 12
+// stops at 12 and says so.
+const MAX_PER_RUN = 60;
 
 /**
  * Is this client due a run today?
@@ -36,11 +46,31 @@ const CADENCE_DAYS = { weekly: 6, fortnightly: 13, monthly: 27 };
  */
 function isDue(cfg, now = new Date()) {
   if (!cfg?.enabled) return false;
-  const isoDay = now.getDay() === 0 ? 7 : now.getDay();
-  if (isoDay !== Number(cfg.day_of_week)) return false;
+
+  // A daily client runs every day, so there is no weekday to match. Checking
+  // one would mean "daily" quietly meant weekly, which is the kind of bug that
+  // looks like the cron is broken.
+  if (cfg.cadence !== 'daily') {
+    const isoDay = now.getDay() === 0 ? 7 : now.getDay();
+    if (isoDay !== Number(cfg.day_of_week)) return false;
+  }
+
   if (!cfg.last_run_at) return true;
-  const days = (now - new Date(cfg.last_run_at)) / 864e5;
+
+  // Same calendar day means it has already run today, whatever the cadence.
+  // Without this a daily client is written every time the cron fires rather
+  // than once a morning.
+  const last = new Date(cfg.last_run_at);
+  if (last.toDateString() === now.toDateString()) return false;
+
+  const days = (now - last) / 864e5;
   return days >= (CADENCE_DAYS[cfg.cadence] ?? CADENCE_DAYS.weekly);
+}
+
+/** How many articles this run may write. */
+function runSize(cfg) {
+  const wanted = Number(cfg?.daily_cap) > 0 ? Number(cfg.daily_cap) : Number(cfg?.posts_per_run) || 1;
+  return Math.max(1, Math.min(MAX_PER_RUN, wanted));
 }
 
 async function getConfig(clientId) {
@@ -115,7 +145,7 @@ async function runForClient(clientId, { force = false } = {}) {
         + 'Connect it under the client\'s Integrations.', 0, 0, []);
     }
 
-    const topics = await nextTopics(clientId, Math.max(1, Math.min(5, cfg.posts_per_run || 1)));
+    const topics = await nextTopics(clientId, runSize(cfg));
     if (!topics.length) {
       return finish('skipped',
         'No planned topics left on the topic map. Add more in Organic → Topic map and the next run will pick them up.',
@@ -146,6 +176,10 @@ async function runForClient(clientId, { force = false } = {}) {
         brief,
         targetKeyword: topic.primary_keyword,
         pageType: topic.page_type,
+        // So the page quotes the architect fee band and not the furniture
+        // brand's. Mixing them is how a page ends up citing a figure from a
+        // market it is not about.
+        sector: topic.sector || null,
       });
       await pool.query('UPDATE content_drafts SET autopilot_run_id = $1 WHERE id = $2', [run.id, saved.id]);
       draftIds.push(saved.id);
@@ -362,6 +396,6 @@ async function runDue(now = new Date()) {
 }
 
 module.exports = {
-  runForClient, runDue, isDue, getConfig, nextTopics, wordpressConnector,
-  _internals: { absoluteFor, escapeAttr, pushDraft, CADENCE_DAYS, BUDGET_TASK },
+  runForClient, runDue, isDue, runSize, getConfig, nextTopics, wordpressConnector,
+  _internals: { absoluteFor, escapeAttr, pushDraft, CADENCE_DAYS, BUDGET_TASK, MAX_PER_RUN },
 };

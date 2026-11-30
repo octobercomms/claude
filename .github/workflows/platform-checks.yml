@@ -194,6 +194,8 @@ jobs:
         run: node tests/benchmark-study.test.js
       - name: Guard — a killed mutation runner leaves no mutation on disk
         run: node tests/mutation-restore.test.js
+      - name: Guard — only sector-sensitive questions multiply, and the facts are real
+        run: node tests/question-matrix.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe

@@ -116,6 +116,47 @@ async function fetchTopSerpResults(keyword, { locationCode = 2826, limit = 10 } 
     .map(i => ({ url: i.url, title: i.title || '', description: i.description || '' }));
 }
 
+/**
+ * The "People also ask" questions for a query.
+ *
+ * Same SERP endpoint as fetchTopSerpResults, which already pulls every item
+ * type and then throws away all but the organic ones. The PAA block is in
+ * there; nothing was reading it.
+ *
+ * These are the entity set the question matrix is built on: each one is a
+ * question Google recorded people asking, which is what separates this from a
+ * list of keyword variants somebody hoped would get typed.
+ *
+ * One SERP returns a handful. Eighty to a hundred and fifty comes from seeding
+ * several related queries and taking the union, which is what harvest() does.
+ */
+async function fetchPeopleAlsoAsk(keyword, { locationCode = 2826 } = {}) {
+  const client = await getClient();
+  const { data } = await client.post('/serp/google/organic/live/advanced', [{
+    keyword,
+    location_code: locationCode,
+    language_code: 'en',
+    device: 'desktop',
+    depth: 20,
+    se_domain: 'google.co.uk',
+  }]);
+  const items = data.tasks?.[0]?.result?.[0]?.items || [];
+
+  const out = [];
+  for (const block of items) {
+    if (block?.type !== 'people_also_ask') continue;
+    for (const q of block.items || []) {
+      // DataForSEO puts the question on `title`; `seed_question_text` appears
+      // on nested expansions. Read both rather than assume, because a shape
+      // change here returns an empty list and looks like "no PAA on this
+      // query" instead of a parse failure.
+      const text = String(q?.title || q?.seed_question_text || '').trim();
+      if (text) out.push(text);
+    }
+  }
+  return [...new Set(out)];
+}
+
 // ── Google GoTo URLs ─────────────────────────────────────────────────────────
 //
 // At the end of August 2026 Google stopped putting destination URLs in its
@@ -821,4 +862,4 @@ async function fetchGoogleTrends(keywords, { locationCode = 2826, timeRange = 'p
   };
 }
 
-module.exports = { authType, checkTokenValidity, checkRank, checkAIOverview, fetchKeywordsForUrl, fetchTopSerpResults, fetchSearchVolume, fetchBacklinkData, fetchPageBacklinks, fetchDomainRanks, fetchReferringDomains, fetchAnchorTextDistribution, fetchDofollowSplit, fetchDomainAuthority, fetchReviews, fetchLLMVisibility, fetchDomainIntersection, fetchGoogleTrends, fetchLlmResponse, fetchLlmModels, fetchData, testCredentials, resolveCreds, isGotoUrl, resolveGotoUrls, resolveGotoInItems, rankHost };
+module.exports = { authType, checkTokenValidity, checkRank, fetchPeopleAlsoAsk, checkAIOverview, fetchKeywordsForUrl, fetchTopSerpResults, fetchSearchVolume, fetchBacklinkData, fetchPageBacklinks, fetchDomainRanks, fetchReferringDomains, fetchAnchorTextDistribution, fetchDofollowSplit, fetchDomainAuthority, fetchReviews, fetchLLMVisibility, fetchDomainIntersection, fetchGoogleTrends, fetchLlmResponse, fetchLlmModels, fetchData, testCredentials, resolveCreds, isGotoUrl, resolveGotoUrls, resolveGotoInItems, rankHost };
