@@ -1780,4 +1780,30 @@ router.post('/clients/:clientId/image-style/derive', async (req, res) => {
   } catch (err) { res.status(err.status || 502).json({ error: err.message }); }
 });
 
+
+// ─── ORIGINAL RESEARCH ────────────────────────────────────────────────────
+// Agency-wide, not per client: the whole point is that it aggregates across
+// every site OMI runs. agencyOnly rather than the client-scoped guard above,
+// because there is no clientId in these paths for that guard to check and a
+// read-only client login must not see cross-client aggregates at all.
+const benchmarkStudy = require('../services/benchmarkStudy');
+
+router.get('/research/metrics', agencyOnly, async (req, res) => {
+  try {
+    res.json(await benchmarkStudy.collect());
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.post('/research/study', agencyOnly, async (req, res) => {
+  try {
+    const out = await benchmarkStudy.buildStudy({
+      sector: req.body?.sector || undefined,
+      clientId: req.body?.client_id || null,
+    });
+    res.json(out);
+  } catch (err) {
+    res.status(err.status || 502).json({ error: err.message, withheld: err.withheld || null });
+  }
+});
+
 module.exports = router;
