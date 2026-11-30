@@ -9,6 +9,7 @@
 // but the map remembers them, so it doubles as a content plan / editorial board.
 
 const pool = require('../db');
+const pageTypes = require('./pageTypes');
 const claudeService = require('./claude');
 const keywordClusters = require('./keywordClusters');
 
@@ -78,10 +79,11 @@ async function generateMap({ clientId, seed, name, createdBy = null }) {
   for (const c of clusters) {
     await pool.query(
       `INSERT INTO content_topic_clusters
-         (map_id, client_id, label, core_question, primary_keyword, secondary, intent, rationale, position)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+         (map_id, client_id, label, core_question, primary_keyword, secondary, intent, rationale, position, page_type)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [map.id, clientId, c.label, c.core_question || null, c.primary,
-       JSON.stringify(c.secondary || []), c.intent || 'informational', c.rationale || null, position++]
+       JSON.stringify(c.secondary || []), c.intent || 'informational', c.rationale || null, position++,
+       pageTypes.pageTypeFor({ primary_keyword: c.primary, label: c.label, intent: c.intent })]
     );
   }
   return getMap(map.id);
@@ -107,7 +109,7 @@ async function getMap(mapId) {
   const { rows: mapRows } = await pool.query('SELECT * FROM content_topic_maps WHERE id = $1', [mapId]);
   if (!mapRows.length) return null;
   const { rows: clusters } = await pool.query(
-    `SELECT id, label, core_question, primary_keyword, secondary, intent, rationale, status, content_draft_id,
+    `SELECT id, label, core_question, primary_keyword, secondary, intent, rationale, status, content_draft_id, page_type,
             (brief_json IS NOT NULL) AS has_brief, position
        FROM content_topic_clusters WHERE map_id = $1 ORDER BY position ASC`,
     [mapId]

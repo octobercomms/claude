@@ -15,6 +15,9 @@ const crypto = require('crypto');
 const pool = require('../db');
 const claudeService = require('./claude');
 const brandVoice = require('./brandVoice');
+const pageTypes = require('./pageTypes');
+const yoastScore = require('./yoastScore');
+const { parseJsonLoose } = require('../utils/jsonParse');
 const playbooks = require('./playbooks');
 
 const DRAFT_MODEL = 'claude-sonnet-4-6';
@@ -138,7 +141,30 @@ function buildGeoDirectives(brief) {
   return `\nGEO / AI-citation requirements (from the brief — follow these exactly):\n${lines.join('\n')}\n`;
 }
 
-async function generateDraft({ clientId, brief, targetKeyword }) {
+// The Yoast thresholds, phrased as instructions to write to rather than a
+// report to fail. Every number comes from services/yoastScore.js, which read
+// them out of the shipped yoastseo package, so there is one source for what
+// "green in Yoast" means and the prompt cannot drift from the scorer.
+function yoastBrief(targetKeyword) {
+  const T = yoastScore.TARGETS;
+  return `THESE ARE SCORED. The page is checked against them before it is published:
+- At least ${T.text.good} words.
+- Exactly one H1. A subheading at least every ${T.subheadingGap.good} words.
+- Paragraphs under ${T.paragraph.good} words.
+- Fewer than ${T.sentence.pctWarn}% of sentences longer than ${T.sentence.words} words.
+- A linking word (however, because, therefore, in practice, by contrast) in at least ${T.transitions.good}% of sentences.
+- Passive constructions in under ${T.passive.good}% of sentences. Write "the council refused it", not "it was refused".
+- Never start three sentences in a row with the same word.
+- A meta description of ${T.meta.min} to ${T.meta.max} characters${targetKeyword ? `, containing "${targetKeyword}"` : ''}.
+- An SEO title of ${T.title.minChars} to ${T.title.maxChars} characters${targetKeyword ? `, opening with or close to "${targetKeyword}"` : ''}.
+${targetKeyword ? `- "${targetKeyword}" in the first paragraph, in at least one H2, and somewhere in each third of the article.` : ''}
+- At least one outbound link to an authoritative source, with a real URL.
+- At least one internal link as a placeholder, e.g. [the services page](/services).
+- At least one list or table. An answer engine quotes a table before it quotes prose.
+- A short questions-and-answers section near the end, using the questions a buyer actually asks.`;
+}
+
+async function generateDraft({ clientId, brief, targetKeyword, pageType = null }) {
   if (!brief) throw new Error('brief required');
 
   const { rows: clientRows } = await pool.query(
@@ -167,7 +193,11 @@ ${typeof brief === 'string' ? brief : JSON.stringify(brief, null, 2)}
 
 ${targetKeyword ? `Primary target keyword: ${targetKeyword}` : ''}
 ${buildGeoDirectives(brief)}
-Write the full blog post now in markdown. Hit the word count from the brief. Include the target keyword naturally in the H1, first paragraph, and at least one H2. Vary sentence length. Drop in at least one specific example and one opinionated take. Internal links can be placeholders like [the X page](/x) — the AM will swap them.`;
+${pageTypes.promptFor(pageType)}
+
+${yoastBrief(targetKeyword)}
+
+Write the page now in markdown. Vary sentence length. Drop in at least one specific example and one opinionated take. Internal links can be placeholders like [the X page](/x) — the AM will swap them.`;
 
   const md = await claudeService.callClaude({
     model: DRAFT_MODEL,
@@ -206,16 +236,83 @@ Write the full blog post now in markdown. Hit the word count from the brief. Inc
 
   const { rows: draftRow } = await pool.query(
     `INSERT INTO content_drafts
-     (client_id, target_keyword, brief_json, title, meta_title, slug, meta_description, body_markdown, body_html, word_count, brand_voice_hash, claude_model)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
+     (client_id, target_keyword, brief_json, title, meta_title, slug, meta_description, body_markdown, body_html, word_count, brand_voice_hash, claude_model, page_type)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
     [
       clientId, targetKeyword || null,
       typeof brief === 'string' ? { text: brief } : brief,
       title, metaTitle, slug, metaDescription, cleaned, html, wordCount,
       brandVoiceHash(client.briefing_field, brandSummary), DRAFT_MODEL,
+      pageTypes.get(pageType).key,
     ]
   );
   return draftRow[0];
+}
+
+/**
+ * Rewrite a draft against specific, measured failures.
+ *
+ * Deliberately a rewrite of the existing text rather than a fresh generation:
+ * the first draft already carries the client's voice, the brief and the page
+ * type, and regenerating from scratch throws all of that away to fix a meta
+ * description. It also costs the same again and lands somewhere different, so
+ * two runs of the autopilot on the same topic would produce two unrelated
+ * articles.
+ *
+ * @param {string} draftId
+ * @param {string} instructions  the failing checks, as lines
+ * @returns {Promise<object>} the updated row
+ */
+async function reviseDraft(draftId, instructions) {
+  const { rows } = await pool.query('SELECT * FROM content_drafts WHERE id = $1', [draftId]);
+  if (!rows.length) throw new Error('Draft not found');
+  const d = rows[0];
+
+  const out = await claudeService.callClaude({
+    model: DRAFT_MODEL,
+    max_tokens: 8000,
+    feature: 'content_draft',
+    clientId: d.client_id,
+    system: SYSTEM,
+    user: `Here is a draft that failed its pre-publication checks.
+
+TITLE: ${d.title}
+META DESCRIPTION: ${d.meta_description || '(none)'}
+${d.target_keyword ? `TARGET KEYWORD: ${d.target_keyword}` : ''}
+
+WHAT FAILED:
+${instructions}
+
+THE DRAFT:
+"""
+${d.body_markdown}
+"""
+
+Fix exactly these failures. Keep everything else: the argument, the voice, the
+examples, the structure and the specifics. Do not rewrite passages that are not
+implicated in a failure, and do not pad to hit a word count.
+
+Return JSON only:
+{"title": "...", "meta_description": "...", "body_markdown": "..."}`,
+  });
+
+  // A bare `parseJsonLoose ? ... : ...` was here, which throws a
+  // ReferenceError rather than taking the fallback, because an undeclared
+  // identifier is not falsy. It is imported properly now.
+  const parsed = parseJsonLoose(out) || {};
+  const cleaned = sanitizeUnicode(parsed.body_markdown || d.body_markdown);
+  const html = renderMarkdownToHtml(cleaned);
+  const { rows: updated } = await pool.query(
+    `UPDATE content_drafts SET
+       title = COALESCE($1, title),
+       meta_description = COALESCE($2, meta_description),
+       body_markdown = $3, body_html = $4, word_count = $5,
+       revisions = revisions + 1, updated_at = NOW()
+     WHERE id = $6 RETURNING *`,
+    [parsed.title || null, parsed.meta_description || null, cleaned, html,
+     cleaned.split(/\s+/).filter(Boolean).length, draftId]
+  );
+  return updated[0];
 }
 
 function clip(s, n) {
@@ -231,4 +328,4 @@ function slugify(s) {
     .slice(0, 80) || null;
 }
 
-module.exports = { generateDraft, sanitizeUnicode, renderMarkdownToHtml };
+module.exports = { generateDraft, reviseDraft, sanitizeUnicode, renderMarkdownToHtml };
