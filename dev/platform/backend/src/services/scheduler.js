@@ -257,6 +257,34 @@ cron.schedule('0 8 * * *', async () => {
   } catch (e) { console.error('[Scheduler] IG autopilot failed:', e.message); }
 });
 
+// 07:10 daily — the SEO content autopilot.
+//
+// Daily rather than weekly: the schedule lives per client (cadence + weekday),
+// so this wakes every morning and asks who is due. A single weekly cron would
+// mean every client's blog filling on the same day, and a client who wanted
+// Thursdays could not have them.
+//
+// 07:10 and not on the hour: the box runs 60-odd crons and the ones on :00 all
+// contend. This writes several articles and generates images, so it is one of
+// the slower jobs and does not want to start in that queue.
+cron.schedule('10 7 * * *', async () => {
+  console.log('[Scheduler] Running SEO content autopilot...');
+  try {
+    const results = await require('./contentAutopilot').runDue();
+    const drafted = results.reduce((n, r) => n + (r.drafted || 0), 0);
+    const pushed = results.reduce((n, r) => n + (r.pushed || 0), 0);
+    if (results.length) {
+      console.log(`[Scheduler] Content autopilot: ${drafted} drafted, ${pushed} pushed to WordPress across ${results.length} client(s)`);
+    }
+    // A run that produced nothing is reported, not swallowed. "No planned
+    // topics left" is the failure an AM has to hear about, and it is silent
+    // by nature: the blog simply stops filling.
+    for (const r of results.filter(r => r.status !== 'ok')) {
+      console.warn(`[Scheduler] Content autopilot ${r.status} for ${r.client_id}: ${r.detail || ''}`);
+    }
+  } catch (e) { console.error('[Scheduler] Content autopilot failed:', e.message); }
+});
+
 // Monday 08:30 — one email covering every client's new Instagram prospects
 // from the past week. Reads found_at rather than a run's return value, so a
 // week accumulates across seven daily discovery runs rather than only the last.

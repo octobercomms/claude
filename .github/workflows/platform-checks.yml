@@ -186,6 +186,8 @@ jobs:
         run: node tests/design-studio.test.js
       - name: Guard — the type scale editor reaches every token, and offers no weight the font lacks
         run: node tests/type-scale.test.js
+      - name: Guard — the content autopilot drafts to WordPress and can never publish
+        run: node tests/content-autopilot.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe

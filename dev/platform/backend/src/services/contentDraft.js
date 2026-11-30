@@ -172,6 +172,11 @@ Write the full blog post now in markdown. Hit the word count from the brief. Inc
   const md = await claudeService.callClaude({
     model: DRAFT_MODEL,
     max_tokens: 8000,
+    // Was unset, so it defaulted to 'report_narrative' and every blog draft
+    // ever written has billed to the reporting line in Costs. It also meant
+    // there was no feature to hang a budget on, which the autopilot needs.
+    feature: 'content_draft',
+    clientId,
     system: SYSTEM + playbooks.systemSuffix(['copywriting', 'content-strategy', 'eeat']),
     user: userPrompt,
   });
