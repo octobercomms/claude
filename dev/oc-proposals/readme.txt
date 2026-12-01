@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.5
 Requires PHP: 8.3
-Stable tag: 0.13.0
+Stable tag: 0.13.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,6 +32,15 @@ self-updater surfaces it on the WordPress Updates screen. Add a fine-grained
 GitHub token (Contents: read) under Proposals → Settings to enable updates.
 
 == Changelog ==
+
+= 0.13.1 =
+* Release zip down from 47.4MB to 12.7MB. No plugin code changed: the build now
+  strips the dependencies' own test suites and sample files, which
+  `composer install --no-dev` leaves in place because they ship inside packages
+  the plugin genuinely requires. For a PDF library those fixtures are PDFs —
+  36MB of samples in pdfparser and 30MB of test PDFs in fpdi, one of them 15MB.
+  A 47MB zip was slow for the self-updater to fetch and unpack, and shared hosts
+  hit memory or time limits doing it, so an update could silently fail to land.
 
 = 0.13.0 =
 * Backend layout pass: every admin screen goes full-width, with a comfortable
