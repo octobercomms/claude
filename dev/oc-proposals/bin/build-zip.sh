@@ -46,9 +46,63 @@ if [ -d "$TTF" ]; then
 		echo "$base" | grep -qE "$KEEP" || rm -f "$f"
 	done
 fi
+# Prune the dependencies' own test suites and sample files.
+#
+# `composer install --no-dev` above excludes dev *packages*. It does nothing
+# about the fixtures shipped inside packages the plugin genuinely requires, and
+# for a PDF library those fixtures are PDFs. Before this, vendor was 96.6MB of
+# the 102MB unpacked zip, and 70MB of that was material no code path touches:
+#
+#   smalot/pdfparser/samples   36.0MB   sample + bug-report PDFs
+#   setasign/fpdi/tests        29.8MB   test PDFs, one of them 15MB
+#   mpdf/mpdf/tests             4.4MB
+#   smalot/pdfparser/tests      0.2MB
+#
+# A 50MB zip is slow for the self-updater to fetch and unpack, and shared hosts
+# hit memory or time limits doing it, so the update silently does not land.
+#
+# Only at a package's own root (vendor/<vendor>/<package>/<dir>), never deeper:
+# a directory called `test` nested inside src/ can be real code, and the
+# convention is that these sit at the top. Autoload sections cover src/, so the
+# optimised classmap does not point into any of this — the build asserts that
+# below rather than trusting it.
+if [ -d "$DEST/vendor" ]; then
+	for d in tests test Tests Test samples sample examples example doc docs benchmarks .github; do
+		find "$DEST/vendor" -mindepth 3 -maxdepth 3 -type d -name "$d" -prune -exec rm -rf {} + 2>/dev/null || true
+	done
+	# Harness and CI config that ships with the same packages.
+	find "$DEST/vendor" -mindepth 3 -maxdepth 3 \( \
+		-name 'phpunit.xml*' -o -name '.travis.yml' -o -name 'composer.lock' \
+		-o -name 'Makefile' -o -name '*.dist' -o -name '.php_cs*' \
+		\) -delete 2>/dev/null || true
+fi
+
 find "$DEST" -name '.git*' -prune -exec rm -rf {} + 2>/dev/null || true
 find "$DEST" -name '*.zip' -delete 2>/dev/null || true
 find "$DEST" -name '.DS_Store' -delete 2>/dev/null || true
+
+# Assert the optimised classmap still resolves. If a prune above ever removes a
+# file composer mapped, autoloading breaks at runtime on a path nobody exercises
+# until a client generates a proposal — so fail the build here instead.
+#
+# The classmap is a plain `return array(...)` built from $vendorDir and
+# $baseDir, so let PHP resolve it rather than reconstructing those prefixes in
+# shell and getting the two mixed up.
+CLASSMAP="$DEST/vendor/composer/autoload_classmap.php"
+if [ -f "$CLASSMAP" ] && command -v php >/dev/null 2>&1; then
+	php -r '
+		$map = require $argv[1];
+		$missing = array_filter($map, function ($p) { return ! file_exists($p); });
+		if ($missing) {
+			fwrite(STDERR, "Classmap points at " . count($missing) . " file(s) the prune removed:\n");
+			foreach (array_slice($missing, 0, 10, true) as $class => $path) {
+				fwrite(STDERR, "  $class => $path\n");
+			}
+			exit(1);
+		}
+		fwrite(STDOUT, "Classmap OK: " . count($map) . " classes all resolve.\n");
+	' "$CLASSMAP"
+fi
 
 ( cd "$STAGE" && zip -rq "$ZIP_PATH" "$PLUGIN_SLUG" )
 rm -rf "$STAGE"
