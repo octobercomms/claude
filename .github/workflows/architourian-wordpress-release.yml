@@ -27,6 +27,22 @@ on:
 permissions:
   contents: write
 
+# Auto-merge fires twice for one merge (a check_suite run and a pull_request
+# run), so two workflow_run runs start seconds apart. Both would pass the
+# "does this release exist" check before either had created it, then the slower
+# one dies on `gh release create` with "a release with the same tag name
+# already exists". That is not hypothetical: it happened to ocp-v0.13.1 on
+# 1 Dec 2026, whose build is slow enough (composer install plus a 12MB zip) to
+# still be running when its sibling finished. Fast-building plugins got away
+# with it because the first run finished before the second looked.
+#
+# Serialising the group is what makes the exists-check in the job below actually
+# idempotent: the second run waits, then sees the release and skips. Never
+# cancel-in-progress — that would kill a release mid-upload.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
