@@ -36,15 +36,50 @@ mkdir -p "$DEST"
 cp -R "$SRC_DIR/." "$DEST/"
 rm -rf "$DEST/bin" "$DEST/tests" "$DEST/node_modules"
 
-# Prune mPDF's bundled font set (~87MB) down to DejaVu + the Free* families we
-# fall back to — keeps the release zip small. Brand fonts (assets/fonts) stay.
+# Prune mPDF's bundled font set (~87MB) down to the three families a proposal
+# render can actually reach. Brand fonts (assets/fonts) stay.
+#
+# This used to keep all of DejaVu plus Free*, on the stated grounds that Free*
+# is "what we fall back to". It is not, here. `backupSubsFont` does list
+# freesans, but that chain only runs when `useSubstitutions` is on and mPDF
+# defaults it to false, which class-ocp-pdf.php does not change. Rendering a
+# proposal with Japanese, Kannada and Khmer pasted into a section embedded
+# exactly the same fonts as without them: the glyphs are simply dropped. So the
+# Free* families were 10.3MB that no document could use.
+#
+# What a render reaches, measured with pdffonts rather than reasoned about:
+#
+#   font-family: sans-serif   the template's only family  -> DejaVuSansCondensed
+#   <pre>, monospace                                      -> DejaVuSansMono
+#   Georgia, Times, Cambria   pasted from Word            -> DejaVuSerifCondensed
+#   Arial, Helvetica, Verdana, Calibri                    -> DejaVuSansCondensed
+#
+# All four style variants of each, because section bodies are user-authored
+# rich text and <strong>, <em> and both together are one editor click away.
+# 19.1MB -> 4.8MB.
+#
+# The licence files stay. They are 4KB each and the alternative is a question
+# about font licensing nobody wants to answer later.
+#
+# class-ocp-pdf.php prunes mPDF's `fontdata` table to match this list, which is
+# what keeps the trim safe: mPDF throws "Cannot find TTF TrueType font file"
+# the moment content names a family whose file is absent, and the pruned table
+# turns that into the group fallback it uses for any unknown family.
 TTF="$DEST/vendor/mpdf/mpdf/ttfonts"
 if [ -d "$TTF" ]; then
-	KEEP='^(DejaVu|FreeMono|FreeSans|FreeSerif)'
+	KEEP='^(DejaVuSansCondensed|DejaVuSerifCondensed|DejaVuSansMono)[-.]'
 	find "$TTF" -maxdepth 1 \( -name '*.ttf' -o -name '*.otf' \) | while read -r f; do
 		base="$(basename "$f")"
 		echo "$base" | grep -qE "$KEEP" || rm -f "$f"
 	done
+	# The three families above, four styles each. A miscounted glob here is a
+	# missing italic in a client's PDF, so assert rather than hope.
+	kept="$(find "$TTF" -maxdepth 1 -name '*.ttf' | wc -l | tr -d ' ')"
+	if [ "$kept" -ne 12 ]; then
+		echo "Expected 12 font files after the prune, found $kept:" >&2
+		find "$TTF" -maxdepth 1 -name '*.ttf' -exec basename {} \; | sort >&2
+		exit 1
+	fi
 fi
 # Prune the dependencies' own test suites and sample files.
 #

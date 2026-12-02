@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.5
 Requires PHP: 8.3
-Stable tag: 0.13.1
+Stable tag: 0.13.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,6 +32,22 @@ self-updater surfaces it on the WordPress Updates screen. Add a fine-grained
 GitHub token (Contents: read) under Proposals → Settings to enable updates.
 
 == Changelog ==
+
+= 0.13.2 =
+* Release zip down from 12.7MB to 5.0MB. mPDF shipped eleven font families;
+  a proposal render reaches three. The Free* families were 10.3MB that no
+  document could use: they sit behind mPDF's `backupSubsFont` chain, which only
+  runs when `useSubstitutions` is on, and it is off by default and never
+  enabled here. Measured, not assumed: a render with Japanese, Kannada and
+  Khmer pasted into a section embeds exactly the same fonts as one without.
+* What ships now is DejaVu Sans Condensed, Serif Condensed and Sans Mono, four
+  styles each, which is what `font-family: sans-serif`, `<pre>` and a family
+  pasted from Word actually resolve to.
+* PDF generation no longer throws if proposal content names a font the zip does
+  not carry. mPDF's font table listed forty families and raised "Cannot find
+  TTF TrueType font file" for any whose file was absent; it is now pruned to
+  the files shipped, so an unknown family falls back the way any other unknown
+  family does. A brand font in assets/fonts behaves exactly as before.
 
 = 0.13.1 =
 * Release zip down from 47.4MB to 12.7MB. No plugin code changed: the build now

@@ -87,6 +87,35 @@ class OCP_PDF {
 			$config['fontDir'][]            = $font_dir;
 			$config['fontdata']['brand']    = array( 'R' => 'brand-regular.ttf', 'B' => 'brand-bold.ttf' );
 			$config['default_font']         = 'brand';
+		} else {
+			// The release zip ships only the three DejaVu families a render can
+			// reach — see bin/build-zip.sh, which cut 19.1MB of fonts to 4.8MB.
+			//
+			// mPDF's default `fontdata` lists 40 families and throws
+			// "Cannot find TTF TrueType font file" the moment content names one
+			// whose file is not in the zip. Section bodies are user-authored
+			// rich text, so that is reachable: a hand-written
+			// `font-family: DejaVuSans` would have taken down PDF generation for
+			// that proposal. A config `fontdata` REPLACES mPDF's table rather
+			// than merging with it, so pruning it to the files we ship makes
+			// those names unknown instead of broken, and an unknown family falls
+			// back to its group default.
+			//
+			// Verified both ways: `DejaVuSans` and `FreeSerif` throw against the
+			// trimmed font set with the full table, and render against it with
+			// this one.
+			//
+			// The brand branch above is deliberately left alone. It sets
+			// `fontdata` to `brand` only, which by the same replace-not-merge
+			// rule already routes every family to the brand font — that is what
+			// makes a brand font apply to the whole document, and adding the
+			// DejaVu families to it would silently take body text off brand.
+			$config['fontdata'] = array_intersect_key(
+				( new \Mpdf\Config\FontVariables() )->getDefaults()['fontdata'],
+				array_flip(
+					array( 'dejavusanscondensed', 'dejavuserifcondensed', 'dejavusansmono' )
+				)
+			);
 		}
 		return new \Mpdf\Mpdf( $config );
 	}

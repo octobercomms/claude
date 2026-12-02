@@ -70,12 +70,11 @@ if ( ! is_dir( $tmp ) ) {
 $mpdf = new \Mpdf\Mpdf(
 	array(
 		'tempDir'      => $tmp,
-		'default_font' => 'dejavusans',
 	)
 );
 $mpdf->SetTitle( 'oc-proposals smoke' );
 $mpdf->WriteHTML(
-	'<h1 style="font-family: dejavusans">Proposal</h1>'
+	'<h1 style="font-family: sans-serif">Proposal</h1>'
 	. '<p>Fee: &pound;12,500 &mdash; accented: &agrave;&eacute;&icirc;&ouml;&uuml; &#8364;</p>'
 	. '<table border="1"><tr><td>Stage</td><td>Fee</td></tr>'
 	. '<tr><td>Concept</td><td>&pound;4,000</td></tr></table>'
@@ -86,8 +85,11 @@ check( 'output is a real PDF', '%PDF-' === substr( $pdf, 0, 5 ), substr( $pdf, 0
 
 // 2. The font set build-zip.sh keeps (DejaVu + Free*) is present. Pruning the
 // wrong glob here leaves mPDF silently substituting and mangling glyphs.
-$kept = glob( $root . '/vendor/mpdf/mpdf/ttfonts/{DejaVu,Free}*.{ttf,otf}', GLOB_BRACE );
-check( 'kept font set present', is_array( $kept ) && count( $kept ) > 0, count( (array) $kept ) . ' files' );
+// Only that fonts survived the vendor prune at all. Which fonts, and whether
+// each one a render reaches is present, is tests/smoke-fonts.php's job — this
+// file has no opinion on the font set and should not break when it changes.
+$kept = glob( $root . '/vendor/mpdf/mpdf/ttfonts/*.ttf' );
+check( 'the font dir survived the vendor prune', is_array( $kept ) && count( $kept ) > 0, count( (array) $kept ) . ' files' );
 
 // 3. mpdf/mpdf/data is required by path from Mpdf.php, so no classmap check
 // sees it. This is the assertion that catches an over-eager prune.
