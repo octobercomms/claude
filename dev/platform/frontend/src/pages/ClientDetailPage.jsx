@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useScreen } from '../hooks/useScreen';
 import ScreenHeading from '../components/ScreenHeading';
+import ClientTimer from '../components/ClientTimer';
 import { PageActionsProvider, PageActionsSlot, PageActions } from '../components/PageActions';
 import { useParams, useNavigate, useSearchParams, Link, Navigate } from 'react-router-dom';
 import { reportStatusLabel, reportStatusTone } from '../utils/reportStatus';
@@ -387,7 +388,11 @@ export default function ClientDetailPage() {
           <h1 className="display mt-2">{pageTitle}</h1>
           <ScreenHeading title={pageTitle} />
         </div>
-        <PageActionsSlot className="hero-actions" />
+        <div className="row" style={{ gap: 'var(--s2)', alignItems: 'center', flexWrap: 'wrap' }}>
+          {/* The client is the page, so the timer needs no picker here. */}
+          <ClientTimer clientId={id} clientName={client.name} />
+          <PageActionsSlot className="hero-actions" />
+        </div>
       </header>
 
       {/* No Brand kit button here. It used to be the only door to the kit, so

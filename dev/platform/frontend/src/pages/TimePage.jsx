@@ -255,7 +255,7 @@ function LogScreen({ clients, onTimerChange }) {
   }
 
   async function remove(id) {
-    try { await api.del(`/time/entries/${id}`); await load(); }
+    try { await api.delete(`/time/entries/${id}`); await load(); }
     catch (e) { toast(e.message, 'error'); }
   }
 

@@ -26,6 +26,15 @@ let LAST_REPORT = null;
 // The saved type scale, as two levels. Starts empty: nobody has overridden
 // anything, which is the state a fresh install is in.
 const TYPE_SCALE = { company: {}, user: {} };
+// Time tracking stub state. `let`, not `const`: the drive starts, moves and
+// stops a timer and deletes an entry, and a stub that cannot change cannot
+// show what any of those do.
+const freshTimeEntries = () => ([
+  { id: 't1', entry_date: '2026-12-02', client_name: 'Falcon Enamelware', minutes: 90, note: 'Product page copy', source: 'manual' },
+  { id: 't2', entry_date: '2026-12-01', client_name: 'Hillcroft Gardens', minutes: 45, note: null, source: 'timer' },
+]);
+let TIMER = null;
+let TIME_ENTRIES = freshTimeEntries();
 // The content autopilot: config, the moodboard, and what past runs did.
 // Seeded as a client that has it switched on with a style already written, so
 // the drive sees the populated screen rather than only the empty one.
@@ -900,6 +909,13 @@ const handler = (req, res) => {
       return res.end(JSON.stringify({ ok: true }));
     }
   }
+  if (url === '/__time/reset') {
+    TIMER = null;
+    TIME_ENTRIES = freshTimeEntries();
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end('{"ok":true}');
+  }
+
   if (url === '/__edit/reset') {
     editJobsReset();
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -1108,17 +1124,55 @@ const handler = (req, res) => {
       unpriced_hours: 5,
     })); }
   }
-  if (url.startsWith('/api/time/entries')) {
+  if (url.startsWith('/api/time/entries') && req.method === 'GET') {
     { res.writeHead(200, { 'content-type': 'application/json' });
-      return res.end(JSON.stringify([
-      { id: 't1', entry_date: '2026-12-02', client_name: 'Falcon Enamelware', minutes: 90, note: 'Product page copy', source: 'manual' },
-      { id: 't2', entry_date: '2026-12-01', client_name: 'Hillcroft Gardens', minutes: 45, note: null, source: 'timer' },
-    ])); }
+      return res.end(JSON.stringify(TIME_ENTRIES)); }
   }
-  if (url === '/api/time/timer') {
-    // No timer running, which is the state the Start control has to render in.
+  // The timer is stateful here on purpose. A stub that always answers "nothing
+  // running" can only ever show the Start state, and the three states the
+  // client control has to get right are the running one and the
+  // running-somewhere-else one.
+  if (url === '/api/time/timer' && req.method === 'GET') {
     { res.writeHead(200, { 'content-type': 'application/json' });
-      return res.end(JSON.stringify(null)); }
+      return res.end(JSON.stringify(TIMER)); }
+  }
+  if (url === '/api/time/timer/start' && req.method === 'POST') {
+    let raw = ''; req.on('data', c => raw += c);
+    return req.on('end', () => {
+      let body = {}; try { body = JSON.parse(raw || '{}'); } catch { /* keep {} */ }
+      if (TIMER) {
+        // What the service does: one running timer per person, so a second is
+        // refused rather than silently counting the same hour twice.
+        res.writeHead(409, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ error: `A timer is already running on ${TIMER.client_name}.` }));
+      }
+      const c = C.find(x => x.id === body.client_id);
+      TIMER = {
+        id: 'live-1', client_id: body.client_id, client_name: c ? c.name : 'Unknown',
+        started_at: new Date(Date.now() - 12 * 60000).toISOString(), minutes: null,
+        note: body.note || null,
+      };
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(TIMER));
+    });
+  }
+  if (url === '/api/time/timer/stop' && req.method === 'POST') {
+    let raw = ''; req.on('data', c => raw += c);
+    return req.on('end', () => {
+      if (!TIMER) {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'No timer is running.' }));
+      }
+      const entry = { ...TIMER, minutes: 12, ended_at: new Date().toISOString() };
+      TIMER = null;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ entry, elapsed_minutes: 12, capped: false, needs_review: false }));
+    });
+  }
+  if (/^\/api\/time\/entries\/[^/]+$/.test(url) && req.method === 'DELETE') {
+    const id = url.split('/').pop();
+    TIME_ENTRIES = TIME_ENTRIES.filter(e => e.id !== id);
+    res.writeHead(204); return res.end();
   }
   if (url.startsWith('/api/time/retainers/')) {
     { res.writeHead(200, { 'content-type': 'application/json' });
