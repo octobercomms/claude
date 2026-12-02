@@ -154,6 +154,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
+      # First, because a vulnerable dependency tree is a blocking fact about
+      # the build rather than a property of any one feature. Nothing in CI had
+      # ever run npm audit, so the Settings → Security finding of critical 1 /
+      # high 5 / moderate 19 on 2 Dec 2026 had been climbing unobserved.
+      - name: Guard — the backend ships no known-vulnerable dependency
+        run: node tests/dependency-audit.test.js
       - name: Guard — every unattended AI loop checks its budget
         run: node tests/budget-gating.test.js
       - name: Guard — the paste importer cannot silently import nothing
