@@ -1994,6 +1994,12 @@ What this means in practice:
 - **`scope` is `'client'` or `'global'`.** The panel needs it: it used to
   require a client id before rendering anything, so Settings' rows never
   appeared and the panel looked unwired rather than broken.
+  Adding a global section needs nothing else: `sectionForPath` derives them
+  from `scope` as of 2 Dec 2026. It used to hold a literal list of the four
+  global keys, so Time — the fifth — resolved to null, no panel was drawn, and
+  two of its three rows had no way in but the address bar. Every static check
+  passed; `drives/drive-time.mjs` caught it. `sectionPanel.test.mjs` now asserts
+  `sectionForPath` resolves every section's base and first screen.
 - **Every screen is a path segment**, `/clients/:id/<leaf>/<slug>`, and
   `/settings/<slug>`. There is no `?tab=` left in the app and no redirect from
   the old scheme: nothing external links into OMI (the only outward URLs are

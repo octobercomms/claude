@@ -354,6 +354,9 @@ export default function Layout() {
               <NavLink to="/biz-dev" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="bizdev" />Biz dev</NavLink>
             </li>
           )}
+          <li>
+            <NavLink to="/time" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="time" />Time</NavLink>
+          </li>
           {user?.role === 'admin' && (
             <li>
               <NavLink to="/accounts" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="accounts" />Accounts</NavLink>

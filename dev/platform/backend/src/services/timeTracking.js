@@ -1,0 +1,387 @@
+// Time tracking, for retainer burn.
+//
+// The number this exists to produce is "how much of this client's retainer has
+// this month used", because that is the one that says who is being
+// over-serviced. Everything here is shaped by four rules that are easy to get
+// wrong quietly:
+//
+//   A RUNNING TIMER IS NOT TIME YET. Burn counts closed entries only. If a
+//   running timer contributed, the figure would jump the moment somebody
+//   pressed start and fall back when they corrected the duration.
+//
+//   THE RETAINER THAT APPLIES IS THE ONE EFFECTIVE OVER THAT MONTH. Not the
+//   newest. A January increase must not retrospectively make November look
+//   comfortable.
+//
+//   CURRENCIES ARE NEVER SUMMED. October bills in GBP, USD and EUR. A total
+//   that adds them is worse than no total, because it looks like an answer.
+//   Totals are per currency and the service refuses to produce one across.
+//
+//   A CLIENT WITH NO RETAINER IS A FINDING, NOT A BLANK ROW. Hours logged
+//   against a client nobody set a retainer for is exactly the leak this is
+//   meant to surface, so those rows come back flagged rather than filtered out.
+
+const pool = require('../db');
+
+// A timer nobody stopped. The column caps a single entry at 24h, so a timer
+// left running over a weekend would fail the insert; it is capped and flagged
+// instead, because losing the entry is worse and silently recording 24h for
+// 71 hours is worse still.
+const MAX_ENTRY_MINUTES = 1440;
+
+// Above this, a stopped timer is almost certainly one somebody forgot rather
+// than a genuine session, so the UI is told to ask.
+const SUSPICIOUS_MINUTES = 12 * 60;
+
+/* ─── Retainers ─────────────────────────────────────────────────────────── */
+
+/**
+ * Set a client's retainer from a date, keeping what it was before.
+ *
+ * Closes the current row rather than updating it: burn for a past month has to
+ * keep being measured against the retainer that was actually in force, and an
+ * UPDATE would erase that. The partial unique index on (client_id) WHERE
+ * effective_to IS NULL is what stops two current rows existing.
+ */
+async function setRetainer(clientId, { hours_per_month, fee_amount, currency, effective_from, note } = {}) {
+  const hours = Number(hours_per_month);
+  if (!Number.isFinite(hours) || hours <= 0) {
+    const e = new Error('A retainer needs a positive number of hours a month.');
+    e.status = 400;
+    throw e;
+  }
+  const cur = String(currency || 'GBP').toUpperCase();
+  if (!['GBP', 'USD', 'EUR'].includes(cur)) {
+    const e = new Error(`Currency must be GBP, USD or EUR — "${currency}" is not one OMI bills in.`);
+    e.status = 400;
+    throw e;
+  }
+  const from = effective_from || new Date().toISOString().slice(0, 10);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Close the outgoing row the day before the new one starts, so the two
+    // never both cover a day.
+    await client.query(
+      `UPDATE client_retainers
+          SET effective_to = ($2::date - INTERVAL '1 day')::date
+        WHERE client_id = $1 AND effective_to IS NULL`,
+      [clientId, from]
+    );
+    const { rows } = await client.query(
+      `INSERT INTO client_retainers (client_id, hours_per_month, fee_amount, currency, effective_from, note)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [clientId, hours, fee_amount == null || fee_amount === '' ? null : Number(fee_amount), cur, from, note || null]
+    );
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Every retainer row for a client, newest first, so a change is auditable. */
+async function retainerHistory(clientId) {
+  const { rows } = await pool.query(
+    `SELECT * FROM client_retainers WHERE client_id = $1 ORDER BY effective_from DESC`,
+    [clientId]
+  );
+  return rows;
+}
+
+/* ─── Entries ───────────────────────────────────────────────────────────── */
+
+/** The timer this person has running, if any. */
+async function running(userId) {
+  const { rows } = await pool.query(
+    `SELECT t.*, c.name AS client_name
+       FROM time_entries t JOIN clients c ON c.id = t.client_id
+      WHERE t.user_id = $1 AND t.minutes IS NULL
+      LIMIT 1`,
+    [userId]
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Start a timer.
+ *
+ * started_at is NOW() in the database, not a time the browser sent: a client
+ * clock that is wrong, or tampered with, must not be able to invent hours.
+ */
+async function start(userId, { client_id, note } = {}) {
+  if (!client_id) {
+    const e = new Error('Pick a client before starting the timer.');
+    e.status = 400;
+    throw e;
+  }
+  const already = await running(userId);
+  if (already) {
+    const e = new Error(
+      `A timer is already running on ${already.client_name}. Stop that one first — `
+      + 'two at once would count the same hour twice.'
+    );
+    e.status = 409;
+    throw e;
+  }
+  const { rows } = await pool.query(
+    `INSERT INTO time_entries (client_id, user_id, started_at, entry_date, note, source)
+     VALUES ($1, $2, NOW(), CURRENT_DATE, $3, 'timer') RETURNING *`,
+    [client_id, userId, note || null]
+  );
+  return rows[0];
+}
+
+/**
+ * Stop the running timer, taking the duration from the server clock.
+ *
+ * Returns `capped` and the real elapsed minutes when a timer was left running,
+ * so the screen can ask for the true figure rather than quietly filing a day's
+ * work as 24 hours.
+ */
+async function stop(userId, { note } = {}) {
+  const live = await running(userId);
+  if (!live) {
+    const e = new Error('No timer is running.');
+    e.status = 404;
+    throw e;
+  }
+  const { rows: calc } = await pool.query(
+    `SELECT GREATEST(1, ROUND(EXTRACT(EPOCH FROM (NOW() - started_at)) / 60))::int AS elapsed
+       FROM time_entries WHERE id = $1`,
+    [live.id]
+  );
+  const elapsed = calc[0]?.elapsed || 1;
+  const minutes = Math.min(elapsed, MAX_ENTRY_MINUTES);
+
+  const { rows } = await pool.query(
+    `UPDATE time_entries
+        SET ended_at = NOW(), minutes = $2, note = COALESCE($3, note)
+      WHERE id = $1 RETURNING *`,
+    [live.id, minutes, note || null]
+  );
+  return {
+    entry: rows[0],
+    elapsed_minutes: elapsed,
+    capped: elapsed > MAX_ENTRY_MINUTES,
+    needs_review: elapsed > SUSPICIOUS_MINUTES,
+  };
+}
+
+/**
+ * Log time that has already happened.
+ *
+ * Takes minutes or hours, because "1.5" and "90" are both how people say it.
+ */
+async function logManual(userId, { client_id, minutes, hours, entry_date, note } = {}) {
+  if (!client_id) {
+    const e = new Error('Pick a client.');
+    e.status = 400;
+    throw e;
+  }
+  let mins = null;
+  if (minutes != null && minutes !== '') mins = Math.round(Number(minutes));
+  else if (hours != null && hours !== '') mins = Math.round(Number(hours) * 60);
+
+  if (!Number.isFinite(mins) || mins <= 0) {
+    const e = new Error('How long did it take? Give minutes or hours above zero.');
+    e.status = 400;
+    throw e;
+  }
+  if (mins > MAX_ENTRY_MINUTES) {
+    const e = new Error(
+      `${(mins / 60).toFixed(1)} hours is more than a day in one entry. Split it across the days it happened.`
+    );
+    e.status = 400;
+    throw e;
+  }
+
+  const { rows } = await pool.query(
+    `INSERT INTO time_entries (client_id, user_id, minutes, entry_date, note, source)
+     VALUES ($1, $2, $3, COALESCE($4::date, CURRENT_DATE), $5, 'manual') RETURNING *`,
+    [client_id, userId, mins, entry_date || null, note || null]
+  );
+  return rows[0];
+}
+
+/** Correct an entry. Only the duration, day, note and client are editable. */
+async function updateEntry(id, { minutes, hours, entry_date, note, client_id } = {}) {
+  let mins;
+  if (minutes != null && minutes !== '') mins = Math.round(Number(minutes));
+  else if (hours != null && hours !== '') mins = Math.round(Number(hours) * 60);
+
+  if (mins !== undefined && (!Number.isFinite(mins) || mins <= 0 || mins > MAX_ENTRY_MINUTES)) {
+    const e = new Error(`A corrected duration has to be between 1 minute and ${MAX_ENTRY_MINUTES / 60} hours.`);
+    e.status = 400;
+    throw e;
+  }
+  const { rows } = await pool.query(
+    `UPDATE time_entries
+        SET minutes    = COALESCE($2, minutes),
+            entry_date = COALESCE($3::date, entry_date),
+            note       = COALESCE($4, note),
+            client_id  = COALESCE($5, client_id)
+      WHERE id = $1 RETURNING *`,
+    [id, mins === undefined ? null : mins, entry_date || null, note ?? null, client_id || null]
+  );
+  if (!rows.length) {
+    const e = new Error('Entry not found');
+    e.status = 404;
+    throw e;
+  }
+  return rows[0];
+}
+
+async function deleteEntry(id) {
+  const { rowCount } = await pool.query('DELETE FROM time_entries WHERE id = $1', [id]);
+  if (!rowCount) {
+    const e = new Error('Entry not found');
+    e.status = 404;
+    throw e;
+  }
+  return { deleted: true };
+}
+
+/** Entries for a month, newest day first, for the log screen. */
+async function entries({ month, client_id, user_id, limit = 500 } = {}) {
+  const { start: from, end: to } = monthRange(month);
+  const { rows } = await pool.query(
+    `SELECT t.*, c.name AS client_name, u.username
+       FROM time_entries t
+       JOIN clients c ON c.id = t.client_id
+       LEFT JOIN users u ON u.id = t.user_id
+      WHERE t.entry_date >= $1 AND t.entry_date <= $2
+        AND ($3::uuid IS NULL OR t.client_id = $3)
+        AND ($4::uuid IS NULL OR t.user_id = $4)
+      ORDER BY t.entry_date DESC, t.created_at DESC
+      LIMIT $5`,
+    [from, to, client_id || null, user_id || null, limit]
+  );
+  return rows;
+}
+
+/* ─── Burn ──────────────────────────────────────────────────────────────── */
+
+/**
+ * First and last day of a 'YYYY-MM' month, defaulting to this one.
+ *
+ * @param {string} [month]
+ */
+function monthRange(month) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(month || ''));
+  const now = new Date();
+  const year = m ? Number(m[1]) : now.getUTCFullYear();
+  const mon = m ? Number(m[2]) : now.getUTCMonth() + 1;
+  if (!(mon >= 1 && mon <= 12)) {
+    const e = new Error(`"${month}" is not a month. Use YYYY-MM.`);
+    e.status = 400;
+    throw e;
+  }
+  const start = `${year}-${String(mon).padStart(2, '0')}-01`;
+  // Day 0 of the next month is the last day of this one, leap years included.
+  const end = new Date(Date.UTC(year, mon, 0)).toISOString().slice(0, 10);
+  return { start, end, label: `${year}-${String(mon).padStart(2, '0')}` };
+}
+
+/**
+ * Retainer burn for every active client, for one month.
+ *
+ * Per client: the retainer in force over that month, the hours logged against
+ * it, what is left, and how far through it is. Clients with no retainer come
+ * back with `retainer: null` and their logged hours, because unbilled work on a
+ * client nobody priced is the thing worth seeing.
+ *
+ * Totals are grouped by currency and there is no grand total. See the header.
+ */
+async function burn({ month } = {}) {
+  const { start, end, label } = monthRange(month);
+
+  const { rows } = await pool.query(
+    `SELECT c.id, c.name,
+            r.hours_per_month, r.fee_amount, r.currency, r.effective_from,
+            COALESCE(logged.minutes, 0) AS minutes
+       FROM clients c
+       -- The retainer whose window overlaps this month, not the newest row.
+       LEFT JOIN LATERAL (
+         SELECT hours_per_month, fee_amount, currency, effective_from
+           FROM client_retainers cr
+          WHERE cr.client_id = c.id
+            AND cr.effective_from <= $2::date
+            AND (cr.effective_to IS NULL OR cr.effective_to >= $1::date)
+          ORDER BY cr.effective_from DESC
+          LIMIT 1
+       ) r ON TRUE
+       -- Closed entries only: minutes IS NULL is a timer still running.
+       LEFT JOIN LATERAL (
+         SELECT SUM(minutes)::int AS minutes
+           FROM time_entries t
+          WHERE t.client_id = c.id
+            AND t.minutes IS NOT NULL
+            AND t.entry_date >= $1::date AND t.entry_date <= $2::date
+       ) logged ON TRUE
+      WHERE c.active = true
+      ORDER BY c.name`,
+    [start, end]
+  );
+
+  const clients = rows.map(r => {
+    const hoursLogged = round2((r.minutes || 0) / 60);
+    const retainerHours = r.hours_per_month == null ? null : Number(r.hours_per_month);
+    return {
+      client_id: r.id,
+      client_name: r.name,
+      hours_logged: hoursLogged,
+      retainer: retainerHours == null ? null : {
+        hours: retainerHours,
+        fee: r.fee_amount == null ? null : Number(r.fee_amount),
+        currency: r.currency,
+        since: r.effective_from,
+      },
+      hours_remaining: retainerHours == null ? null : round2(retainerHours - hoursLogged),
+      // Not clamped at 100. A client at 140% is the whole point; capping it
+      // would hide the only rows worth acting on.
+      percent_used: retainerHours == null ? null : Math.round((hoursLogged / retainerHours) * 100),
+      over: retainerHours == null ? false : hoursLogged > retainerHours,
+      unpriced: retainerHours == null && hoursLogged > 0,
+    };
+  });
+
+  // Per currency, never across. Clients without a retainer are counted only in
+  // `unpriced_hours`, because they belong to no currency.
+  const byCurrency = {};
+  let unpricedHours = 0;
+  for (const c of clients) {
+    if (!c.retainer) { unpricedHours = round2(unpricedHours + c.hours_logged); continue; }
+    const k = c.retainer.currency;
+    byCurrency[k] = byCurrency[k] || { currency: k, retainer_hours: 0, hours_logged: 0, clients: 0, over: 0 };
+    byCurrency[k].retainer_hours = round2(byCurrency[k].retainer_hours + c.retainer.hours);
+    byCurrency[k].hours_logged = round2(byCurrency[k].hours_logged + c.hours_logged);
+    byCurrency[k].clients += 1;
+    if (c.over) byCurrency[k].over += 1;
+  }
+  for (const t of Object.values(byCurrency)) {
+    t.percent_used = t.retainer_hours ? Math.round((t.hours_logged / t.retainer_hours) * 100) : null;
+  }
+
+  return {
+    month: label,
+    clients,
+    totals_by_currency: Object.values(byCurrency).sort((a, b) => a.currency.localeCompare(b.currency)),
+    unpriced_hours: unpricedHours,
+  };
+}
+
+function round2(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+
+module.exports = {
+  setRetainer, retainerHistory,
+  start, stop, running, logManual, updateEntry, deleteEntry, entries,
+  burn,
+  _internals: { monthRange, round2, MAX_ENTRY_MINUTES, SUSPICIOUS_MINUTES },
+};

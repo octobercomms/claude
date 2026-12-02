@@ -237,6 +237,7 @@ app.use('/api/waitlist', require('./routes/waitlist'));
 app.use('/api/audiences', require('./routes/audiences'));
 app.use('/api/paid', require('./routes/paid'));
 app.use('/api/leads', require('./routes/leads'));
+app.use('/api/time', require('./routes/time'));
 app.use('/api/proposals', require('./routes/proposals'));
 app.use('/api/booking', require('./routes/booking'));
 app.use('/api/video', require('./routes/video'));

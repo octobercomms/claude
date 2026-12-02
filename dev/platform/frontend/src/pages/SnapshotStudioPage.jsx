@@ -307,6 +307,7 @@ function Field({ label, children }) {
 function SendCard({ lead, onLead, hasDraft }) {
   const toast = useToast();
   const [senders, setSenders] = useState([]);
+  const [sendsFrom, setSendsFrom] = useState(null);
   const [senderId, setSenderId] = useState('');
   const [subject, setSubject] = useState(lead.email_draft?.subject || '');
   const [body, setBody] = useState(lead.email_draft?.body || '');
@@ -316,6 +317,7 @@ function SendCard({ lead, onLead, hasDraft }) {
     api.get('/leads/email/senders')
       .then(r => {
         setSenders(r.senders || []);
+        setSendsFrom(r.sends_from || null);
         setSenderId(prev => prev || r.senders?.[0]?.id || '');
       })
       .catch(e => toast(`Could not load senders: ${e.message}`, 'error'));
@@ -367,15 +369,16 @@ function SendCard({ lead, onLead, hasDraft }) {
           {senders.map(s => <option key={s.id} value={s.id}>{s.name}{s.email ? ` (${s.email})` : ''}</option>)}
         </select>
       </Field>
-      {/* The From address itself is the platform's verified sending identity;
-          the choice above sets the name the recipient sees and where a reply
-          goes. Said plainly here so nobody wonders why their own address is
-          not in the header. */}
-      {sender?.email && (
-        <div className="body-xs text-muted" style={{ marginTop: 'calc(-1 * var(--s2))' }}>
-          Replies go to {sender.email}.
-        </div>
-      )}
+      {/* Three facts that are not obvious from a dropdown. The mail leaves
+          from the platform's verified sending identity, not from the person
+          picked; a reply lands with them; and they get a BCC, which on SES is
+          the only copy of the real message that exists anywhere. */}
+      <div className="body-xs text-muted" style={{ marginTop: 'calc(-1 * var(--s2))' }}>
+        {sendsFrom
+          ? <>Sent from <strong>{sendsFrom}</strong>{sender?.name ? <> as “{sender.name}”</> : null}.</>
+          : <>Sent from the platform’s configured address.</>}
+        {sender?.email && <> Replies go to {sender.email}, and they get a copy by BCC.</>}
+      </div>
 
       <div className="row" style={{ gap: 'var(--s2)', marginTop: 'var(--s3)' }}>
         <button className="btn btn-secondary" onClick={draft} disabled={!hasDraft || busy === 'draft'}>

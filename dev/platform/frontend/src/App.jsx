@@ -40,6 +40,7 @@ const GuidePage = lazyChunk('GuidePage', () => import('./pages/GuidePage'));
 const SnapshotStudioPage = lazyChunk('SnapshotStudioPage', () => import('./pages/SnapshotStudioPage'));
 const TenderWorkspacePage = lazyChunk('TenderWorkspacePage', () => import('./pages/TenderWorkspacePage'));
 const SettingsPage = lazyChunk('SettingsPage', () => import('./pages/SettingsPage'));
+const TimePage = lazyChunk('TimePage', () => import('./pages/TimePage'));
 const ClientPRPage = lazyChunk('ClientPRPage', () => import('./pages/ClientPRPage'));
 const JournalistProfilePage = lazyChunk('JournalistProfilePage', () => import('./pages/JournalistProfilePage'));
 const OutletProfilePage = lazyChunk('OutletProfilePage', () => import('./pages/OutletProfilePage'));
@@ -140,6 +141,7 @@ export default function App() {
                 rendered keep working at their new addresses. */}
             <Route path="database/:screen?" element={<SettingsPage />} />
             <Route path="biz-dev/:screen?" element={<SettingsPage />} />
+            <Route path="time/:screen?" element={<TimePage />} />
             <Route path="accounts/:screen?" element={<SettingsPage />} />
 
             {/* Client screens outside the panel. `data` is the read-only

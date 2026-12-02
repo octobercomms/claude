@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SECTIONS, tabsOf, slugsOf, slugOf, tabForSlug, slugForTab, SLUG_ALIASES, navCtx, visibleGroups, phoneGroups } from '../src/nav/sections.js';
+import { SECTIONS, tabsOf, slugsOf, slugOf, tabForSlug, slugForTab, SLUG_ALIASES, navCtx, visibleGroups, phoneGroups, sectionForPath } from '../src/nav/sections.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (rel) => readFileSync(path.join(SRC, rel), 'utf8');
@@ -39,10 +39,14 @@ const PAGES = {
   database:  { file: 'SettingsPage.jsx',     v: 'tab' },
   bizdev:    { file: 'SettingsPage.jsx',     v: 'tab' },
   accounts:  { file: 'SettingsPage.jsx',     v: 'tab' },
+  // Time has its own page rather than a fifth path over SettingsPage:
+  // it is a daily-use screen and that chunk is already the largest in
+  // the build.
+  time:      { file: 'TimePage.jsx',         v: 'screen' },
 };
 
 // The sections that live at the top level rather than under /clients/:id.
-const GLOBAL = new Set(['settings', 'database', 'bizdev', 'accounts']);
+const GLOBAL = new Set(['settings', 'database', 'bizdev', 'accounts', 'time']);
 
 test('every section is covered by this file, so nothing is silently skipped', () => {
   assert.deepEqual(Object.keys(PAGES).sort(), Object.keys(SECTIONS).sort());
@@ -113,6 +117,24 @@ test('every section has a route that takes a screen', () => {
   assert.deepEqual(missing, [], 'a section with no :screen route 404s on every row');
 });
 
+test('sectionForPath resolves every section, so the panel renders', () => {
+  // The panel is drawn from sectionForPath. When it held a literal list of the
+  // global keys, a new global section resolved to null: the rail linked to it,
+  // the route worked, every other check here passed, and the screens had no
+  // rows to click because no panel was drawn. Caught by a drive, not by this
+  // file, which is why it is now checked here.
+  const missing = [];
+  for (const [key, section] of Object.entries(SECTIONS)) {
+    const base = GLOBAL.has(key) ? `/${section.leaf}` : `/clients/c1/${section.leaf}`;
+    const got = sectionForPath(base);
+    if (!got || got.key !== key) missing.push(`${base} -> ${got ? got.key : 'null'}`);
+    const withScreen = `${base}/${slugsOf(section)[0]}`;
+    const got2 = sectionForPath(withScreen);
+    if (!got2 || got2.key !== key) missing.push(`${withScreen} -> ${got2 ? got2.key : 'null'}`);
+  }
+  assert.deepEqual(missing, [], 'these paths draw no section panel');
+});
+
 test('every section has an entry in the nav rail', () => {
   // The rule the Email section broke. It was promoted out of Convert on
   // 1 November with its own leaf, base, route and five rows, and nothing was
@@ -158,13 +180,19 @@ test('no route or link still carries ?tab=', () => {
 test('each page reads its screen from the path, not from a query', () => {
   for (const [key, { file }] of Object.entries(PAGES)) {
     const src = page(file);
-    if (GLOBAL.has(key)) {
-      // SettingsPage serves three sections, so it cannot name one. It has to
-      // derive the section from the path instead — a literal would send
-      // /database/journalists to the Settings default and the row would look
-      // broken. Both halves are required: the lookup and the use.
+    // The condition is how many sections the FILE serves, not whether the
+    // section is global. SettingsPage serves four, so it cannot name one: it
+    // has to derive the section from the path, or /database/journalists would
+    // land on the Settings default and the row would look broken. A page that
+    // serves exactly one section names it, and the dynamic lookup there would
+    // be indirection with nothing on the other end.
+    //
+    // This used to key off GLOBAL, which was the same set until Time arrived
+    // with its own page.
+    const servesSections = Object.values(PAGES).filter(p => p.file === file).length;
+    if (servesSections > 1) {
       assert.ok(/sectionForPath\(location\.pathname\)/.test(src),
-        `${file} serves ${key} but does not read the section from the path`);
+        `${file} serves ${servesSections} sections but does not read which from the path`);
       assert.ok(/useScreen\(sectionKey\)/.test(src),
         `${file} looks the section up and then ignores it`);
       continue;
@@ -211,10 +239,14 @@ test('the default screen has a row, so a bare section URL highlights something',
   }
 });
 
-test('the four SettingsPage sections together name exactly its screens', () => {
+test('the SettingsPage sections together name exactly its screens', () => {
   // Was settings alone. Database, Biz dev and Accounts moved out into sections
-  // of their own, so the page's table is now the union of all four — and the
+  // of their own, so the page's table is now the union of all of them — and the
   // union is what has to match, or a screen is either unreachable or orphaned.
+  //
+  // The set comes from PAGES, not from GLOBAL. Those were the same four until
+  // Time arrived: it is global and has its own page, so including it here
+  // compared SettingsPage's table against rows that were never in it.
   const src = page('SettingsPage.jsx');
   // Sliced to ALL_SUBS, not the old SECTION_GROUPS: that const was dead code
   // and is deleted, and indexOf on a missing marker returns -1, which slice
@@ -227,7 +259,10 @@ test('the four SettingsPage sections together name exactly its screens', () => {
   const pageKeys = [...table.matchAll(/\{ k: '([a-z_]+)'/g)].map(m => m[1]).sort();
   assert.ok(pageKeys.length >= 20, `only read ${pageKeys.length} keys out of SettingsPage — the table moved`);
 
-  const navKeys = [...GLOBAL].flatMap(k => tabsOf(SECTIONS[k])).sort();
+  const onSettingsPage = Object.entries(PAGES)
+    .filter(([, p]) => p.file === 'SettingsPage.jsx').map(([k]) => k);
+  assert.ok(onSettingsPage.length >= 2, 'SettingsPage is meant to serve several sections');
+  const navKeys = onSettingsPage.flatMap(k => tabsOf(SECTIONS[k])).sort();
   assert.deepEqual(navKeys, pageKeys);
 
   // And no screen appears in two of them, which would make one row dead.
