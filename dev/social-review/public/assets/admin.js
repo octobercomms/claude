@@ -467,10 +467,18 @@ let pendingNote = null;
 function uploadCard(review, onDone) {
   const card = el(`<div class="card">
     <h3 style="margin-bottom:10px">Add a post</h3>
+    <div class="drop-mode">
+      <span>Treat what I drop as</span>
+      <div class="seg" role="group" aria-label="What to make from the files">
+        <button data-mode="carousel" aria-pressed="true">One carousel</button>
+        <button data-mode="separate" aria-pressed="false">Separate posts</button>
+        <button data-mode="stories" aria-pressed="false">Stories</button>
+      </div>
+    </div>
     <label class="drop" data-drop>
       <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple>
       <b>Drop files here</b> or click to choose.<br>
-      Each video becomes its own reel. Images dropped together become one carousel, ordered by filename.<br>
+      <span data-drop-help></span><br>
       <small>Up to ${mb(MAX_BYTES)} per file. MP4 for video.</small>
     </label>
     <div class="up" data-progress hidden>
@@ -494,6 +502,34 @@ function uploadCard(review, onDone) {
   const fill = card.querySelector('.bar i');
   const err = card.querySelector('[data-err]');
   const okMsg = card.querySelector('[data-ok]');
+  const help = card.querySelector('[data-drop-help]');
+
+  const MODE_KEY = 'ocsr_drop_mode';
+  const HELP = {
+    carousel: 'Each video becomes its own reel. Images dropped together become one carousel, ordered by filename.',
+    separate: 'Every file becomes its own post. Images become single posts, videos become reels.',
+    stories: 'Every file becomes its own story, images and video alike, ordered by filename.',
+  };
+  let mode = 'carousel';
+  try {
+    const saved = localStorage.getItem(MODE_KEY);
+    if (saved && HELP[saved]) mode = saved;
+  } catch { /* private window */ }
+
+  const paintMode = () => {
+    for (const button of card.querySelectorAll('[data-mode]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    }
+    help.textContent = HELP[mode];
+  };
+  for (const button of card.querySelectorAll('[data-mode]')) {
+    button.addEventListener('click', () => {
+      mode = button.dataset.mode;
+      try { localStorage.setItem(MODE_KEY, mode); } catch { /* private window */ }
+      paintMode();
+    });
+  }
+  paintMode();
 
   if (pendingNote) {
     if (pendingNote.ok) { okMsg.hidden = false; okMsg.textContent = pendingNote.ok; }
@@ -565,50 +601,54 @@ function uploadCard(review, onDone) {
     const failures = [];
     const unreadable = [];
     report.onUnreadable = (file) => unreadable.push(file.name);
-    let reels = 0;
-    let set = 0;
+
+    /* What a drop becomes is a question the files cannot answer: five 9:16
+       images are either one carousel or five stories, and only the person
+       knows. The mode beside the dropzone decides, and the work below is the
+       same whichever it is. */
+    const groups = [];
+    if (mode === 'stories') {
+      for (const file of order) groups.push({ type: 'story', files: [file] });
+    } else if (mode === 'separate') {
+      for (const file of order) {
+        groups.push({ type: file.type.startsWith('video/') ? 'reel' : 'post', files: [file] });
+      }
+    } else {
+      for (const video of videos) groups.push({ type: 'reel', files: [video] });
+      if (images.length) {
+        groups.push({ type: images.length > 1 ? 'carousel' : 'post', files: images });
+      }
+    }
+
+    const LABEL = { reel: 'reel', story: 'story', carousel: 'carousel', post: 'post' };
+    const made = {};
 
     // One bad file in a batch of five should not throw away the other four,
     // and each post appears as it is made rather than all at the end, so a
     // long run shows its work.
-    for (const video of videos) {
+    for (const group of groups) {
+      const media = [];
+      for (const file of group.files) {
+        try {
+          media.push(await uploadFile(review.slug, file, report));
+        } catch (error) {
+          failures.push(`${file.name}: ${error.message}`);
+        }
+        next(file);
+      }
+      if (!media.length) continue;
+
+      what.textContent = `Creating the ${LABEL[group.type]}`;
+      detail.textContent = '';
       try {
-        const media = await uploadFile(review.slug, video, report);
-        what.textContent = 'Creating the reel';
         await api(`/api/reviews/${encodeURIComponent(review.slug)}/posts`, {
-          method: 'POST', body: JSON.stringify({ type: 'reel', media: [media] }),
+          method: 'POST',
+          body: JSON.stringify({ type: group.type, media }),
         });
-        reels += 1;
+        made[group.type] = (made[group.type] || 0) + 1;
         await onDone();
       } catch (error) {
-        failures.push(`${video.name}: ${error.message}`);
-      }
-      next(video);
-    }
-
-    if (images.length) {
-      const media = [];
-      for (const image of images) {
-        try {
-          media.push(await uploadFile(review.slug, image, report));
-        } catch (error) {
-          failures.push(`${image.name}: ${error.message}`);
-        }
-        next(image);
-      }
-      if (media.length) {
-        what.textContent = media.length > 1 ? 'Creating the carousel' : 'Creating the post';
-        detail.textContent = '';
-        try {
-          await api(`/api/reviews/${encodeURIComponent(review.slug)}/posts`, {
-            method: 'POST',
-            body: JSON.stringify({ type: media.length > 1 ? 'carousel' : 'post', media }),
-          });
-          set = 1;
-          await onDone();
-        } catch (error) {
-          failures.push(error.message);
-        }
+        failures.push(error.message);
       }
     }
 
@@ -617,10 +657,10 @@ function uploadCard(review, onDone) {
     panel.hidden = true;
     input.value = '';
 
-    const added = [
-      reels ? `${reels} reel${reels > 1 ? 's' : ''}` : '',
-      set ? (images.length > 1 ? '1 carousel' : '1 post') : '',
-    ].filter(Boolean).join(' and ');
+    const plural = { reel: 'reels', story: 'stories', carousel: 'carousels', post: 'posts' };
+    const added = Object.entries(made)
+      .map(([type, n]) => `${n} ${n > 1 ? plural[type] : LABEL[type]}`)
+      .join(' and ');
 
     pendingNote = {
       ok: added
