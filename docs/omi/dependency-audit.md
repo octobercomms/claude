@@ -1,8 +1,10 @@
 # Backend dependency audit
 
-**Where it stands (9 Nov 2026): zero findings of any severity in the
-production tree.** It was 59 — 1 critical, 53 high, 5 moderate — on the
-morning of the Node 22 upgrade, and zero high or critical from 31 October.
+**Where it stands (2 Dec 2026): zero findings of any severity in the
+production tree, and zero in the whole tree including dev.** It was 59 —
+1 critical, 53 high, 5 moderate — on the morning of the Node 22 upgrade, zero
+high or critical from 31 October, back to 8 in production on 2 December as new
+advisories landed on versions already installed, and zero again since.
 
 ```bash
 cd /opt/october-source/dev/platform/backend
@@ -11,7 +13,9 @@ node scripts/audit-check.js --all
 
 That is the check, and `platform-checks.yml` runs it on every PR. It reads the
 tree `npm install --omit=dev` produces, because that is what reaches the box,
-and fails on any high or critical.
+and **fails on a finding of any severity** there. It failed only on high and
+critical until 2 December; see that section for why that could not hold the
+standard this page states.
 
 ## Why not just `npm audit fix`
 
@@ -104,16 +108,83 @@ report of success.
 
 ## Accepted, not fixed
 
-**`nodemon` and its `minimatch`** (2 moderate). Dev-only: `update.sh` installs
-with `--omit=dev`, so neither reaches the box. npm's proposed fix is nodemon
-1.0.2, a downgrade of eleven majors. A glob DoS in a local file watcher is not
-a risk worth that. `audit-check.js` reports these under `--all` and never fails
-on them.
+Nothing, as of 2 December. `nodemon` and its `minimatch` lived here until then;
+that entry and why it moved are in the 2 December section below.
 
 Nothing else is excused. `audit-check.js` has no allowlist on purpose — the
 moment a finding is permanently waved through in code, the check stops meaning
 anything. A finding that genuinely cannot be fixed gets written down here,
 with a date and a reason, and the check stays red until someone decides.
+
+## 2 December 2026
+
+Settings → Security reported `[G1]` at critical 1, high 5, moderate 2. Those
+are production-tree numbers, because that is what G1 measures, and they
+reproduced exactly against the committed lockfile. The whole tree including dev
+was 25.
+
+Both are now zero. Why it had regressed since 9 November: nothing had been
+installed or changed: new advisories were published against versions already in
+the lockfile, and no PR had touched `dev/platform/**` in between, so
+`platform-checks.yml` had not run `audit-check.js` since. The check was working;
+it simply had not been asked.
+
+**A dead `jest`, carrying most of the count.** `jest` and `@jest/globals`
+appeared nowhere in this repository except the devDependencies block declaring
+them: no config file, no import, no invocation, nothing in another
+`package.json`. The backend suite is 150 hand-rolled `node tests/*.test.js`
+guards. Removing the two dropped 289 transitive packages and took the whole-tree
+count from 25 to 9. `supertest` stays — `design-routes.db.test.js` uses it.
+
+| Change | Findings cleared | How it was checked |
+|---|---|---|
+| removed the dead `jest` + `@jest/globals` | 16 whole-tree | all 150 backend guards still pass |
+| `npm audit fix`, lockfile only | the critical `cross-spawn` command-injection advisory, plus `terser` → 5.51.4 and puppeteer's `ws` → 8.23.1 | the suite |
+| `archiver.glob` `^14.0.2` → `^14.0.7`, `archiver.minimatch` `^11.0.1` → `^11.0.8` | 2 production moderate | `tests/archiver-contract.test.js`, which already zips and reads back both code paths |
+| new `@remotion/renderer: { ws: ^8.23.1 }` | 4 high, production | a real render: bundle, `selectComposition`, headless Chromium over the CDP WebSocket, a 40,590-byte MP4 out |
+| new `nodemon: { minimatch: ^11.0.8 }` | 2 dev moderate | nodemon 3.1.14 starts, watches and restarts on minimatch 11.0.10 |
+
+The floor bumps matter more than they look. The two `archiver` entries already
+said `^14.0.2` and `^11.0.1`, which still *allowed* the versions the lockfile had
+pinned, so the advisory sat inside a range the override appeared to have settled.
+A floor is only as good as the advisory it was written against.
+
+`@remotion/renderer` pins `ws` at exactly `"8.21.0"`, so nothing but an override
+moves it, and `npm audit fix --force` offered `@remotion/renderer` 3.0.23 — a
+major downgrade from 4.x that would take the composition pipeline with it. It
+re-exports the standard `ws` default export from one file, which is why a patch
+bump inside major 8 was plausible; the render is why it is more than plausible.
+
+**`nodemon`'s `minimatch` has moved out of "accepted, not fixed".** That entry
+was right about the alternative it was offered: nodemon 1.0.2 is a downgrade of
+eleven majors and not worth it for a glob DoS in a local file watcher. It did
+not consider the third option. A scoped `nodemon: { minimatch: ^11.0.8 }` keeps
+nodemon on 3.1.14 and takes only the transitive dependency forward, which is the
+same tool this page already reaches for elsewhere. Verified by watching it
+restart, not assumed. The reasoning that put it in that section was sound; the
+option it did not weigh is the one that worked.
+
+**The check's bar changed, because it could not hold this page's standard.**
+`FAIL_AT` was `['critical', 'high']`. The two production moderates in this
+finding — glob GHSA-qxr8-q827-836c and a terser sourcemap-content leak — are
+findings `audit-check.js` would have printed in its counts line and then exited
+0 on. This page has always stated the standard as zero findings of any severity
+in the production tree, so the production bar is now any severity. The dev tree
+is untouched: still reported under `--all`, still never failed on.
+
+Mutation tested, which is the only reason to believe the line does anything: the
+same production-moderate tree exits 0 under the old bar and 1 under the new one,
+and the same advisory dev-only still exits 0.
+
+One thing worth recording because it wasted effort: the first version of this
+work added a second guard, `tests/dependency-audit.test.js`, on the stated basis
+that nothing in CI had ever run `npm audit`. That was false — `audit-check.js`
+and its `platform-checks.yml` step have been here since before this page, and
+this page names them. It shipped in a merged PR before the duplicate was
+noticed and removed. Grep the workflow for an existing step before concluding a
+guard is missing, and read this page first: `CLAUDE.md` points at
+`docs/omi/agent-guide.md` for exactly this reason, and a file named
+`dependency-audit.md` is one `ls` away.
 
 ## If a new finding appears
 

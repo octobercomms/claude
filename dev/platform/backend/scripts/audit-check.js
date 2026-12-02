@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Is the production dependency tree free of known-vulnerable packages?
 //
-//   node scripts/audit-check.js          # fails on any high or critical
+//   node scripts/audit-check.js          # fails on any production finding
 //   node scripts/audit-check.js --all    # also report the dev tree, never fails on it
 //
 // `npm audit` alone is not a gate: it exits non-zero on anything, dev-only
@@ -20,7 +20,15 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 
 const BACKEND = path.join(__dirname, '..');
-const FAIL_AT = ['critical', 'high'];
+// Any severity, in the production tree only. This used to be high and critical
+// alone, which could not hold the standard this check exists to hold: on
+// 2 Dec 2026 the Settings → Security G1 finding was critical 1, high 5,
+// moderate 2, and the two moderates (glob GHSA-qxr8-q827-836c and a terser
+// sourcemap leak) were ones this check would have printed and then exited 0 on.
+// docs/omi/dependency-audit.md has always stated the standard as zero findings
+// of any severity in the production tree; this is the line that enforces it.
+// The dev tree is unchanged — reported under --all, never failed on.
+const FAIL_AT = ['critical', 'high', 'moderate', 'low'];
 
 function audit(omitDev) {
   const args = ['audit', '--json', ...(omitDev ? ['--omit=dev'] : [])];
@@ -81,7 +89,7 @@ function main() {
   }
 
   if (prod.blocking.length) {
-    console.log(`\n${prod.blocking.length} high or critical finding(s) in the production tree.`);
+    console.log(`\n${prod.blocking.length} finding(s) in the production tree.`);
     console.log('Start with `npm audit fix` (never --force: its "fix" is sometimes a');
     console.log('downgrade that breaks the API you call). Where a fix needs a major');
     console.log('bump, upgrade it deliberately and exercise the code that uses it.');
@@ -89,7 +97,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log('\nNo high or critical findings in the production tree.');
+  console.log('\nNo findings of any severity in the production tree.');
 }
 
 module.exports = { summarise, FAIL_AT };
