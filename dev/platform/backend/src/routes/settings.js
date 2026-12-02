@@ -130,7 +130,7 @@ const SETTINGS_KEYS = [
   // field appears to save, reports success, persists nothing and never shows
   // the Set badge. That is exactly what these two did when the fields were
   // added to the Settings page and not to this array.
-  'PIPELINE_FROM', 'PIPELINE_REPLY_TO',
+  'PIPELINE_FROM', 'PIPELINE_REPLY_TO', 'PIPELINE_SENDERS',
   'SES_ACCESS_KEY_ID', 'SES_SECRET_ACCESS_KEY',
   'OUTREACH_SENDING_DOMAIN', 'OUTREACH_DEFAULT_REPLY_TO',
   'ALERT_EMAIL',

@@ -11,6 +11,7 @@ const { requireAdmin } = require('../middleware/clientAccess');
 const studio = require('../services/snapshotStudio');
 const { renderReportHtml } = require('../services/snapshotReport');
 const pdfService = require('../services/pdfService');
+const snapshotEmail = require('../services/snapshotEmail');
 
 const UPLOAD_ROOT = path.join(__dirname, '../../uploads', 'leads');
 const uploadMem = multer({
@@ -160,6 +161,50 @@ router.get('/:id/pdf', async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(name)}`);
     res.send(buffer);
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Sending the snapshot to the prospect ────────────────────────────────────
+//
+// Everything below inherits `authenticate, requireAdmin` from the top of this
+// file. The prospect never reaches any of it; they receive an email.
+
+// Who it can go out as. A list, not a free-text field: see snapshotEmail.js.
+router.get('/email/senders', async (req, res) => {
+  try {
+    res.json({ senders: await snapshotEmail.listSenders() });
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+// AI-draft the covering email from the snapshot the prospect is about to read.
+router.post('/:id/email/draft', async (req, res) => {
+  try {
+    res.json(await snapshotEmail.draft(req.params.id));
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+// Keep an edited draft without sending, so a review survives a reload.
+router.put('/:id/email/draft', async (req, res) => {
+  try {
+    res.json(await snapshotEmail.saveDraft(req.params.id, req.body || {}));
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+// Send it. The PDF is built here from the same buildHtml() the download route
+// uses, so the attachment is byte-for-byte the document the PDF button gives
+// you — one renderer, not two that can drift.
+router.post('/:id/email/send', async (req, res) => {
+  try {
+    const lead = await studio.getLead(req.params.id);
+    if (!lead) return res.status(404).json({ error: 'Not found' });
+    const pdf = await pdfService.generatePDFBuffer(buildHtml(lead));
+    const result = await snapshotEmail.send(req.params.id, {
+      sender_id: req.body?.sender_id,
+      subject: req.body?.subject,
+      body: req.body?.body,
+      pdf,
+    });
+    res.json(result);
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });
 
 module.exports = router;

@@ -198,6 +198,8 @@ jobs:
         run: node tests/question-matrix.test.js
       - name: Guard — a migration never deletes an earning page or redirects to the homepage
         run: node tests/content-migration.test.js
+      - name: Guard — a snapshot goes out as a real sender, with the report attached
+        run: node tests/snapshot-email.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe
