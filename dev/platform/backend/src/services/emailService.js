@@ -1327,6 +1327,68 @@ async function sendReportNudge({ to, name, company, bookUrl, finding }) {
   });
 }
 
+// The Growth Snapshot going out to the prospect who asked for it, PDF attached.
+//
+// Shaped like sendProposal above, and for the same reason: that function's
+// comment records that the first real proposal sent through this platform
+// landed in spam, and that the cause was a pill-shaped call to action reading
+// as a marketing send. A snapshot email is the first thing a brand new lead
+// ever receives from October, so it is the worst place to spend that goodwill
+// on a template. Hence the logo and nothing else — no hero, no columns, no
+// button, no tracking pixel. One person writing to one person.
+//
+// `From` stays the verified pipeline identity and the chosen person becomes the
+// display name and the Reply-To. Sending as an arbitrary address would fail
+// SES identity checks and would make this route useful for spoofing; a reply
+// still reaches the right person this way.
+async function sendSnapshotToLead({
+  to, greetingName, senderName, replyTo, subject, body, pdf, company,
+}) {
+  const hello = greetingName ? `Hello ${greetingName},` : 'Hello,';
+  const paras = String(body || '')
+    .split(/\n{2,}/)
+    .map(p => `<p style="margin:0 0 14px">${pipeEsc(p).replace(/\n/g, '<br/>')}</p>`)
+    .join('');
+
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;line-height:1.6;color:#111;max-width:560px">
+    <p style="margin:0 0 18px"><img src="cid:${LOGO_CID}" alt="October Communications" height="20" style="height:20px;border:0" /></p>
+    <p style="margin:0 0 14px">${pipeEsc(hello)}</p>
+    ${paras}
+    <p style="margin:0">${pipeEsc(senderName)}</p>
+  </div>`;
+
+  const text = `${hello}\n\n${body}\n\n${senderName}`;
+
+  const safeCompany = String(company || 'your business')
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const from = (await pipelineFrom()) || getSenderAddress();
+  // Replace the display name on the configured From, keeping its address.
+  const addr = /<([^>]+)>/.exec(String(from));
+  const fromHeader = addr
+    ? `"${String(senderName).replace(/"/g, '')}" <${addr[1]}>`
+    : `"${String(senderName).replace(/"/g, '')}" <${String(from).trim()}>`;
+
+  return getTransporter().sendMail({
+    from: fromHeader,
+    replyTo: replyTo || (await pipelineReplyTo()),
+    to,
+    subject,
+    html,
+    text,
+    attachments: [
+      logoAttachment(),
+      {
+        filename: `October Communications Growth Snapshot for ${safeCompany}.pdf`,
+        content: pdf,
+        contentType: 'application/pdf',
+      },
+    ],
+  });
+}
+
 // Internal alert to Daniel. Every pipeline alert hands a human the moment plus
 // the context to act on it; nothing is ever sent to the prospect from here.
 async function sendPipelineAlert({ subject, headline, lines = [], suggestion, link }) {
@@ -1410,4 +1472,4 @@ module.exports = {
   // a client's inbox.
   buildFullReportEmailHtml,
   reportReviewUrl,
-  sendWarmJournalistDigest, sendMonthlyReport, sendWeeklyReport, sendMetaTokenAlert, sendConnectorHealthAlert, sendWaitlistSignup, sendSnapshotLeadAlert, sendSnapshotEmailRequest, sendStrategistBriefing, sendAutopilotDigest, sendErrorDigest, sendSpendAlert, sendPrEmail, sendSecurityAlert, sendVideoReady, sendIgWeeklyDigest, sendReportReview, sendSwipeIdea, sendClientInvite, sendVisibilityAlerts, sendCertExpiryAlert, sendTenderDigest, sendPressInterestAlert, sendMediaDeskDigest, sendProposal, sendReportNudge, sendPipelineAlert, sendAccountsDigest };
+  sendWarmJournalistDigest, sendMonthlyReport, sendWeeklyReport, sendMetaTokenAlert, sendConnectorHealthAlert, sendWaitlistSignup, sendSnapshotLeadAlert, sendSnapshotEmailRequest, sendStrategistBriefing, sendAutopilotDigest, sendErrorDigest, sendSpendAlert, sendPrEmail, sendSecurityAlert, sendVideoReady, sendIgWeeklyDigest, sendReportReview, sendSwipeIdea, sendClientInvite, sendVisibilityAlerts, sendCertExpiryAlert, sendTenderDigest, sendPressInterestAlert, sendMediaDeskDigest, sendProposal, sendReportNudge, sendPipelineAlert, sendAccountsDigest, sendSnapshotToLead };

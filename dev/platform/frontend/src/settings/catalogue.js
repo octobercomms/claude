@@ -109,6 +109,12 @@ export const KEY_GROUPS = [
       + 'Worth doing: a proposal from a reports@ address is a strong spam signal, because that address sends automated mail all day and filters learn it.',
     keys: [
       { key: 'PIPELINE_FROM', label: 'Send proposals from', placeholder: '"Daniel Nelson" <dn@octobercomms.com>', type: 'text' },
+      // Who a Growth Snapshot can be sent as. A JSON list of { name, email }.
+      // The name becomes the From display name and the email becomes Reply-To;
+      // the From address itself stays the verified identity above, because
+      // sending as an arbitrary address fails SES checks and would make the
+      // send route useful for spoofing.
+      { key: 'PIPELINE_SENDERS', label: 'Snapshot senders (JSON)', placeholder: '[{"name":"Daniel Nelson","email":"dn@octobercomms.com"}]', type: 'text' },
       { key: 'PIPELINE_REPLY_TO', label: 'Replies go to (optional)', placeholder: 'dn@octobercomms.com', type: 'text' },
     ],
   },

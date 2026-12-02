@@ -166,6 +166,8 @@ export default function SnapshotStudioPage() {
 
         {/* Cockpit */}
         <div className="stack" style={{ gap: 'var(--s4)' }}>
+          <SendCard lead={lead} onLead={setLead} hasDraft={hasDraft} />
+
           <PipelineCard lead={lead} onLead={setLead} patch={patch} />
 
           <div className="card">
@@ -288,6 +290,121 @@ function Field({ label, children }) {
     <div className="field">
       <label className="field-label">{label}</label>
       {children}
+    </div>
+  );
+}
+
+// Send the snapshot to the prospect who asked for it.
+//
+// Before this, the only route out was the PDF button and your own mail client,
+// and "Mark sent" above recorded that you had done it by hand. The first real
+// public submission is what made that cost obvious.
+//
+// Deliberately a review step rather than one click. The email is AI-drafted
+// from the snapshot, then sits in editable fields until you press Send: a first
+// email to a brand new lead is not the place for an unreviewed generation, and
+// the draft is cheap to regenerate if it is wrong.
+function SendCard({ lead, onLead, hasDraft }) {
+  const toast = useToast();
+  const [senders, setSenders] = useState([]);
+  const [senderId, setSenderId] = useState('');
+  const [subject, setSubject] = useState(lead.email_draft?.subject || '');
+  const [body, setBody] = useState(lead.email_draft?.body || '');
+  const [busy, setBusy] = useState(null);
+
+  useEffect(() => {
+    api.get('/leads/email/senders')
+      .then(r => {
+        setSenders(r.senders || []);
+        setSenderId(prev => prev || r.senders?.[0]?.id || '');
+      })
+      .catch(e => toast(`Could not load senders: ${e.message}`, 'error'));
+    // eslint-disable-next-line
+  }, []);
+
+  async function draft() {
+    setBusy('draft');
+    try {
+      const d = await api.post(`/leads/${lead.id}/email/draft`, {});
+      setSubject(d.subject);
+      setBody(d.body);
+      toast('Draft ready — read it before you send.', 'success');
+    } catch (e) { toast(`Draft failed: ${e.message}`, 'error'); }
+    setBusy(null);
+  }
+
+  async function send() {
+    setBusy('send');
+    try {
+      const r = await api.post(`/leads/${lead.id}/email/send`, {
+        sender_id: senderId, subject, body,
+      });
+      toast(`Sent to ${r.sent_to} as ${r.sent_as}.`, 'success');
+      // Re-read rather than patching locally: the send moves status and stamps
+      // sent_at server-side, and the header's buttons key off both.
+      onLead(await api.get(`/leads/${lead.id}`));
+    } catch (e) { toast(`Send failed: ${e.message}`, 'error'); }
+    setBusy(null);
+  }
+
+  const sender = senders.find(s => s.id === senderId);
+  const ready = hasDraft && !!lead.email && !!subject.trim() && !!body.trim() && !!senderId;
+
+  return (
+    <div className="card" style={{ borderColor: 'var(--accent)' }}>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <div className="caption mb-3">Send snapshot</div>
+        {lead.sent_at && (
+          <div className="body-xs text-muted">
+            Sent {new Date(lead.sent_at).toLocaleDateString('en-GB')}
+            {lead.email_sent_as ? ` as ${lead.email_sent_as}` : ''}
+          </div>
+        )}
+      </div>
+
+      <Field label="From">
+        <select className="input" value={senderId} onChange={e => setSenderId(e.target.value)}>
+          {senders.map(s => <option key={s.id} value={s.id}>{s.name}{s.email ? ` (${s.email})` : ''}</option>)}
+        </select>
+      </Field>
+      {/* The From address itself is the platform's verified sending identity;
+          the choice above sets the name the recipient sees and where a reply
+          goes. Said plainly here so nobody wonders why their own address is
+          not in the header. */}
+      {sender?.email && (
+        <div className="body-xs text-muted" style={{ marginTop: 'calc(-1 * var(--s2))' }}>
+          Replies go to {sender.email}.
+        </div>
+      )}
+
+      <div className="row" style={{ gap: 'var(--s2)', marginTop: 'var(--s3)' }}>
+        <button className="btn btn-secondary" onClick={draft} disabled={!hasDraft || busy === 'draft'}>
+          {busy === 'draft' ? 'Writing…' : (subject ? '↻ Re-write' : '✎ Write the email')}
+        </button>
+      </div>
+      {!hasDraft && <div className="body-xs text-muted mt-1">Draft the snapshot first.</div>}
+
+      {(subject || body) && (
+        <div className="stack" style={{ gap: 'var(--s2)', marginTop: 'var(--s3)' }}>
+          <Field label="Subject">
+            <input className="input" value={subject} onChange={e => setSubject(e.target.value)} />
+          </Field>
+          <Field label="Body">
+            <textarea className="textarea" rows={9} value={body} onChange={e => setBody(e.target.value)} />
+          </Field>
+          <div className="body-xs text-muted">
+            The snapshot PDF is attached. “Hello {lead.contact_name?.split(/\s+/)[0] || 'there'},” and
+            “{sender?.name || 'your name'}” are added around this.
+          </div>
+        </div>
+      )}
+
+      <div className="row" style={{ gap: 'var(--s2)', marginTop: 'var(--s3)' }}>
+        <button className="btn btn-primary" onClick={send} disabled={!ready || busy === 'send'}>
+          {busy === 'send' ? 'Sending…' : (lead.sent_at ? 'Send again' : 'Send')}
+        </button>
+      </div>
+      {!lead.email && <div className="body-xs text-muted mt-1">Add their email in Lead below first.</div>}
     </div>
   );
 }
