@@ -112,6 +112,17 @@ Do **not** confuse OMI with `dev/october-platform`, which is a *separate* app
 (October Events / ADF, a backend-less static SPA). See §4 — this trips people
 up constantly.
 
+**Dependencies have their own page and their own check.** Before touching
+`package.json`, running `npm audit fix`, or concluding that nothing watches the
+dependency tree, read `docs/omi/dependency-audit.md`. It records every advisory
+decision with a date, says why `npm audit fix --force` is never run here, and
+names the check: `backend/scripts/audit-check.js`, which `platform-checks.yml`
+runs on every PR and which fails on a production finding of any severity. This
+pointer exists because on 2 Dec 2026 a session resolved the `[G1]` security
+finding while asserting in a merged commit that nothing in CI had ever run
+`npm audit`, and added a second guard duplicating that one. Both the page and
+the step were one `grep` away.
+
 ### Video and audio live in R2, not on the box (30 Oct 2026)
 
 `MEDIA_STORE=r2`. Recordings and transcripts are in the Cloudflare R2 bucket
