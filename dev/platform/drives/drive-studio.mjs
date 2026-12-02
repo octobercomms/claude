@@ -1400,7 +1400,14 @@ for (const [asked, want, row] of [
     'and says what it is on hover', JSON.stringify(studio.rowNames));
 
   const library = await shell('/clients/c1/produce/library');
-  say(library.nav === 170 && library.panel === 170,
+  // Measured against a screen that was never in focus mode, not against a
+  // literal. This asserted `nav === 170`, which is a design decision rather
+  // than the thing under test: the rail went to 184px when its icons were
+  // hidden and the row labels needed the space, and this failed on a change
+  // that had nothing to do with focus mode. What matters is that the shell
+  // comes back to whatever it is everywhere else.
+  const plain = await shell('/clients/c1/dashboard');
+  say(library.nav === plain.nav && library.panel === plain.panel && library.nav > 56,
     'and the next screen along has its shell back',
     `rail ${library.nav}px, panel ${library.panel}px — focus mode is one `
     + 'screen asking for the window, not a preference that follows you');

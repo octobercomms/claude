@@ -174,11 +174,19 @@ button { font-family: inherit; }
 .app-shell { display: flex; min-height: 100vh; background: var(--page-bg); }
 
 .app-nav {
-  /* 170px, down from 240px. The sub-link indent drops with it (24px rather
-     than 40px), because the widest row — "Shared" plus its Social chip — is
-     110px and a 40px indent leaves a 106px lane, so the chip clipped by 4px.
-     At 24px the lane is 130px. Measured in Brockmann at 14px, not estimated. */
-  width: 170px;
+  /* 184px. Was 170px, itself down from 240px. The sub-link indent drops with
+     it (24px rather than 40px), because the widest row — "Shared" plus its
+     Social chip — is 110px and a 40px indent leaves a 106px lane, so the chip
+     clipped by 4px. At 24px the lane was 130px. Measured in Brockmann at 14px,
+     not estimated.
+
+     Then icons were added to every row and nobody re-measured: 110px of text
+     plus an 18px glyph and its gap did not fit the 130px lane, so Shared wrapped
+     onto two lines and sat 53px tall against its siblings' 38px. The icons are
+     now hidden outside focus mode (below) and the lane is 144px, which carries
+     the 110px row with room rather than to the pixel — the margin that was
+     missing when the glyphs arrived. */
+  width: 184px;
   background: var(--sidebar-bg);
   color: var(--sidebar-fg);
   border-right: var(--border-w) solid var(--sidebar-border);
@@ -225,6 +233,14 @@ button { font-family: inherit; }
   min-height: 0;
 }
 .app-main.is-focus > * { min-height: 0; flex: 1; }
+
+/* The rail reads as a list of words, not a list of glyphs. Seven invented
+   icons are seven more things to learn, the labels already say what each row
+   is, and the glyph was what pushed "Shared · Social" onto two lines.
+   They are hidden rather than deleted because focus mode below is a 56px rail
+   with `font-size: 0` labels: without a glyph it would be an empty black
+   column with every destination still in it. */
+.app-nav:not(.is-icons) .app-nav-list a svg { display: none; }
 
 .app-nav.is-icons {
   width: 56px; min-width: 56px;
