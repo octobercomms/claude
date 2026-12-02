@@ -419,6 +419,12 @@ input:focus-visible, .btn:focus-visible, .seg button:focus-visible {
 }
 .link-row code { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 
+.drop-mode {
+  display: flex; align-items: center; gap: 11px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.drop-mode > span { font-size: 13px; color: var(--muted); }
+.drop-mode .seg button { font-size: 12.5px; padding: 6px 12px; }
+
 .drop {
   /* A label is inline by default, which fragments the dashed border across
      line boxes and swallows the heading above it. */
