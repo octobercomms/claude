@@ -632,6 +632,23 @@ export const SECTIONS = {
       ] },
     ],
   },
+  time: {
+    key: 'time',
+    leaf: 'time',
+    title: 'Time',
+    scope: 'global',
+    base: () => '/time',
+    // Burn first, not the log. The log is what you do; burn is what you came
+    // to find out, and it is the screen worth landing on.
+    defaultTab: 'burn',
+    groups: [
+      { heading: null, rows: [
+        { tab: 'burn',      label: 'Retainer burn' },
+        { tab: 'log',       label: 'Log time' },
+        { tab: 'retainers', label: 'Retainers' },
+      ] },
+    ],
+  },
   accounts: {
     key: 'accounts',
     leaf: 'accounts',
@@ -669,12 +686,15 @@ export const SECTIONS = {
 const BY_LEAF = Object.fromEntries(Object.values(SECTIONS).map(s => [s.leaf, s]));
 
 export function sectionForPath(pathname) {
-  // The global sections are not under /clients and have no client id. Keyed
-  // off each section's own `leaf` so a path segment is still decided in one
-  // place; the literal list is only the order to try them in.
-  for (const key of ['settings', 'database', 'bizdev', 'accounts']) {
-    const leaf = SECTIONS[key].leaf;
-    if (new RegExp(`^/${leaf}(/|$)`).test(pathname)) return SECTIONS[key];
+  // The global sections are not under /clients and have no client id. Derived
+  // from `scope`, not listed: the literal used to name four keys, and when
+  // Time became the fifth every /time/* path answered null — so the section
+  // panel never rendered and two of its three screens had no way in but the
+  // address bar. That is the same failure screenForPath's comment below
+  // records from Database and Biz dev, one function away.
+  for (const section of Object.values(SECTIONS)) {
+    if (section.scope !== 'global') continue;
+    if (new RegExp(`^/${section.leaf}(/|$)`).test(pathname)) return section;
   }
   const m = pathname.match(/^\/clients\/([^/]+)\/([^/?]+)/);
   // /clients (the list) and a bare /clients/:id match nothing: the bare path

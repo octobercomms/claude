@@ -1084,6 +1084,50 @@ const handler = (req, res) => {
     return res.end(JSON.stringify(IMAGE_STYLE));
   }
 
+  // ── Time tracking ────────────────────────────────────────────────────────
+  // Shaped by the real service's output. The over-burn row matters: a drive
+  // that only ever sees healthy clients would not notice the percentage being
+  // clamped at 100, which is the one number worth reading on this screen.
+  if (url.startsWith('/api/time/burn')) {
+    { res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({
+      month: '2026-12',
+      clients: [
+        { client_id: 'c2', client_name: 'Hillcroft Gardens', hours_logged: 28,
+          retainer: { hours: 20, fee: 4000, currency: 'GBP', since: '2026-01-01' },
+          hours_remaining: -8, percent_used: 140, over: true, unpriced: false },
+        { client_id: 'c1', client_name: 'Falcon Enamelware', hours_logged: 6,
+          retainer: { hours: 10, fee: 2000, currency: 'GBP', since: '2026-01-01' },
+          hours_remaining: 4, percent_used: 60, over: false, unpriced: false },
+        { client_id: 'c3', client_name: 'Atlanta Design Festival', hours_logged: 5,
+          retainer: null, hours_remaining: null, percent_used: null, over: false, unpriced: true },
+      ],
+      totals_by_currency: [
+        { currency: 'GBP', retainer_hours: 30, hours_logged: 34, clients: 2, over: 1, percent_used: 113 },
+      ],
+      unpriced_hours: 5,
+    })); }
+  }
+  if (url.startsWith('/api/time/entries')) {
+    { res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify([
+      { id: 't1', entry_date: '2026-12-02', client_name: 'Falcon Enamelware', minutes: 90, note: 'Product page copy', source: 'manual' },
+      { id: 't2', entry_date: '2026-12-01', client_name: 'Hillcroft Gardens', minutes: 45, note: null, source: 'timer' },
+    ])); }
+  }
+  if (url === '/api/time/timer') {
+    // No timer running, which is the state the Start control has to render in.
+    { res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify(null)); }
+  }
+  if (url.startsWith('/api/time/retainers/')) {
+    { res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ history: [
+      { id: 'r2', effective_from: '2026-12-01', effective_to: null, hours_per_month: 40, fee_amount: 8000, currency: 'GBP' },
+      { id: 'r1', effective_from: '2026-01-01', effective_to: '2026-11-30', hours_per_month: 10, fee_amount: 2000, currency: 'GBP' },
+    ] })); }
+  }
+
   if (url === '/api/ui/type-scale' || url.startsWith('/api/ui/type-scale/')) {
     const ts = require('../backend/src/services/typeScale');
     const answer = () => ({
