@@ -21,6 +21,12 @@ let pass = 0, fail = 0;
 const ok = (c, n, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n}${x ? '  ' + x : ''}`); };
 const errs = [];
 
+// This drive starts, moves and stops a timer and deletes an entry, so the stub
+// it runs against does not end where it began. Without this it passes once and
+// fails on the second run in the same stub — CI gets a fresh one and would
+// never have shown it. Same convention as /__edit/reset.
+await fetch(`${B}/__time/reset`).catch(() => {});
+
 // ── Every row opens a screen ────────────────────────────────────────────────
 {
   const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
@@ -104,6 +110,126 @@ const errs = [];
     // screen you are reading, which is also how you notice one you forgot.
     ok(hasStart, `the timer control is present on /time/${slug}`);
   }
+  await page.close();
+}
+
+// ── The quick timer on a client's own page ──────────────────────────────────
+//
+// Clicked, not just rendered. The Delete button on the Time page shipped
+// calling `api.del`, which does not exist: the page rendered correctly, the
+// drive passed, and every click threw. Rendering is not behaviour.
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('client-timer: ' + e.message));
+  const label = () => page.evaluate(() =>
+    (document.querySelector('[data-testid="client-timer"]')?.innerText || '').replace(/\s+/g, ' ').trim());
+
+  await page.goto(`${B}/clients/c1/dashboard`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+  ok(/Start timer/.test(await label()), 'a client page offers to start a timer', await label());
+
+  await page.getByRole('button', { name: 'Start timer' }).click();
+  await page.waitForTimeout(700);
+  const running = await label();
+  ok(/Stop/.test(running) && /\d+m/.test(running), 'starting shows the elapsed figure and Stop', running);
+
+  // The elapsed chip first shipped with `nav-chip`, which is built for the
+  // dark rail: light text and a 22% white border. On the cream hero it was
+  // grey on cream. Every assertion above still passed, because they read text
+  // and the text was there. So this measures whether it can be seen.
+  const contrast = await page.evaluate(() => {
+    const chip = [...document.querySelectorAll('[data-testid="client-timer"] span')]
+      .find(e => /\d+m/.test(e.textContent));
+    if (!chip) return null;
+    const lum = (c) => {
+      const [r, g, b] = c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number)
+        .map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    // Composite the background the way a screen does. The chip's own is a 10%
+    // tint, so reading it alone compares the text against a colour nothing
+    // actually renders — the first version of this check did that and reported
+    // 1.2:1 for a chip the screenshot shows is perfectly legible.
+    const parse = (c) => {
+      const n = (c.match(/[\d.]+/g) || []).map(Number);
+      return { r: n[0] || 0, g: n[1] || 0, b: n[2] || 0, a: n.length > 3 ? n[3] : 1 };
+    };
+    const over = (fg, bg) => ({
+      r: fg.r * fg.a + bg.r * (1 - fg.a),
+      g: fg.g * fg.a + bg.g * (1 - fg.a),
+      b: fg.b * fg.a + bg.b * (1 - fg.a),
+      a: 1,
+    });
+    const layers = [];
+    for (let el = chip; el; el = el.parentElement) {
+      const c = parse(getComputedStyle(el).backgroundColor);
+      if (c.a > 0) layers.push(c);
+      if (c.a === 1) break;
+    }
+    let bgC = layers.pop() || { r: 255, g: 255, b: 255, a: 1 };
+    while (layers.length) bgC = over(layers.pop(), bgC);
+    const bg = `rgb(${Math.round(bgC.r)}, ${Math.round(bgC.g)}, ${Math.round(bgC.b)})`;
+    const a = lum(getComputedStyle(chip).color), b = lum(bg);
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    return { ratio: Math.round(ratio * 10) / 10, fg: getComputedStyle(chip).color, bg };
+  });
+  // 3:1, the WCAG floor for a non-text UI indicator, and what this guard is
+  // for: the nav-chip version measured 1.9:1 and could not be read at all.
+  //
+  // Not 4.5:1, deliberately, and worth stating so nobody "fixes" this later by
+  // inventing a local colour. The chip uses the app's own `chip-success`, which
+  // is `--positive` #2e7d32 on `--positive-soft`, and composites to 4.3:1
+  // against the page. That is marginally under AA for small text and it is the
+  // same in all 39 places `chip-success` is used, so it is a question about the
+  // token rather than about this control. Raising it is a design-system change
+  // and is flagged rather than made here.
+  ok(contrast && contrast.ratio >= 3, 'and the elapsed chip is legible on the light hero',
+    contrast ? `${contrast.ratio}:1  ${contrast.fg} on ${contrast.bg}` : 'chip not found');
+
+  // The state that makes this more than a button: a timer on someone else.
+  await page.goto(`${B}/clients/c2/dashboard`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+  const other = await label();
+  ok(/Timer on/.test(other) && /Move here/.test(other),
+    'another client says whose timer is running and offers to move it', other);
+
+  await page.getByRole('button', { name: 'Move here' }).click();
+  await page.waitForTimeout(900);
+  const moved = await label();
+  ok(/Stop/.test(moved), 'moving it leaves this client running', moved);
+
+  // Not "Start" — the timer did not stop, it moved. The client it left now
+  // reports where it went, which is the same third state seen from the other
+  // side and is what stops somebody starting a parallel one.
+  await page.goto(`${B}/clients/c1/dashboard`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(800);
+  const leftBehind = await label();
+  ok(/Timer on Hillcroft/.test(leftBehind) && /Move here/.test(leftBehind),
+    'and the client it left now points at where it went', leftBehind);
+
+  await page.goto(`${B}/clients/c2/dashboard`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.waitForTimeout(800);
+  ok(/Start timer/.test(await label()), 'stopping returns it to Start', await label());
+
+  await page.close();
+}
+
+// ── Deleting a logged entry ─────────────────────────────────────────────────
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('delete: ' + e.message));
+  await page.goto(`${B}/time/log`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+  const rowCount = () => page.evaluate(() =>
+    [...document.querySelectorAll('.app-main tbody tr')].filter(r => r.querySelectorAll('td').length > 1).length);
+  const before = await rowCount();
+  ok(before === 2, 'two entries are listed', `${before}`);
+  await page.getByRole('button', { name: 'Delete' }).first().click();
+  await page.waitForTimeout(900);
+  const after = await rowCount();
+  ok(after === before - 1, 'deleting one removes it', `${before} -> ${after}`);
   await page.close();
 }
 
