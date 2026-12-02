@@ -162,6 +162,9 @@ const snapshotEmail = require('../src/services/snapshotEmail');
   ok(sent[0].senderName === 'Daniel Nelson', 'as the chosen sender', sent[0].senderName);
   ok(sent[0].replyTo === 'dn@octobercomms.com', 'with their address as reply-to', sent[0].replyTo);
   ok(sent[0].greetingName === 'Jo', 'greeting uses their first name only', String(sent[0].greetingName));
+  // Without a BCC there is no copy of the real message anywhere: SES retains
+  // nothing and OMI stores only the subject and body.
+  ok(sent[0].bcc === 'dn@octobercomms.com', 'the sender is BCCd their own copy', String(sent[0].bcc));
   ok(Buffer.isBuffer(sent[0].pdf) && sent[0].pdf.length > 0, 'with the PDF attached', `${sent[0].pdf.length} bytes`);
   ok(res.sent_to === 'jo@falcon.example', 'and reports where it went', res.sent_to);
 
@@ -211,7 +214,8 @@ const snapshotEmail = require('../src/services/snapshotEmail');
   const realEmail = require('../src/services/emailService');
   await realEmail.sendSnapshotToLead({
     to: 'jo@falcon.example', greetingName: 'Jo', senderName: 'Caro Fisher',
-    replyTo: 'caro@octobercomms.com', subject: 'S', body: 'One.\n\nTwo.',
+    replyTo: 'caro@octobercomms.com', bcc: 'caro@octobercomms.com',
+    subject: 'S', body: 'One.\n\nTwo.',
     pdf: Buffer.from('%PDF-1.4'), company: 'Falcon Enamelware',
   });
   settingsRoute.buildTransporter = realBuild;
@@ -221,6 +225,13 @@ const snapshotEmail = require('../src/services/snapshotEmail');
   ok(/<hello@octobercomms\.com>$/.test(String(m.from)),
     'but the From ADDRESS stays the verified identity', String(m.from));
   ok(m.replyTo === 'caro@octobercomms.com', 'and the reply goes to them', String(m.replyTo));
+  ok(m.bcc === 'caro@octobercomms.com', 'and she is BCCd the real message', String(m.bcc));
+  ok(!/caro@octobercomms\.com/.test(String(m.from)),
+    'the BCC does not leak into the From, which would spoof her address', String(m.from));
+  // The screen must be able to name the address it sends from: it is the
+  // verified identity rather than the person picked, and nothing said so.
+  const addr = await realEmail.pipelineFromAddress();
+  ok(addr === 'hello@octobercomms.com', 'and the sending address is reportable', String(addr));
   ok(!/btn|border-radius:\s*\d+px;?\s*(background|padding)/i.test(String(m.html)),
     'the body carries no pill-shaped call to action, which is what put the first proposal in spam');
   ok((m.attachments || []).some(a => a.contentType === 'application/pdf'), 'the PDF is attached');

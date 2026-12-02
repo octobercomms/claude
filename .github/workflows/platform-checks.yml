@@ -200,6 +200,11 @@ jobs:
         run: node tests/content-migration.test.js
       - name: Guard — a snapshot goes out as a real sender, with the report attached
         run: node tests/snapshot-email.test.js
+      # The arithmetic and the refusals. The retainer window is SQL and is
+      # guarded by tests/time-tracking.db.test.js, which needs a Postgres CI
+      # does not have — see the note at the top of that file.
+      - name: Guard — retainer burn counts no running timer and no mixed currency
+        run: node tests/time-tracking.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe

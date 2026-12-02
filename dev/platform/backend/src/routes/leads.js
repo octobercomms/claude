@@ -171,7 +171,13 @@ router.get('/:id/pdf', async (req, res) => {
 // Who it can go out as. A list, not a free-text field: see snapshotEmail.js.
 router.get('/email/senders', async (req, res) => {
   try {
-    res.json({ senders: await snapshotEmail.listSenders() });
+    res.json({
+      senders: await snapshotEmail.listSenders(),
+      // The address the mail actually leaves from. The chosen sender only sets
+      // the display name and where a reply goes, which is not obvious from a
+      // dropdown, so the screen says both.
+      sends_from: await snapshotEmail.sendingAddress(),
+    });
   } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });
 

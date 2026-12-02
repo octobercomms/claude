@@ -24,7 +24,11 @@ set -u
 cd "$(dirname "$0")/.."
 
 # Tests that build their own schema and therefore need an empty database.
-SCRATCH="design-routes"
+# time-tracking builds its own three-column `clients` too, for the same
+# reason: the product's table has NOT NULL columns a burn test has no
+# business knowing about, and writing time entries into the database
+# somebody is working in is a test nobody runs twice.
+SCRATCH="design-routes time-tracking"
 
 pass=0; fail=0; failed=()
 for f in tests/*.db.test.js; do

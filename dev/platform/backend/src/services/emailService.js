@@ -1285,6 +1285,15 @@ const pipeEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&'
 // field only says which authorised address to use.
 const { getSetting } = require('../utils/settings');
 const pipelineFrom = async () => (await getSetting('PIPELINE_FROM')) || getSenderAddress();
+// The bare address a pipeline email leaves from, with any display name
+// stripped. Exported because the Snapshot send screen has to be able to tell
+// you which address it is: it is the verified sending identity, not the person
+// you picked, and before this nothing in the UI said so.
+const pipelineFromAddress = async () => {
+  const raw = String((await pipelineFrom()) || '');
+  const m = /<([^>]+)>/.exec(raw);
+  return (m ? m[1] : raw).trim() || null;
+};
 const pipelineReplyTo = async () => (await getSetting('PIPELINE_REPLY_TO')) || undefined;
 const pipelineAlertTo = () => process.env.PIPELINE_ALERT_EMAIL || process.env.ALERT_EMAIL || 'octobercomms@gmail.com';
 
@@ -1342,7 +1351,7 @@ async function sendReportNudge({ to, name, company, bookUrl, finding }) {
 // SES identity checks and would make this route useful for spoofing; a reply
 // still reaches the right person this way.
 async function sendSnapshotToLead({
-  to, greetingName, senderName, replyTo, subject, body, pdf, company,
+  to, greetingName, senderName, replyTo, subject, body, pdf, company, bcc,
 }) {
   const hello = greetingName ? `Hello ${greetingName},` : 'Hello,';
   const paras = String(body || '')
@@ -1375,6 +1384,10 @@ async function sendSnapshotToLead({
     from: fromHeader,
     replyTo: replyTo || (await pipelineReplyTo()),
     to,
+    // The sender's own copy. SES keeps nothing, and Gmail only files a send
+    // when it is the same account, so without this there is no record of the
+    // actual message outside the subject and body OMI stores.
+    ...(bcc ? { bcc } : {}),
     subject,
     html,
     text,
@@ -1472,4 +1485,4 @@ module.exports = {
   // a client's inbox.
   buildFullReportEmailHtml,
   reportReviewUrl,
-  sendWarmJournalistDigest, sendMonthlyReport, sendWeeklyReport, sendMetaTokenAlert, sendConnectorHealthAlert, sendWaitlistSignup, sendSnapshotLeadAlert, sendSnapshotEmailRequest, sendStrategistBriefing, sendAutopilotDigest, sendErrorDigest, sendSpendAlert, sendPrEmail, sendSecurityAlert, sendVideoReady, sendIgWeeklyDigest, sendReportReview, sendSwipeIdea, sendClientInvite, sendVisibilityAlerts, sendCertExpiryAlert, sendTenderDigest, sendPressInterestAlert, sendMediaDeskDigest, sendProposal, sendReportNudge, sendPipelineAlert, sendAccountsDigest, sendSnapshotToLead };
+  sendWarmJournalistDigest, sendMonthlyReport, sendWeeklyReport, sendMetaTokenAlert, sendConnectorHealthAlert, sendWaitlistSignup, sendSnapshotLeadAlert, sendSnapshotEmailRequest, sendStrategistBriefing, sendAutopilotDigest, sendErrorDigest, sendSpendAlert, sendPrEmail, sendSecurityAlert, sendVideoReady, sendIgWeeklyDigest, sendReportReview, sendSwipeIdea, sendClientInvite, sendVisibilityAlerts, sendCertExpiryAlert, sendTenderDigest, sendPressInterestAlert, sendMediaDeskDigest, sendProposal, sendReportNudge, sendPipelineAlert, sendAccountsDigest, sendSnapshotToLead, pipelineFromAddress };

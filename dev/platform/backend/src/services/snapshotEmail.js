@@ -42,6 +42,10 @@ const FALLBACK_SENDER = { name: 'October Communications', email: null };
  *
  * @returns {Promise<Array<{id: string, name: string, email: string|null}>>}
  */
+async function sendingAddress() {
+  return emailService.pipelineFromAddress();
+}
+
 async function listSenders() {
   const raw = await getSetting('PIPELINE_SENDERS');
   let parsed = null;
@@ -322,6 +326,10 @@ async function send(leadId, { sender_id, subject, body, pdf } = {}) {
     greetingName: firstName(lead.contact_name),
     senderName: sender.name,
     replyTo: sender.email || undefined,
+    // The sender gets a copy of what actually went, attachment included. On
+    // SES nothing else retains one, so without this the only record is the
+    // subject and body stored below.
+    bcc: sender.email || undefined,
     subject: subj,
     body: text,
     pdf,
@@ -347,6 +355,7 @@ async function send(leadId, { sender_id, subject, body, pdf } = {}) {
 
 module.exports = {
   listSenders,
+  sendingAddress,
   resolveSender,
   draft,
   saveDraft,
