@@ -423,7 +423,29 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 					<?php endif; ?>
 				</p>
 				<p class="description">
-					<?php esc_html_e( 'Scheduled generation runs in the background and never blocks your site. The full research → draft → review → publish pipeline arrives in the next update; this brief is what it will run on.', 'october-mi' ); ?>
+					<?php esc_html_e( 'Each run takes the next topic from your content plan, writes the article against what the engine learned about your business, creates the post and attaches a hero image. It runs in the background and never blocks your site.', 'october-mi' ); ?>
+					<?php
+					// What happens to the finished post, and when the next one
+					// starts, stated here rather than only beside the controls
+					// further down: this box is where you look to find out
+					// whether anything is going to happen.
+					if ( isset( $brief['publish_mode'] ) && 'auto' === $brief['publish_mode'] ) {
+						esc_html_e( 'Finished posts publish automatically.', 'october-mi' );
+					} else {
+						esc_html_e( 'Finished posts are saved as drafts for your named author to review; nothing goes live on its own.', 'october-mi' );
+					}
+					if ( $next_run ) {
+						echo ' ';
+						printf(
+							/* translators: %s: human-readable time until the next scheduled run. */
+							esc_html__( 'Next scheduled run is in %s. Use “Generate a post now” below to run one straight away.', 'october-mi' ),
+							esc_html( human_time_diff( time(), $next_run ) )
+						);
+					} else {
+						echo ' ';
+						esc_html_e( 'No run is scheduled yet — set a cadence in the content brief below and save it. You can still use “Generate a post now” at any time.', 'october-mi' );
+					}
+					?>
 				</p>
 			</div>
 
