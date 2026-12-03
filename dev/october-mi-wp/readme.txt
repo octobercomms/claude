@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.10.0
+Stable tag: 1.10.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,11 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.10.1 =
+* Fixed Blog Autopilot failing to learn a company profile. The step asked the model for a limited number of tokens, the model spent them reasoning before it wrote anything, and the half-finished reply was reported as an unreadable profile. All three Blog Autopilot steps now allow room for both.
+* Fixed the blog writer being rejected outright by the model API. It sent a creative-temperature setting the drafting model does not accept; the article voice is set in the prompt instead.
+* When a reply cannot be read, the error now says which fault it was: cut off part-way, or complete but not valid JSON. It reports the length and the model's own stop reason rather than quoting the first 180 characters as though that explained anything.
 
 = 1.10.0 =
 * New Answers capability: a separate post type for programmatic pages, with Sector and Question type taxonomies and their own archives, so a large generated set does not bury the blog. Off by default; switch it on under Capabilities.

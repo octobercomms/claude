@@ -3918,6 +3918,27 @@ claiming that a `.db` test protects anything.
   success. `callClaude` hands back text only, so a caller cannot see
   `stop_reason: max_tokens` and must not assume a parse failure means empty
   input. Guarded by `backend/tests/press-import.test.js`.
+- **That same bug then happened again, because the lesson above was written
+  about one function.** The WordPress plugin's Blog Autopilot asked for 2,200
+  tokens, got a profile object cut off mid-string, and reported "could not read
+  a structured profile" with 180 characters of the reply quoted as if that were
+  evidence. Two things made it bite. `MODEL_DRAFT` is `claude-sonnet-5`, which
+  runs adaptive thinking whenever a request omits `thinking`, and `max_tokens`
+  caps thinking and visible text **together** — so a budget sized for the JSON
+  is spent reasoning before any JSON is written. And `callClaudeProxy` dropped
+  `stop_reason` exactly as `callClaude` did, so the plugin could not tell a
+  truncated reply from one that was never JSON. Use
+  `callClaudeProxyDetailed` when you need `stop_reason`; `callClaudeProxy`
+  still returns text alone for `referenceVision` / `referenceStructure`. The
+  proxy ceiling is `PROXY_MAX_TOKENS` (16,000): a plugin asking for more is
+  clamped silently, which is how a raised limit can appear to do nothing. The
+  same sweep found `temperature: 0.6` on the blog writer — Sonnet 5 and Opus 5
+  return a **400** for a non-default sampling value, so that step could never
+  have succeeded, and the route turned the 400 into "Generation failed
+  upstream". It now passes a 4xx message through. Plugin-side guards:
+  `dev/october-mi-wp/tests/model-params.php` reads the call sites and fails on
+  a small budget or a sampling parameter; `tests/truncation.php` checks that a
+  cut-off reply is reported as cut off. Both are mutation tested.
 - **Shops are `services/ecomTypes.js`, not a literal pair.** The check
   `connector_type === 'shopify' || 'woocommerce'` was written out in five
   places and adding Stripe meant editing five and hoping. One of them was an

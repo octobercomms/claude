@@ -64,7 +64,7 @@ class OctoberMI_Blog_Context_Pack {
 
 		$response = OctoberMI_Claude::complete( array(
 			'model'      => OctoberMI_Claude::MODEL_DRAFT,
-			'max_tokens' => 2200,
+			'max_tokens' => OctoberMI_Claude::STRUCTURED_MAX,
 			'system'     => self::system_prompt(),
 			'messages'   => array(
 				array( 'role' => 'user', 'content' => self::user_prompt( $corpus['text'] ) ),
@@ -78,13 +78,18 @@ class OctoberMI_Blog_Context_Pack {
 		OctoberMI_Jobs::progress( $job_id, 85, __( 'Structuring the company profile…', 'october-mi' ) );
 		$pack = OctoberMI_Claude::json_from_reply( $response );
 		if ( ! is_array( $pack ) || empty( $pack ) ) {
-			$snippet = trim( preg_replace( '/\s+/u', ' ', (string) $response ) );
-			$snippet = function_exists( 'mb_substr' ) ? mb_substr( $snippet, 0, 180 ) : substr( $snippet, 0, 180 );
-			OctoberMI_Log::error( 'blog.learn', 'Unparseable profile reply', array( 'reply' => $snippet ) );
+			$why = OctoberMI_Claude::parse_failure_message( $response );
+			OctoberMI_Log::error( 'blog.learn', 'Unparseable profile reply', array(
+				'why'         => $why,
+				'stop_reason' => OctoberMI_Claude::last_stop_reason(),
+				'length'      => strlen( (string) $response ),
+				'reply_head'  => OctoberMI_Claude::snippet( $response, 400 ),
+				'reply_tail'  => OctoberMI_Claude::snippet( substr( (string) $response, -200 ), 200 ),
+			) );
 			throw new Exception( sprintf(
-				/* translators: %s: a short excerpt of the model's reply. */
-				__( 'Could not read a structured profile back from the model. It replied: “%s”', 'october-mi' ),
-				'' === $snippet ? '(empty reply)' : $snippet
+				/* translators: %s: why the reply could not be read. */
+				__( 'Could not read a structured profile back from the model. %s', 'october-mi' ),
+				$why
 			) );
 		}
 

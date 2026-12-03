@@ -34,6 +34,25 @@ class OctoberMI_Claude {
 	const MODEL_POLISH = 'claude-opus-5';             // final editorial polish
 
 	/**
+	 * Token budgets for a step that must return a complete JSON object.
+	 *
+	 * MODEL_DRAFT and MODEL_POLISH run adaptive thinking whenever `thinking` is
+	 * absent from the request, and max_tokens caps thinking plus visible text
+	 * together. A budget sized for the JSON alone therefore gets spent on
+	 * reasoning and the object is cut off mid-string, which is what broke the
+	 * blog profile step: 2200 tokens, no JSON that parsed, and an error that
+	 * blamed the parser. Headroom is only billed when it is used, so these are
+	 * set well above what the output needs.
+	 *
+	 * STRUCTURED_MAX is the ceiling the platform proxy also allows; raising
+	 * this past that silently clamps on the managed-key path.
+	 */
+	const STRUCTURED_MAX = 16000;
+
+	/** Stop reason from the most recent complete(); see last_stop_reason(). */
+	private static $last_stop_reason = '';
+
+	/**
 	 * Can we make a model call at all right now?
 	 * True when a managed key is available (paired + platform key source), or a
 	 * local key has been entered.
@@ -69,10 +88,124 @@ class OctoberMI_Claude {
 	 * @return string|WP_Error Concatenated text, or WP_Error on failure.
 	 */
 	public static function complete( array $args ) {
+		self::$last_stop_reason = '';
 		if ( OctoberMI_Settings::is_managed_key() ) {
 			return self::complete_via_platform( $args );
 		}
 		return self::complete_direct( $args );
+	}
+
+	/**
+	 * Why the model stopped on the most recent complete() call.
+	 *
+	 * 'max_tokens' means the reply was cut off mid-sentence. Empty means the
+	 * backend did not report one, which is the normal case on the managed path
+	 * until the platform redeploys with stop_reason in its envelope — so never
+	 * read an empty value as "finished cleanly".
+	 *
+	 * Held in a static rather than returned, because complete() returns the
+	 * reply text and three call sites rely on that. One model call runs at a
+	 * time inside a request or background job, so there is nothing to race.
+	 */
+	public static function last_stop_reason() {
+		return self::$last_stop_reason;
+	}
+
+	/**
+	 * Does this reply look like JSON that stopped mid-structure?
+	 *
+	 * The authoritative signal is stop_reason, but it is not always there, so
+	 * this reads the text itself: walk the reply from the first bracket,
+	 * tracking string and escape state, and report whether it ended inside a
+	 * string or with structure still open. Tracking string state is the whole
+	 * point — a brace inside a value ("the {old} mill") would fool a counter.
+	 */
+	public static function looks_truncated( $text ) {
+		$t = self::strip_fences( $text );
+		$start = strcspn( $t, '{[' );
+		if ( $start >= strlen( $t ) ) {
+			return false; // No JSON was ever started; that is a different fault.
+		}
+		$depth  = 0;
+		$in_str = false;
+		$esc    = false;
+		$len    = strlen( $t );
+		// Byte-wise is safe for structure: UTF-8 continuation bytes are >= 0x80
+		// and never collide with the ASCII characters tested here.
+		for ( $i = $start; $i < $len; $i++ ) {
+			$ch = $t[ $i ];
+			if ( $in_str ) {
+				if ( $esc ) {
+					$esc = false;
+				} elseif ( '\\' === $ch ) {
+					$esc = true;
+				} elseif ( '"' === $ch ) {
+					$in_str = false;
+				}
+				continue;
+			}
+			if ( '"' === $ch ) {
+				$in_str = true;
+			} elseif ( '{' === $ch || '[' === $ch ) {
+				$depth++;
+			} elseif ( '}' === $ch || ']' === $ch ) {
+				$depth--;
+			}
+		}
+		return $in_str || $depth > 0;
+	}
+
+	/**
+	 * A message that names why a reply could not be read as JSON.
+	 *
+	 * The old message quoted 180 characters of the reply and nothing else,
+	 * which looked like evidence while telling you nothing: a reply cut off by
+	 * the token limit and a reply that was never JSON produced the same text.
+	 * Every branch here states which of those happened.
+	 */
+	public static function parse_failure_message( $reply ) {
+		$raw = (string) $reply;
+		if ( '' === trim( $raw ) ) {
+			return __( 'The model returned an empty reply.', 'october-mi' );
+		}
+		$len  = function_exists( 'mb_strlen' ) ? mb_strlen( $raw ) : strlen( $raw );
+		$stop = self::last_stop_reason();
+
+		if ( 'max_tokens' === $stop || self::looks_truncated( $raw ) ) {
+			return sprintf(
+				/* translators: 1: character count, 2: stop reason reported by the API. */
+				__( 'The model ran out of room and its reply was cut off before the JSON closed (%1$s characters back, stop reason: %2$s). This step needs a higher token limit, not a retry.', 'october-mi' ),
+				number_format_i18n( $len ),
+				'' !== $stop ? $stop : __( 'not reported', 'october-mi' )
+			);
+		}
+
+		// Decoded here rather than trusting an earlier call, so the reported
+		// error is definitely about this text.
+		json_decode( self::strip_fences( $raw ), true );
+		return sprintf(
+			/* translators: 1: character count, 2: JSON error, 3: excerpt of the reply. */
+			__( 'The reply arrived complete but is not valid JSON (%1$s characters, %2$s). It began: “%3$s”', 'october-mi' ),
+			number_format_i18n( $len ),
+			json_last_error_msg(),
+			self::snippet( $raw, 180 )
+		);
+	}
+
+	/** One line of a reply, whitespace collapsed, for a log or a message. */
+	public static function snippet( $text, $limit = 180 ) {
+		$s = trim( preg_replace( '/\s+/u', ' ', (string) $text ) );
+		if ( function_exists( 'mb_substr' ) ) {
+			return mb_substr( $s, 0, (int) $limit );
+		}
+		return substr( $s, 0, (int) $limit );
+	}
+
+	/** Drop a ```json fence, as json_from_reply does, so both see one shape. */
+	private static function strip_fences( $text ) {
+		$t = trim( (string) $text );
+		$t = preg_replace( '/^\s*```[a-zA-Z0-9]*\s*/', '', $t );
+		return preg_replace( '/\s*```\s*$/', '', $t );
 	}
 
 	/** Convenience: a single user prompt. */
@@ -165,6 +298,13 @@ class OctoberMI_Claude {
 			return new WP_Error( 'octobermi_platform_generate', $msg );
 		}
 
+		// A platform build that predates stop_reason in the envelope leaves this
+		// empty, so the text-based truncation check stays load-bearing on this
+		// path rather than being a backstop.
+		if ( is_array( $data ) && ! empty( $data['stop_reason'] ) ) {
+			self::$last_stop_reason = (string) $data['stop_reason'];
+		}
+
 		// Be tolerant of the platform's envelope shape ({text}, an Anthropic
 		// message object, {completion}, …) so a minor contract drift on the OMI
 		// side doesn't silently yield empty output.
@@ -254,6 +394,10 @@ class OctoberMI_Claude {
 				/* translators: %d: HTTP status code. */
 				: sprintf( __( 'Claude API error (HTTP %d).', 'october-mi' ), $code );
 			return new WP_Error( 'octobermi_claude_http', $msg );
+		}
+
+		if ( is_array( $data ) && ! empty( $data['stop_reason'] ) ) {
+			self::$last_stop_reason = (string) $data['stop_reason'];
 		}
 
 		$text = '';

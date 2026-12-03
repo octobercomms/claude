@@ -27,12 +27,17 @@ class OctoberMI_Blog_Writer {
 		$topic = isset( $args['topic'] ) ? trim( (string) $args['topic'] ) : '';
 
 		$word_target = max( 300, (int) $brief['word_target'] );
-		$max_tokens  = min( 8000, max( 3000, $word_target * 3 ) );
+		// Room for the article AND the reasoning that precedes it: MODEL_DRAFT
+		// thinks adaptively unless told not to, and max_tokens covers both. The
+		// old ceiling counted the HTML only, so a long brief spent its budget
+		// thinking and returned an article that stopped mid-tag.
+		$max_tokens = min( OctoberMI_Claude::STRUCTURED_MAX, max( 6000, $word_target * 3 + 4000 ) );
 
 		$response = OctoberMI_Claude::complete( array(
 			'model'      => OctoberMI_Claude::MODEL_DRAFT,
 			'max_tokens' => $max_tokens,
-			'temperature'=> 0.6,
+			// No temperature. MODEL_DRAFT rejects a non-default sampling value
+			// with a 400, and voice is already specified in the system prompt.
 			'system'     => self::system_prompt(),
 			'messages'   => array(
 				array( 'role' => 'user', 'content' => self::user_prompt( $brief, $pack, $topic ) ),
@@ -44,13 +49,17 @@ class OctoberMI_Blog_Writer {
 		}
 		$data = OctoberMI_Claude::json_from_reply( $response );
 		if ( null === $data || empty( $data['title'] ) || empty( $data['body_html'] ) ) {
-			$snippet = trim( preg_replace( '/\s+/u', ' ', (string) $response ) );
-			$snippet = function_exists( 'mb_substr' ) ? mb_substr( $snippet, 0, 180 ) : substr( $snippet, 0, 180 );
-			OctoberMI_Log::error( 'blog.writer', 'Unparseable article reply', array( 'reply' => $snippet ) );
+			$why = OctoberMI_Claude::parse_failure_message( $response );
+			OctoberMI_Log::error( 'blog.writer', 'Unparseable article reply', array(
+				'why'         => $why,
+				'stop_reason' => OctoberMI_Claude::last_stop_reason(),
+				'length'      => strlen( (string) $response ),
+				'reply_head'  => OctoberMI_Claude::snippet( $response, 400 ),
+			) );
 			return new WP_Error( 'octobermi_writer_parse', sprintf(
-				/* translators: %s: a short excerpt of the model's reply. */
-				__( 'The model did not return a usable article. It replied: “%s”', 'october-mi' ),
-				'' === $snippet ? '(empty reply)' : $snippet
+				/* translators: %s: why the reply could not be read. */
+				__( 'The model did not return a usable article. %s', 'october-mi' ),
+				$why
 			) );
 		}
 		return $data;
