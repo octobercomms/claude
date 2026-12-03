@@ -141,6 +141,7 @@
 .octobermi-wrap input[type="text"],
 .octobermi-wrap input[type="password"],
 .octobermi-wrap input[type="number"],
+.octobermi-wrap input[type="email"],
 .octobermi-wrap select,
 .octobermi-wrap textarea {
 	border: var(--border-w) solid var(--card-border);
@@ -152,6 +153,7 @@
 .octobermi-wrap input[type="text"]:focus,
 .octobermi-wrap input[type="password"]:focus,
 .octobermi-wrap input[type="number"]:focus,
+.octobermi-wrap input[type="email"]:focus,
 .octobermi-wrap select:focus,
 .octobermi-wrap textarea:focus {
 	border-color: var(--accent);
@@ -365,6 +367,31 @@
 	margin: 0 0 14px;
 }
 .octobermi-autopilot-detail strong {
+	color: var(--text);
+}
+
+/* Where the stop alert goes. Set apart from the detail line because it is
+   about the next year rather than about today, and because somebody scanning
+   the card for "will this keep going" should land on it. */
+.octobermi-autopilot-watch {
+	color: var(--text-muted);
+	font-size: 12px;
+	margin: 0 0 14px;
+	padding: 8px 10px;
+	border-left: 3px solid var(--card-border);
+	background: var(--page-bg);
+	border-radius: 0 var(--r-sm) var(--r-sm) 0;
+	max-width: 85ch;
+}
+.octobermi-autopilot-watch strong {
+	color: var(--text);
+	font-weight: 600;
+}
+/* Nothing is watching. Not an error, so not red, but it is the one thing on a
+   green card that still wants doing. */
+.octobermi-autopilot-watch.is-unwatched {
+	border-left-color: var(--accent);
+	background: var(--accent-soft);
 	color: var(--text);
 }
 
