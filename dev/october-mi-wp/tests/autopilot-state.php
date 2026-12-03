@@ -228,6 +228,31 @@ check( 'blocked',     OctoberMI_Blog_Module::expects_post( 'blocked' ), false );
 check( 'unscheduled', OctoberMI_Blog_Module::expects_post( 'unscheduled' ), false );
 check( 'setup',       OctoberMI_Blog_Module::expects_post( 'setup' ), false );
 
+echo "\nis it happening now, or is it a date?\n";
+
+// The first run on a new site is scheduled two minutes out, so the screen has
+// to stop printing a date for it. "The first post is due ~ Thu 4 Dec", shown
+// while the post is being written, is how a working system reads as a wait.
+check( 'two minutes away is now',
+	OctoberMI_Blog_Module::imminent( array( 'next' => NOW + 120, 'now' => NOW ) ), true );
+check( 'so is a run cron has not got to yet',
+	OctoberMI_Blog_Module::imminent( array( 'next' => NOW - 300, 'now' => NOW ) ), true );
+check( 'an hour away is the edge, and still now',
+	OctoberMI_Blog_Module::imminent( array( 'next' => NOW + 3600, 'now' => NOW ) ), true );
+check( 'beyond the hour it is a date again',
+	OctoberMI_Blog_Module::imminent( array( 'next' => NOW + 3601, 'now' => NOW ) ), false );
+check( 'next week is a date',
+	OctoberMI_Blog_Module::imminent( array( 'next' => NOW + 604800, 'now' => NOW ) ), false );
+// Nothing scheduled is not "now": off and blocked states carry next = 0, and
+// saying a post is being written for them is the old lie in a new place.
+check( 'nothing scheduled is never now',
+	OctoberMI_Blog_Module::imminent( array( 'next' => 0, 'now' => NOW ) ), false );
+
+// decide_state carries the clock out so the caller measures against the same
+// one the decision used, rather than calling time() a second later.
+check( 'the state carries the clock it decided on',
+	OctoberMI_Blog_Module::decide_state( healthy() )['now'], NOW );
+
 echo "\ndates at the precision they deserve\n";
 
 $mon = mktime( 9, 0, 0, 12, 7, 2026 );   // Monday 7 December 2026

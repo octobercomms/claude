@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.13.1
+Stable tag: 1.14.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,15 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.14.0 =
+* The first post is written straight away. Switching autopilot on used to schedule the first run a full cadence out, so a weekly site produced nothing for seven days and a monthly one nothing for thirty. You switch it on to find out whether it works, and silence is indistinguishable from broken. Worse, it was the worst week to be unsure: the stop alert needs two cadence periods before it says anything, so a first activation that genuinely failed stayed quiet for a fortnight. The first post now lands within a couple of minutes and the cadence runs from there.
+* Only on a site that has never produced a post, and only once. Saving the brief does not re-trigger it, and a post you wrote yourself with "Write one now" counts, because somebody who has seen what it produces does not need the demonstration.
+* The panel says the first post is being written rather than printing a date for it. "Due ~ Thu 4 Dec", shown while the post is being written, is how a working system reads as a wait. "Next post" reads Now.
+* Posts are filed under a category. Nothing did this before: every generated post landed on WordPress's default term, so the archive filled with Uncategorized while the posts themselves were correctly tagged. The writer now picks whichever of your existing categories fits the article, from the list your site already has.
+* It never creates a category. A name that matches nothing falls through to the Category setting in the brief, and if that is unset, to WordPress. An autopilot that invents taxonomy weekly is a mess that compounds and that nobody is watching for.
+* A paired site can generate hero images again. The plugin asked the platform, which has no image endpoint yet, took the 404 as "no image" and stopped there, so a connected site could never generate one and nothing said so. It now falls back to the site's own Gemini key, which is what that setting was for.
+* A post that ends up with no featured image writes a line to the log saying why, naming whether the site is paired and whether an image key is set. It used to fail silently, and the only evidence was the post.
 
 = 1.13.1 =
 * It also watches the outcome, not only the mechanism. Two cadence periods with nothing published sends an email naming that, whatever the machinery says about itself. A fault that lasts therefore produces two emails and then stops: what broke, and later what it cost in posts.

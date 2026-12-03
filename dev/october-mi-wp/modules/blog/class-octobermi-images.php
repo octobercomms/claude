@@ -57,17 +57,38 @@ class OctoberMI_Blog_Images {
 			return;
 		}
 		$prompt = ! empty( $gen['hero_image_prompt'] ) ? (string) $gen['hero_image_prompt'] : (string) get_the_title( $post_id );
-		$generated = OctoberMI_Settings::is_integrated()
-			? self::generate_via_platform( $prompt, $post_id, $gen )
-			: self::generate_gemini( $prompt, $post_id, $gen );
+
+		// An integrated site asks the platform first, because that is where
+		// the image key is meant to live. The platform has no image endpoint
+		// yet, so that call 404s and returns 0 — and until now it returned 0
+		// all the way out, which meant a paired site could never generate a
+		// hero at all and nothing anywhere said so. A site holding its own
+		// Gemini key can do the work; declining to use it because a better
+		// route exists on paper is how a configured feature does nothing.
+		$generated = 0;
+		if ( OctoberMI_Settings::is_integrated() ) {
+			$generated = self::generate_via_platform( $prompt, $post_id, $gen );
+		}
+		if ( ! is_wp_error( $generated ) && ! $generated ) {
+			$generated = self::generate_gemini( $prompt, $post_id, $gen );
+		}
 
 		if ( is_wp_error( $generated ) ) {
 			OctoberMI_Log::error( 'blog.hero', 'Hero image generation failed', array( 'message' => $generated->get_error_message() ) );
 			return;
 		}
-		if ( $generated ) {
-			set_post_thumbnail( $post_id, $generated );
+		if ( ! $generated ) {
+			// Worth a line. A post with no hero looks like a judgement about
+			// the article; it is almost always a missing key or an endpoint
+			// that is not there, and neither announces itself.
+			OctoberMI_Log::error( 'blog.hero', 'No hero image', array(
+				'reason'     => 'nothing in the media library fitted and no image generator produced one',
+				'integrated' => OctoberMI_Settings::is_integrated() ? 'yes' : 'no',
+				'gemini_key' => '' !== (string) OctoberMI_Settings::get( 'gemini_api_key' ) ? 'set' : 'not set',
+			) );
+			return;
 		}
+		set_post_thumbnail( $post_id, $generated );
 	}
 
 	// =====================================================================

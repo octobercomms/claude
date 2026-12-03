@@ -35,9 +35,14 @@ hand.
 ## 4. Set the brief
 
 **Content brief:** topics/focus, audience, tone of voice, the **attributed author** (a real
-person — this is the byline), how often, target length, and what happens when a post is
-written (**wait as a draft for your author to approve** — recommended — or go live
+person — this is the byline), how often, **category**, target length, and what happens when
+a post is written (**wait as a draft for your author to approve** — recommended — or go live
 immediately).
+
+**Category** is a fallback, not an instruction. Each post is filed under whichever of your
+existing categories fits it best, chosen by the writer from the list your site already has.
+This setting is where a post goes when none of them fit. It never creates a category: an
+autopilot that invents taxonomy weekly makes a mess nobody is watching for.
 
 Saving the brief does not move your next post. Only changing **how often** reschedules it.
 
@@ -49,10 +54,17 @@ to the site's admin email. See section 7.
 **Autopilot → Turn autopilot on.** This is the master switch and it lives on that panel,
 beside the sentence describing what it will do.
 
+**The first post is written straight away**, within a couple of minutes, on a site that has
+never produced one. Every post after it follows the cadence, so a weekly site gets its
+second one seven days later. This used to wait a full cadence, which meant switching
+autopilot on produced nothing for a week and left you unable to tell a working system from
+a broken one. A post you wrote yourself with **Write one now** counts, so a site that has
+already seen output goes straight onto the cadence.
+
 ## 6. Watch it
 
 The **Autopilot** panel states what is actually going to happen, worked out from the same
-checks the scheduler makes rather than from the switch alone. It has eight states:
+checks the scheduler makes rather than from the switch alone. It has eight states, one of which is worded two ways:
 
 | It says | It means |
 |---|---|
@@ -62,7 +74,8 @@ checks the scheduler makes rather than from the switch alone. It has eight state
 | On but no run is scheduled | The cron event has gone. Save the brief to schedule one. |
 | Overdue | A scheduled run is more than twelve hours late. WP-Cron fires on site visits, so this happens on quiet sites. |
 | The last run failed | With the error and the date. The topic goes back into the plan automatically. |
-| The first post is due… | On and scheduled, nothing produced yet. |
+| The first post is being written now | On, nothing produced yet, and the run is within the hour. What you see straight after switching it on. |
+| The first post is due… | On and scheduled, nothing produced yet, and the run is further off than an hour. |
 | Running | On, scheduled, producing. Only this state prints "You do not need to do anything", and only when the stop alert is on and posts publish themselves. |
 
 Drift of under twelve hours is normal and is not reported.
@@ -151,6 +164,23 @@ Four things it cannot report, and none of them is a bug:
   to send the email, which is the right outcome for a switch somebody has just
   thrown.
 - **Deactivating the plugin.** Same, and more so.
+
+## 7b. Hero images
+
+Each post gets a featured image if it can. Two routes, in order:
+
+1. **Your media library.** The best existing image is scored against the article, and where
+   the engine is available Claude picks the strongest match or rejects them all. Free.
+2. **Generated**, if nothing fits. A paired site asks the platform first, because that is
+   where the image key is meant to live. The platform has no image endpoint yet, so that
+   call comes back empty and the site falls back to its own **Gemini image API key**
+   (Settings → For each generated post). Without a key, nothing is generated.
+
+Set the behaviour in Settings: library then generate, library only, or off.
+
+A post with no featured image now writes a line to the log saying why, naming whether the
+site is paired and whether a Gemini key is set. Before, it failed silently and the only
+evidence was the post itself.
 
 ## 8. The Schedule
 

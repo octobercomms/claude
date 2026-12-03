@@ -104,6 +104,7 @@ class OctoberMI_Blog_Writer {
   "meta_description": "150-160 characters, benefit-led",
   "excerpt": "one or two sentence standfirst",
   "body_html": "the full article as clean HTML (allowed tags only)",
+  "category": "exactly one name from the category list below, copied character for character, or \"\" if none of them fit",
   "tags": ["3-6 relevant tags"],
   "faq": [{"q":"real question a reader/searcher would ask","a":"concise 40-60 word answer"}],
   "hero_image_prompt": "art-directed prompt for a bespoke hero image (no text in image)",
@@ -114,6 +115,7 @@ JSON;
 		$parts = array();
 		$parts[] = 'Write ONE article for this company. Return EXACTLY the JSON shape below (keep keys):';
 		$parts[] = $schema;
+		$parts[] = self::categories_block();
 		$parts[] = "=== COMPANY KNOWLEDGE ===\n" . $knowledge;
 		$parts[] = "=== BRIEF ===\n"
 			. 'Topics/focus: ' . ( $brief['topics'] ? $brief['topics'] : '(infer from company knowledge)' ) . "\n"
@@ -130,6 +132,53 @@ JSON;
 		}
 
 		return implode( "\n\n", $parts );
+	}
+
+	/**
+	 * The categories the site already has, for the model to choose between.
+	 *
+	 * A list to pick from, never an invitation to invent one. A blog that
+	 * coins a new category per post is worse than one that files everything
+	 * under Uncategorized: the first looks deliberate and is not, and nobody
+	 * notices until the archive has forty categories holding one post each.
+	 * Uncategorized is excluded from the list, because offering it as a choice
+	 * is offering the model the answer we are trying to stop it giving.
+	 *
+	 * Resolution happens in the publisher against this same set, so a name
+	 * that comes back altered or invented falls through to the brief's default
+	 * rather than creating a term.
+	 */
+	private static function categories_block() {
+		$names = self::category_names();
+		if ( empty( $names ) ) {
+			return '=== CATEGORIES ===' . "\n" . 'This site has no categories to choose from. Return "" for category.';
+		}
+		return "=== CATEGORIES ===\n"
+			. "Choose the ONE that fits best, copied exactly. Do not invent a category that is not on this list; return \"\" instead.\n"
+			. '- ' . implode( "\n- ", $names );
+	}
+
+	/**
+	 * Every category name on the site bar the default.
+	 *
+	 * Public because the publisher resolves against the same set: two lists
+	 * that could disagree is how a model's valid answer becomes an invalid
+	 * one between the prompt and the post.
+	 *
+	 * @return string[]
+	 */
+	public static function category_names() {
+		$default = (int) get_option( 'default_category' );
+		$terms   = get_terms( array(
+			'taxonomy'   => 'category',
+			'hide_empty' => false,
+			'exclude'    => $default > 0 ? array( $default ) : array(),
+			'number'     => 60,
+		) );
+		if ( is_wp_error( $terms ) || empty( $terms ) ) {
+			return array();
+		}
+		return array_values( array_map( function ( $t ) { return $t->name; }, $terms ) );
 	}
 
 	private static function knowledge_block( $pack ) {
