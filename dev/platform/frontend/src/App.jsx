@@ -28,6 +28,10 @@ const ClientsPage = lazyChunk('ClientsPage', () => import('./pages/ClientsPage')
 const ClientDetailPage = lazyChunk('ClientDetailPage', () => import('./pages/ClientDetailPage'));
 const ReportReviewPage = lazyChunk('ReportReviewPage', () => import('./pages/ReportReviewPage'));
 const RankingsPage = lazyChunk('RankingsPage', () => import('./pages/RankingsPage'));
+// Where the browser extension lands with a capture. Behind the login like
+// every other screen: the capture arrives in the fragment, the POST goes out
+// with the session cookie, so the extension itself holds no credential.
+const CoverageCapturePage = lazyChunk('CoverageCapturePage', () => import('./pages/CoverageCapturePage'));
 const ClientSEOPage = lazyChunk('ClientSEOPage', () => import('./pages/ClientSEOPage'));
 const ClientConvertPage = lazyChunk('ClientConvertPage', () => import('./pages/ClientConvertPage'));
 const ClientAdsPage = lazyChunk('ClientAdsPage', () => import('./pages/ClientAdsPage'));
@@ -157,6 +161,7 @@ export default function App() {
             <Route path="media/journalist/:id" element={<JournalistProfilePage />} />
             <Route path="media/outlet/:id" element={<OutletProfilePage />} />
             <Route path="rankings" element={<RankingsPage />} />
+            <Route path="coverage-capture" element={<CoverageCapturePage />} />
             <Route path="tenders/:id" element={<TenderWorkspacePage />} />
             <Route path="leads/:id" element={<SnapshotStudioPage />} />
             {/* A whole proposal with dummy content, rendered through the real

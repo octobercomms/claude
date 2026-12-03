@@ -2821,7 +2821,14 @@ already merged is wrong, correct it with a note rather than quietly.
 - **After every merge, manually trigger `platform-deploy.yml` on `main`** and
   confirm success (see §3). Then bring the branch up to main as above. Doc-only
   PRs skip the deploy (path filter).
-- **GitHub is via MCP tools** (`mcp__github__*`) — there is no `gh` CLI.
+- **GitHub is via `gh api` REST.** The built-in GitHub MCP server was retired
+  for this organisation; `mcp__github__*` tools are gone. GraphQL is refused,
+  so `gh` porcelain (`gh pr`, `gh issue`, `gh repo view`, `gh search`) fails
+  too, whatever a skill or an older note says. Use `gh api` paths:
+  `gh api repos/{owner}/{repo}/pulls/{n}` for a PR,
+  `gh api repos/{owner}/{repo}/commits/{sha}/check-runs` for CI, and
+  `gh api -X GET search/code -f q='…' --paginate` to search. This line said the
+  exact opposite until 3 December 2026 and survived several sessions.
 - **Never put a secret in a committed settings file.** API keys, tokens and
   passwords belong in environment secrets on the box or in GitHub Actions
   secrets. A key committed to this repo is exposed to everyone with read access
@@ -3976,16 +3983,21 @@ claiming that a `.db` test protects anything.
 
 ## 11. Reading CI on a PR (this cost nine commits on 1 November)
 
-`pull_request_read` with `method: "get_status"` returns **commit statuses**.
-This repo reports through **check runs**, so that call answers
-`{"state":"pending","total_count":0,"statuses":[]}` whether CI is running,
-green or red — and it says exactly that when every check has already failed.
-Nine commits went up on red before a batch of webhook notifications made it
-obvious.
+This repo reports through **check runs**, not commit statuses. Any call that
+returns commit statuses answers `{"state":"pending","total_count":0}` whether
+CI is running, green or red, and says exactly that when every check has already
+failed. Nine commits went up on red before a batch of webhook notifications
+made it obvious.
 
-Read `mcp__github__get_check_run`, or the `check_run.completed` events that
-arrive on their own, and treat `total_count: 0` from `get_status` as **no
-information**, never as "still going".
+Read the check runs for the head SHA:
+
+```bash
+gh api repos/octobercomms/claude/commits/<sha>/check-runs \
+  --jq '.check_runs[] | "\(.conclusion // .status)\t\(.name)"'
+```
+
+Treat `total_count: 0` from any status endpoint as **no information**, never as
+"still going".
 
 **Run the whole suite, not your own guards.** The backend job enumerates
 about 64 standalone `node tests/*.test.js` guards, and `npm run test:units`
@@ -4678,3 +4690,84 @@ CSS and forget the catalogue and the editor renders one field fewer, looking
 complete. The house default is one plain-JSON row in `platform_settings`
 (`UI_TYPE_SCALE`, deliberately not encrypted — a rotated `ENCRYPTION_KEY` would
 silently drop it) and the per-user override is `users.ui_prefs`.
+
+## 17. Coverage capture (3 December 2026)
+
+PR → Coverage now stores what the publisher published about a piece: standfirst,
+lead image, whether it is free to read, and a record of where each field came
+from. There is also a browser extension, `dev/coverage-capture`, docs in
+`docs/coverage-capture/`.
+
+**The rule that governs all of it: the article body is never captured or
+stored.** Free pieces and walled pieces alike, one rule, no branch on
+`isAccessibleForFree`, so nothing reintroduces the question later by relaxing a
+flag. A log records that a piece ran and what the publisher's own standfirst
+says it said; reading the piece is what the link is for. It is enforced in four
+places, and the one that matters most is the first, because it keeps the text
+inside the tab:
+
+1. `dev/coverage-capture/reader.js` deletes the body keys in the page.
+2. `backend/src/utils/articleJsonLd.js` never returns one.
+3. `CAPTURE_KEEP` in `backend/src/routes/pr.js` is an allow-list on the way in.
+4. `migrations/269_coverage_capture.sql` has no column to put one in.
+
+If you are ever asked to "just store the text", that is the whole design gone.
+Say no and say why.
+
+### The failure is bot blocking, not paywalls
+
+The old 422 blamed the paywall. It was wrong, and it sent the diagnosis the
+wrong way for a year. `og:` tags and JSON-LD are served to everyone, walled or
+not, because being read by machines that are not logged in is their entire
+purpose. What actually fails is a Cloudflare rule or a WAF returning 403 to a
+datacentre IP, and a JS-rendered shell with no article in it, both on free
+pieces as often as walled ones. That is why the extension exists: the browser
+you are already using is not blocked and has already run the JavaScript.
+
+### Where the parsing lives
+
+One set of rules, two entry points. `extractFromUrl()` fetches; the extension's
+`extractFromCapture()` is handed already-parsed blocks and a meta map. Both go
+through `pickArticleFromBlocks()` and `fieldsFromMetaMap()`, so a fix to the
+byline shapes cannot land on one and miss the other. The extension deliberately
+carries no parsing rules at all.
+
+Order of sources, cheapest and most authoritative first: JSON-LD, then wp-json
+(`/wp-json/wp/v2/posts?slug=…`, which a large share of the design press
+answers), then `og:`/`<meta>`, then a model for whatever is still blank. Before
+this the model ran on *every* extraction.
+
+### Things that cost time here
+
+- **The migration runner cannot build a database from scratch.**
+  `001_initial_schema.sql` creates `schema_migrations` unconditionally, and
+  `run.js` has already created it by then, so a fresh `node migrations/run.js`
+  dies on migration 001. To set up locally: `psql -f migrations/001_…` with
+  `ON_ERROR_STOP` (it fails on the last statement, which is the only one that
+  matters), run the tail from line 117 separately for the trigger function,
+  insert the `001` row into `schema_migrations` by hand, then run the runner for
+  the rest. Worth fixing properly one day; not in a coverage PR.
+- **A jsonb parameter used inside `CASE WHEN $n IS NULL` needs `$n::jsonb`.**
+  Without the cast Postgres answers `could not determine data type of parameter`
+  at runtime, and no test catches it because the tests cover the pure parts.
+  Only running it against a real database found it.
+- **`getCoverageByToken` feeds three surfaces**: the client's coverage page, the
+  PDF render in `routes/prPortal.js`, and the CSV. A field added for the page
+  has to be added to all three or the PDF a client downloads disagrees with the
+  page they just looked at.
+- **The hero image is internal only.** It is hot-linked from the publisher, so a
+  client report carrying it would quietly lose its pictures months after it was
+  sent, and the puppeteer render would block on their CDN. It goes client-facing
+  when it is cached to our own storage, not before. The standfirst does go to
+  the client, which is why `PATCH /editorial-log/:id` can now write it: a
+  publisher's summary can be wrong or unflattering and Daniel must be able to
+  fix the sentence a client reads.
+- **`access` has two words for one value**, deliberately. Internally it is
+  `paywalled`; to a client it reads "Subscribers only", via
+  `CLIENT_VISIBLE_ACCESS` next to `CLIENT_VISIBLE_STATUS` in `services/pr.js`.
+  In design PR the walled titles are the ones worth having, and "Paywalled" on a
+  client's own report reads as an asterisk on a win.
+- **Backfill exists**: `node scripts/backfill-coverage-capture.js` (dry run by
+  default, `--apply` to write). Without it the feature only improves rows
+  created from the day it shipped and the client page reads half rich, half
+  bare, which looks broken rather than new.

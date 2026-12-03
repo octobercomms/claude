@@ -14,6 +14,21 @@ const CLIENT_VISIBLE_STATUS = {
   interview_prep: 'In progress', pitched: 'Pitched',
 };
 
+// How `access` reads on a client's own coverage report.
+//
+// Not the internal word. "Paywalled" on a client's report reads as an asterisk
+// on a win, and the inference is backwards: in design and architecture PR the
+// walled titles are the ones worth having. What the client needs to know is
+// what happens when they click, so the label describes that and nothing else.
+// Nothing is said for a free piece, and nothing for one the publisher made no
+// declaration about, because a label that fires on the common case stops
+// carrying information.
+//
+// This sits next to CLIENT_VISIBLE_STATUS because it is the same mechanism:
+// one internal value, one client-facing word, translated in one place so the
+// portal page and the PDF cannot disagree.
+const CLIENT_VISIBLE_ACCESS = { paywalled: 'Subscribers only' };
+
 const STATUS_LABELS = {
   pitched: 'Pitched', pending: 'Pending', no_response: 'No Response',
   confirmed: 'Confirmed', interview_prep: 'Interview Prep', download: 'Download',
@@ -468,6 +483,14 @@ async function getCoverageByToken(token) {
   const rows = (await db.query(
     `SELECT l.story_title, l.status, l.country, l.issue_date, l.story_url,
             l.attachment_url, l.attachment_filename,
+            l.standfirst, l.access,
+            -- The hero image is deliberately not here. It is hot-linked from
+            -- the publisher, and a client report that renders their CDN is a
+            -- promise we cannot keep: they rotate the URL and the report
+            -- quietly loses its pictures, months after it was sent, in front
+            -- of whoever the client forwarded it to. The PDF render would
+            -- also block on a slow third-party fetch. It goes client-facing
+            -- when it is cached to our own storage, not before.
             o.name AS outlet, TRIM(CONCAT(c.first_name,' ',c.last_name)) AS journalist
      FROM pr_editorial_log l
      LEFT JOIN pr_outlets o ON o.id = l.outlet_id
@@ -484,6 +507,8 @@ async function getCoverageByToken(token) {
       status: r.status, status_label: CLIENT_VISIBLE_STATUS[r.status] || r.status,
       issue_date: r.issue_date, story_url: r.story_url,
       attachment_url: r.attachment_url, attachment_filename: r.attachment_filename,
+      standfirst: r.standfirst || '',
+      access_label: CLIENT_VISIBLE_ACCESS[r.access] || '',
       published: r.status === 'published' || r.status === 'download',
     })),
   };
@@ -535,7 +560,7 @@ async function repairImportedNames() {
 }
 
 module.exports = {
-  STATUS_LABELS, PUBLISHED, statusLabel, CLIENT_VISIBLE_STATUS,
+  STATUS_LABELS, PUBLISHED, statusLabel, CLIENT_VISIBLE_STATUS, CLIENT_VISIBLE_ACCESS,
   relationshipStrength, hitRate, isGoneQuiet,
   parseCsv, stripNotionRef, parseDate,
   resolveOutlet, resolveContact, importEditorialCsv, importEditorialCsvAllClients,

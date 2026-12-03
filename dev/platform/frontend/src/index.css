@@ -3413,3 +3413,69 @@ a:hover > .card-stat,
 }
 .creative-share input { cursor: pointer; accent-color: var(--accent); }
 .creative-share:hover { color: var(--text); }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Coverage capture — the publisher's own description of a piece, shown in the
+   editorial log, the "from a link" modal and the extension's capture screen.
+
+   Prefixed cc-/capture- deliberately: `.empty` and `.thumb` are global page
+   classes in this file, and a capture placeholder borrowing either of those
+   names inherits a full-page empty state.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+.capture-card {
+  border: var(--border-w) solid var(--card-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-raised);
+}
+/* A band, not a thumbnail: the picture is proof you have the right article. */
+.capture-hero { height: 132px; background: var(--surface-sunken); overflow: hidden; }
+.capture-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.capture-body { padding: var(--s3); display: grid; gap: var(--s1); }
+.capture-headline {
+  font-size: var(--fs-title); font-weight: 700; line-height: 1.25; letter-spacing: -0.01em;
+}
+/* Caption weight, neutral ink, never a pill: the row already has one badge
+   vocabulary in StatusPill, and a second competes for the same glance. */
+.capture-access { font-size: var(--fs-caption); font-weight: 500; color: var(--text-subtle); }
+.capture-meta { font-size: var(--fs-caption); color: var(--text-muted); }
+.capture-standfirst {
+  margin: var(--s1) 0 0; font-size: var(--fs-body); line-height: 1.5; color: var(--text-muted);
+}
+.capture-provenance {
+  display: flex; align-items: baseline; gap: var(--s2);
+  margin: var(--s2) 0 0; font-size: var(--fs-caption); color: var(--text-muted);
+}
+.capture-dot {
+  flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-1px);
+}
+.capture-raw { margin-top: var(--s2); }
+.capture-raw-url {
+  margin: var(--s2) 0 0; font-size: var(--fs-caption); color: var(--text-muted); word-break: break-word;
+}
+.capture-pre {
+  margin: var(--s2) 0 0; padding: var(--s3);
+  background: var(--surface-sunken); border-radius: 8px;
+  font-size: var(--fs-caption); line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 340px; overflow: auto;
+}
+
+/* The log row. A thumbnail, the headline, and the standfirst clamped to two
+   lines, in the column that identifies the piece. */
+.capture-thumb {
+  width: 56px; height: 42px; object-fit: cover; border-radius: 5px; display: block;
+  background: var(--surface-sunken); flex: 0 0 auto;
+}
+.cc-story { display: flex; gap: var(--s2); align-items: flex-start; }
+.cc-story-text { min-width: 0; display: grid; gap: 2px; }
+.cc-story-standfirst {
+  font-size: var(--fs-caption); color: var(--text-subtle); line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* The date column carries which date it is showing, because one column now
+   stands for three and an unlabelled date is a guess. */
+.cc-date-label { display: block; font-size: var(--fs-caption); color: var(--text-subtle); }
+.cc-sub { display: block; font-size: var(--fs-caption); color: var(--text-subtle); }

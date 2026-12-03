@@ -13,6 +13,7 @@ import PageShell from '../components/shells/PageShell';
 import SideDrawer from '../components/ui/SideDrawer';
 import CoverageFromUrlModal from '../components/CoverageFromUrlModal';
 import ProfileModal from '../components/ProfileModal';
+import { CaptureCard, CaptureThumb, ProvenanceLine, RawCaptureDisclosure, accessLabel } from '../components/CoverageCapture';
 import PressCampaignWizard from '../components/PressCampaignWizard';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import PressCampaignDetail from '../components/PressCampaignDetail';
@@ -55,6 +56,7 @@ const BLANK = {
   status: 'pitched', issue_date: '', story_url: '', notes_outcome: '',
   pitch_request: '', request_date: '', interview_date: '',
   attachment_url: '', attachment_filename: '',
+  standfirst: '', hero_image_url: '', access: '',
 };
 
 // Liveness colour for a coverage story link. NULL = never checked, render as
@@ -81,6 +83,19 @@ function fmtDate(d) {
   return isNaN(t) ? d : t.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 const dateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+
+// The one date that means something for this row, and what it is.
+//
+// Three date columns were mostly em dashes: a pitched entry has a request date
+// and nothing else, a published one has an issue date and nothing else. One
+// column showing the date that matters, labelled, says more in a third of the
+// width. Labelled because an unlabelled date standing for three is a guess.
+function rowDate(r) {
+  if (r.issue_date) return { value: r.issue_date, label: 'Issued' };
+  if (r.interview_date) return { value: r.interview_date, label: 'Interview' };
+  if (r.request_date) return { value: r.request_date, label: 'Requested' };
+  return { value: null, label: '' };
+}
 
 // Humanise an ETA in seconds → "~15h 20m", "~45m", "~2m", "under a minute".
 function fmtEta(secs) {
@@ -551,7 +566,47 @@ export default function ClientPRPage() {
       interview_date: dateInput(row.interview_date),
       attachment_url: row.attachment_url || '',
       attachment_filename: row.attachment_filename || '',
+      standfirst: row.standfirst || '',
+      hero_image_url: row.hero_image_url || '',
+      access: row.access || '',
+      captured_at: row.captured_at || null,
+      has_capture: !!row.has_capture,
     } : { ...BLANK });
+    setRecapture(null);
+  }
+
+  // Read the piece again from its own link. Shows what the page says now
+  // against what is stored; nothing is written until it is applied, because a
+  // publisher who has since rewritten their standfirst or lost their JSON-LD
+  // in a redesign should not overwrite a good record on one click.
+  const [recapture, setRecapture] = useState(null);
+  const [recapturing, setRecapturing] = useState(false);
+  async function doRecapture() {
+    if (!editing?.id) return;
+    setRecapturing(true);
+    try {
+      setRecapture(await api.post(`/pr/editorial-log/${editing.id}/recapture`));
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setRecapturing(false); }
+  }
+  async function applyRecapture() {
+    if (!editing?.id || !recapture) return;
+    setRecapturing(true);
+    try {
+      await api.patch(`/pr/editorial-log/${editing.id}/capture`, { fields: recapture.fields });
+      const f2 = recapture.fields;
+      setEditing((prev) => ({
+        ...prev,
+        standfirst: f2.standfirst || prev.standfirst,
+        hero_image_url: f2.heroImage || prev.hero_image_url,
+        access: f2.access || prev.access,
+        has_capture: true,
+      }));
+      setRecapture(null);
+      toast('Capture updated from the page.', 'success');
+      loadData();
+    } catch (err) { toast(err.message, 'error'); }
+    finally { setRecapturing(false); }
   }
 
   async function saveEntry() {
@@ -1070,7 +1125,7 @@ export default function ClientPRPage() {
           <div className="row between center wrap" style={{ gap: 'var(--s3)', marginBottom: 'var(--s4)' }}>
             <div className="row wrap" style={{ gap: 'var(--s2)', alignItems: 'center' }}>
               <button className="btn btn-primary" onClick={() => startEdit(null)}>+ Add entry</button>
-              <button className="btn btn-secondary" onClick={() => setUrlModal(true)} title="Paste a coverage URL — AI pulls the publication, journalist, headline and date, then asks to merge with a pending pitch or log as new">From a link</button>
+              <button className="btn btn-secondary" onClick={() => setUrlModal(true)} title="Paste a coverage URL — OMI reads the publication's own article data (headline, byline, date, standfirst, lead image), then asks to merge with a pending pitch or log as new">From a link</button>
               <div className="menu-anchor" ref={importMenuRef}>
                 <button className="btn btn-secondary" disabled={importing} aria-haspopup="menu" aria-expanded={importOpen}
                   onClick={() => setImportOpen(o => !o)}>{importing ? 'Importing…' : '↑ Import ▾'}</button>
@@ -1158,9 +1213,16 @@ export default function ClientPRPage() {
 
           <div className="card" style={{ marginBottom: 'var(--s4)' }}>
             <table className="table">
+              {/* Six columns, not nine. The old table gave the headline the
+                  narrowest column on the screen: Story was 176px while three
+                  date columns took 265px between them and were mostly em
+                  dashes, and Country was empty on every row logged from a
+                  link. Country folds under Publication, the three dates
+                  collapse into the one that matters for that row's status, and
+                  the 248px that frees up goes to the piece itself. */}
               <thead><tr>
-                <th>Publication</th><th>Country</th><th>Journalist</th><th>Status</th>
-                <th>Issue</th><th>Request</th><th>Interview</th><th>Story</th><th></th>
+                <th>Publication</th><th>Journalist</th><th>Status</th>
+                <th>Date</th><th>Story</th><th></th>
               </tr></thead>
               <tbody>
                 {(() => {
@@ -1178,31 +1240,44 @@ export default function ClientPRPage() {
                     return new Date(b.issue_date || 0) - new Date(a.issue_date || 0);
                   });
                   if (!sorted.length) return (
-                    <tr><td colSpan={9} style={{ color: 'var(--text-subtle)', padding: 'var(--s6)' }}>
+                    <tr><td colSpan={6} style={{ color: 'var(--text-subtle)', padding: 'var(--s6)' }}>
                       {log.length ? (q ? `No coverage matches “${coverageQuery.trim()}”.` : `No coverage matches "${coverageFilter}".`) : 'No coverage yet. Add an entry, or import your editorial log CSV.'}
                     </td></tr>
                   );
                   return sorted.map((r) => (
                     <tr key={r.id}>
-                      <td title={r.outlet || ''}>{r.outlet_id && r.outlet ? <button type="button" className="row-trigger" onClick={() => setProfileTarget({ type: 'outlet', id: r.outlet_id })}>{r.outlet}</button> : (r.outlet || '—')}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{r.country || '—'}</td>
+                      <td title={r.outlet || ''}>
+                        {r.outlet_id && r.outlet ? <button type="button" className="row-trigger" onClick={() => setProfileTarget({ type: 'outlet', id: r.outlet_id })}>{r.outlet}</button> : (r.outlet || '—')}
+                        {r.country ? <span className="cc-sub">{r.country}</span> : null}
+                      </td>
                       <td title={r.journalist || ''}>{r.contact_id && r.journalist ? <button type="button" className="row-trigger" onClick={() => setProfileTarget({ type: 'journalist', id: r.contact_id })}>{r.journalist}</button> : (r.journalist || '—')}</td>
                       <td style={{ whiteSpace: 'nowrap' }}><StatusPill status={r.status} label={r.status_label || r.status} /></td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.issue_date)}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.request_date)}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.interview_date)}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{(() => {
+                        const d = rowDate(r);
+                        if (!d.value) return '—';
+                        return <>{fmtDate(d.value)}<span className="cc-date-label">{d.label}</span></>;
+                      })()}</td>
                       <td>
-                        {r.story_url
-                          ? <a
-                              href={r.story_url} target="_blank" rel="noreferrer"
-                              style={linkStyleFor(r.link_status) || undefined}
-                              title={linkTitleFor(r.link_status, r.link_status_code, r.link_checked_at, r.link_final_url) || r.story_title || r.story_url}
-                            >{r.story_title || 'View'}{r.link_status === 'broken' ? ' ⚠' : r.link_status === 'uncertain' ? ' ?' : ''}</a>
-                          : (r.story_title || '—')}
-                        {r.attachment_url ? <> · <a href={r.attachment_url} target="_blank" rel="noreferrer" title={r.attachment_filename || 'Attached PDF'}>📎 PDF</a></> : null}
+                        <div className="cc-story">
+                          <CaptureThumb src={r.hero_image_url} alt="" />
+                          <div className="cc-story-text">
+                            <span>
+                              {r.story_url
+                                ? <a
+                                    href={r.story_url} target="_blank" rel="noreferrer"
+                                    style={linkStyleFor(r.link_status) || undefined}
+                                    title={linkTitleFor(r.link_status, r.link_status_code, r.link_checked_at, r.link_final_url) || r.story_title || r.story_url}
+                                  >{r.story_title || 'View'}{r.link_status === 'broken' ? ' ⚠' : r.link_status === 'uncertain' ? ' ?' : ''}</a>
+                                : (r.story_title || '—')}
+                              {accessLabel(r.access) ? <span className="capture-access"> · {accessLabel(r.access)}</span> : null}
+                              {r.attachment_url ? <> · <a href={r.attachment_url} target="_blank" rel="noreferrer" title={r.attachment_filename || 'Attached PDF'}>📎 PDF</a></> : null}
+                            </span>
+                            {r.standfirst ? <span className="cc-story-standfirst">{r.standfirst}</span> : null}
+                          </div>
+                        </div>
                       </td>
                       <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                        <button className="btn btn-secondary btn-sm" onClick={() => startEdit(r)}>Edit</button>{' '}
+                        <button className="btn btn-secondary btn-sm" onClick={() => startEdit(r)}>Open</button>{' '}
                         <button type="button" title="Delete this coverage entry" aria-label="Delete" onClick={() => deleteEntry(r)}
                           className="btn-icon btn-icon-sm danger">✕</button>
                       </td>
@@ -1360,10 +1435,61 @@ export default function ClientPRPage() {
       {editing && (
         <div className="modal-backdrop" onClick={() => !saving && setEditing(null)}>
           <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
+            {/* The headline, not "Edit entry". This modal is the one door to a
+                coverage row: the capture it holds, the fields, the PDF. A
+                second overlay showing an overlapping subset of the same record
+                would leave the question of which one to open to fix a wrong
+                publication, and the answer has to be one of them. */}
             <div className="modal-head">
-              <h2 style={{ fontSize: 'var(--fs-title)', fontWeight: 700, margin: 0 }}>{editing.id ? 'Edit entry' : 'New entry'}</h2>
+              <h2 style={{ fontSize: 'var(--fs-title)', fontWeight: 700, margin: 0 }}>
+                {editing.id ? (editing.story_title || 'Coverage entry') : 'New entry'}
+              </h2>
               <button type="button" onClick={() => setEditing(null)} className="modal-close" aria-label="Close">×</button>
             </div>
+
+            {editing.id && (editing.has_capture || editing.standfirst || editing.hero_image_url || editing.story_url) && (
+              <div style={{ marginBottom: 'var(--s4)' }}>
+                <CaptureCard hideHeadline fields={{
+                  title: editing.story_title, publication: editing.publication,
+                  journalist: editing.press_contact, date: editing.issue_date,
+                  standfirst: editing.standfirst, heroImage: editing.hero_image_url,
+                  access: editing.access,
+                }}>
+                  {editing.has_capture ? (
+                    <>
+                      <CaptureProvenance id={editing.id} at={editing.captured_at} url={editing.story_url} />
+                    </>
+                  ) : (
+                    <p className="capture-provenance">
+                      <span className="capture-dot" style={{ background: 'var(--text-subtle)' }} aria-hidden="true" />
+                      Nothing was captured for this entry.
+                      {editing.story_url ? ' Read it from its link below.' : ' It has no link to read.'}
+                    </p>
+                  )}
+                  {editing.story_url && (
+                    <p style={{ margin: 'var(--s2) 0 0' }}>
+                      <button type="button" className="btn-link" disabled={recapturing} onClick={doRecapture}>
+                        {recapturing ? 'Reading the page…' : (editing.has_capture ? 'Re-capture from the link' : 'Capture from the link')}
+                      </button>
+                    </p>
+                  )}
+                </CaptureCard>
+
+                {recapture && (
+                  <div className="card" style={{ marginTop: 'var(--s3)' }}>
+                    <div className="caption" style={{ marginBottom: 'var(--s2)' }}>What the page says now</div>
+                    <CaptureCard fields={recapture.fields}>
+                      <ProvenanceLine capture={recapture.fields.capture} />
+                    </CaptureCard>
+                    <RecaptureDiff current={recapture.current} next={recapture.fields} />
+                    <div className="row" style={{ gap: 'var(--s2)', marginTop: 'var(--s3)' }}>
+                      <button className="btn btn-primary btn-sm" disabled={recapturing} onClick={applyRecapture}>Use this</button>
+                      <button className="btn btn-secondary btn-sm" disabled={recapturing} onClick={() => setRecapture(null)}>Keep what is stored</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--s3)' }}>
               <label className="field"><span className="field-label">Story title</span><input className="input" value={f.story_title} onChange={(e) => setF('story_title', e.target.value)} /></label>
               <label className="field"><span className="field-label">Status</span><select className="input" value={f.status} onChange={(e) => setF('status', e.target.value)}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
@@ -1374,6 +1500,28 @@ export default function ClientPRPage() {
               <label className="field"><span className="field-label">Request date</span><input className="input" type="date" value={f.request_date} onChange={(e) => setF('request_date', e.target.value)} /></label>
               <label className="field"><span className="field-label">Interview date</span><input className="input" type="date" value={f.interview_date} onChange={(e) => setF('interview_date', e.target.value)} /></label>
               <label className="field" style={{ gridColumn: '1/-1' }}><span className="field-label">Story URL</span><input className="input" value={f.story_url} onChange={(e) => setF('story_url', e.target.value)} placeholder="https://…" /></label>
+              {/* A publisher's standfirst reaches the client's own coverage
+                  report, and it can be wrong, unflattering, or about the wrong
+                  project. A captured field nobody can correct is worse than a
+                  blank one. */}
+              <label className="field" style={{ gridColumn: '1/-1' }}>
+                <span className="field-label">Standfirst (shown to the client)</span>
+                <textarea className="input" rows={2} value={f.standfirst} onChange={(e) => setF('standfirst', e.target.value)}
+                  placeholder="The publication's own summary of the piece" />
+              </label>
+              <label className="field">
+                <span className="field-label">Lead image URL</span>
+                <input className="input" value={f.hero_image_url} onChange={(e) => setF('hero_image_url', e.target.value)} placeholder="https://…" />
+              </label>
+              <label className="field">
+                <span className="field-label">Access</span>
+                <select className="input" value={f.access || ''} onChange={(e) => setF('access', e.target.value)}>
+                  <option value="">Not recorded</option>
+                  <option value="free">Free to read</option>
+                  <option value="paywalled">Subscribers only</option>
+                  <option value="unknown">Publisher does not say</option>
+                </select>
+              </label>
               <label className="field" style={{ gridColumn: '1/-1' }}><span className="field-label">Pitch / request</span><textarea className="input" rows={2} value={f.pitch_request} onChange={(e) => setF('pitch_request', e.target.value)} placeholder="What the journalist asked for, or your original pitch angle" /></label>
               <label className="field" style={{ gridColumn: '1/-1' }}><span className="field-label">Notes / outcome (internal)</span><textarea className="input" rows={2} value={f.notes_outcome} onChange={(e) => setF('notes_outcome', e.target.value)} /></label>
               <div className="field" style={{ gridColumn: '1/-1' }}>
@@ -1455,4 +1603,65 @@ export default function ClientPRPage() {
       </PageShell>
     </div>
   );
+}
+
+// The provenance sentence for a stored capture, plus the raw capture behind a
+// disclosure.
+//
+// The capture is fetched when the entry is opened rather than carried in the
+// list: the list returns up to 500 rows and a JSON blob on each of them is
+// weight nobody asked for. The list says only whether a capture exists.
+function CaptureProvenance({ id, at, url }) {
+  const [capture, setCapture] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.get(`/pr/editorial-log/${id}/capture`)
+      .then((r) => { if (live) setCapture(r.capture || null); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [id]);
+
+  return (
+    <>
+      <ProvenanceLine capture={(capture || {}).capture} at={at} />
+      <RawCaptureDisclosure capture={capture} at={at} url={url} />
+    </>
+  );
+}
+
+// What a re-capture would change, field by field. Only the fields that differ,
+// because a list of six rows reading "no change" is a list nobody reads, and
+// the decision is about what moves.
+function RecaptureDiff({ current, next }) {
+  const rows = [
+    ['Headline', current.title, next.title],
+    ['Publication', current.publication, next.publication],
+    ['Standfirst', current.standfirst, next.standfirst],
+    ['Access', accessWord(current.access), accessWord(next.access)],
+    ['Lead image', current.heroImage, next.heroImage],
+  ].filter(([, a, b]) => String(a || '') !== String(b || ''));
+
+  if (!rows.length) {
+    return <p className="body-sm text-subtle" style={{ marginTop: 'var(--s3)', marginBottom: 0 }}>Nothing has changed since the last capture.</p>;
+  }
+
+  return (
+    <div style={{ marginTop: 'var(--s3)', display: 'grid', gap: 'var(--s2)' }}>
+      {rows.map(([label, was, now]) => (
+        <div key={label} style={{ fontSize: 'var(--fs-caption)' }}>
+          <div className="caption">{label}</div>
+          <div style={{ color: 'var(--text-subtle)', textDecoration: 'line-through' }}>{truncate(was) || '(empty)'}</div>
+          <div>{truncate(now) || '(empty)'}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function accessWord(a) {
+  return { free: 'Free to read', paywalled: 'Subscribers only', unknown: 'Publisher does not say' }[a] || '';
+}
+function truncate(v) {
+  const s = String(v || '');
+  return s.length > 160 ? `${s.slice(0, 160)}…` : s;
 }

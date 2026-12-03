@@ -105,6 +105,48 @@ router.get('/clients/:clientId/stats', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// What a coverage row is allowed to keep from a capture.
+//
+// An allow-list, not a filter, and the boundary where the rule is enforced
+// rather than assumed: the extractor already drops JSON-LD articleBody and
+// wp-json content.rendered, but the browser extension posts to this same route
+// from a page it has full access to, so the server cannot take a client's word
+// for what it sent. Anything not named here is discarded, which means a field
+// added upstream later has to be added here on purpose.
+//
+// The log records that a piece ran, who wrote it, and what the publisher's own
+// standfirst says it said. The article text is what story_url is for.
+const CAPTURE_KEEP = [
+  'publication', 'journalist', 'title', 'standfirst', 'date',
+  'heroImage', 'section', 'access', 'canonicalUrl', 'url', 'capture',
+];
+
+// A standfirst is a summary. Anything appreciably longer is an article body
+// arriving under a summary's name, so it is cut rather than trusted. Applied
+// to the column and to the stored JSON alike, because a client posting to this
+// route chooses what it calls things.
+const STANDFIRST_MAX = 1000;
+
+// The only three values `access` takes. 'unknown' is a real answer, not a
+// missing one: it means the publisher made no declaration, and it must stay
+// distinguishable from 'free' so nothing reads silence as permission.
+const ACCESS_VALUES = ['free', 'paywalled', 'unknown'];
+function standfirstOf(f) {
+  return String((f && f.standfirst) || '').slice(0, STANDFIRST_MAX);
+}
+
+function capturedJson(f) {
+  if (!f || typeof f !== 'object') return null;
+  const out = {};
+  for (const k of CAPTURE_KEEP) {
+    const v = f[k];
+    if (v === undefined || v === null || v === '') continue;
+    out[k] = v;
+  }
+  if (out.standfirst) out.standfirst = standfirstOf(f);
+  return Object.keys(out).length ? out : null;
+}
+
 // Editorial log entries for a client.
 router.get('/clients/:clientId/editorial-log', async (req, res) => {
   try {
@@ -114,6 +156,12 @@ router.get('/clients/:clientId/editorial-log', async (req, res) => {
               l.attachment_url, l.attachment_filename,
               l.link_status, l.link_status_code, l.link_checked_at, l.link_final_url,
               l.outlet_id, l.contact_id,
+              l.standfirst, l.hero_image_url, l.access, l.captured_at,
+              -- The raw capture is deliberately not selected here. It is a
+              -- JSON blob per row and this query returns up to 500 of them, so
+              -- the list says only whether one exists; the modal fetches the
+              -- one row it is opening from /editorial-log/:id/capture.
+              (l.captured_json IS NOT NULL) AS has_capture,
               o.name AS outlet, TRIM(CONCAT(c.first_name,' ',c.last_name)) AS journalist
        FROM pr_editorial_log l
        LEFT JOIN pr_outlets o ON o.id = l.outlet_id
@@ -134,8 +182,93 @@ router.get('/clients/:clientId/editorial-log', async (req, res) => {
         link_checked_at: r.link_checked_at, link_final_url: r.link_final_url,
         outlet_id: r.outlet_id, contact_id: r.contact_id,
         outlet: r.outlet, journalist: (r.journalist || '').trim(),
+        standfirst: r.standfirst, hero_image_url: r.hero_image_url,
+        access: r.access, captured_at: r.captured_at, has_capture: r.has_capture,
       })),
     });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// The raw capture for one row: what the extractor read, and which source and
+// fetch route produced it. Fetched by the modal on open rather than carried in
+// the list, and readable only through router.param('id'), which checks the row
+// belongs to a client this user can see.
+//
+// There is no corresponding write route. A capture is written by the extractor
+// or the extension through coverage/log, which applies the allow-list; nothing
+// edits a stored capture in place, because a capture is a record of what the
+// page said at a point in time and an edited one is worth less than none.
+// Read the piece again from its own link, and say what changed.
+//
+// Why this is separate from logging: a row created before captures existed,
+// or one logged by hand, has a link and nothing else. This fills it in. It
+// also matters for a row whose capture went wrong, which is the case the
+// provenance line exists to make visible.
+//
+// It writes nothing. The caller is shown what is stored and what the page says
+// now, and applies it with PATCH .../capture. A publisher who has since
+// rewritten their standfirst, or lost their JSON-LD in a redesign, should not
+// be able to overwrite a good record because somebody clicked once.
+router.post('/editorial-log/:id/recapture', async (req, res) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT l.story_url, l.story_title, l.standfirst, l.hero_image_url, l.access,
+              l.captured_at, l.issue_date, o.name AS outlet
+         FROM pr_editorial_log l
+         LEFT JOIN pr_outlets o ON o.id = l.outlet_id
+        WHERE l.id = $1`,
+      [req.params.id]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Entry not found' });
+    const cur = rows[0];
+    if (!cur.story_url) return res.status(400).json({ error: 'This entry has no link to read.' });
+
+    const fields = await prCoverageExtract.extractFromUrl(cur.story_url);
+    res.json({
+      fields,
+      current: {
+        title: cur.story_title || '', publication: cur.outlet || '',
+        standfirst: cur.standfirst || '', heroImage: cur.hero_image_url || '',
+        access: cur.access || '', date: cur.issue_date || null,
+        captured_at: cur.captured_at || null,
+      },
+    });
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+// Apply a capture to a row: the five capture columns and nothing else.
+//
+// The fields come from the caller, which is either the recapture preview above
+// or the extension's capture screen, and they go through the same allow-list
+// as a fresh log, so this cannot write a body however it is called. The
+// identifying fields (headline, outlet, byline, date) are left to PATCH
+// /editorial-log/:id, so there is one route per kind of change rather than two
+// that overlap.
+router.patch('/editorial-log/:id/capture', async (req, res) => {
+  try {
+    const f = (req.body || {}).fields || {};
+    const json = capturedJson(f);
+    if (!json) return res.status(400).json({ error: 'Nothing in that capture to store.' });
+    const access = ACCESS_VALUES.includes(f.access) ? f.access : 'unknown';
+    await db.query(
+      `UPDATE pr_editorial_log
+          SET standfirst = NULLIF($2,''), hero_image_url = NULLIF($3,''),
+              access = $4, captured_json = $5::jsonb, captured_at = NOW()
+        WHERE id = $1`,
+      [req.params.id, standfirstOf(f), f.heroImage || '', access, json]
+    );
+    res.json({ updated: 1 });
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+router.get('/editorial-log/:id/capture', async (req, res) => {
+  try {
+    const { rows } = await db.query(
+      'SELECT captured_json, captured_at FROM pr_editorial_log WHERE id = $1',
+      [req.params.id]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Entry not found' });
+    res.json({ capture: rows[0].captured_json || null, captured_at: rows[0].captured_at || null });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -268,6 +401,25 @@ router.post('/clients/:clientId/coverage/extract', async (req, res) => {
   } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });
 
+// Coverage from the browser extension — the same step 1, for a page our
+// server cannot fetch.
+//
+// The extension does not hold a credential. It opens an OMI tab with what it
+// read in the URL fragment, and the app posts it here with the session cookie
+// it already has, so there is no long-lived token to store in a browser
+// profile or leak from an extension's storage, and no new way in.
+//
+// The body is already gone by the time it reaches this route: the content
+// script deletes the body keys before it builds the fragment, and
+// extractFromCapture() would not return one anyway.
+router.post('/clients/:clientId/coverage/capture', async (req, res) => {
+  try {
+    const fields = prCoverageExtract.extractFromCapture(req.body || {});
+    const matches = await prCoverageExtract.findOpenMatches(req.params.clientId, fields.publication);
+    res.json({ fields, matches });
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
 // Coverage from a link — step 2: log it. With merge_id, flip that open entry to
 // published and fill in the URL/headline/date; otherwise create a new published
 // entry. Either way fire the featured alert.
@@ -289,9 +441,15 @@ router.post('/clients/:clientId/coverage/log', async (req, res) => {
            story_title = COALESCE(NULLIF($3, ''), story_title),
            issue_date = COALESCE($4, issue_date),
            outlet_id = COALESCE($5, outlet_id),
-           contact_id = COALESCE($6, contact_id)
+           contact_id = COALESCE($6, contact_id),
+           standfirst = COALESCE(NULLIF($7, ''), standfirst),
+           hero_image_url = COALESCE(NULLIF($8, ''), hero_image_url),
+           access = COALESCE(NULLIF($9, ''), access),
+           captured_json = COALESCE($10::jsonb, captured_json),
+           captured_at = CASE WHEN $10::jsonb IS NULL THEN captured_at ELSE NOW() END
          WHERE id = $1`,
-        [b.merge_id, f.url || '', f.title || '', pr.parseDate(f.date), outletId, contactId]
+        [b.merge_id, f.url || '', f.title || '', pr.parseDate(f.date), outletId, contactId,
+         standfirstOf(f), f.heroImage || '', f.access || '', capturedJson(f)]
       );
       prReports.sendFeaturedAlert(clientId, { outlet: f.publication || '', title: f.title || '', url: f.url || '' }).catch(() => {});
       return res.json({ id: b.merge_id, merged: true });
@@ -299,9 +457,14 @@ router.post('/clients/:clientId/coverage/log', async (req, res) => {
 
     const { rows } = await db.query(
       `INSERT INTO pr_editorial_log
-         (client_id, story_title, contact_id, outlet_id, status, issue_date, story_url, source)
-       VALUES ($1,$2,$3,$4,'published',$5,$6,'url-import') RETURNING id`,
-      [clientId, f.title || '', contactId, outletId, pr.parseDate(f.date), f.url || '']
+         (client_id, story_title, contact_id, outlet_id, status, issue_date, story_url, source,
+          standfirst, hero_image_url, access, captured_json, captured_at)
+       VALUES ($1,$2,$3,$4,'published',$5,$6,$7,
+          NULLIF($8,''), NULLIF($9,''), NULLIF($10,''), $11::jsonb,
+          CASE WHEN $11::jsonb IS NULL THEN NULL ELSE NOW() END) RETURNING id`,
+      [clientId, f.title || '', contactId, outletId, pr.parseDate(f.date), f.url || '',
+       b.source === 'extension' ? 'extension' : 'url-import',
+       standfirstOf(f), f.heroImage || '', f.access || '', capturedJson(f)]
     );
     prReports.sendFeaturedAlert(clientId, { outlet: f.publication || '', title: f.title || '', url: f.url || '' }).catch(() => {});
     res.status(201).json({ id: rows[0].id, merged: false });
@@ -323,6 +486,13 @@ router.patch('/editorial-log/:id', async (req, res) => {
     if (typeof b.status === 'string' && STATUSES.includes(b.status)) set('status', b.status);
     if (typeof b.story_url === 'string') set('story_url', b.story_url);
     if (typeof b.notes_outcome === 'string') set('notes_outcome', b.notes_outcome);
+    // The three fields a capture fills are editable, because a publisher's
+    // standfirst can be wrong, unflattering, or about the wrong project, and
+    // this one reaches the client's own coverage report. A captured field
+    // nobody can correct is worse than a blank one.
+    if (typeof b.standfirst === 'string') set('standfirst', b.standfirst.slice(0, STANDFIRST_MAX));
+    if (typeof b.hero_image_url === 'string') set('hero_image_url', b.hero_image_url);
+    if (typeof b.access === 'string' && ACCESS_VALUES.includes(b.access)) set('access', b.access);
     if (typeof b.pitch_request === 'string') set('pitch_request', b.pitch_request);
     if ('request_date' in b) set('request_date', pr.parseDate(b.request_date));
     if ('interview_date' in b) set('interview_date', pr.parseDate(b.interview_date));
