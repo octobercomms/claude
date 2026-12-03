@@ -379,6 +379,39 @@ unset( $GLOBALS['posts'][33], $GLOBALS['posts'][34] );
 check( 'and deleting them takes the finding with them',
 	OctoberMI_Blog_Module::category_gap(), null );
 
+echo "\nsaying no to the proposal\n";
+
+// The proposal shipped without a way out, which was the worse half of a
+// mistake: the finding drawn from four real articles could be dismissed while
+// the guess drawn from a plan could not. Nothing ever empties a proposal
+// except creating a category, so a site that does not use them had a
+// full-width card above the fold, a band telling it to set categories up
+// first, and no primary button anywhere, for ever. The card also said
+// "Offered once", which the code did not honour.
+reset_all();
+seed_plan( array( topic( 'A', 'Materials' ), topic( 'B', 'Fees' ) ) );
+check( 'the proposal is open', OctoberMI_Blog_Module::category_proposal(),
+	array( 'Materials', 'Fees' ) );
+
+update_option( OctoberMI_Blog_Module::PROPOSAL_DECLINED_OPTION, time(), false );
+check( 'and saying no closes it', OctoberMI_Blog_Module::category_proposal(), array() );
+
+// Permanent, unlike the gap's snooze: "we do not use categories" is a
+// decision about the site, not an observation that ages.
+update_option( OctoberMI_Blog_Module::PROPOSAL_DECLINED_OPTION, time() - ( 400 * 86400 ), false );
+check( 'and it stays closed a year later',
+	OctoberMI_Blog_Module::category_proposal(), array() );
+
+// Topping up the plan with new pillars does not reopen it either.
+seed_plan( array( topic( 'A', 'Materials' ), topic( 'C', 'Planning' ), topic( 'D', 'Procurement' ) ) );
+check( 'nor does a plan with new pillars reopen it',
+	OctoberMI_Blog_Module::category_proposal(), array() );
+
+// The way back is making one by hand, which moots the proposal anyway.
+site_has( array( 'Journal' ) );
+check( 'a category made by hand leaves nothing to propose',
+	OctoberMI_Blog_Module::category_proposal(), array() );
+
 echo "\n\"not a gap\" has to hold\n";
 
 // Clearing the record was not an answer on its own. The evidence rebuilds
@@ -414,6 +447,24 @@ check( 'a dismissal from 89 days ago still holds',
 update_option( OctoberMI_Blog_Module::GAP_SNOOZE_OPTION, time() - ( 91 * 86400 ), false );
 check( 'from 91 days ago it does not',
 	OctoberMI_Blog_Module::category_gap()['count'], 6 );
+
+// And when it comes back it can say when it was last dismissed, because
+// every miss behind it was recorded after that date: the record is cleared on
+// dismissal and keeps accruing through the snooze. A question that returns
+// unexplained reads as one that was never answered.
+$then = time() - ( 91 * 86400 );
+update_option( OctoberMI_Blog_Module::GAP_SNOOZE_OPTION, $then, false );
+check( 'and it carries the date it was dismissed',
+	OctoberMI_Blog_Module::category_gap()['dismissed'], $then );
+
+OctoberMI_Blog_Module::clear_category_misses();
+delete_option( OctoberMI_Blog_Module::GAP_SNOOZE_OPTION );
+for ( $i = 81; $i <= 84; $i++ ) {
+	post( $i, 'P' . $i );
+	OctoberMI_Blog_Module::record_category_miss( $i );
+}
+check( 'a gap that was never dismissed says so with a zero',
+	OctoberMI_Blog_Module::category_gap()['dismissed'], 0 );
 
 echo "\ncreating one closes it\n";
 

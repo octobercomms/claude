@@ -22,6 +22,14 @@ $options = array(
 	'octobermi_blog_brief',
 	'octobermi_blog_context_pack',
 	'octobermi_blog_plan',
+	// 1.13.0 and 1.15.0 added these and did not list them here. The category
+	// ones matter most: uninstall and reinstall, and a dismissal from the
+	// previous life silently gags the gap for up to three months on a site
+	// with no history to explain it.
+	'octobermi_blog_alert_state',
+	'octobermi_blog_category_misses',
+	'octobermi_blog_category_gap_snoozed',
+	'octobermi_blog_category_proposal_declined',
 );
 foreach ( $options as $option ) {
 	delete_option( $option );

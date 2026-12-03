@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.15.0
+Stable tag: 1.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,16 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.16.0 =
+* The categories panel can be told no. It shipped yesterday with no way out at all: nothing empties a proposal except creating a category, so a site that does not use them would have had a full-width panel above the fold, a band telling it to set categories up first, and no main action anywhere on the screen, on every page load, for ever. That is a worse nag than the one 1.15.0 was careful to avoid on the other panel, and the card's own "Offered once" was a promise the code did not keep. "We do not use categories" now closes it for good.
+* The gap panel no longer says posts "found no home" when they have one. Since the miss is recorded before the Category fallback is applied, a site with a fallback set has every one of those posts filed and visible, so the old wording was checkable and wrong. It now says they fitted none of your categories, and names where they went.
+* And it stops telling you to set a fallback you have already set.
+* When the question comes back after three months it says when you last dismissed it, because every post behind it was written since then.
+* Switching autopilot on with categories still to make says so on the panel. The warning was only on the off state, which is the one moment it was already too late to be useful.
+* "Not a gap" is now "Do not add one", which is the answer to the question actually being asked.
+* Uninstall removes the alert state and the three category options. Reinstalling used to inherit a dismissal from the previous life and stay quiet for up to three months with no history to explain it.
+* Shorter: the note under the create button was sixty words of reasoning that belongs in the code, and the Category help text explained a panel that is either on the screen explaining itself or not there at all.
 
 = 1.15.0 =
 * Categories are proposed when the blog is set up, and the proposal comes from the content plan itself. A new site has no categories, so every post landed under Uncategorized however well the writer chose one. The plan already organises topics into three or four pillars; those pillars are the categories, and the screen now offers them with a button that creates them.
