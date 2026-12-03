@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 # Every .db test, in one command, with a summary.
 #
-# These are the tests CI cannot run: they need a real Postgres, so they are
-# deliberately out of the platform-checks list. The cost of that is rot. On
-# 31 October three of them could not insert their own fixtures — clients.slug,
-# users.password_hash and social_batches.client_id had each become NOT NULL
-# since the fixture was written — and nobody had noticed, so the client asset
-# library, the PHP audit and the design routes were running unguarded.
+# These need a real Postgres. Four of them now run in CI as well (the
+# `migrations` job in platform-checks.yml: press-segments,
+# press-audience-routes, contact-country, design-routes), which was impossible
+# until the runner could build a schema from empty. The rest are still local
+# only, and the cost of that is rot. On 31 October three of them could not
+# insert their own fixtures — clients.slug, users.password_hash and
+# social_batches.client_id had each become NOT NULL since the fixture was
+# written — and nobody had noticed, so the client asset library, the PHP audit
+# and the design routes were running unguarded.
+#
+# Worth knowing before you run the lot: composition-batches hangs rather than
+# failing when what it needs is not there, so this script has no timeout to
+# save you from it. Run a single suite directly when you only care about one.
 #
 # Run this after a migration that adds a NOT NULL column, and before trusting
 # any claim that a .db test protects something.
