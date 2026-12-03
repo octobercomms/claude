@@ -65,6 +65,48 @@ class OctoberMI_Blog_Planner {
 		return '';
 	}
 
+	/**
+	 * Put a claimed topic back in the queue.
+	 *
+	 * claim_next() marks a topic used before the article exists, so two runs
+	 * cannot write the same post. The cost is that a run which then fails
+	 * takes the topic down with it: the plan shows "Written" with nothing
+	 * behind it, and the only way back is to rebuild the plan. So every exit
+	 * from a generate job that did not produce a post releases the claim.
+	 *
+	 * Matches on the title, which is what claim_next() hands out (with the
+	 * angle appended), because the job only ever carries the topic string.
+	 *
+	 * @param string $topic The topic string returned by claim_next().
+	 * @return bool Whether a row was released.
+	 */
+	public static function release( $topic ) {
+		$topic = trim( (string) $topic );
+		if ( '' === $topic ) {
+			return false;
+		}
+		$plan    = self::all();
+		$changed = false;
+		foreach ( $plan as $i => $item ) {
+			if ( empty( $item['title'] ) || 'used' !== ( isset( $item['status'] ) ? $item['status'] : '' ) ) {
+				continue;
+			}
+			$full = $item['title'];
+			if ( ! empty( $item['angle'] ) ) {
+				$full .= ' — ' . $item['angle'];
+			}
+			if ( $full === $topic || $item['title'] === $topic ) {
+				$plan[ $i ]['status'] = 'queued';
+				$changed              = true;
+				break;
+			}
+		}
+		if ( $changed ) {
+			update_option( self::OPTION, $plan, false );
+		}
+		return $changed;
+	}
+
 	// =====================================================================
 	// Job handler
 	// =====================================================================
