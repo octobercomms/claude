@@ -170,6 +170,18 @@ $f = OctoberMI_Blog_Module::decide_state( healthy( array(
 check( 'a failed job is reported', $f['code'], 'failed' );
 check( 'with the reason', $f['error'], 'The model did not return a usable article.' );
 check( 'and when', $f['failed_at'], NOW - ( 2 * 86400 ) );
+// Carried so the stop alert can tell a scheduled failure from one somebody
+// started by hand and watched fail. Without it, pressing "Write one now" on a
+// bad key would email about autopilot having stopped when it has not.
+check( 'and whether it was a scheduled run or a manual one',
+	OctoberMI_Blog_Module::decide_state( healthy( array(
+		'job_status' => 'error',
+		'job_source' => 'schedule',
+	) ) )['source'], 'schedule' );
+check( 'a manual run reports no source',
+	OctoberMI_Blog_Module::decide_state( healthy( array(
+		'job_status' => 'error',
+	) ) )['source'], '' );
 check( 'a job still running is not a failure',
 	code( array( 'job_status' => 'running' ) ), 'running' );
 

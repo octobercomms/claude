@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.12.0
+Stable tag: 1.13.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,14 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.13.0 =
+* Blog Autopilot emails you if it stops. The point of autopilot is that you stop checking it, and a system nobody checks can fail silently for a year: the cost cap fills, an API key is rotated, a caching plugin wipes the WordPress scheduled tasks, and the screen reports it perfectly to nobody. One email now goes out when it stops writing, and one line when it starts again.
+* It stays quiet about everything else. Switching autopilot off yourself is not a fault. Nor is a site that was never set up. A run that slips by a day is how WordPress scheduled tasks work, so lateness is only reported after three days of nothing. The per-hour limit on manual generation clears itself within the hour. A "Write one now" that failed in front of you is not emailed about either, only a failed scheduled run. An alert that cries wolf is worse than none.
+* A stop is confirmed before it is reported, and reported once. The cause has to still be there on a second check, at least six hours later, so a deploy or a key swapped and swapped back passes without an email. A cost cap that stays full for the rest of the month sends one email, not sixty.
+* The watchdog keeps its own schedule, separate from the autopilot's, plus an hourly check whenever somebody opens wp-admin. A check running on the autopilot's own schedule could never report that schedule having stopped, which is the most common way this breaks.
+* The Autopilot panel says where the alert goes. With the alert switched off it says so instead, and stops claiming you do not need to do anything, because in that case you do.
+* Set the address in the content brief under "If it stops". Left empty it goes to the site's admin email.
 
 = 1.12.0 =
 * Blog Autopilot now tells you what is actually going to happen. The old status read the autopilot checkbox and the next scheduled time and said "Autopilot is on. Next run in 6 days" whatever the engine was doing. The scheduled run is skipped, silently, when the monthly cost cap is reached, when the capability is switched off in Settings, or when the site has never been learned; a site that hit its cap in January showed a confident green status all year and published nothing. The status is now worked out from the same checks the scheduler itself makes, so the two cannot disagree.

@@ -40,11 +40,15 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			add_option( self::BRIEF_OPTION, self::brief_defaults(), '', false );
 		}
 		OctoberMI_Blog_Scheduler::reschedule();
+		OctoberMI_Blog_Alerts::ensure_scheduled();
 	}
 
 	public function deactivate() {
 		// Stop the autopilot when the capability is switched off.
 		OctoberMI_Blog_Scheduler::clear();
+		// And stop the watchdog, or switching the capability off would email
+		// to say the capability is off.
+		OctoberMI_Blog_Alerts::clear();
 	}
 
 	const GENERATE_JOB = 'blog_generate';
@@ -66,6 +70,12 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 
 		// Autopilot scheduler (custom cron intervals + the recurring run).
 		OctoberMI_Blog_Scheduler::init();
+
+		// The watchdog that emails if autopilot stops. Deliberately booted
+		// beside the scheduler rather than inside it: its whole value is that
+		// it keeps its own time, so it can still report a scheduler that has
+		// stopped keeping any.
+		OctoberMI_Blog_Alerts::init();
 
 		// This module's background job handlers (registered in every request,
 		// including WP-Cron, so queued jobs can run).
@@ -198,6 +208,11 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			'word_target'  => 1400,
 			'publish_mode' => 'draft', // 'draft' (review) | 'auto' (trusted auto-publish)
 			'autopilot'    => false,   // recurring auto-generation on the cadence
+			// Email if autopilot stops. On by default, because the promise
+			// this module makes is that you can stop looking at it, and that
+			// promise is only safe if something tells you when to look again.
+			'alerts'       => true,
+			'alert_email'  => '',      // empty means the site admin address
 		);
 	}
 
@@ -212,27 +227,52 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 	/** Max on-demand generations per rolling hour (runaway guard). */
 	const MAX_GENERATE_PER_HOUR = 12;
 
-	/** '' if a model call is allowed, else a human reason it's blocked. */
-	public static function engine_blocked() {
+	/**
+	 * Why a model call cannot run right now: a machine-readable code and the
+	 * sentence that goes with it.
+	 *
+	 * One function returns both halves because two callers need different
+	 * ones. The screen needs the sentence. The stop alert needs the code,
+	 * because one of the three conditions below is transient: a burst of
+	 * manual generation trips the per-hour limit, and an alert reading the
+	 * sentence alone would email "autopilot has stopped" over something that
+	 * clears itself within the hour. Deciding this in two places, in the same
+	 * order, is a drift waiting to happen.
+	 *
+	 * @param bool $with_rate Whether to include the per-hour generation limit.
+	 * @return array code: '' when nothing blocks, else engine|cap|rate.
+	 *               message: the same thing in words, '' when nothing blocks.
+	 */
+	public static function blocker( $with_rate = true ) {
 		if ( ! OctoberMI_Claude::available() ) {
-			return __( 'Configure the content engine first.', 'october-mi' );
+			return array(
+				'code'    => 'engine',
+				'message' => __( 'Configure the content engine first.', 'october-mi' ),
+			);
 		}
 		if ( OctoberMI_Usage::over_cap() ) {
-			return __( 'Monthly cost cap reached — raise it in Settings to continue.', 'october-mi' );
+			return array(
+				'code'    => 'cap',
+				'message' => __( 'Monthly cost cap reached — raise it in Settings to continue.', 'october-mi' ),
+			);
 		}
-		return '';
+		if ( $with_rate && OctoberMI_Jobs::count_recent( self::GENERATE_JOB, HOUR_IN_SECONDS ) >= self::MAX_GENERATE_PER_HOUR ) {
+			return array(
+				'code'    => 'rate',
+				'message' => __( 'Too many posts generated in the last hour — try again shortly.', 'october-mi' ),
+			);
+		}
+		return array( 'code' => '', 'message' => '' );
+	}
+
+	/** '' if a model call is allowed, else a human reason it's blocked. */
+	public static function engine_blocked() {
+		return self::blocker( false )['message'];
 	}
 
 	/** As engine_blocked(), plus the per-hour generation rate limit. */
 	public static function generation_blocked() {
-		$blocked = self::engine_blocked();
-		if ( '' !== $blocked ) {
-			return $blocked;
-		}
-		if ( OctoberMI_Jobs::count_recent( self::GENERATE_JOB, HOUR_IN_SECONDS ) >= self::MAX_GENERATE_PER_HOUR ) {
-			return __( 'Too many posts generated in the last hour — try again shortly.', 'october-mi' );
-		}
-		return '';
+		return self::blocker()['message'];
 	}
 
 	/**
@@ -259,22 +299,28 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 	 * @return array See decide_state().
 	 */
 	public static function autopilot_state() {
-		$brief = self::brief();
-		$job   = OctoberMI_Jobs::latest_of_type( self::GENERATE_JOB );
+		$brief   = self::brief();
+		$job     = OctoberMI_Jobs::latest_of_type( self::GENERATE_JOB );
+		$blocked = self::blocker();
 
 		return self::decide_state( array(
-			'engine'     => OctoberMI_Claude::available(),
-			'learned'    => (bool) OctoberMI_Blog_Context_Pack::get(),
-			'planned'    => count( OctoberMI_Blog_Planner::all() ) > 0,
-			'autopilot'  => ! empty( $brief['autopilot'] ),
-			'module_on'  => OctoberMI_Settings::is_module_enabled( 'blog' ),
-			'blocker'    => self::generation_blocked(),
-			'next'       => OctoberMI_Blog_Scheduler::next_run(),
-			'written'    => self::generated_count(),
-			'job_status' => $job && isset( $job['status'] ) ? (string) $job['status'] : '',
-			'job_error'  => $job && isset( $job['error'] ) ? (string) $job['error'] : '',
-			'job_at'     => $job && ! empty( $job['updated_at'] ) ? (int) strtotime( $job['updated_at'] . ' UTC' ) : 0,
-			'now'        => time(),
+			'engine'       => OctoberMI_Claude::available(),
+			'learned'      => (bool) OctoberMI_Blog_Context_Pack::get(),
+			'planned'      => count( OctoberMI_Blog_Planner::all() ) > 0,
+			'autopilot'    => ! empty( $brief['autopilot'] ),
+			'module_on'    => OctoberMI_Settings::is_module_enabled( 'blog' ),
+			'blocker'      => $blocked['message'],
+			'blocker_code' => $blocked['code'],
+			'next'         => OctoberMI_Blog_Scheduler::next_run(),
+			'written'      => self::generated_count(),
+			'job_status'   => $job && isset( $job['status'] ) ? (string) $job['status'] : '',
+			'job_error'    => $job && isset( $job['error'] ) ? (string) $job['error'] : '',
+			// 'schedule' for a cron run, '' for one somebody pressed. The stop
+			// alert needs to tell them apart: a manual run that failed put its
+			// error in front of the person who started it.
+			'job_source'   => $job && isset( $job['payload']['source'] ) ? (string) $job['payload']['source'] : '',
+			'job_at'       => $job && ! empty( $job['updated_at'] ) ? (int) strtotime( $job['updated_at'] . ' UTC' ) : 0,
+			'now'          => time(),
 		) );
 	}
 
@@ -321,14 +367,20 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		};
 		$now = (int) $get( 'now', 0 );
 		$out = array(
-			'code'      => 'running',
-			'blocker'   => '',
-			'next'      => (int) $get( 'next', 0 ),
-			'late'      => 0,
-			'error'     => '',
-			'failed_at' => 0,
-			'written'   => (int) $get( 'written', 0 ),
-			'steps'     => array(),
+			'code'         => 'running',
+			'blocker'      => '',
+			// Which blocker, for a caller that has to act on it rather than
+			// print it: '' | 'engine' | 'cap' | 'rate' | 'module'.
+			'blocker_code' => '',
+			'next'         => (int) $get( 'next', 0 ),
+			'late'         => 0,
+			'error'        => '',
+			'failed_at'    => 0,
+			// Where the failed run came from: 'schedule', or '' for a run
+			// somebody started by hand.
+			'source'       => '',
+			'written'      => (int) $get( 'written', 0 ),
+			'steps'        => array(),
 		);
 
 		if ( ! $get( 'engine' ) || ! $get( 'learned' ) ) {
@@ -348,15 +400,17 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		}
 
 		if ( ! $get( 'module_on', true ) ) {
-			$out['code']    = 'blocked';
-			$out['blocker'] = __( 'The Blog Autopilot capability is switched off in Settings.', 'october-mi' );
+			$out['code']         = 'blocked';
+			$out['blocker']      = __( 'The Blog Autopilot capability is switched off in Settings.', 'october-mi' );
+			$out['blocker_code'] = 'module';
 			return $out;
 		}
 
 		$blocker = (string) $get( 'blocker', '' );
 		if ( '' !== $blocker ) {
-			$out['code']    = 'blocked';
-			$out['blocker'] = $blocker;
+			$out['code']         = 'blocked';
+			$out['blocker']      = $blocker;
+			$out['blocker_code'] = (string) $get( 'blocker_code', '' );
 			return $out;
 		}
 
@@ -375,6 +429,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			$out['code']      = 'failed';
 			$out['error']     = (string) $get( 'job_error', '' );
 			$out['failed_at'] = (int) $get( 'job_at', 0 );
+			$out['source']    = (string) $get( 'job_source', '' );
 			return $out;
 		}
 
@@ -662,6 +717,8 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			// off every time the brief was saved: the exact failure this
 			// screen is being rebuilt to stop.
 			'autopilot'    => ! empty( self::brief()['autopilot'] ),
+			'alerts'       => ! empty( $_POST['alerts'] ),
+			'alert_email'  => isset( $_POST['alert_email'] ) ? sanitize_email( wp_unslash( $_POST['alert_email'] ) ) : '',
 		);
 
 		update_option( self::BRIEF_OPTION, $brief, false );
@@ -1091,12 +1148,46 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 								esc_html( $destination )
 							);
 							// The sentence he asked for, printed only where it is
-							// true: every guard the cron checks has passed.
-							echo ' <strong>' . esc_html__( 'You do not need to do anything.', 'october-mi' ) . '</strong>';
+							// true: every guard the cron checks has passed AND
+							// something is watching. With the alert switched
+							// off, "you do not need to do anything" is a claim
+							// the screen cannot back, because the only thing
+							// that would notice a stop is somebody opening
+							// this page.
+							if ( OctoberMI_Blog_Alerts::enabled() ) {
+								echo ' <strong>' . esc_html__( 'You do not need to do anything.', 'october-mi' ) . '</strong>';
+							}
 							break;
 					}
 					?>
 				</p>
+
+				<?php
+				/*
+				 * The card exists to answer "can I stop looking at this", and
+				 * that question is not answered by the current state alone: it
+				 * is answered by what happens when nobody is looking. So this
+				 * line prints only where it is running. A card already saying
+				 * it has stopped does not need to explain how you would have
+				 * found out.
+				 */
+				if ( in_array( $state['code'], array( 'running', 'first_run' ), true ) ) :
+					?>
+					<?php $watching = OctoberMI_Blog_Alerts::enabled(); ?>
+					<p class="octobermi-autopilot-watch <?php echo $watching ? '' : 'is-unwatched'; ?>">
+						<?php if ( $watching ) : ?>
+							<?php
+							printf(
+								/* translators: %s: an email address. */
+								esc_html__( 'If it stops, one email goes to %s.', 'october-mi' ),
+								'<strong>' . esc_html( OctoberMI_Blog_Alerts::recipient() ) . '</strong>'
+							);
+							?>
+						<?php else : ?>
+							<?php esc_html_e( 'Nothing will tell you if it stops. Switch on the email under "If it stops" in the content brief.', 'october-mi' ); ?>
+						<?php endif; ?>
+					</p>
+				<?php endif; ?>
 
 				<?php if ( 'setup' === $state['code'] ) : ?>
 					<?php
@@ -1556,6 +1647,23 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 									</label>
 								</fieldset>
 								<p class="description"><?php esc_html_e( 'A named author approving each post is itself a trust signal worth keeping.', 'october-mi' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><?php esc_html_e( 'If it stops', 'october-mi' ); ?></th>
+							<td>
+								<label>
+									<input type="checkbox" name="alerts" value="1" <?php checked( ! empty( $brief['alerts'] ) ); ?> />
+									<?php esc_html_e( 'Email me', 'october-mi' ); ?>
+								</label>
+								<p>
+									<input type="email" class="regular-text" name="alert_email"
+										value="<?php echo esc_attr( isset( $brief['alert_email'] ) ? $brief['alert_email'] : '' ); ?>"
+										placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>" />
+								</p>
+								<p class="description">
+									<?php esc_html_e( 'One email when autopilot stops writing, and one line when it starts again. Nothing while it is running, and nothing when you switch it off yourself.', 'october-mi' ); ?>
+								</p>
 							</td>
 						</tr>
 					</table>

@@ -4237,6 +4237,64 @@ The shim lives in the session scratchpad rather than the repo, since it is a
 development aid and the plugin ships no test harness. Rebuild it from this
 description; it is about 200 lines.
 
+### A watchdog cannot share a heartbeat with the thing it watches
+
+The Blog Autopilot stop alert checks whether autopilot is still writing. The
+obvious place to put that check is the autopilot's own cron callback, and it is
+the one place it cannot go: the most common failure is the cron event itself
+disappearing, and a check on a hook that no longer fires reports nothing
+forever while looking perfectly healthy in the code.
+
+`OctoberMI_Blog_Alerts` owns `octobermi_blog_watchdog`, re-asserts its own
+schedule from `init` on every request, and carries an hourly `admin_init`
+fallback for a site with no traffic at all. The same rule applies to anything
+that reports on a scheduled job: give it its own clock, or it only works while
+the thing it watches already does.
+
+### An alert's hard part is the silence, not the send
+
+Sending is four lines. What makes an alert worth having is everything it
+refuses to send, because the first false alarm trains somebody to filter it and
+then the real one is invisible too. Three rules earned their place here:
+
+- **Transient conditions are not faults.** `generation_blocked()` returns one
+  sentence for three different conditions, one of which (twelve manual
+  generations in an hour) clears itself. An alert reading that sentence would
+  email "autopilot has stopped" after an afternoon of pressing *Write one now*.
+  It now returns a code alongside the sentence; decisions read the code.
+- **A deliberate switch is not a fault.** Autopilot off, or never set up, sends
+  nothing.
+- **A threshold for a human is not a threshold for an inbox.** The screen calls
+  a run overdue after twelve hours, which is right in front of somebody. WP-Cron
+  fires on traffic, so emailing on that would email most quiet sites most weeks.
+  The alert waits three days.
+
+Then: confirm before reporting (the same cause on two checks six hours apart,
+so a deploy passes quietly), report once per episode however long it lasts, and
+send one all-clear, but only if an alarm was raised.
+
+### A structural check passes when the line moves out of the path
+
+`tests/alerts.php` asserted "the state is stored before the email is sent" by
+comparing `strpos()` of two strings in the source. A mutation that moved the
+store inside an early `return` passed it: the lines were still in that order
+and the store no longer ran on the sending path, so the site would have emailed
+once per check for as long as the stop lasted. The exact failure the whole
+feature is arranged to avoid, and the test could not see it.
+
+Grepping source can prove a name is absent or that a hook is registered. It
+cannot prove an ordering, because ordering is about execution. `check()` was
+split so `evaluate( $state, $now )` could be run against a dozen stubbed WP
+functions; thirty simulated days then prove one email, which is the only form
+of that test a moved line fails.
+
+Two related traps in the same file, both of which produced false passes first
+time: a structural check that scans the raw file will match the class comment
+explaining why the thing must never be done, so strip comments with
+`token_get_all()` before scanning; and asserting "the subject contains no cause
+slug" fails on `engine` and `failed`, which are ordinary English words. Assert
+that each cause has wording distinct from the fallback instead.
+
 ### Mutation-testing is what found all of this
 
 Thirty-four mutations on PR 4, two survivors, both of them a test that could

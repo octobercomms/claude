@@ -41,6 +41,9 @@ immediately).
 
 Saving the brief does not move your next post. Only changing **how often** reschedules it.
 
+**If it stops:** tick **Email me** and give an address. Leave the address blank and it goes
+to the site's admin email. See section 7.
+
 ## 5. Switch it on
 
 **Autopilot → Turn autopilot on.** This is the master switch and it lives on that panel,
@@ -60,11 +63,60 @@ checks the scheduler makes rather than from the switch alone. It has eight state
 | Overdue | A scheduled run is more than twelve hours late. WP-Cron fires on site visits, so this happens on quiet sites. |
 | The last run failed | With the error and the date. The topic goes back into the plan automatically. |
 | The first post is due… | On and scheduled, nothing produced yet. |
-| Running | On, scheduled, producing. Only this state prints "You do not need to do anything". |
+| Running | On, scheduled, producing. Only this state prints "You do not need to do anything", and only when the stop alert is switched on. |
 
 Drift of under twelve hours is normal and is not reported.
 
-## 7. The Schedule
+While it is running, the panel also says where a stop alert would go. With the alert off it
+says nothing is watching, and drops the "you do not need to do anything" line, because
+without it you do.
+
+## 7. If it stops
+
+The screen above is only read by somebody who opens it. The alert is for the rest of the
+time. One email when autopilot stops writing, one line when it starts again, and nothing in
+between.
+
+### What it will email about
+
+| Cause | What happened |
+|---|---|
+| The content engine is not configured | No API key, or one rotated or revoked somewhere else. |
+| The monthly cost cap is full | Generation is blocked until the cap is raised or the month rolls over. The cap is set in US dollars. |
+| No run is scheduled | The WordPress scheduled task has gone. Usually a caching or optimisation plugin clearing them. |
+| Scheduled runs have stopped firing | Nothing has run for three days or more. |
+| Could not write the last post | A scheduled run errored. Headed differently from the rest, because it will try again on the cadence with the topic back in the plan. |
+
+### What it will not email about
+
+- **Autopilot switched off.** That is a decision, not a fault.
+- **A site that was never set up.** Same reason.
+- **A run less than three days late.** WordPress runs scheduled tasks when somebody visits
+  the site, so a quiet week makes every site late. The screen calls it overdue after twelve
+  hours, which is right for somebody reading it and far too eager for an inbox.
+- **The per-hour limit on manual generation.** It clears itself within the hour and no
+  scheduled run was missed.
+- **A "Write one now" that failed.** You were watching when it did, and the error is on the
+  screen. Only a failed *scheduled* run is emailed about.
+- **The capability switched off in Settings.** Switching it off stops the watchdog too.
+  Nothing is left running to send the email, which is the right outcome for a switch
+  somebody has just thrown.
+
+### How often
+
+A cause has to be there on two checks at least six hours apart before anything is sent, so
+a deploy or a key swapped and swapped back passes quietly. After that it is one email for
+that cause, however long it lasts: a cost cap full for a month sends one, not sixty. When it
+recovers you get a single all-clear, and only if an alert went out first.
+
+The watchdog runs on its own twice-daily schedule, plus an hourly check whenever somebody
+opens wp-admin. It is deliberately not the autopilot's own schedule: a check riding on that
+could never report that schedule having stopped, which is the most common way this breaks.
+
+**The one case nothing can report:** deactivating the plugin itself. Nothing is left running
+to send an email. Everything short of that is covered.
+
+## 8. The Schedule
 
 One table, not two. Planned topics with the date each is due, a line marking today, then
 the posts that exist, newest first. A planned row shows no date when autopilot is off or
@@ -83,7 +135,7 @@ Did not run** is a topic a failed run claimed before the article existed; **Put 
 queue** on that row returns it without touching anything else. **Clear unwritten topics**
 removes the unwritten ones and leaves the record of what was published.
 
-## 8. Writing one by hand
+## 9. Writing one by hand
 
 **Write a specific post** takes a topic and writes it now. Leave the field blank, or use
 **Write one now** on the Autopilot panel, to take the next planned topic instead.
