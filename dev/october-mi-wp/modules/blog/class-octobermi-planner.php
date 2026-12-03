@@ -77,7 +77,7 @@ class OctoberMI_Blog_Planner {
 
 		$response = OctoberMI_Claude::complete( array(
 			'model'      => OctoberMI_Claude::MODEL_DRAFT,
-			'max_tokens' => 2000,
+			'max_tokens' => OctoberMI_Claude::STRUCTURED_MAX,
 			'system'     => 'You are a content strategist building a topical-authority plan (pillars and clusters). '
 				. 'Propose specific, non-generic blog topics grounded ONLY in the company knowledge and audience given. '
 				. 'Do NOT invent search-volume numbers. Reply with ONE JSON object and nothing else.',
@@ -92,11 +92,17 @@ class OctoberMI_Blog_Planner {
 		$parsed = OctoberMI_Claude::json_from_reply( $response );
 		$topics = self::topics_from( $parsed );
 		if ( empty( $topics ) ) {
-			OctoberMI_Log::error( 'blog.plan', 'Unparseable topic-plan reply', array( 'reply' => self::snippet( $response, 500 ) ) );
+			$why = OctoberMI_Claude::parse_failure_message( $response );
+			OctoberMI_Log::error( 'blog.plan', 'Unparseable topic-plan reply', array(
+				'why'         => $why,
+				'stop_reason' => OctoberMI_Claude::last_stop_reason(),
+				'length'      => strlen( (string) $response ),
+				'reply_head'  => self::snippet( $response, 500 ),
+			) );
 			throw new Exception( sprintf(
-				/* translators: %s: a short excerpt of the model's reply. */
-				__( 'The model did not return a usable topic plan. It replied: “%s”', 'october-mi' ),
-				self::snippet( $response, 180 )
+				/* translators: %s: why the reply could not be read. */
+				__( 'The model did not return a usable topic plan. %s', 'october-mi' ),
+				$why
 			) );
 		}
 

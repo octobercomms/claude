@@ -138,10 +138,25 @@ async function callClaude({ max_tokens, system, user, model = null, feature = 'r
 // optional system + temperature), calls with the platform-held key, logs cost
 // against the client, and returns the concatenated text. The caller is
 // responsible for the model allow-list and cost caps — this just makes the call.
-async function callClaudeProxy({ model, max_tokens, system, messages, temperature, feature = 'wp_plugin_generate', clientId = null }) {
+// The ceiling has to clear what a thinking model spends before it writes
+// anything. Sonnet 5 and Opus 5 think adaptively whenever the request omits
+// `thinking`, and max_tokens caps thinking plus text together, so the old 8000
+// clamp quietly cut the plugin's structured-JSON steps off mid-object however
+// much the plugin asked for. Headroom is billed only when used, and the burst
+// limiter and monthly cap in the route remain the real spend controls.
+const PROXY_MAX_TOKENS = 16000;
+
+// Returns the text alone, which is what referenceVision and referenceStructure
+// read. Use callClaudeProxyDetailed where stop_reason matters.
+async function callClaudeProxy(args) {
+  const { text } = await callClaudeProxyDetailed(args);
+  return text;
+}
+
+async function callClaudeProxyDetailed({ model, max_tokens, system, messages, temperature, feature = 'wp_plugin_generate', clientId = null }) {
   const params = {
     model,
-    max_tokens: Math.min(Number(max_tokens) || 2200, 8000),
+    max_tokens: Math.min(Number(max_tokens) || 2200, PROXY_MAX_TOKENS),
     messages,
   };
   if (system) params.system = cacheableSystem(system);
@@ -149,7 +164,13 @@ async function callClaudeProxy({ model, max_tokens, system, messages, temperatur
   const message = await callWithRetry(() => getClient().messages.create(params));
   recordClaudeCost({ model, response: message, feature, clientId });
   const blocks = (message.content || []).filter(b => b.type === 'text' && b.text);
-  return blocks.map(b => b.text).join('\n').trim();
+  // stop_reason travels with the text: without it the plugin cannot tell a
+  // reply that was cut off from one that was never JSON, and it reported the
+  // second when it meant the first.
+  return {
+    text: blocks.map(b => b.text).join('\n').trim(),
+    stop_reason: message.stop_reason || '',
+  };
 }
 
 // Retry transient API failures with exponential backoff. Anthropic's 529
@@ -591,6 +612,7 @@ module.exports = {
   suggestMonthlyFocus,
   callClaude,
   callClaudeProxy,
+  callClaudeProxyDetailed,
   chatBuildReportTemplate,
   verifyApiKey,
 };

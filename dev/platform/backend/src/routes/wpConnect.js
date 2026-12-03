@@ -252,7 +252,7 @@ router.post('/generate', verifySignature, async (req, res) => {
       return res.status(409).json({ message: 'Monthly usage cap reached.' });
     }
 
-    const text = await claude.callClaudeProxy({
+    const result = await claude.callClaudeProxyDetailed({
       model: request.model,
       max_tokens: request.max_tokens,
       system: request.system,
@@ -261,9 +261,18 @@ router.post('/generate', verifySignature, async (req, res) => {
       feature: 'wp_plugin_generate',
       clientId: req.omiClientId,
     });
-    return res.json({ text });
+    // `text` keeps the shape older plugin builds read; stop_reason is additive.
+    return res.json({ text: result.text, stop_reason: result.stop_reason });
   } catch (err) {
     console.error('[wp-connect] generate failed:', err.message);
+    // A 4xx from the API is a fault in the request the plugin sent — a rejected
+    // sampling parameter, an unsupported field — and the site admin can act on
+    // it. Swallowing it behind "Generation failed upstream" sent them looking
+    // for a connection problem instead. 5xx stays generic.
+    const status = err?.status || err?.response?.status;
+    if (status >= 400 && status < 500 && err?.message) {
+      return res.status(502).json({ message: `The model API rejected the request: ${err.message}` });
+    }
     return res.status(502).json({ message: 'Generation failed upstream.' });
   }
 });
