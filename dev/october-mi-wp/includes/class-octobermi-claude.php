@@ -180,8 +180,19 @@ class OctoberMI_Claude {
 			);
 		}
 
-		// Decoded here rather than trusting an earlier call, so the reported
-		// error is definitely about this text.
+		// "Syntax error" over ten thousand characters is not something anyone
+		// can act on, so say which character and show it.
+		$fault = self::json_fault( self::strip_fences( $raw ) );
+		if ( $fault ) {
+			return sprintf(
+				/* translators: 1: character count, 2: what is wrong, 3: position, 4: the surrounding text. */
+				__( 'The reply arrived complete but is not valid JSON (%1$s characters): %2$s, at character %3$s. Around it: “…%4$s…”', 'october-mi' ),
+				number_format_i18n( $len ),
+				$fault['reason'],
+				number_format_i18n( $fault['offset'] ),
+				$fault['context']
+			);
+		}
 		json_decode( self::strip_fences( $raw ), true );
 		return sprintf(
 			/* translators: 1: character count, 2: JSON error, 3: excerpt of the reply. */
@@ -377,7 +388,187 @@ class OctoberMI_Claude {
 				return $decoded;
 			}
 		}
+		// Last resort: repair the faults a model reliably makes when it has to
+		// put a long HTML document inside a JSON string, then try again.
+		foreach ( array_merge( array( $t ), $candidates ) as $c ) {
+			$decoded = json_decode( self::repair_json( $c ), true );
+			if ( is_array( $decoded ) ) {
+				return $decoded;
+			}
+		}
 		return null;
+	}
+
+	/**
+	 * Repair the two faults that make an otherwise complete reply invalid.
+	 *
+	 * A 1,400-word article is several thousand characters of HTML living
+	 * inside one JSON string, and that is where this breaks:
+	 *
+	 *   a raw newline or tab inside a string. JSON requires \n and \t, but a
+	 *   model laying out readable HTML writes real line breaks. This is the
+	 *   common one, and the reply is otherwise perfectly well formed.
+	 *
+	 *   a trailing comma before } or ], which JSON does not allow.
+	 *
+	 * Both are rewritten here rather than thrown away, because the article is
+	 * sitting right there and the alternative is to bill for it twice.
+	 *
+	 * What this deliberately does NOT repair is an unescaped double quote
+	 * inside a value (`<a href="x">` written raw). From the outside that is
+	 * indistinguishable from the string ending early, so any fix would be a
+	 * guess at where the author meant the value to stop, and a wrong guess
+	 * silently truncates the article mid-sentence. json_fault() names that
+	 * case instead.
+	 */
+	public static function repair_json( $text ) {
+		$t      = (string) $text;
+		$len    = strlen( $t );
+		$out    = '';
+		$in_str = false;
+		$esc    = false;
+		for ( $i = 0; $i < $len; $i++ ) {
+			$ch = $t[ $i ];
+			if ( $in_str ) {
+				if ( $esc ) {
+					$out .= $ch;
+					$esc  = false;
+					continue;
+				}
+				if ( '\\' === $ch ) {
+					$out .= $ch;
+					$esc  = true;
+					continue;
+				}
+				if ( '"' === $ch ) {
+					$out   .= $ch;
+					$in_str = false;
+					continue;
+				}
+				if ( "\n" === $ch ) { $out .= '\\n'; continue; }
+				if ( "\r" === $ch ) { $out .= '\\r'; continue; }
+				if ( "\t" === $ch ) { $out .= '\\t'; continue; }
+				// Any other C0 control byte is illegal unescaped; \u-escape it.
+				if ( ord( $ch ) < 0x20 ) {
+					$out .= sprintf( '\\u%04x', ord( $ch ) );
+					continue;
+				}
+				$out .= $ch;
+				continue;
+			}
+			if ( '"' === $ch ) {
+				$in_str = true;
+			}
+			$out .= $ch;
+		}
+		// Trailing comma before a close, outside strings. Done on the repaired
+		// text, where every string is now free of stray punctuation.
+		return preg_replace( '/,(\s*[}\]])/', '$1', $out );
+	}
+
+	/**
+	 * Where the JSON first goes wrong, in words.
+	 *
+	 * json_last_error_msg() says "Syntax error" and nothing else, which is how
+	 * a 10,000-character reply becomes an unanswerable question. This walks the
+	 * text and reports the first offending character with the text either side,
+	 * so the fault is a thing you can look at.
+	 *
+	 * @return array|null  {offset, reason, context} or null if nothing is found.
+	 */
+	public static function json_fault( $text ) {
+		$t      = (string) $text;
+		$len    = strlen( $t );
+		$in_str     = false;
+		$esc        = false;
+		$depth      = 0;
+		$last_close = null; // Offset of the quote that closed the last string.
+		for ( $i = 0; $i < $len; $i++ ) {
+			$ch = $t[ $i ];
+			if ( $in_str ) {
+				if ( $esc ) {
+					$esc = false;
+					continue;
+				}
+				if ( '\\' === $ch ) {
+					$esc = true;
+					continue;
+				}
+				if ( '"' === $ch ) {
+					$in_str     = false;
+					$last_close = $i;
+					continue;
+				}
+				if ( ord( $ch ) < 0x20 ) {
+					$name = "\n" === $ch ? 'line break' : ( "\t" === $ch ? 'tab' : 'control character' );
+					return array(
+						'offset'  => $i,
+						'reason'  => sprintf(
+							/* translators: 1: the kind of character found. */
+							__( 'a raw %s inside a text value, which JSON does not allow unescaped', 'october-mi' ),
+							$name
+						),
+						'context' => self::around( $t, $i ),
+					);
+				}
+				continue;
+			}
+			if ( '"' === $ch ) {
+				$in_str = true;
+				continue;
+			}
+			if ( '{' === $ch || '[' === $ch ) {
+				$depth++;
+				continue;
+			}
+			if ( '}' === $ch || ']' === $ch ) {
+				$depth--;
+				continue;
+			}
+			if ( ',' === $ch || ':' === $ch || '' === trim( $ch ) ) {
+				continue;
+			}
+			// Anything else out here is either a literal (true/false/null or a
+			// number) or the tell-tale of an unescaped quote: the string ended
+			// early and its remaining content is now sitting in the structure.
+			// `"<a href="https://x">"` balances its quotes, so the scan above
+			// sees nothing wrong — but `https://x` out here is not JSON.
+			if ( preg_match( '/\G(true|false|null|-?\d+(\.\d+)?([eE][+-]?\d+)?)/', $t, $m, 0, $i ) ) {
+				$i += strlen( $m[0] ) - 1;
+				continue;
+			}
+			return array(
+				'offset'  => null !== $last_close ? $last_close : $i,
+				'reason'  => __( 'a double quote inside the content that was not escaped, so a text value ended early', 'october-mi' ),
+				'context' => self::around( $t, null !== $last_close ? $last_close : $i ),
+			);
+		}
+		if ( $in_str ) {
+			return array(
+				'offset'  => $len,
+				'reason'  => __( 'a text value that is never closed — usually a double quote inside the content that was not escaped', 'october-mi' ),
+				'context' => self::around( $t, $len ),
+			);
+		}
+		if ( 0 !== $depth ) {
+			return array(
+				'offset'  => $len,
+				'reason'  => sprintf(
+					/* translators: %d: how many brackets are unbalanced. */
+					__( '%d unclosed bracket(s) at the end', 'october-mi' ),
+					abs( $depth )
+				),
+				'context' => self::around( $t, $len ),
+			);
+		}
+		return null;
+	}
+
+	/** A readable window of text either side of an offset. */
+	private static function around( $text, $offset, $span = 60 ) {
+		$start = max( 0, $offset - $span );
+		$slice = substr( (string) $text, $start, $span * 2 );
+		return trim( preg_replace( '/\s+/u', ' ', $slice ) );
 	}
 
 	/** Turn an Anthropic /v1/messages response into text or a WP_Error. */

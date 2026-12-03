@@ -32,8 +32,12 @@
 
 	font-family: var(--font);
 	color: var(--text);
-	max-width: 900px;
+	/* Was 900px, which left most of a laptop screen empty while the content
+	   plan and the brief scrolled past each other in a single file. The cap
+	   stays, far out, so the text does not run to 2,000px on a wide monitor. */
+	max-width: 1680px;
 	padding-top: 8px;
+	padding-right: 20px;
 	/* Faint warm canvas wash behind the cards. */
 	background:
 		radial-gradient(1200px 400px at 20% -5%, rgba(231, 205, 65, 0.05), transparent 60%),
@@ -272,4 +276,50 @@
 	.octobermi-spinner { animation-duration: 2s; }
 	.octobermi-module-row,
 	.octobermi-wrap .button-primary { transition: none; }
+}
+
+
+/* --- Two columns ------------------------------------------------------- */
+/*
+ * Reference on the left (what the engine knows, and what it plans to write),
+ * controls on the right (generate a post, and the brief that governs it).
+ * The split falls on a card boundary so no card is ever divided between
+ * columns, which would break the forms inside them.
+ *
+ * The right column sticks while the left scrolls: the content plan is long,
+ * and the whole point of the right column is that the controls stay reachable
+ * while you read down it.
+ */
+.octobermi-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+	gap: 18px;
+	align-items: start;
+}
+
+.octobermi-col {
+	min-width: 0; /* Let wide tables shrink instead of forcing the page wider. */
+}
+
+.octobermi-col-side {
+	position: sticky;
+	top: 46px; /* Clears the wp-admin bar. */
+}
+
+/* One column before the columns get too narrow to read, and on any touch
+   device, where a sticky column costs more than it gives. */
+@media (max-width: 1200px) {
+	.octobermi-grid {
+		display: block;
+	}
+	.octobermi-col-side {
+		position: static;
+	}
+}
+
+/* A long plan should scroll inside its own card rather than push the page
+   down past everything else. */
+.octobermi-col-main .octobermi-plan-scroll {
+	max-height: 70vh;
+	overflow-y: auto;
 }

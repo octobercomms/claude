@@ -88,21 +88,29 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 
 		// No explicit topic? Reserve the next one from the content plan (claiming
 		// marks it used immediately, so overlapping runs can't duplicate it).
+		// $claimed is what has to be handed back if this run does not finish.
+		$claimed = '';
 		if ( empty( $payload['topic'] ) ) {
 			$planned = OctoberMI_Blog_Planner::claim_next();
 			if ( '' !== $planned ) {
 				$payload['topic'] = $planned;
+				$claimed          = $planned;
 			}
 		}
 
 		$gen = OctoberMI_Blog_Writer::generate( $payload );
 		if ( is_wp_error( $gen ) ) {
+			// The topic goes back in the queue. Without this a failed run
+			// leaves the plan reading "Written" over a post that does not
+			// exist, and the topic can never come round again.
+			OctoberMI_Blog_Planner::release( $claimed );
 			throw new Exception( $gen->get_error_message() );
 		}
 
 		OctoberMI_Jobs::progress( $job_id, 80, __( 'Placing the draft and structured data…', 'october-mi' ) );
 		$post_id = OctoberMI_Blog_Publisher::create_from_generated( $gen, self::brief() );
 		if ( is_wp_error( $post_id ) ) {
+			OctoberMI_Blog_Planner::release( $claimed );
 			throw new Exception( $post_id->get_error_message() );
 		}
 
@@ -110,11 +118,44 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		OctoberMI_Jobs::progress( $job_id, 92, __( 'Choosing a hero image…', 'october-mi' ) );
 		OctoberMI_Blog_Images::attach_hero( $post_id, $gen );
 
+		// Keep the plan ahead of the schedule. Running dry is not an error —
+		// the writer simply picks its own topic — so the blog drifts off the
+		// pillar/cluster plan with nothing to show that it has. Topping up
+		// while a few remain means the plan is extended from what the site
+		// already covers, and the planner de-duplicates by title.
+		self::replenish_plan();
+
 		return array(
 			'post_id' => (int) $post_id,
 			'title'   => get_the_title( $post_id ),
 			'status'  => get_post_status( $post_id ),
 		);
+	}
+
+	/**
+	 * Top the content plan up before it runs out.
+	 *
+	 * The threshold is deliberately above zero. At zero the next run has
+	 * already lost its topic and writes something untethered, and nothing in
+	 * the UI says so — the post looks the same, it just is not part of the
+	 * plan any more. Extending while a few are left also gives the planner the
+	 * existing titles to differentiate from.
+	 *
+	 * Silent on failure by design: a plan that could not be extended must not
+	 * fail the article that has just been written and saved.
+	 */
+	const PLAN_LOW_WATER = 3;
+
+	private static function replenish_plan() {
+		if ( count( OctoberMI_Blog_Planner::queued() ) > self::PLAN_LOW_WATER ) {
+			return;
+		}
+		// Don't stack planner jobs if one is already queued or running.
+		$existing = OctoberMI_Jobs::latest_of_type( OctoberMI_Blog_Planner::JOB_TYPE );
+		if ( $existing && in_array( (string) ( isset( $existing['status'] ) ? $existing['status'] : '' ), array( 'queued', 'running' ), true ) ) {
+			return;
+		}
+		OctoberMI_Blog_Planner::start();
 	}
 
 	public function enqueue_assets( $hook ) {
@@ -184,6 +225,16 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			return __( 'Too many posts generated in the last hour — try again shortly.', 'october-mi' );
 		}
 		return '';
+	}
+
+	/** "every week" / "every two weeks" / "every month", for a sentence. */
+	private static function cadence_label( $cadence ) {
+		$map = array(
+			'weekly'   => __( 'every week', 'october-mi' ),
+			'biweekly' => __( 'every two weeks', 'october-mi' ),
+			'monthly'  => __( 'every month', 'october-mi' ),
+		);
+		return isset( $map[ $cadence ] ) ? $map[ $cadence ] : __( 'on your cadence', 'october-mi' );
 	}
 
 	private static function status_label( $status ) {
@@ -400,6 +451,10 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 				</div>
 			<?php endif; ?>
 
+			<?php /* Two columns on a wide screen: what the engine knows on the
+			     left, what you do with it on the right. One column below 1200px. */ ?>
+			<div class="octobermi-grid">
+			<div class="octobermi-col octobermi-col-main">
 			<div class="octobermi-card">
 				<h2><?php esc_html_e( 'Engine status', 'october-mi' ); ?></h2>
 				<p>
@@ -434,18 +489,33 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 					} else {
 						esc_html_e( 'Finished posts are saved as drafts for your named author to review; nothing goes live on its own.', 'october-mi' );
 					}
-					if ( $next_run ) {
-						echo ' ';
+					?>
+				</p>
+				<?php
+				// Autopilot is off until someone turns it on, and the switch is
+				// a checkbox at the foot of the brief. Nothing up here said so,
+				// so the engine read as "Ready" while being, in the sense that
+				// matters, switched off. State it, and say where the switch is.
+				$autopilot_on = ! empty( $brief['autopilot'] );
+				?>
+				<p class="octobermi-autopilot-state">
+					<?php if ( $autopilot_on && $next_run ) : ?>
+						<strong><?php esc_html_e( 'Autopilot is on.', 'october-mi' ); ?></strong>
+						<?php
 						printf(
-							/* translators: %s: human-readable time until the next scheduled run. */
-							esc_html__( 'Next scheduled run is in %s. Use “Generate a post now” below to run one straight away.', 'october-mi' ),
+							/* translators: 1: cadence, 2: time until the next run. */
+							esc_html__( 'It writes a post %1$s on its own. Next run in %2$s.', 'october-mi' ),
+							esc_html( self::cadence_label( $brief['cadence'] ) ),
 							esc_html( human_time_diff( time(), $next_run ) )
 						);
-					} else {
-						echo ' ';
-						esc_html_e( 'No run is scheduled yet — set a cadence in the content brief below and save it. You can still use “Generate a post now” at any time.', 'october-mi' );
-					}
-					?>
+						?>
+					<?php elseif ( $autopilot_on ) : ?>
+						<strong><?php esc_html_e( 'Autopilot is on, but no run is scheduled.', 'october-mi' ); ?></strong>
+						<?php esc_html_e( 'Save the content brief below to schedule the next one.', 'october-mi' ); ?>
+					<?php else : ?>
+						<strong><?php esc_html_e( 'Autopilot is off.', 'october-mi' ); ?></strong>
+						<?php esc_html_e( 'Nothing is written on a schedule until you turn it on: tick “Automatically generate a new post on the cadence above” at the foot of the content brief, then save. “Generate a post now” works either way.', 'october-mi' ); ?>
+					<?php endif; ?>
 				</p>
 			</div>
 
@@ -583,6 +653,8 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 					</form>
 				<?php endif; ?>
 			</div>
+			</div><!-- /col-main -->
+			<div class="octobermi-col octobermi-col-side">
 
 			<div class="octobermi-card">
 				<h2><?php esc_html_e( 'Create content', 'october-mi' ); ?></h2>
@@ -742,6 +814,8 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 					<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Save brief', 'october-mi' ); ?></button></p>
 				</form>
 			</div>
+			</div><!-- /col-side -->
+			</div><!-- /octobermi-grid -->
 		</div>
 		<?php
 	}

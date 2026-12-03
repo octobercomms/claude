@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.10.2
+Stable tag: 1.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,14 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.11.0 =
+* Fixed Blog Autopilot throwing away a finished article. The model returns the post inside a JSON wrapper and lays the HTML out with real line breaks, which JSON does not allow inside a value, so a complete 1,400-word article was rejected and billed for. Those replies are now repaired and read. A reply that is genuinely ambiguous is still refused rather than guessed at, because guessing publishes a post that stops mid-sentence.
+* Fixed a failed run burning a topic. The content plan marks a topic as taken before the article exists, so a run that then failed left the plan reading "Written" over a post that was never created, and that topic could never come round again. It now goes back in the queue.
+* The content plan tops itself up. When it ran out, posts kept being written but stopped following the plan, with nothing to say so.
+* Engine status now says whether autopilot is on or off. It is off until you switch it on, and the switch is at the foot of the content brief; the panel said "Ready" either way.
+* When a reply cannot be read, the error names the character it went wrong at and shows the text around it, instead of "Syntax error" over ten thousand characters.
+* Blog Autopilot uses the width of the screen: what the engine knows on the left, the controls on the right, one column on narrower screens.
 
 = 1.10.2 =
 * Blog Autopilot's Engine status said the draft-and-publish pipeline was still to come. It has been there all along: each run takes the next topic from your content plan, writes the article, creates the post and attaches a hero image. The panel now says what actually happens, whether posts are saved as drafts or published, and when the next scheduled run is.
