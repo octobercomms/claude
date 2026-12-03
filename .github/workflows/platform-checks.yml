@@ -13,11 +13,17 @@
 #     among them: it decides which contacts reach the press list, and its
 #     failure mode is a plausible wrong name rather than a crash
 #
-# The database-backed suites (press-segments, press-audience-routes,
-# contact-country, design-routes.db) are not here yet: migration 001 creates schema_migrations,
-# which migrations/run.js has already created, so a bootstrap from empty fails
-# and CI has no schema to run against. Worth fixing; until then those suites run
-# locally against a scratch database.
+#   - the schema itself, built from empty against a real Postgres, and then the
+#     four database-backed suites run against it
+#
+# That last job exists because of what its absence cost. Migration 001 created
+# schema_migrations unconditionally, and migrations/run.js creates that table
+# itself before it applies anything, so every build from empty died on the first
+# file. The live database was fine, because 001 had been marked applied years
+# before the collision mattered, and nothing in CI ever started from zero, so
+# the product could not be installed anywhere new and no check said so. 001 now
+# guards the statement, and this job builds all 268 migrations from an empty
+# database on every PR so the next version of that bug fails here instead.
 
 name: Platform checks
 
@@ -142,6 +148,76 @@ jobs:
           done
           kill $stub 2>/dev/null || true
           if [ -n "$failed" ]; then echo "FAILED:$failed"; exit 1; fi
+
+  # The schema, from empty, plus the suites that need one. These four were out of
+  # CI for as long as a bootstrap from empty was impossible; run-db-tests.sh says
+  # what that cost, which was three of them silently unable to insert their own
+  # fixtures for an unknown length of time.
+  migrations:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dev/platform/backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: omi_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_NAME: omi_ci
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Build the whole schema from an empty database
+        run: node migrations/run.js
+      # A migration that is not idempotent passes the step above and then breaks
+      # the next deploy instead, which is the harder place to find it.
+      - name: Run it again — every migration skips, nothing applies twice
+        run: |
+          if node migrations/run.js | tee /tmp/second-run.log | grep -q '^Applying '; then
+            echo 'A second run applied a migration. Something is not recording itself.'
+            grep '^Applying ' /tmp/second-run.log
+            exit 1
+          fi
+          tail -1 /tmp/second-run.log
+      - name: Press segments
+        run: node tests/press-segments.test.js
+      - name: Press audience routes
+        run: node tests/press-audience-routes.test.js
+      - name: Contact country
+        run: node tests/contact-country.test.js
+      # This one stands up its own two-column `clients` and fails against a
+      # schema that has the product's version of that table, so it gets an empty
+      # database of its own rather than the one built above.
+      # Created through `pg` rather than `createdb`, so the step depends on the
+      # package the backend already declares instead of on whichever psql the
+      # runner image happens to ship.
+      - name: Design routes
+        run: |
+          node -e "
+            const { Client } = require('pg');
+            const c = new Client({ host: '127.0.0.1', port: 5432, user: 'postgres', password: 'postgres', database: 'omi_ci' });
+            c.connect()
+              .then(() => c.query('CREATE DATABASE omi_design_empty'))
+              .then(() => c.end())
+              .catch((e) => { console.error(e.message); process.exit(1); });
+          "
+          DB_NAME=omi_design_empty node tests/design-routes.db.test.js
 
   backend:
     runs-on: ubuntu-latest

@@ -109,8 +109,14 @@ jobs:
               continue
             fi
             required=""
+            # migrations joined this list on 3 December 2026. It builds the
+            # schema from an empty database, which is the check that would
+            # have caught 001 colliding with the runner's own bookkeeping
+            # table — a fault that made the product uninstallable anywhere
+            # new and that no job here could see, because nothing started
+            # from zero.
             if printf '%s\n' "$files" | grep -q '^dev/platform/'; then
-              required="backend frontend"
+              required="backend frontend migrations"
             fi
             # oc-forms has its own checks workflow, because platform-checks is
             # scoped to dev/platform/** and would never run on a change to the

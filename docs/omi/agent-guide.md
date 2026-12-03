@@ -346,9 +346,11 @@ and `services/googleCalendar`, then start the backend with
 Anthropic credit and send real email.
 
 Known snags:
-- `node migrations/run.js` aborts if `schema_migrations` exists from a half-run
-  attempt. On a dirty DB, drop that table and apply the files in sorted order
-  with `psql -v ON_ERROR_STOP=1 -f`.
+- `node migrations/run.js` builds a database from empty, as of 3 December 2026.
+  It used to die on migration 001 and the recipes below were written around
+  that; if you are reading an older note telling you to hand-apply 001, ignore
+  it. CI builds the whole schema from empty on every PR (`migrations` job in
+  `platform-checks.yml`), so this stays true.
 - Embed widgets (Growth Snapshot, booking) set `frame-ancestors` to
   octobercomms.com, so they render blank inside a local test page. Screenshot
   the `/embed` URL directly instead.
@@ -1336,10 +1338,12 @@ the migration says otherwise. 219 backfills them as `manual`.
 
 #### Running a .db test in a cloud session (30 Oct 2026)
 
-`migrations/run.js` cannot bootstrap an empty database: it creates
-`schema_migrations` itself, then `001_initial_schema.sql` tries to create the
-same table without `IF NOT EXISTS` and the run dies on the first file. Postgres
-is installed in these sessions but `pg_ctl` refuses to run as root.
+Postgres is installed in these sessions but `pg_ctl` refuses to run as root.
+
+The bootstrap problem this section used to describe is fixed (3 December 2026):
+`001_initial_schema.sql` guards its `schema_migrations` statement, so the runner
+now builds all 268 migrations from an empty database in one command. The
+`DROP TABLE` / hand-apply / insert-the-marker-row steps that were here are gone.
 
 What works:
 
@@ -1349,11 +1353,6 @@ su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /tmp/pgdata -U postgres"
 su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pgdata \
   -o \"-k /tmp -p 55434 -c listen_addresses=''\" -l /tmp/pg.log start"
 psql -h /tmp -p 55434 -U postgres -c "CREATE DATABASE omi"
-# bootstrap around the chicken-and-egg, then run the rest normally
-psql -h /tmp -p 55434 -U postgres -d omi -c "DROP TABLE IF EXISTS schema_migrations"
-psql -h /tmp -p 55434 -U postgres -d omi -f migrations/001_initial_schema.sql
-psql -h /tmp -p 55434 -U postgres -d omi -c \
-  "INSERT INTO schema_migrations (version) VALUES ('001_initial_schema.sql')"
 DB_HOST=/tmp DB_PORT=55434 DB_NAME=omi DB_USER=postgres node migrations/run.js
 ```
 
@@ -4739,14 +4738,14 @@ this the model ran on *every* extraction.
 
 ### Things that cost time here
 
-- **The migration runner cannot build a database from scratch.**
-  `001_initial_schema.sql` creates `schema_migrations` unconditionally, and
-  `run.js` has already created it by then, so a fresh `node migrations/run.js`
-  dies on migration 001. To set up locally: `psql -f migrations/001_…` with
-  `ON_ERROR_STOP` (it fails on the last statement, which is the only one that
-  matters), run the tail from line 117 separately for the trigger function,
-  insert the `001` row into `schema_migrations` by hand, then run the runner for
-  the rest. Worth fixing properly one day; not in a coverage PR.
+- **The migration runner could not build a database from scratch.** Fixed on
+  3 December 2026, the day after this was written: `001_initial_schema.sql`
+  created `schema_migrations` unconditionally and `run.js` had already created
+  it, so a fresh `node migrations/run.js` died on migration 001. One
+  `IF NOT EXISTS` was the whole repair, and the hand-applying recipe that was
+  here is no longer needed. Everything else I suspected was a second bug
+  (`update_updated_at_column()` needing to be applied separately) was a
+  consequence of 001 having rolled back, not a bug of its own.
 - **A jsonb parameter used inside `CASE WHEN $n IS NULL` needs `$n::jsonb`.**
   Without the cast Postgres answers `could not determine data type of parameter`
   at runtime, and no test catches it because the tests cover the pure parts.

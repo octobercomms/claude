@@ -108,8 +108,12 @@ CREATE TABLE seo_rank_history (
 CREATE INDEX idx_seo_rank_history_keyword_id ON seo_rank_history(keyword_id);
 CREATE INDEX idx_seo_rank_history_checked_at ON seo_rank_history(checked_at DESC);
 
--- Migrations tracking
-CREATE TABLE schema_migrations (
+-- Migrations tracking.
+-- IF NOT EXISTS because migrations/run.js creates this table itself before it
+-- applies anything, so on a database built from scratch this statement always
+-- meets a table that is already there. Without the guard, 001 fails on every
+-- fresh build and no database can be created from these files at all.
+CREATE TABLE IF NOT EXISTS schema_migrations (
   version VARCHAR(255) PRIMARY KEY,
   applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
