@@ -66,15 +66,26 @@ class OctoberMI_Blog_Scheduler {
 	}
 
 	/**
-	 * Clear any existing schedule and, if autopilot is on and the module is
-	 * enabled, schedule the next run. Call after the brief is saved and when the
-	 * module is toggled.
+	 * Bring the cron schedule into line with the brief.
+	 *
+	 * Called after the brief is saved and when the module is toggled.
+	 *
+	 * The pending run is PRESERVED when the cadence has not changed. The
+	 * earlier version cleared and re-scheduled unconditionally, so every brief
+	 * save set the next run to a full cadence from that moment. Correcting a
+	 * typo in the tone of voice silently moved the next post a week away, and
+	 * anyone who edited their brief weekly never got a post at all. The brief
+	 * is the thing you are most likely to go back and fiddle with, which is
+	 * what made it the worst possible trigger for that reset.
+	 *
+	 * An overdue timestamp is kept too. WP-Cron fires a late event on the next
+	 * request, so keeping it is what lets a stalled site catch up; replacing it
+	 * would push the overdue post another cadence into the future.
 	 */
 	public static function reschedule() {
-		self::clear();
-
 		$brief = OctoberMI_Blog_Module::brief();
 		if ( empty( $brief['autopilot'] ) || ! OctoberMI_Settings::is_module_enabled( 'blog' ) ) {
+			self::clear();
 			return;
 		}
 
@@ -83,9 +94,14 @@ class OctoberMI_Blog_Scheduler {
 		// and wp_schedule_event() rejects an unknown recurrence.
 		add_filter( 'cron_schedules', array( __CLASS__, 'add_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval
 
-		$key   = self::schedule_key( $brief['cadence'] );
-		$every = self::add_schedules( array() )[ $key ]['interval'];
-		wp_schedule_event( time() + $every, $key, self::HOOK );
+		$key      = self::schedule_key( $brief['cadence'] );
+		$existing = wp_get_scheduled_event( self::HOOK );
+		if ( $existing && isset( $existing->schedule ) && $existing->schedule === $key ) {
+			return; // Same cadence: whatever is pending stays pending.
+		}
+
+		self::clear();
+		wp_schedule_event( time() + self::interval( $brief['cadence'] ), $key, self::HOOK );
 	}
 
 	public static function clear() {

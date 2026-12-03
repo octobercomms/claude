@@ -57,6 +57,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		add_action( 'admin_post_octobermi_blog_plan', array( $this, 'handle_plan' ) );
 		add_action( 'admin_post_octobermi_blog_plan_clear', array( $this, 'handle_plan_clear' ) );
 		add_action( 'admin_post_octobermi_blog_plan_requeue', array( $this, 'handle_plan_requeue' ) );
+		add_action( 'admin_post_octobermi_blog_autopilot', array( $this, 'handle_autopilot' ) );
 		add_action( 'wp_ajax_octobermi_blog_job_status', array( $this, 'ajax_job_status' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 
@@ -234,6 +235,389 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		return '';
 	}
 
+	/**
+	 * How long a scheduled run may slip before it counts as overdue.
+	 *
+	 * WP-Cron fires on site requests, not on a clock, so some drift is normal
+	 * and reporting it would cry wolf on every quiet weekend. Half a day of
+	 * silence is not drift.
+	 */
+	const OVERDUE_AFTER = 12 * HOUR_IN_SECONDS;
+
+	/**
+	 * What is going to happen next, and whether anything is.
+	 *
+	 * Read from the same predicates the cron entry point checks, because a
+	 * readout that can disagree with the scheduler is decoration. Scheduler::run()
+	 * returns early and writes only to the log when the module is off, when
+	 * generation is blocked, or when the site has never been learned. Before
+	 * this existed the screen went on saying "Autopilot is on. Next run in 6
+	 * days" through every one of those, every week, indefinitely. A site that
+	 * reached its cost cap in January showed a confident green status all year
+	 * and published nothing.
+	 *
+	 * @return array See decide_state().
+	 */
+	public static function autopilot_state() {
+		$brief = self::brief();
+		$job   = OctoberMI_Jobs::latest_of_type( self::GENERATE_JOB );
+
+		return self::decide_state( array(
+			'engine'     => OctoberMI_Claude::available(),
+			'learned'    => (bool) OctoberMI_Blog_Context_Pack::get(),
+			'planned'    => count( OctoberMI_Blog_Planner::all() ) > 0,
+			'autopilot'  => ! empty( $brief['autopilot'] ),
+			'module_on'  => OctoberMI_Settings::is_module_enabled( 'blog' ),
+			'blocker'    => self::generation_blocked(),
+			'next'       => OctoberMI_Blog_Scheduler::next_run(),
+			'written'    => self::generated_count(),
+			'job_status' => $job && isset( $job['status'] ) ? (string) $job['status'] : '',
+			'job_error'  => $job && isset( $job['error'] ) ? (string) $job['error'] : '',
+			'job_at'     => $job && ! empty( $job['updated_at'] ) ? (int) strtotime( $job['updated_at'] . ' UTC' ) : 0,
+			'now'        => time(),
+		) );
+	}
+
+	/**
+	 * The decision itself, with every input passed in.
+	 *
+	 * Separated from autopilot_state() so the ordering can be tested without a
+	 * WordPress install, because the ordering is the whole substance: which of
+	 * several true things the operator is told first.
+	 *
+	 * Precedence, most to least urgent:
+	 *
+	 *   setup       nothing can run yet — no engine, or the site was never read
+	 *   off         the switch is off, which is a decision, not a fault; said
+	 *                 before any blocker, since turning a blocker off would not
+	 *                 start anything either way
+	 *   blocked     on, but the next run will be skipped: cost cap, rate limit,
+	 *                 capability switched off in Settings
+	 *   unscheduled on, but no cron event exists, so nothing will fire
+	 *   overdue     on and scheduled, but the run is more than OVERDUE_AFTER late
+	 *   failed      on and scheduled; the last attempt errored and it will retry
+	 *   first_run   on and scheduled; nothing has been produced yet
+	 *   running     on, scheduled, and producing
+	 *
+	 * blocked and unscheduled outrank failed because they describe a condition
+	 * that will stop the next run too. A failure is a past event the engine
+	 * already recovered from: release() put the topic back.
+	 *
+	 * @param array $in Inputs; see autopilot_state().
+	 * @return array {
+	 *     @type string $code    One of the codes above.
+	 *     @type string $blocker Why, when the code is 'blocked'.
+	 *     @type int    $next    Timestamp of the next run, 0 if none.
+	 *     @type int    $late    Seconds overdue, 0 if not.
+	 *     @type string $error   Last failure message, when the code is 'failed'.
+	 *     @type int    $failed_at When that failure was, when the code is 'failed'.
+	 *     @type int    $written  How many posts exist.
+	 *     @type array  $steps    Setup checklist, when the code is 'setup'.
+	 * }
+	 */
+	public static function decide_state( array $in ) {
+		$get = function ( $k, $d = null ) use ( $in ) {
+			return array_key_exists( $k, $in ) ? $in[ $k ] : $d;
+		};
+		$now = (int) $get( 'now', 0 );
+		$out = array(
+			'code'      => 'running',
+			'blocker'   => '',
+			'next'      => (int) $get( 'next', 0 ),
+			'late'      => 0,
+			'error'     => '',
+			'failed_at' => 0,
+			'written'   => (int) $get( 'written', 0 ),
+			'steps'     => array(),
+		);
+
+		if ( ! $get( 'engine' ) || ! $get( 'learned' ) ) {
+			$out['code']  = 'setup';
+			$out['steps'] = array(
+				'engine'   => (bool) $get( 'engine' ),
+				'learned'  => (bool) $get( 'learned' ),
+				'planned'  => (bool) $get( 'planned' ),
+				'switched' => (bool) $get( 'autopilot' ),
+			);
+			return $out;
+		}
+
+		if ( ! $get( 'autopilot' ) ) {
+			$out['code'] = 'off';
+			return $out;
+		}
+
+		if ( ! $get( 'module_on', true ) ) {
+			$out['code']    = 'blocked';
+			$out['blocker'] = __( 'The Blog Autopilot capability is switched off in Settings.', 'october-mi' );
+			return $out;
+		}
+
+		$blocker = (string) $get( 'blocker', '' );
+		if ( '' !== $blocker ) {
+			$out['code']    = 'blocked';
+			$out['blocker'] = $blocker;
+			return $out;
+		}
+
+		if ( $out['next'] <= 0 ) {
+			$out['code'] = 'unscheduled';
+			return $out;
+		}
+
+		if ( $out['next'] < $now - self::OVERDUE_AFTER ) {
+			$out['code'] = 'overdue';
+			$out['late'] = $now - $out['next'];
+			return $out;
+		}
+
+		if ( 'error' === (string) $get( 'job_status', '' ) ) {
+			$out['code']      = 'failed';
+			$out['error']     = (string) $get( 'job_error', '' );
+			$out['failed_at'] = (int) $get( 'job_at', 0 );
+			return $out;
+		}
+
+		if ( $out['written'] <= 0 ) {
+			$out['code'] = 'first_run';
+			return $out;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Is a post actually coming?
+	 *
+	 * True only where the engine will really produce one. Off, blocked and
+	 * unscheduled all leave a live cron timestamp lying about, and printing it
+	 * is how the old screen promised "Next run in 6 days" to a site that had
+	 * reached its cost cap and would write nothing for eleven months.
+	 *
+	 * Used by the stat row and by the schedule projection both, so the date in
+	 * the header and the dates in the table cannot contradict each other.
+	 *
+	 * @param string $code A state code from decide_state().
+	 * @return bool
+	 */
+	public static function expects_post( $code ) {
+		return in_array( $code, array( 'running', 'first_run', 'failed', 'overdue' ), true );
+	}
+
+	/**
+	 * "in 6 days" or "6 days overdue".
+	 *
+	 * human_time_diff() reports an absolute difference, so a run three weeks
+	 * late and a run three weeks away produced the same four words. The only
+	 * forward-looking fact on the screen was unsigned, which on a stalled cron
+	 * is the reassuring reading of a failure.
+	 *
+	 * @param int $ts  The moment in question.
+	 * @param int $now Treated as current; defaults to now.
+	 * @return string Empty when there is no moment to describe.
+	 */
+	public static function when_label( $ts, $now = 0 ) {
+		$ts  = (int) $ts;
+		$now = $now > 0 ? (int) $now : time();
+		if ( $ts <= 0 ) {
+			return '';
+		}
+		$diff = $ts - $now;
+		if ( abs( $diff ) < MINUTE_IN_SECONDS ) {
+			return __( 'any moment', 'october-mi' );
+		}
+		if ( $diff > 0 ) {
+			/* translators: %s: a length of time, e.g. "6 days". */
+			return sprintf( __( 'in %s', 'october-mi' ), human_time_diff( $now, $ts ) );
+		}
+		/* translators: %s: a length of time, e.g. "6 days". */
+		return sprintf( __( '%s overdue', 'october-mi' ), human_time_diff( $ts, $now ) );
+	}
+
+	/** How many posts this plugin has produced, in any status. */
+	public static function generated_count() {
+		$q = new WP_Query( array(
+			'post_type'      => 'post',
+			'post_status'    => array( 'publish', 'draft', 'future', 'pending' ),
+			'meta_key'       => OctoberMI_Blog_Schema::META_GENERATED, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+		) );
+		return (int) $q->found_posts;
+	}
+
+	/**
+	 * How far ahead a projected date keeps day precision.
+	 *
+	 * Beyond this the arithmetic is still arithmetic, but naming a weekday
+	 * eleven months out from a monthly cadence is false precision by
+	 * construction: a single slipped run moves every date after it.
+	 */
+	const DATE_PRECISION_WINDOW = 8 * WEEK_IN_SECONDS;
+
+	/**
+	 * A projected date, at the precision it deserves.
+	 *
+	 * Day precision with the weekday inside the window, because the weekday is
+	 * what makes a cadence legible: "ah, Tuesdays" is read in one glance. Month
+	 * and year beyond it. Never a time of day: WP-Cron fires on site requests,
+	 * so an hour-precise projection is a lie you can measure.
+	 *
+	 * @param int $ts  The projected moment.
+	 * @param int $now Treated as current; defaults to now.
+	 * @return string Prefixed with a tilde, which the legend under the table explains.
+	 */
+	public static function projected_label( $ts, $now = 0 ) {
+		$ts  = (int) $ts;
+		$now = $now > 0 ? (int) $now : time();
+		if ( $ts <= 0 ) {
+			return '';
+		}
+		$fmt = ( $ts - $now ) > self::DATE_PRECISION_WINDOW ? 'M Y' : 'D j M';
+		return '~ ' . wp_date( $fmt, $ts );
+	}
+
+	/**
+	 * One vocabulary for the whole life of a topic.
+	 *
+	 * The plan said Queued and Written; the post list said Draft (review),
+	 * Scheduled and Published. Two vocabularies for one lifecycle, neither
+	 * reaching from one end to the other, which is why "one says written but
+	 * where?" was a reasonable question rather than a misreading.
+	 *
+	 * "Written" is gone. claim_next() marks a row used BEFORE the article
+	 * exists, so the word described our bookkeeping while being read as a
+	 * statement about the blog.
+	 *
+	 * @param string $stage Internal stage id.
+	 * @return string
+	 */
+	public static function stage_label( $stage ) {
+		$map = array(
+			'planned'   => __( 'Planned', 'october-mi' ),
+			'next'      => __( 'Next up', 'october-mi' ),
+			'writing'   => __( 'Writing now', 'october-mi' ),
+			'review'    => __( 'In review', 'october-mi' ),
+			'scheduled' => __( 'Scheduled to publish', 'october-mi' ),
+			'published' => __( 'Published', 'october-mi' ),
+			'missing'   => __( 'Not written', 'october-mi' ),
+		);
+		return isset( $map[ $stage ] ) ? $map[ $stage ] : $stage;
+	}
+
+	/** A WordPress post status, in the vocabulary above. */
+	private static function stage_for_status( $status ) {
+		switch ( $status ) {
+			case 'publish':
+				return 'published';
+			case 'future':
+				return 'scheduled';
+			default:
+				return 'review';
+		}
+	}
+
+	/**
+	 * The plan and the posts as one timeline.
+	 *
+	 * Two tables describing one sequence is what made the screen unreadable:
+	 * the plan knew what was coming and the editorial queue knew what had
+	 * happened, and nothing joined them, so neither could answer "when does
+	 * this publish and where is it now".
+	 *
+	 * Rows come back in reading order: what is coming, soonest first, then
+	 * what exists, most recent first. The caller draws the divider between
+	 * them.
+	 *
+	 * A row whose plan entry was claimed but has no post behind it is reported
+	 * as 'missing' rather than hidden. That is the state a failed run used to
+	 * leave, reading "Written" for ever, and it is the one row on this screen
+	 * that needs a human.
+	 *
+	 * @param array $state       The autopilot state, for the projection.
+	 * @param bool  $gen_running Whether a generate job is in flight, which is
+	 *                           what tells a row being written right now from
+	 *                           one a dead run abandoned.
+	 * @param int   $past        How many existing posts to show.
+	 * @return array {
+	 *     @type array $upcoming Rows not yet written.
+	 *     @type array $existing Rows that produced a post, or failed to.
+	 * }
+	 */
+	public static function schedule_rows( array $state, $gen_running = false, $past = 5 ) {
+		$plan  = OctoberMI_Blog_Planner::all();
+		$dates = array();
+		// No dates at all when nothing is scheduled. Inventing a timetable for
+		// a system that is switched off is the worst answer available.
+		if ( self::expects_post( $state['code'] ) ) {
+			$dates = OctoberMI_Blog_Planner::projected_dates(
+				$state['next'],
+				OctoberMI_Blog_Scheduler::interval( self::brief()['cadence'] )
+			);
+		}
+
+		$upcoming = array();
+		$by_post  = array();
+		$first    = true;
+		foreach ( $plan as $i => $item ) {
+			$status = isset( $item['status'] ) ? $item['status'] : 'queued';
+			$row    = array(
+				'index'   => $i,
+				'title'   => isset( $item['title'] ) ? $item['title'] : '',
+				'angle'   => isset( $item['angle'] ) ? $item['angle'] : '',
+				'cluster' => isset( $item['cluster'] ) ? $item['cluster'] : '',
+				'post_id' => isset( $item['post_id'] ) ? (int) $item['post_id'] : 0,
+				'when'    => 0,
+				'stage'   => 'planned',
+			);
+			if ( 'used' !== $status ) {
+				$row['when']  = isset( $dates[ $i ] ) ? $dates[ $i ] : 0;
+				$row['stage'] = $first ? 'next' : 'planned';
+				$first        = false;
+				$upcoming[]   = $row;
+				continue;
+			}
+			if ( $row['post_id'] > 0 ) {
+				$by_post[ $row['post_id'] ] = $row;
+				continue;
+			}
+			// Claimed, no post. Either a run that is writing it right now, or
+			// one that died before this plugin recorded the link.
+			$row['stage'] = $gen_running ? 'writing' : 'missing';
+			$row['when']  = 0;
+			$upcoming[]   = $row;
+		}
+
+		$posts = get_posts( array(
+			'post_type'        => 'post',
+			'post_status'      => array( 'publish', 'draft', 'future', 'pending' ),
+			'numberposts'      => (int) $past,
+			'orderby'          => 'date',
+			'order'            => 'DESC',
+			'meta_key'         => OctoberMI_Blog_Schema::META_GENERATED, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'suppress_filters' => false,
+		) );
+
+		$existing = array();
+		foreach ( $posts as $p ) {
+			$plan_row   = isset( $by_post[ $p->ID ] ) ? $by_post[ $p->ID ] : array();
+			$existing[] = array(
+				'index'   => isset( $plan_row['index'] ) ? $plan_row['index'] : null,
+				'title'   => get_the_title( $p ),
+				'angle'   => isset( $plan_row['angle'] ) ? $plan_row['angle'] : '',
+				// An ad hoc post has no cluster, which is itself worth seeing:
+				// it is a post that is not part of the plan.
+				'cluster' => isset( $plan_row['cluster'] ) ? $plan_row['cluster'] : '',
+				'post_id' => (int) $p->ID,
+				'when'    => (int) get_post_timestamp( $p ),
+				'stage'   => self::stage_for_status( get_post_status( $p ) ),
+				'author'  => get_the_author_meta( 'display_name', $p->post_author ),
+			);
+		}
+
+		return array( 'upcoming' => $upcoming, 'existing' => $existing );
+	}
+
 	/** "every week" / "every two weeks" / "every month", for a sentence. */
 	private static function cadence_label( $cadence ) {
 		$map = array(
@@ -242,16 +626,6 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			'monthly'  => __( 'every month', 'october-mi' ),
 		);
 		return isset( $map[ $cadence ] ) ? $map[ $cadence ] : __( 'on your cadence', 'october-mi' );
-	}
-
-	private static function status_label( $status ) {
-		$map = array(
-			'draft'   => __( 'Draft (review)', 'october-mi' ),
-			'pending' => __( 'Pending review', 'october-mi' ),
-			'future'  => __( 'Scheduled', 'october-mi' ),
-			'publish' => __( 'Published', 'october-mi' ),
-		);
-		return isset( $map[ $status ] ) ? $map[ $status ] : ucfirst( (string) $status );
 	}
 
 	public function register_menu() {
@@ -282,7 +656,12 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			'cadence'      => isset( $_POST['cadence'] ) && in_array( $_POST['cadence'], $cadences, true ) ? sanitize_key( $_POST['cadence'] ) : 'weekly',
 			'word_target'  => isset( $_POST['word_target'] ) ? max( 300, min( 5000, absint( $_POST['word_target'] ) ) ) : 1400,
 			'publish_mode' => isset( $_POST['publish_mode'] ) && in_array( $_POST['publish_mode'], $modes, true ) ? sanitize_key( $_POST['publish_mode'] ) : 'draft',
-			'autopilot'    => ! empty( $_POST['autopilot'] ),
+			// The switch lives on the Autopilot card now, not in this form, so
+			// it is carried over rather than read from the post. Reading a
+			// field that is no longer rendered would silently switch autopilot
+			// off every time the brief was saved: the exact failure this
+			// screen is being rebuilt to stop.
+			'autopilot'    => ! empty( self::brief()['autopilot'] ),
 		);
 
 		update_option( self::BRIEF_OPTION, $brief, false );
@@ -382,9 +761,17 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			wp_die( esc_html__( 'You do not have permission to do that.', 'october-mi' ) );
 		}
 		check_admin_referer( 'octobermi_blog_plan_clear' );
-		OctoberMI_Blog_Planner::clear();
+		$gone = OctoberMI_Blog_Planner::clear_unwritten();
 		wp_safe_redirect( add_query_arg(
-			array( 'page' => self::MENU_SLUG, 'octobermi_notice' => rawurlencode( __( 'Content plan cleared.', 'october-mi' ) ), 'octobermi_ok' => '1' ),
+			array(
+				'page'             => self::MENU_SLUG,
+				'octobermi_notice' => rawurlencode( sprintf(
+					/* translators: %d: how many topics were removed. */
+					_n( '%d unwritten topic removed. Posts already written are untouched.', '%d unwritten topics removed. Posts already written are untouched.', $gone, 'october-mi' ),
+					$gone
+				) ),
+				'octobermi_ok'     => '1',
+			),
 			admin_url( 'admin.php' )
 		) );
 		exit;
@@ -414,6 +801,47 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		}
 		wp_safe_redirect( add_query_arg(
 			array( 'page' => self::MENU_SLUG, 'octobermi_notice' => rawurlencode( $msg ), 'octobermi_ok' => $ok ? '1' : '0' ),
+			admin_url( 'admin.php' )
+		) );
+		exit;
+	}
+
+	/**
+	 * Turn autopilot on or off.
+	 *
+	 * Its own action rather than a checkbox in the brief, so the control sits
+	 * where its consequence is reported. The checkbox was the last row of a
+	 * settings form about 1,200px below the sentence describing its effect, in
+	 * a different column, which meant you could never see the switch and what
+	 * it did at the same time.
+	 */
+	public function handle_autopilot() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'october-mi' ) );
+		}
+		check_admin_referer( 'octobermi_blog_autopilot' );
+
+		$on    = ! empty( $_POST['on'] );
+		$brief = self::brief();
+		$brief['autopilot'] = $on;
+		update_option( self::BRIEF_OPTION, $brief, false );
+		OctoberMI_Blog_Scheduler::reschedule();
+
+		if ( $on ) {
+			$next = OctoberMI_Blog_Scheduler::next_run();
+			$msg  = $next
+				? sprintf(
+					/* translators: %s: a date, e.g. "Tue 9 Dec". */
+					__( 'Autopilot is on. The first post is due %s.', 'october-mi' ),
+					wp_date( 'D j M', $next )
+				)
+				: __( 'Autopilot is on.', 'october-mi' );
+		} else {
+			$msg = __( 'Autopilot is off. Nothing will be written until you turn it back on.', 'october-mi' );
+		}
+
+		wp_safe_redirect( add_query_arg(
+			array( 'page' => self::MENU_SLUG, 'octobermi_notice' => rawurlencode( $msg ), 'octobermi_ok' => '1' ),
 			admin_url( 'admin.php' )
 		) );
 		exit;
@@ -451,35 +879,47 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			wp_die( esc_html__( 'You do not have permission to view this page.', 'october-mi' ) );
 		}
 
-		$brief          = self::brief();
-		$engine_ready   = OctoberMI_Claude::available();
-		$backend        = OctoberMI_Claude::backend_label();
-		$pack           = OctoberMI_Blog_Context_Pack::get();
-		$learn_job      = OctoberMI_Jobs::latest_of_type( OctoberMI_Blog_Context_Pack::JOB_TYPE );
-		$learn_running  = $learn_job && in_array( $learn_job['status'], array( 'queued', 'running' ), true );
-		$gen_job        = OctoberMI_Jobs::latest_of_type( self::GENERATE_JOB );
-		$gen_running    = $gen_job && in_array( $gen_job['status'], array( 'queued', 'running' ), true );
-		$next_run       = OctoberMI_Blog_Scheduler::next_run();
-		$plan           = OctoberMI_Blog_Planner::all();
-		$plan_job       = OctoberMI_Jobs::latest_of_type( OctoberMI_Blog_Planner::JOB_TYPE );
-		$plan_running   = $plan_job && in_array( $plan_job['status'], array( 'queued', 'running' ), true );
-		$recent_posts   = get_posts( array(
-			'post_type'        => 'post',
-			'post_status'      => array( 'publish', 'draft', 'future', 'pending' ),
-			'numberposts'      => 10,
-			'orderby'          => 'date',
-			'order'            => 'DESC',
-			'meta_key'         => OctoberMI_Blog_Schema::META_GENERATED, // phpcs:ignore WordPress.DB.SlowDBQuery
-			'suppress_filters' => false,
-		) );
-		$notice         = isset( $_GET['octobermi_notice'] ) ? sanitize_text_field( wp_unslash( $_GET['octobermi_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$notice_ok      = isset( $_GET['octobermi_ok'] ) ? (bool) (int) $_GET['octobermi_ok'] : true; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$brief         = self::brief();
+		$engine_ready  = OctoberMI_Claude::available();
+		$pack          = OctoberMI_Blog_Context_Pack::get();
+		$learn_job     = OctoberMI_Jobs::latest_of_type( OctoberMI_Blog_Context_Pack::JOB_TYPE );
+		$learn_running = $learn_job && in_array( $learn_job['status'], array( 'queued', 'running' ), true );
+		$gen_job       = OctoberMI_Jobs::latest_of_type( self::GENERATE_JOB );
+		$gen_running   = $gen_job && in_array( $gen_job['status'], array( 'queued', 'running' ), true );
+		$plan          = OctoberMI_Blog_Planner::all();
+		$plan_job      = OctoberMI_Jobs::latest_of_type( OctoberMI_Blog_Planner::JOB_TYPE );
+		$plan_running  = $plan_job && in_array( $plan_job['status'], array( 'queued', 'running' ), true );
+		$queued        = count( OctoberMI_Blog_Planner::queued() );
+
+		// One computation of what is actually happening, from the same guards
+		// the cron entry point checks. Everything below reads from it.
+		$state    = self::autopilot_state();
+		$rows     = self::schedule_rows( $state, $gen_running );
+		$author   = $brief['author_id'] ? get_the_author_meta( 'display_name', (int) $brief['author_id'] ) : '';
+		$cadence  = self::cadence_label( $brief['cadence'] );
+		$to_draft = ! isset( $brief['publish_mode'] ) || 'auto' !== $brief['publish_mode'];
+		$cap      = (float) OctoberMI_Settings::get( 'monthly_cost_cap', 0 );
+		$spent    = OctoberMI_Usage::month_cost();
+		$settings = admin_url( 'admin.php?page=' . OctoberMI_Admin::SLUG );
+
+		$notice    = isset( $_GET['octobermi_notice'] ) ? sanitize_text_field( wp_unslash( $_GET['octobermi_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$notice_ok = isset( $_GET['octobermi_ok'] ) ? (bool) (int) $_GET['octobermi_ok'] : true; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		/**
+		 * Where the finished post goes, in one clause, reused everywhere.
+		 *
+		 * "Autopilot" and "Publish automatically" were two vocabularies for
+		 * one idea sitting in the same form, both reading as "it does it by
+		 * itself". Naming the author makes the consequence concrete.
+		 */
+		$destination = $to_draft
+			? ( $author
+				? sprintf( /* translators: %s: the author's name. */ __( 'saves it as a draft for %s to approve', 'october-mi' ), $author )
+				: __( 'saves it as a draft for review', 'october-mi' ) )
+			: __( 'publishes it immediately', 'october-mi' );
 		?>
 		<div class="wrap octobermi-wrap">
 			<h1><?php esc_html_e( 'Blog Autopilot', 'october-mi' ); ?></h1>
-			<p class="octobermi-tagline">
-				<?php esc_html_e( 'Brief the engine once. It researches topics, drafts on brand, optimises for search and AI answer engines, and hands each post to your author to approve before it publishes.', 'october-mi' ); ?>
-			</p>
 
 			<?php if ( '' !== $notice ) : ?>
 				<div class="notice <?php echo $notice_ok ? 'notice-success' : 'notice-error'; ?> is-dismissible">
@@ -487,148 +927,281 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 				</div>
 			<?php endif; ?>
 
-			<?php /* Two columns on a wide screen: what the engine knows on the
-			     left, what you do with it on the right. One column below 1200px. */ ?>
-			<div class="octobermi-grid">
-			<div class="octobermi-col octobermi-col-main">
-			<div class="octobermi-card">
-				<h2><?php esc_html_e( 'Engine status', 'october-mi' ); ?></h2>
-				<p>
-					<?php if ( $engine_ready ) : ?>
-						<span class="octobermi-ok">&#10003; <?php esc_html_e( 'Ready', 'october-mi' ); ?></span>
-						&mdash;
-						<?php
-						/* translators: %s: which key backend is active. */
-						printf( esc_html__( 'using %s.', 'october-mi' ), '<strong>' . esc_html( $backend ) . '</strong>' );
-						?>
-					<?php else : ?>
-						<span class="octobermi-fail">&#10007; <?php esc_html_e( 'Not configured', 'october-mi' ); ?></span>
-						&mdash;
-						<?php
-						printf(
-							/* translators: %s: link to the Settings page. */
-							esc_html__( 'Add a Claude API key (or connect a managed key) on the %s page.', 'october-mi' ),
-							'<a href="' . esc_url( admin_url( 'admin.php?page=' . OctoberMI_Admin::SLUG ) ) . '">' . esc_html__( 'Settings', 'october-mi' ) . '</a>'
-						);
-						?>
-					<?php endif; ?>
-				</p>
-				<p class="description">
-					<?php esc_html_e( 'Each run takes the next topic from your content plan, writes the article against what the engine learned about your business, creates the post and attaches a hero image. It runs in the background and never blocks your site.', 'october-mi' ); ?>
+			<?php
+			/*
+			 * The one element that carries "this is set up and will keep
+			 * running". Full width at the top, because a band across the top
+			 * is the only place a glance reliably lands, and because the
+			 * subject of this page is whether the blog is being written — not
+			 * whether an API key exists, which is what the old green tick
+			 * reported. Green is now reserved for a system running correctly
+			 * and unattended.
+			 */
+			?>
+			<div class="octobermi-card octobermi-autopilot octobermi-state-<?php echo esc_attr( $state['code'] ); ?>">
+				<div class="octobermi-autopilot-head">
+					<h2><?php esc_html_e( 'Autopilot', 'october-mi' ); ?></h2>
+					<div class="octobermi-autopilot-actions">
+						<?php if ( 'setup' !== $state['code'] ) : ?>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="octobermi_blog_autopilot" />
+								<input type="hidden" name="on" value="<?php echo empty( $brief['autopilot'] ) ? '1' : '0'; ?>" />
+								<?php wp_nonce_field( 'octobermi_blog_autopilot' ); ?>
+								<button type="submit" class="button <?php echo empty( $brief['autopilot'] ) ? 'button-primary' : ''; ?>">
+									<?php echo empty( $brief['autopilot'] )
+										? esc_html__( 'Turn autopilot on', 'october-mi' )
+										: esc_html__( 'Turn autopilot off', 'october-mi' ); ?>
+								</button>
+							</form>
+						<?php endif; ?>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="octobermi_blog_generate" />
+							<?php wp_nonce_field( 'octobermi_blog_generate' ); ?>
+							<button type="submit" class="button <?php echo ( 'first_run' === $state['code'] || 'setup' === $state['code'] ) ? 'button-primary' : ''; ?>" <?php disabled( ! $engine_ready || $gen_running ); ?>>
+								<?php echo 0 === $state['written']
+									? esc_html__( 'Write the first post now', 'october-mi' )
+									: esc_html__( 'Write one now', 'october-mi' ); ?>
+							</button>
+						</form>
+					</div>
+				</div>
+
+				<?php /* The headline. One sentence, stating the state. */ ?>
+				<p class="octobermi-autopilot-headline">
 					<?php
-					// What happens to the finished post, and when the next one
-					// starts, stated here rather than only beside the controls
-					// further down: this box is where you look to find out
-					// whether anything is going to happen.
-					if ( isset( $brief['publish_mode'] ) && 'auto' === $brief['publish_mode'] ) {
-						esc_html_e( 'Finished posts publish automatically.', 'october-mi' );
-					} else {
-						esc_html_e( 'Finished posts are saved as drafts for your named author to review; nothing goes live on its own.', 'october-mi' );
+					switch ( $state['code'] ) {
+						case 'setup':
+							echo '<span class="octobermi-dot octobermi-dot-idle"></span>';
+							esc_html_e( 'Autopilot is not set up yet.', 'october-mi' );
+							break;
+						case 'off':
+							echo '<span class="octobermi-dot octobermi-dot-idle"></span>';
+							esc_html_e( 'Autopilot is off. Nothing will be written until you turn it on.', 'october-mi' );
+							break;
+						case 'blocked':
+							echo '<span class="octobermi-dot octobermi-dot-bad"></span>';
+							esc_html_e( 'Autopilot is on but it cannot write.', 'october-mi' );
+							break;
+						case 'unscheduled':
+							echo '<span class="octobermi-dot octobermi-dot-bad"></span>';
+							esc_html_e( 'Autopilot is on but no run is scheduled, so nothing will happen.', 'october-mi' );
+							break;
+						case 'overdue':
+							echo '<span class="octobermi-dot octobermi-dot-bad"></span>';
+							printf(
+								/* translators: %s: a date, e.g. "Tue 2 Dec". */
+								esc_html__( 'Autopilot is overdue. The post due %s has not been written.', 'october-mi' ),
+								esc_html( wp_date( 'D j M', $state['next'] ) )
+							);
+							break;
+						case 'failed':
+							echo '<span class="octobermi-dot octobermi-dot-warn"></span>';
+							esc_html_e( 'Autopilot is on, but the last run failed.', 'october-mi' );
+							break;
+						case 'first_run':
+							echo '<span class="octobermi-dot octobermi-dot-good"></span>';
+							printf(
+								/* translators: %s: a projected date, e.g. "~ Tue 9 Dec". */
+								esc_html__( 'Autopilot is on. The first post is due %s.', 'october-mi' ),
+								esc_html( self::projected_label( $state['next'] ) )
+							);
+							break;
+						default:
+							echo '<span class="octobermi-dot octobermi-dot-good"></span>';
+							printf(
+								/* translators: %s: a date, e.g. "Tue 9 Dec". */
+								esc_html__( 'Autopilot is running. Next post %s.', 'october-mi' ),
+								esc_html( self::projected_label( $state['next'] ) )
+							);
+							break;
 					}
 					?>
 				</p>
-				<?php
-				// Autopilot is off until someone turns it on, and the switch is
-				// a checkbox at the foot of the brief. Nothing up here said so,
-				// so the engine read as "Ready" while being, in the sense that
-				// matters, switched off. State it, and say where the switch is.
-				$autopilot_on = ! empty( $brief['autopilot'] );
-				?>
-				<p class="octobermi-autopilot-state">
-					<?php if ( $autopilot_on && $next_run ) : ?>
-						<strong><?php esc_html_e( 'Autopilot is on.', 'october-mi' ); ?></strong>
-						<?php
-						printf(
-							/* translators: 1: cadence, 2: time until the next run. */
-							esc_html__( 'It writes a post %1$s on its own. Next run in %2$s.', 'october-mi' ),
-							esc_html( self::cadence_label( $brief['cadence'] ) ),
-							esc_html( human_time_diff( time(), $next_run ) )
-						);
-						?>
-					<?php elseif ( $autopilot_on ) : ?>
-						<strong><?php esc_html_e( 'Autopilot is on, but no run is scheduled.', 'october-mi' ); ?></strong>
-						<?php esc_html_e( 'Save the content brief below to schedule the next one.', 'october-mi' ); ?>
-					<?php else : ?>
-						<strong><?php esc_html_e( 'Autopilot is off.', 'october-mi' ); ?></strong>
-						<?php esc_html_e( 'Nothing is written on a schedule until you turn it on: tick “Automatically generate a new post on the cadence above” at the foot of the content brief, then save. “Generate a post now” works either way.', 'october-mi' ); ?>
-					<?php endif; ?>
-				</p>
-			</div>
 
-			<div class="octobermi-card">
-				<h2><?php esc_html_e( 'Company knowledge', 'october-mi' ); ?></h2>
-				<p class="description">
-					<?php esc_html_e( 'The engine reads your own pages and posts to learn your positioning, products, audience, voice and internal links — so every draft is specific to your business, not generic.', 'october-mi' ); ?>
-				</p>
+				<?php /* The supporting line: what it will do, or what to do about it. */ ?>
+				<p class="octobermi-autopilot-detail">
+					<?php
+					switch ( $state['code'] ) {
+						case 'setup':
+							esc_html_e( 'Three steps, then it runs on its own.', 'october-mi' );
+							break;
 
-				<div id="octobermi-learn-status" class="octobermi-job-poll"
-					data-jobtype="<?php echo esc_attr( OctoberMI_Blog_Context_Pack::JOB_TYPE ); ?>"
-					data-running="<?php echo $learn_running ? '1' : '0'; ?>">
-					<?php if ( $learn_running ) : ?>
-						<p><span class="octobermi-spinner"></span>
-							<span class="octobermi-learn-note"><?php echo esc_html( $learn_job['note'] ? $learn_job['note'] : __( 'Working…', 'october-mi' ) ); ?></span>
-							(<span class="octobermi-learn-pct"><?php echo esc_html( (int) $learn_job['progress'] ); ?></span>%)
-						</p>
-					<?php elseif ( $learn_job && 'error' === $learn_job['status'] ) : ?>
-						<p class="octobermi-fail"><?php echo esc_html( $learn_job['error'] ? $learn_job['error'] : __( 'Learning failed.', 'october-mi' ) ); ?></p>
-					<?php endif; ?>
-				</div>
+						case 'off':
+							printf(
+								/* translators: 1: topic count, 2: cadence, 3: what happens to the post. */
+								esc_html__( 'You have %1$d topics planned. Turn it on and it writes one post %2$s and %3$s.', 'october-mi' ),
+								(int) $queued,
+								esc_html( $cadence ),
+								esc_html( $destination )
+							);
+							break;
 
-				<?php if ( $pack ) : ?>
-					<table class="widefat striped" style="margin:10px 0;">
-						<tbody>
-							<?php if ( ! empty( $pack['one_line'] ) ) : ?>
-								<tr><th style="width:160px;"><?php esc_html_e( 'Value proposition', 'october-mi' ); ?></th><td><?php echo esc_html( $pack['one_line'] ); ?></td></tr>
-							<?php endif; ?>
-							<?php if ( ! empty( $pack['positioning'] ) ) : ?>
-								<tr><th><?php esc_html_e( 'Positioning', 'october-mi' ); ?></th><td><?php echo esc_html( $pack['positioning'] ); ?></td></tr>
-							<?php endif; ?>
-							<?php if ( ! empty( $pack['products'] ) && is_array( $pack['products'] ) ) : ?>
-								<tr><th><?php esc_html_e( 'Products', 'october-mi' ); ?></th><td><?php echo esc_html( implode( ', ', array_filter( wp_list_pluck( $pack['products'], 'name' ) ) ) ); ?></td></tr>
-							<?php endif; ?>
-							<?php if ( ! empty( $pack['themes'] ) && is_array( $pack['themes'] ) ) : ?>
-								<tr><th><?php esc_html_e( 'Themes to own', 'october-mi' ); ?></th><td><?php echo esc_html( implode( ', ', $pack['themes'] ) ); ?></td></tr>
-							<?php endif; ?>
-							<?php if ( ! empty( $pack['voice']['summary'] ) ) : ?>
-								<tr><th><?php esc_html_e( 'Voice', 'october-mi' ); ?></th><td><?php echo esc_html( $pack['voice']['summary'] ); ?></td></tr>
-							<?php endif; ?>
-							<tr><th><?php esc_html_e( 'Learned from', 'october-mi' ); ?></th><td>
-								<?php
-								$counts = isset( $pack['source_counts'] ) ? $pack['source_counts'] : array();
-								$links  = isset( $pack['internal_links'] ) ? count( (array) $pack['internal_links'] ) : 0;
+						case 'blocked':
+							echo esc_html( $state['blocker'] ) . ' ';
+							if ( $state['written'] > 0 && ! empty( $rows['existing'] ) ) {
 								printf(
-									/* translators: 1: page count, 2: post count, 3: internal link count. */
-									esc_html__( '%1$d pages, %2$d posts — %3$d internal links mapped', 'october-mi' ),
-									(int) ( isset( $counts['pages'] ) ? $counts['pages'] : 0 ),
-									(int) ( isset( $counts['posts'] ) ? $counts['posts'] : 0 ),
-									(int) $links
+									/* translators: %s: a date. */
+									esc_html__( 'Nothing has been written since %s.', 'october-mi' ),
+									esc_html( wp_date( 'j M Y', $rows['existing'][0]['when'] ) )
 								);
-								if ( ! empty( $pack['learned_at'] ) ) {
-									echo ' · ' . esc_html( human_time_diff( (int) $pack['learned_at'], time() ) . ' ' . __( 'ago', 'october-mi' ) );
+							}
+							echo ' <a href="' . esc_url( $settings ) . '">' . esc_html__( 'Open Settings', 'october-mi' ) . '</a>';
+							break;
+
+						case 'unscheduled':
+							esc_html_e( 'Save the content brief to schedule the next run. If it keeps happening, another plugin or a cache may be clearing WordPress scheduled tasks.', 'october-mi' );
+							break;
+
+						case 'overdue':
+							printf(
+								/* translators: %s: how overdue, e.g. "3 weeks overdue". */
+								esc_html__( 'WordPress runs scheduled tasks when somebody visits the site, so runs slip on a quiet site. This one is %s. Write one now to catch up, or ask your host to set up a real cron job.', 'october-mi' ),
+								esc_html( self::when_label( $state['next'] ) )
+							);
+							break;
+
+						case 'failed':
+							if ( $state['failed_at'] ) {
+								printf(
+									/* translators: 1: a date, 2: the error reported. */
+									esc_html__( 'On %1$s it stopped with: %2$s', 'october-mi' ),
+									esc_html( wp_date( 'j M', $state['failed_at'] ) ),
+									'<em>' . esc_html( $state['error'] ) . '</em>'
+								);
+							} else {
+								echo '<em>' . esc_html( $state['error'] ) . '</em>';
+							}
+							echo ' ';
+							printf(
+								/* translators: %s: a projected date. */
+								esc_html__( 'It will try again %s, and the topic has gone back into the plan.', 'october-mi' ),
+								esc_html( self::projected_label( $state['next'] ) )
+							);
+							break;
+
+						case 'first_run':
+							esc_html_e( 'Nothing has been written yet. Write one now if you would rather see what it produces before then.', 'october-mi' );
+							break;
+
+						default:
+							printf(
+								/* translators: 1: cadence, 2: what happens to the post. */
+								esc_html__( 'It writes one post %1$s from your content plan and %2$s. It tops the plan up before it runs out.', 'october-mi' ),
+								esc_html( $cadence ),
+								esc_html( $destination )
+							);
+							// The sentence he asked for, printed only where it is
+							// true: every guard the cron checks has passed.
+							echo ' <strong>' . esc_html__( 'You do not need to do anything.', 'october-mi' ) . '</strong>';
+							break;
+					}
+					?>
+				</p>
+
+				<?php if ( 'setup' === $state['code'] ) : ?>
+					<?php
+					/*
+					 * The order is already mandatory in the code: planning is
+					 * refused before the site is learned. The screen presented
+					 * the three cards as peers with no numbering, so the order
+					 * had to be discovered by being told off.
+					 */
+					$steps = array(
+						array( $state['steps']['engine'], __( 'Add a Claude API key', 'october-mi' ), $settings ),
+						array( $state['steps']['learned'], __( 'Learn your business', 'october-mi' ), '' ),
+						array( $state['steps']['planned'], __( 'Plan your topics', 'october-mi' ), '' ),
+					);
+					?>
+					<ol class="octobermi-setup-steps">
+						<?php foreach ( $steps as $step ) : ?>
+							<li class="<?php echo $step[0] ? 'done' : ''; ?>">
+								<?php if ( $step[0] ) : ?>
+									<span class="octobermi-ok">&#10003;</span>
+								<?php endif; ?>
+								<?php if ( ! $step[0] && $step[2] ) : ?>
+									<a href="<?php echo esc_url( $step[2] ); ?>"><?php echo esc_html( $step[1] ); ?></a>
+								<?php else : ?>
+									<?php echo esc_html( $step[1] ); ?>
+								<?php endif; ?>
+							</li>
+						<?php endforeach; ?>
+					</ol>
+				<?php else : ?>
+					<ul class="octobermi-stats">
+						<li>
+							<span class="octobermi-stat-label"><?php esc_html_e( 'Next post', 'october-mi' ); ?></span>
+							<span class="octobermi-stat-value">
+								<?php
+								if ( ! self::expects_post( $state['code'] ) ) {
+									// No date where none is owed. A cron
+									// timestamp survives a cost cap, and
+									// printing it is the promise this screen
+									// used to make and not keep.
+									esc_html_e( 'Not scheduled', 'october-mi' );
+								} elseif ( 'overdue' === $state['code'] ) {
+									// A real past date, not an estimate.
+									echo esc_html( wp_date( 'D j M', $state['next'] ) );
+								} else {
+									echo esc_html( self::projected_label( $state['next'] ) );
 								}
 								?>
-							</td></tr>
-						</tbody>
-					</table>
-				<?php elseif ( ! $learn_running ) : ?>
-					<p><em><?php esc_html_e( 'Not learned yet.', 'october-mi' ); ?></em></p>
+							</span>
+						</li>
+						<li>
+							<span class="octobermi-stat-label"><?php esc_html_e( 'Posts written', 'october-mi' ); ?></span>
+							<span class="octobermi-stat-value"><?php echo esc_html( number_format_i18n( $state['written'] ) ); ?></span>
+						</li>
+						<li>
+							<span class="octobermi-stat-label"><?php esc_html_e( 'Topics left', 'october-mi' ); ?></span>
+							<span class="octobermi-stat-value"><?php echo esc_html( number_format_i18n( $queued ) ); ?></span>
+						</li>
+						<li>
+							<span class="octobermi-stat-label"><?php esc_html_e( 'Spent this month', 'october-mi' ); ?></span>
+							<span class="octobermi-stat-value">
+								<?php
+								// The cost cap is set in US dollars (Settings:
+								// monthly_cost_cap), so it is reported in US
+								// dollars and labelled as such. Converting it
+								// here would invent a rate.
+								if ( $cap > 0 ) {
+									printf(
+										/* translators: 1: spend, 2: the cap. */
+										esc_html__( '$%1$s of $%2$s USD', 'october-mi' ),
+										esc_html( number_format_i18n( $spent, 2 ) ),
+										esc_html( number_format_i18n( $cap, 2 ) )
+									);
+								} else {
+									printf(
+										/* translators: %s: spend. */
+										esc_html__( '$%s USD', 'october-mi' ),
+										esc_html( number_format_i18n( $spent, 2 ) )
+									);
+								}
+								?>
+							</span>
+						</li>
+					</ul>
 				<?php endif; ?>
 
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-					<input type="hidden" name="action" value="octobermi_blog_learn" />
-					<?php wp_nonce_field( 'octobermi_blog_learn' ); ?>
-					<button type="submit" class="button" <?php disabled( ! $engine_ready || $learn_running ); ?>>
-						<?php echo $pack ? esc_html__( 'Re-learn my site', 'october-mi' ) : esc_html__( 'Learn my site', 'october-mi' ); ?>
-					</button>
-					<?php if ( ! $engine_ready ) : ?>
-						<span class="description"><?php esc_html_e( 'Configure the content engine first.', 'october-mi' ); ?></span>
+				<?php /* A run in flight, and the reason the last one stopped. */ ?>
+				<div id="octobermi-gen-status" class="octobermi-job-poll"
+					data-jobtype="<?php echo esc_attr( self::GENERATE_JOB ); ?>"
+					data-running="<?php echo $gen_running ? '1' : '0'; ?>">
+					<?php if ( $gen_running ) : ?>
+						<p><span class="octobermi-spinner"></span>
+							<span class="octobermi-learn-note"><?php echo esc_html( $gen_job['note'] ? $gen_job['note'] : __( 'Working…', 'october-mi' ) ); ?></span>
+							(<span class="octobermi-learn-pct"><?php echo esc_html( (int) $gen_job['progress'] ); ?></span>%)
+						</p>
 					<?php endif; ?>
-				</form>
+				</div>
 			</div>
 
+			<div class="octobermi-grid">
+			<div class="octobermi-col octobermi-col-main">
+
 			<div class="octobermi-card">
-				<h2><?php esc_html_e( 'Content plan', 'october-mi' ); ?></h2>
-				<p class="description"><?php esc_html_e( 'A pillar/cluster plan of specific topics, grounded in what the engine knows about your business. Autopilot works through this so the blog builds topical authority instead of scattering one-off posts.', 'october-mi' ); ?></p>
+				<h2><?php esc_html_e( 'Schedule', 'october-mi' ); ?></h2>
+				<p class="description"><?php esc_html_e( 'One timeline: what autopilot will write next, and what it has already produced. Topics are clustered so the blog builds authority on a few subjects instead of scattering one-off posts.', 'october-mi' ); ?></p>
 
 				<div id="octobermi-plan-status" class="octobermi-job-poll"
 					data-jobtype="<?php echo esc_attr( OctoberMI_Blog_Planner::JOB_TYPE ); ?>"
@@ -643,36 +1216,135 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 					<?php endif; ?>
 				</div>
 
-				<?php if ( ! empty( $plan ) ) : ?>
-					<table class="widefat striped" style="margin:10px 0;">
+				<?php if ( empty( $rows['upcoming'] ) && empty( $rows['existing'] ) ) : ?>
+					<?php if ( ! $plan_running ) : ?>
+						<p><em><?php esc_html_e( 'Nothing planned yet. Plan your topics below and autopilot works through them one at a time.', 'october-mi' ); ?></em></p>
+					<?php endif; ?>
+				<?php else : ?>
+				<div class="octobermi-plan-scroll">
+					<table class="widefat striped octobermi-schedule">
 						<thead>
 							<tr>
+								<th class="octobermi-col-when"><?php esc_html_e( 'When', 'october-mi' ); ?></th>
 								<th><?php esc_html_e( 'Topic', 'october-mi' ); ?></th>
 								<th><?php esc_html_e( 'Cluster', 'october-mi' ); ?></th>
-								<th><?php esc_html_e( 'Status', 'october-mi' ); ?></th>
+								<th><?php esc_html_e( 'Stage', 'october-mi' ); ?></th>
 							</tr>
 						</thead>
 						<tbody>
-							<?php foreach ( $plan as $item ) : ?>
+							<?php foreach ( $rows['upcoming'] as $row ) : ?>
 								<tr>
-									<td><strong><?php echo esc_html( $item['title'] ); ?></strong>
-										<?php if ( ! empty( $item['angle'] ) ) : ?><br /><span class="description"><?php echo esc_html( $item['angle'] ); ?></span><?php endif; ?>
-									</td>
-									<td><?php echo esc_html( isset( $item['cluster'] ) ? $item['cluster'] : '' ); ?></td>
-									<td>
-										<?php if ( isset( $item['status'] ) && 'used' === $item['status'] ) : ?>
-											<span class="octobermi-ok"><?php esc_html_e( 'Written', 'october-mi' ); ?></span>
+									<td class="octobermi-col-when">
+										<?php if ( 'missing' === $row['stage'] ) : ?>
+											<span class="octobermi-fail"><?php esc_html_e( 'Did not run', 'october-mi' ); ?></span>
+										<?php elseif ( 'writing' === $row['stage'] ) : ?>
+											<?php esc_html_e( 'Now', 'october-mi' ); ?>
+										<?php elseif ( $row['when'] ) : ?>
+											<?php echo esc_html( self::projected_label( $row['when'] ) ); ?>
 										<?php else : ?>
-											<?php esc_html_e( 'Queued', 'october-mi' ); ?>
+											<span class="description"><?php esc_html_e( 'Not scheduled', 'october-mi' ); ?></span>
+										<?php endif; ?>
+									</td>
+									<td>
+										<strong><?php echo esc_html( $row['title'] ); ?></strong>
+										<?php if ( '' !== $row['angle'] ) : ?>
+											<br /><span class="description"><?php echo esc_html( $row['angle'] ); ?></span>
+										<?php endif; ?>
+									</td>
+									<td><?php echo esc_html( $row['cluster'] ); ?></td>
+									<td>
+										<?php echo esc_html( self::stage_label( $row['stage'] ) ); ?>
+										<?php if ( 'missing' === $row['stage'] && null !== $row['index'] ) : ?>
+											<?php
+											/*
+											 * The one row on this screen that
+											 * needs a human. A topic is claimed
+											 * before the article exists, so a run
+											 * that died took the topic with it and
+											 * the only cure used to be clearing
+											 * the whole plan.
+											 */
+											?>
+											<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+												<input type="hidden" name="action" value="octobermi_blog_plan_requeue" />
+												<input type="hidden" name="index" value="<?php echo esc_attr( (int) $row['index'] ); ?>" />
+												<?php wp_nonce_field( 'octobermi_blog_plan_requeue' ); ?>
+												<button type="submit" class="button-link"><?php esc_html_e( 'Put back in the queue', 'october-mi' ); ?></button>
+											</form>
+										<?php endif; ?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+
+							<?php if ( ! empty( $rows['existing'] ) ) : ?>
+								<tr class="octobermi-today">
+									<td colspan="4">
+										<?php
+										printf(
+											/* translators: %s: today's date. */
+											esc_html__( 'Today, %s', 'october-mi' ),
+											esc_html( wp_date( 'j F' ) )
+										);
+										?>
+									</td>
+								</tr>
+							<?php endif; ?>
+
+							<?php foreach ( $rows['existing'] as $row ) : ?>
+								<?php $edit = get_edit_post_link( $row['post_id'] ); ?>
+								<tr>
+									<td class="octobermi-col-when"><?php echo esc_html( wp_date( 'j M', $row['when'] ) ); ?></td>
+									<td>
+										<?php if ( $edit ) : ?>
+											<a href="<?php echo esc_url( $edit ); ?>"><strong><?php echo esc_html( $row['title'] ); ?></strong></a>
+										<?php else : ?>
+											<strong><?php echo esc_html( $row['title'] ); ?></strong>
+										<?php endif; ?>
+										<?php if ( ! empty( $row['author'] ) ) : ?>
+											<br /><span class="description"><?php echo esc_html( $row['author'] ); ?></span>
+										<?php endif; ?>
+									</td>
+									<td>
+										<?php if ( '' !== $row['cluster'] ) : ?>
+											<?php echo esc_html( $row['cluster'] ); ?>
+										<?php else : ?>
+											<span class="description"><?php esc_html_e( 'Off plan', 'october-mi' ); ?></span>
+										<?php endif; ?>
+									</td>
+									<td>
+										<?php echo esc_html( self::stage_label( $row['stage'] ) ); ?>
+										<?php if ( $edit ) : ?>
+											&middot; <a href="<?php echo esc_url( $edit ); ?>"><?php esc_html_e( 'Edit', 'october-mi' ); ?></a>
+										<?php endif; ?>
+										<?php if ( 'published' === $row['stage'] ) : ?>
+											&middot; <a href="<?php echo esc_url( get_permalink( $row['post_id'] ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View', 'october-mi' ); ?></a>
 										<?php endif; ?>
 									</td>
 								</tr>
 							<?php endforeach; ?>
 						</tbody>
 					</table>
-				<?php elseif ( ! $plan_running ) : ?>
-					<p><em><?php esc_html_e( 'No plan yet — generate one, or just write posts ad hoc below.', 'october-mi' ); ?></em></p>
+				</div>
+
+				<?php /* Said once, in the open, rather than hidden in a tooltip. */ ?>
+				<p class="description octobermi-date-legend">
+					<?php esc_html_e( 'Dates marked ~ are estimates. WordPress runs scheduled tasks when somebody visits the site, so a post can arrive a few hours late.', 'october-mi' ); ?>
+				</p>
 				<?php endif; ?>
+
+				<p class="octobermi-plan-actions">
+					<?php if ( $plan ) : ?>
+						<span class="description">
+							<?php
+							printf(
+								/* translators: %d: how many topics remain. */
+								esc_html( _n( '%d topic left to write. It tops the plan up automatically before it runs out.', '%d topics left to write. It tops the plan up automatically before it runs out.', $queued, 'october-mi' ) ),
+								(int) $queued
+							);
+							?>
+						</span>
+					<?php endif; ?>
+				</p>
 
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="octobermi_blog_plan" />
@@ -680,86 +1352,129 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 					<button type="submit" class="button" <?php disabled( ! $engine_ready || $plan_running ); ?>>
 						<?php echo ! empty( $plan ) ? esc_html__( 'Add more topics', 'october-mi' ) : esc_html__( 'Plan topics', 'october-mi' ); ?>
 					</button>
+					<?php if ( ! $pack ) : ?>
+						<span class="description"><?php esc_html_e( 'Learn your business first, so the topics match what you actually do.', 'october-mi' ); ?></span>
+					<?php endif; ?>
 				</form>
-				<?php if ( ! empty( $plan ) ) : ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Clear the whole content plan?', 'october-mi' ) ); ?>');">
-						<input type="hidden" name="action" value="octobermi_blog_plan_clear" />
-						<?php wp_nonce_field( 'octobermi_blog_plan_clear' ); ?>
-						<button type="submit" class="button button-link-delete"><?php esc_html_e( 'Clear plan', 'october-mi' ); ?></button>
-					</form>
-				<?php endif; ?>
 			</div>
 			</div><!-- /col-main -->
+
 			<div class="octobermi-col octobermi-col-side">
 
 			<div class="octobermi-card">
-				<h2><?php esc_html_e( 'Create content', 'october-mi' ); ?></h2>
-				<p class="description"><?php esc_html_e( 'Generate a post now, or let the schedule run it. Drafts land in the queue below for a named author to review before publishing.', 'october-mi' ); ?></p>
-
-				<div id="octobermi-gen-status" class="octobermi-job-poll"
-					data-jobtype="<?php echo esc_attr( self::GENERATE_JOB ); ?>"
-					data-running="<?php echo $gen_running ? '1' : '0'; ?>">
-					<?php if ( $gen_running ) : ?>
+				<h2><?php esc_html_e( 'Company knowledge', 'october-mi' ); ?></h2>
+				<div id="octobermi-learn-status" class="octobermi-job-poll"
+					data-jobtype="<?php echo esc_attr( OctoberMI_Blog_Context_Pack::JOB_TYPE ); ?>"
+					data-running="<?php echo $learn_running ? '1' : '0'; ?>">
+					<?php if ( $learn_running ) : ?>
 						<p><span class="octobermi-spinner"></span>
-							<span class="octobermi-learn-note"><?php echo esc_html( $gen_job['note'] ? $gen_job['note'] : __( 'Working…', 'october-mi' ) ); ?></span>
-							(<span class="octobermi-learn-pct"><?php echo esc_html( (int) $gen_job['progress'] ); ?></span>%)
+							<span class="octobermi-learn-note"><?php echo esc_html( $learn_job['note'] ? $learn_job['note'] : __( 'Working…', 'october-mi' ) ); ?></span>
+							(<span class="octobermi-learn-pct"><?php echo esc_html( (int) $learn_job['progress'] ); ?></span>%)
 						</p>
-					<?php elseif ( $gen_job && 'error' === $gen_job['status'] ) : ?>
-						<p class="octobermi-fail"><?php echo esc_html( $gen_job['error'] ? $gen_job['error'] : __( 'Generation failed.', 'october-mi' ) ); ?></p>
+					<?php elseif ( $learn_job && 'error' === $learn_job['status'] ) : ?>
+						<p class="octobermi-fail"><?php echo esc_html( $learn_job['error'] ? $learn_job['error'] : __( 'Learning failed.', 'october-mi' ) ); ?></p>
 					<?php endif; ?>
 				</div>
 
+				<?php if ( $pack ) : ?>
+					<?php
+					$counts = isset( $pack['source_counts'] ) ? $pack['source_counts'] : array();
+					$links  = isset( $pack['internal_links'] ) ? count( (array) $pack['internal_links'] ) : 0;
+					?>
+					<p>
+						<?php
+						printf(
+							/* translators: 1: page count, 2: post count, 3: internal links. */
+							esc_html__( 'Learned from %1$d pages and %2$d posts, with %3$d internal links mapped', 'october-mi' ),
+							(int) ( isset( $counts['pages'] ) ? $counts['pages'] : 0 ),
+							(int) ( isset( $counts['posts'] ) ? $counts['posts'] : 0 ),
+							(int) $links
+						);
+						if ( ! empty( $pack['learned_at'] ) ) {
+							/* translators: %s: how long ago, e.g. "3 weeks". */
+							echo ', ' . esc_html( sprintf( __( '%s ago', 'october-mi' ), human_time_diff( (int) $pack['learned_at'], time() ) ) );
+						}
+						echo '.';
+						?>
+					</p>
+					<?php
+					/*
+					 * Read once, at setup, and never again, so it was 382px of
+					 * the screen's best real estate describing what the engine
+					 * already knows. A disclosure keeps it reachable.
+					 */
+					?>
+					<details class="octobermi-knowledge">
+						<summary><?php esc_html_e( 'What it learned', 'october-mi' ); ?></summary>
+						<table class="widefat striped">
+							<tbody>
+								<?php
+								$fields = array(
+									'one_line'        => __( 'In one line', 'october-mi' ),
+									'positioning'     => __( 'Positioning', 'october-mi' ),
+									'products'        => __( 'Products', 'october-mi' ),
+									'icp'             => __( 'Who it is for', 'october-mi' ),
+									'themes'          => __( 'Themes', 'october-mi' ),
+									'differentiators' => __( 'Differentiators', 'october-mi' ),
+								);
+								foreach ( $fields as $key => $label ) :
+									if ( empty( $pack[ $key ] ) ) {
+										continue;
+									}
+									$value = is_array( $pack[ $key ] ) ? implode( ', ', array_map( 'strval', $pack[ $key ] ) ) : (string) $pack[ $key ];
+									?>
+									<tr>
+										<th scope="row"><?php echo esc_html( $label ); ?></th>
+										<td><?php echo esc_html( $value ); ?></td>
+									</tr>
+								<?php endforeach; ?>
+							</tbody>
+						</table>
+					</details>
+				<?php elseif ( ! $learn_running ) : ?>
+					<p><em><?php esc_html_e( 'Not learned yet. Autopilot skips every run until it is, so this is the first step.', 'october-mi' ); ?></em></p>
+				<?php endif; ?>
+
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="octobermi_blog_learn" />
+					<?php wp_nonce_field( 'octobermi_blog_learn' ); ?>
+					<button type="submit" class="button <?php echo $pack ? '' : 'button-primary'; ?>" <?php disabled( ! $engine_ready || $learn_running ); ?>>
+						<?php echo $pack ? esc_html__( 'Re-learn my site', 'october-mi' ) : esc_html__( 'Learn my business', 'october-mi' ); ?>
+					</button>
+					<?php if ( ! $engine_ready ) : ?>
+						<span class="description">
+							<?php
+							printf(
+								/* translators: %s: link to Settings. */
+								esc_html__( 'Add a Claude API key on the %s page first.', 'october-mi' ),
+								'<a href="' . esc_url( $settings ) . '">' . esc_html__( 'Settings', 'october-mi' ) . '</a>'
+							);
+							?>
+						</span>
+					<?php endif; ?>
+				</form>
+			</div>
+
+			<div class="octobermi-card">
+				<h2><?php esc_html_e( 'Write a specific post', 'october-mi' ); ?></h2>
+				<p class="description"><?php esc_html_e( 'Autopilot takes the next topic from the plan. Use this when you want one particular article now instead.', 'october-mi' ); ?></p>
+				<form class="octobermi-form-block" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="octobermi_blog_generate" />
 					<?php wp_nonce_field( 'octobermi_blog_generate' ); ?>
 					<p>
-						<label for="octobermi_gen_topic"><strong><?php esc_html_e( 'Topic', 'october-mi' ); ?></strong> <span class="description"><?php esc_html_e( '(optional)', 'october-mi' ); ?></span></label><br />
-						<input type="text" id="octobermi_gen_topic" name="topic" class="large-text" placeholder="<?php esc_attr_e( 'Leave blank to let the engine choose the strongest topic from what it knows', 'october-mi' ); ?>" />
+						<label for="octobermi_gen_topic"><strong><?php esc_html_e( 'Topic', 'october-mi' ); ?></strong></label><br />
+						<input type="text" id="octobermi_gen_topic" name="topic" class="large-text" placeholder="<?php esc_attr_e( 'Leave blank to take the next one from the plan', 'october-mi' ); ?>" />
 					</p>
-					<button type="submit" class="button button-primary" <?php disabled( ! $engine_ready || $gen_running ); ?>>
-						<?php esc_html_e( 'Generate a post now', 'october-mi' ); ?>
+					<button type="submit" class="button" <?php disabled( ! $engine_ready || $gen_running ); ?>>
+						<?php esc_html_e( 'Write it now', 'october-mi' ); ?>
 					</button>
-					<?php if ( ! $engine_ready ) : ?>
-						<span class="description"><?php esc_html_e( 'Configure the content engine first.', 'october-mi' ); ?></span>
-					<?php endif; ?>
 				</form>
-
-				<?php if ( ! empty( $recent_posts ) ) : ?>
-					<h3 style="margin-top:20px;"><?php esc_html_e( 'Editorial queue', 'october-mi' ); ?></h3>
-					<table class="widefat striped">
-						<thead>
-							<tr>
-								<th><?php esc_html_e( 'Title', 'october-mi' ); ?></th>
-								<th><?php esc_html_e( 'Status', 'october-mi' ); ?></th>
-								<th><?php esc_html_e( 'Author', 'october-mi' ); ?></th>
-								<th><?php esc_html_e( 'Date', 'october-mi' ); ?></th>
-								<th></th>
-							</tr>
-						</thead>
-						<tbody>
-							<?php foreach ( $recent_posts as $rp ) : ?>
-								<?php $edit = get_edit_post_link( $rp->ID ); $view = get_permalink( $rp->ID ); $st = get_post_status( $rp ); ?>
-								<tr>
-									<td><?php echo esc_html( get_the_title( $rp ) ); ?></td>
-									<td><?php echo esc_html( self::status_label( $st ) ); ?></td>
-									<td><?php echo esc_html( get_the_author_meta( 'display_name', $rp->post_author ) ); ?></td>
-									<td><?php echo esc_html( get_the_date( '', $rp ) ); ?></td>
-									<td>
-										<?php if ( $edit ) : ?><a href="<?php echo esc_url( $edit ); ?>"><?php esc_html_e( 'Edit', 'october-mi' ); ?></a><?php endif; ?>
-										<?php if ( 'publish' === $st && $view ) : ?> &middot; <a href="<?php echo esc_url( $view ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View', 'october-mi' ); ?></a><?php endif; ?>
-									</td>
-								</tr>
-							<?php endforeach; ?>
-						</tbody>
-					</table>
-				<?php elseif ( ! $gen_running ) : ?>
-					<p><em><?php esc_html_e( 'No posts generated yet.', 'october-mi' ); ?></em></p>
-				<?php endif; ?>
 			</div>
 
 			<div class="octobermi-card">
 				<h2><?php esc_html_e( 'Content brief', 'october-mi' ); ?></h2>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<p class="description"><?php esc_html_e( 'What autopilot writes, who it is for, and how it sounds. Saving this does not move the next post.', 'october-mi' ); ?></p>
+				<form class="octobermi-form-block" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="octobermi_blog_save_brief" />
 					<?php wp_nonce_field( 'octobermi_blog_save_brief' ); ?>
 
@@ -780,7 +1495,6 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							<th scope="row"><label for="octobermi_tone"><?php esc_html_e( 'Tone of voice', 'october-mi' ); ?></label></th>
 							<td>
 								<textarea id="octobermi_tone" name="tone" rows="2" class="large-text" placeholder="<?php esc_attr_e( 'How should it sound? e.g. authoritative but warm; active voice; no jargon or hype words.', 'october-mi' ); ?>"><?php echo esc_textarea( $brief['tone'] ); ?></textarea>
-								<p class="description"><?php esc_html_e( 'When connected, the engine also learns voice automatically from your existing pages and posts.', 'october-mi' ); ?></p>
 							</td>
 						</tr>
 						<tr>
@@ -788,68 +1502,76 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							<td>
 								<?php
 								wp_dropdown_users( array(
-									'name'             => 'author_id',
-									'id'               => 'octobermi_author',
-									'selected'         => (int) $brief['author_id'],
-									'show_option_none' => __( '— Select an author —', 'october-mi' ),
-									'option_none_value'=> 0,
-									'capability'       => array( 'edit_posts' ),
+									'name'              => 'author_id',
+									'id'                => 'octobermi_author',
+									'selected'          => (int) $brief['author_id'],
+									'show_option_none'  => __( '— Select an author —', 'october-mi' ),
+									'option_none_value' => 0,
+									'capability'        => array( 'edit_posts' ),
 								) );
 								?>
-								<p class="description"><?php esc_html_e( 'Every post is bylined to a real person for E-E-A-T. Pick who is accountable for this content.', 'october-mi' ); ?></p>
+								<p class="description"><?php esc_html_e( 'Every post is bylined to a real person. Pick who is accountable for this content.', 'october-mi' ); ?></p>
 							</td>
 						</tr>
 						<tr>
-							<th scope="row"><label for="octobermi_cadence"><?php esc_html_e( 'Cadence', 'october-mi' ); ?></label></th>
+							<th scope="row"><label for="octobermi_cadence"><?php esc_html_e( 'How often', 'october-mi' ); ?></label></th>
 							<td>
 								<select id="octobermi_cadence" name="cadence">
 									<option value="weekly" <?php selected( $brief['cadence'], 'weekly' ); ?>><?php esc_html_e( 'Weekly', 'october-mi' ); ?></option>
 									<option value="biweekly" <?php selected( $brief['cadence'], 'biweekly' ); ?>><?php esc_html_e( 'Every two weeks', 'october-mi' ); ?></option>
 									<option value="monthly" <?php selected( $brief['cadence'], 'monthly' ); ?>><?php esc_html_e( 'Monthly', 'october-mi' ); ?></option>
 								</select>
+								<p class="description"><?php esc_html_e( 'Changing this reschedules the next post. Saving anything else does not.', 'october-mi' ); ?></p>
 							</td>
 						</tr>
 						<tr>
 							<th scope="row"><label for="octobermi_words"><?php esc_html_e( 'Target length', 'october-mi' ); ?></label></th>
 							<td>
 								<input type="number" id="octobermi_words" name="word_target" min="300" max="5000" step="100" value="<?php echo esc_attr( (int) $brief['word_target'] ); ?>" />
-								<span class="description"><?php esc_html_e( 'words (benchmarked against the live search results when connected)', 'october-mi' ); ?></span>
+								<span class="description"><?php esc_html_e( 'words', 'october-mi' ); ?></span>
 							</td>
 						</tr>
 						<tr>
-							<th scope="row"><?php esc_html_e( 'Publishing', 'october-mi' ); ?></th>
+							<th scope="row"><?php esc_html_e( 'When a post is written', 'october-mi' ); ?></th>
 							<td>
 								<fieldset>
-									<label><input type="radio" name="publish_mode" value="draft" <?php checked( $brief['publish_mode'], 'draft' ); ?> /> <?php esc_html_e( 'Save as draft for review (recommended)', 'october-mi' ); ?></label><br />
-									<label><input type="radio" name="publish_mode" value="auto" <?php checked( $brief['publish_mode'], 'auto' ); ?> /> <?php esc_html_e( 'Publish automatically (trusted auto-publish)', 'october-mi' ); ?></label>
+									<label>
+										<input type="radio" name="publish_mode" value="draft" <?php checked( $brief['publish_mode'], 'draft' ); ?> />
+										<?php
+										if ( $author ) {
+											printf(
+												/* translators: %s: the author's name. */
+												esc_html__( 'Wait as a draft for %s to approve', 'october-mi' ),
+												esc_html( $author )
+											);
+										} else {
+											esc_html_e( 'Wait as a draft for review', 'october-mi' );
+										}
+										?>
+										<span class="description"><?php esc_html_e( '(recommended)', 'october-mi' ); ?></span>
+									</label><br />
+									<label>
+										<input type="radio" name="publish_mode" value="auto" <?php checked( $brief['publish_mode'], 'auto' ); ?> />
+										<?php esc_html_e( 'Go live immediately', 'october-mi' ); ?>
+									</label>
 								</fieldset>
-								<p class="description"><?php esc_html_e( 'Premium sites should keep review on: a named author approving each post is itself the trust signal Google rewards.', 'october-mi' ); ?></p>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row"><?php esc_html_e( 'Autopilot', 'october-mi' ); ?></th>
-							<td>
-								<label><input type="checkbox" name="autopilot" value="1" <?php checked( ! empty( $brief['autopilot'] ) ); ?> /> <?php esc_html_e( 'Automatically generate a new post on the cadence above', 'october-mi' ); ?></label>
-								<p class="description">
-									<?php
-									if ( $next_run ) {
-										printf(
-											/* translators: %s: human-readable time until the next run. */
-											esc_html__( 'Next automatic post in %s.', 'october-mi' ),
-											esc_html( human_time_diff( time(), $next_run ) )
-										);
-									} else {
-										esc_html_e( 'Off. Turn on to run hands-free; each post still lands per your publishing choice above.', 'october-mi' );
-									}
-									?>
-								</p>
+								<p class="description"><?php esc_html_e( 'A named author approving each post is itself a trust signal worth keeping.', 'october-mi' ); ?></p>
 							</td>
 						</tr>
 					</table>
 
 					<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Save brief', 'october-mi' ); ?></button></p>
 				</form>
+
+				<?php if ( ! empty( $plan ) ) : ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Remove the topics that have not been written? Posts already written are untouched.', 'october-mi' ) ); ?>');">
+						<input type="hidden" name="action" value="octobermi_blog_plan_clear" />
+						<?php wp_nonce_field( 'octobermi_blog_plan_clear' ); ?>
+						<button type="submit" class="button-link octobermi-danger-link"><?php esc_html_e( 'Clear unwritten topics', 'october-mi' ); ?></button>
+					</form>
+				<?php endif; ?>
 			</div>
+
 			</div><!-- /col-side -->
 			</div><!-- /octobermi-grid -->
 		</div>

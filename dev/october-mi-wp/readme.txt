@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,18 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.12.0 =
+* Blog Autopilot now tells you what is actually going to happen. The old status read the autopilot checkbox and the next scheduled time and said "Autopilot is on. Next run in 6 days" whatever the engine was doing. The scheduled run is skipped, silently, when the monthly cost cap is reached, when the capability is switched off in Settings, or when the site has never been learned; a site that hit its cap in January showed a confident green status all year and published nothing. The status is now worked out from the same checks the scheduler itself makes, so the two cannot disagree.
+* "Next run in 3 weeks" also meant three weeks LATE. WordPress reports the gap between two times without saying which came first, so an overdue run read exactly like an upcoming one. Late runs are now named as late.
+* Saving the content brief no longer moves your next post. It used to push the next run a full cadence from the moment you saved, so correcting a typo in your tone of voice silently cost you a week, and editing the brief weekly on a weekly cadence meant nothing was ever written. Only changing how often you publish reschedules now.
+* The content plan says when each topic is due, and a written topic links to the post it became, with its live status. Dates are marked as estimates, because WordPress runs scheduled tasks when somebody visits the site.
+* The plan and the editorial queue are one Schedule: what is coming, a line for today, then what exists. One set of words covers the whole life of a topic, from Planned to Published. "Written" is gone: a topic was marked written the moment it was handed to the writer, before any article existed.
+* A topic left stranded by a failed run can be put back in the queue on its own, instead of clearing the whole plan.
+* "Clear plan" deleted the record of every post autopilot had produced along with the unwritten topics. It now clears unwritten topics only.
+* The autopilot switch sits on the Autopilot panel, next to the sentence describing what it does, rather than as the last row of a settings form a screen away.
+* Setup is a numbered checklist that ticks itself off. The order was already required by the code; nothing on the screen said so.
+* A long plan scrolls inside its own panel instead of pushing the page down.
 
 = 1.11.0 =
 * Fixed Blog Autopilot throwing away a finished article. The model returns the post inside a JSON wrapper and lays the HTML out with real line breaks, which JSON does not allow inside a value, so a complete 1,400-word article was rejected and billed for. Those replies are now repaired and read. A reply that is genuinely ambiguous is still refused rather than guessed at, because guessing publishes a post that stops mid-sentence.

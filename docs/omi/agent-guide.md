@@ -4175,6 +4175,68 @@ checks. `ClientDesignPage.jsx` and `ClipDrop.jsx` both trip it.
 **`indexOf('<Thing')` matches `<ThingX`.** A rename slips past it. Pin the
 attribute.
 
+### A status readout has to run the same checks the thing it reports runs
+
+Blog Autopilot's screen said "Autopilot is on. Next run in 6 days" by reading
+two values: the autopilot checkbox and `wp_next_scheduled()`. The cron entry
+point, `OctoberMI_Blog_Scheduler::run()`, returns early and writes only to the
+log on four conditions the screen knew nothing about — module off, cost cap,
+rate limit, site never learned. So a site that reached its monthly cap in
+January showed a confident green status all year and published nothing. The
+status was accurate and useless: "autopilot is on" was true the entire time.
+
+The fix is structural, not a matter of adding cases. `decide_state()` takes
+the same predicates `run()` calls (`generation_blocked()`, the Context Pack
+check) and the ordering between them is the design — which of several true
+things you say first. It takes its inputs as an array so the ordering is
+testable without WordPress.
+
+Anywhere a screen reports what a background job will do, read the job's own
+guards. If the readout can disagree with the worker, it is decoration.
+
+### `human_time_diff()` is unsigned
+
+WordPress computes `$diff = (int) abs( $to - $from )`. So
+`human_time_diff( time(), $next_run )` renders "3 weeks" whether the run is
+three weeks away or three weeks late, and the reassuring reading is the one
+you get. On WP-Cron, which fires on site requests and stalls on a quiet site,
+late is a normal state. `OctoberMI_Blog_Module::when_label()` wraps it with the
+sign. Do not print `human_time_diff` against a scheduled time directly.
+
+### `wp_schedule_event()` on every settings save silently moves the schedule
+
+`reschedule()` ran on every brief save and set the next run to
+`time() + $interval`. The brief is the one thing on that screen anybody goes
+back and edits, so the most ordinary action on the page pushed the next post a
+cadence away and then reported the new date as though it had always been the
+plan. On a weekly cadence, editing the brief weekly means nothing is ever
+written, and nothing in the UI says why.
+
+A reschedule should preserve the pending event when the recurrence has not
+changed — `wp_get_scheduled_event()` gives you `->schedule` to compare. Keep an
+overdue timestamp too: WP-Cron fires a late event on the next request, so
+replacing it pushes an already-late post another cadence out.
+
+### Rendering an admin screen without a WordPress install
+
+There is no WordPress or MySQL in the cloud container, so admin screens went
+unverified, or got checked against a hand-built replica of the markup — which
+tests the replica. Executing the real `render_page()` against a shim is both
+stronger and not much more work: define the WP functions it calls, stub the
+October collaborators, seed the options, `ob_start()`, and wrap the output with
+the real `admin.css`.
+
+Doing that for all eight autopilot states found three faults that reading the
+code had not: a stat row promising a date beside a headline saying the engine
+could not write, a first-run headline printing a bare date while the stat
+beside it marked the same date as an estimate, and
+`.octobermi-card form { display: inline-block }` collapsing any `width: 100%`
+field inside it to a few characters.
+
+The shim lives in the session scratchpad rather than the repo, since it is a
+development aid and the plugin ships no test harness. Rebuild it from this
+description; it is about 200 lines.
+
 ### Mutation-testing is what found all of this
 
 Thirty-four mutations on PR 4, two survivors, both of them a test that could

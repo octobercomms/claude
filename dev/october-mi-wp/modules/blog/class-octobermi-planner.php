@@ -43,6 +43,31 @@ class OctoberMI_Blog_Planner {
 	}
 
 	/**
+	 * Drop the topics that have not been written, keeping the record of those
+	 * that have.
+	 *
+	 * clear() is the destructive one, and it was the only option on the
+	 * screen: a button sitting permanently beside "Add more topics" that also
+	 * deleted every row connecting a post to the plan it came from. Under a
+	 * screen where that record is what answers "where did this post come
+	 * from", one click lost it. Re-planning only ever needs the unwritten
+	 * ones gone.
+	 *
+	 * @return int How many topics were dropped.
+	 */
+	public static function clear_unwritten() {
+		$plan = self::all();
+		$keep = array_values( array_filter( $plan, function ( $i ) {
+			return isset( $i['status'] ) && 'used' === $i['status'];
+		} ) );
+		$gone = count( $plan ) - count( $keep );
+		if ( $gone > 0 ) {
+			update_option( self::OPTION, $keep, false );
+		}
+		return $gone;
+	}
+
+	/**
 	 * Reserve the next unused topic and return it as a writer-ready string, or ''
 	 * if the plan is dry. Marking used at claim time (rather than after the post
 	 * is written) prevents two overlapping generate runs from picking the same
