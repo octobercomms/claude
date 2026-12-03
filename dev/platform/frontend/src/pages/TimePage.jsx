@@ -3,6 +3,7 @@ import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import { useScreen } from '../hooks/useScreen';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+import { parseRetainers } from '../utils/retainerPaste';
 
 // Time tracking, for retainer burn.
 //
@@ -340,6 +341,108 @@ function LogScreen({ clients, onTimerChange }) {
 
 /* ─── Retainers ───────────────────────────────────────────────────────────── */
 
+// Setting retainers one at a time is right for a change and wrong for the
+// first afternoon, when every client needs one. Paste the lot, see what was
+// understood, then apply.
+//
+// The preview is not a nicety. Nothing is written until the matched client and
+// the parsed numbers are on screen, because a retainer is the denominator of
+// every burn figure after it: a line attached to the wrong client, or a fee
+// read as 2 instead of 2000, is not a mistake anything downstream will catch.
+function BulkRetainers({ clients, onDone }) {
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [from, setFrom] = useState(new Date().toISOString().slice(0, 10));
+  const [busy, setBusy] = useState(false);
+  const parsed = parseRetainers(text, clients);
+
+  async function apply() {
+    const good = parsed.rows.filter(r => !r.error);
+    if (!good.length) return;
+    setBusy(true);
+    let done = 0;
+    const failed = [];
+    // One PUT per client, reusing the guarded single-set route rather than a
+    // bulk path: that route closes the outgoing retainer the day before the new
+    // one inside a transaction, and a second way of writing these would be a
+    // second place for that to be got wrong.
+    for (const r of good) {
+      try {
+        await api.put(`/time/retainers/${r.client_id}`, {
+          hours_per_month: r.hours, fee_amount: r.fee, currency: r.currency, effective_from: from,
+        });
+        done += 1;
+      } catch (e) { failed.push(`${r.client_name}: ${e.message}`); }
+    }
+    setBusy(false);
+    if (failed.length) toast(`${done} set, ${failed.length} failed. ${failed[0]}`, 'error');
+    else { toast(`${done} retainer${done === 1 ? '' : 's'} set.`, 'success'); setText(''); }
+    if (onDone) onDone();
+  }
+
+  return (
+    <div className="card">
+      <div className="caption mb-3">Paste several</div>
+      <textarea className="textarea" rows={6} value={text} onChange={e => setText(e.target.value)}
+        placeholder={'Falcon Enamelware, 10, 2000, GBP\nHillcroft Gardens, 20, 4000, GBP\nArchitourian, 5, 900, EUR'} />
+      <div className="body-xs text-muted mt-1">
+        One per line: client, hours a month, fee (optional), currency (optional, GBP).
+        A spreadsheet paste works too. Nothing is written until you press Apply.
+      </div>
+
+      {!!parsed.rows.length && (
+        <div className="card mt-3" style={{ padding: 0, overflow: 'hidden' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr className="caption">
+                <th style={th}>Client</th>
+                <th style={{ ...th, textAlign: 'right' }}>Hours</th>
+                <th style={{ ...th, textAlign: 'right' }}>Fee</th>
+                <th style={th} />
+              </tr>
+            </thead>
+            <tbody>
+              {parsed.rows.map((r, i) => (
+                <tr key={i} style={{ borderTop: '1px solid var(--card-border)' }}>
+                  <td style={td}>
+                    {r.error
+                      ? <span className="body-sm text-muted">{r.line}</span>
+                      : r.client_name}
+                  </td>
+                  <td style={{ ...td, textAlign: 'right' }}>{r.error ? '' : `${r.hours}h`}</td>
+                  <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {r.error ? '' : (r.fee == null ? <span className="text-muted">—</span> : `${r.currency} ${r.fee.toLocaleString()}`)}
+                  </td>
+                  <td style={td}>
+                    {r.error
+                      ? <span className="chip chip-danger">{r.error}</span>
+                      : <span className="body-xs text-muted">ready</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="row" style={{ gap: 'var(--s2)', alignItems: 'flex-end', marginTop: 'var(--s3)' }}>
+        <div className="field">
+          <label className="field-label">Effective from</label>
+          <input className="input" type="date" value={from} onChange={e => setFrom(e.target.value)} style={{ maxWidth: 160 }} />
+        </div>
+        <button className="btn btn-primary" onClick={apply} disabled={busy || !parsed.valid}>
+          {busy ? 'Applying…' : `Apply ${parsed.valid || ''}`.trim()}
+        </button>
+        {!!parsed.errors && (
+          <div className="body-xs text-muted">
+            {parsed.errors} line{parsed.errors === 1 ? '' : 's'} will be skipped.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Retainers({ clients }) {
   const toast = useToast();
   const [clientId, setClientId] = useState('');
@@ -364,6 +467,8 @@ function Retainers({ clients }) {
 
   return (
     <div className="stack" style={{ gap: 'var(--s4)' }}>
+      <BulkRetainers clients={clients} onDone={() => { if (clientId) setClientId(clientId); }} />
+
       <div className="card">
         <div className="caption mb-3">Set a retainer</div>
         <div className="row wrap" style={{ gap: 'var(--s2)', alignItems: 'flex-end' }}>

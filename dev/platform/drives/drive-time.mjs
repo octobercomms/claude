@@ -113,6 +113,45 @@ await fetch(`${B}/__time/reset`).catch(() => {});
   await page.close();
 }
 
+// ── Pasting a block of retainers ────────────────────────────────────────────
+//
+// The preview is the whole safety story: a line attached to the wrong client,
+// or a fee read as 2 instead of 2000, is not a mistake anything downstream
+// catches. So this checks what the screen SHOWS before Apply, not just that
+// the parser is right — that is tests/retainerPaste.test.mjs's job.
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('bulk: ' + e.message));
+  await page.goto(`${B}/time/retainers`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(800);
+
+  const box = page.locator('.app-main textarea').first();
+  await box.fill([
+    'Oculi Mundi, 10, 2000, GBP',       // fine
+    'Hillcroft, 20, $4000',             // partial name, symbol sets the currency
+    'Nobody Ltd, 5',                    // no such client
+    'Oculi Mundi, 10, £2,000, GBP',     // the thousands-comma trap
+  ].join('\n'));
+  await page.waitForTimeout(500);
+
+  const preview = await page.evaluate(() =>
+    [...document.querySelectorAll('.app-main table tbody tr')]
+      .map(r => [...r.querySelectorAll('td')].map(td => td.innerText.trim())));
+  ok(preview.length === 4, 'every pasted line is previewed, good and bad', `${preview.length} rows`);
+  ok(/Oculi Mundi/.test(preview[0][0]) && preview[0][1] === '10h', 'a clean line resolves to a client', preview[0].join(' | '));
+  ok(/USD 4,000/.test(preview[1][2]), 'a $ sets the currency', preview[1][2]);
+  ok(/No client called/.test(preview[2][3]), 'an unknown client is flagged on its own row', preview[2][3]);
+  ok(/thousands comma/i.test(preview[3][3]), 'and the thousands-comma line refuses rather than guessing', preview[3][3]);
+
+  // Nothing may be written for a bad line, and the button must say how many.
+  const btn = await page.evaluate(() =>
+    [...document.querySelectorAll('.app-main button')].map(b => b.innerText.trim()).find(t => /^Apply/.test(t)));
+  ok(btn === 'Apply 2', 'Apply counts only the lines it understood', String(btn));
+
+  await page.screenshot({ path: artifact('time-bulk-retainers.png'), fullPage: true });
+  await page.close();
+}
+
 // ── The quick timer on a client's own page ──────────────────────────────────
 //
 // Clicked, not just rendered. The Delete button on the Time page shipped
