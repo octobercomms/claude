@@ -44,6 +44,22 @@ class OctoberMI_Blog_Scheduler {
 		}
 	}
 
+	/**
+	 * Seconds between runs on a given cadence.
+	 *
+	 * Public because the content plan projects a date for each queued topic
+	 * from it, and those dates have to move when the cadence does. Reading the
+	 * same table the schedule itself is built from is what keeps the two from
+	 * drifting apart.
+	 *
+	 * @param string $cadence weekly | biweekly | monthly.
+	 * @return int Seconds.
+	 */
+	public static function interval( $cadence ) {
+		$key = self::schedule_key( $cadence );
+		return (int) self::add_schedules( array() )[ $key ]['interval'];
+	}
+
 	/** Timestamp of the next scheduled run, or 0 if none. */
 	public static function next_run() {
 		return (int) wp_next_scheduled( self::HOOK );

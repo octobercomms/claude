@@ -56,6 +56,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		add_action( 'admin_post_octobermi_blog_generate', array( $this, 'handle_generate' ) );
 		add_action( 'admin_post_octobermi_blog_plan', array( $this, 'handle_plan' ) );
 		add_action( 'admin_post_octobermi_blog_plan_clear', array( $this, 'handle_plan_clear' ) );
+		add_action( 'admin_post_octobermi_blog_plan_requeue', array( $this, 'handle_plan_requeue' ) );
 		add_action( 'wp_ajax_octobermi_blog_job_status', array( $this, 'ajax_job_status' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 
@@ -113,6 +114,12 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			OctoberMI_Blog_Planner::release( $claimed );
 			throw new Exception( $post_id->get_error_message() );
 		}
+
+		// Tie the plan row to the post it became, so the plan can show where
+		// the article went and whether it is live. Done the moment the post
+		// exists, before the hero image, because a failure attaching an image
+		// must not leave the row pointing at nothing.
+		OctoberMI_Blog_Planner::mark_written( $claimed, $post_id );
 
 		// Hero image: best media-library match, else generate (best-effort).
 		OctoberMI_Jobs::progress( $job_id, 92, __( 'Choosing a hero image…', 'october-mi' ) );
@@ -378,6 +385,35 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		OctoberMI_Blog_Planner::clear();
 		wp_safe_redirect( add_query_arg(
 			array( 'page' => self::MENU_SLUG, 'octobermi_notice' => rawurlencode( __( 'Content plan cleared.', 'october-mi' ) ), 'octobermi_ok' => '1' ),
+			admin_url( 'admin.php' )
+		) );
+		exit;
+	}
+
+	/**
+	 * Put one plan row back in the queue.
+	 *
+	 * A row reads "Written" from the moment it is claimed, before the article
+	 * exists. A run that then fails hands it back automatically, but a row
+	 * stranded before that was built, or one whose post has since been
+	 * deleted, had no way home short of clearing the whole plan and losing
+	 * every other topic with it.
+	 */
+	public function handle_plan_requeue() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'october-mi' ) );
+		}
+		check_admin_referer( 'octobermi_blog_plan_requeue' );
+		$index = isset( $_POST['index'] ) ? (int) $_POST['index'] : -1;
+		if ( OctoberMI_Blog_Planner::requeue( $index ) ) {
+			$msg = __( 'Topic put back in the queue. The next run will pick it up.', 'october-mi' );
+			$ok  = true;
+		} else {
+			$msg = __( 'That topic is no longer in the plan.', 'october-mi' );
+			$ok  = false;
+		}
+		wp_safe_redirect( add_query_arg(
+			array( 'page' => self::MENU_SLUG, 'octobermi_notice' => rawurlencode( $msg ), 'octobermi_ok' => $ok ? '1' : '0' ),
 			admin_url( 'admin.php' )
 		) );
 		exit;
