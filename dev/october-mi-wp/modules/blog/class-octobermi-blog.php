@@ -495,6 +495,24 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 	const GAP_SNOOZE_OPTION = 'octobermi_blog_category_gap_snoozed';
 
 	/**
+	 * Set when the answer to the setup proposal was "no".
+	 *
+	 * The proposal shipped without one, and that was the worse half of a
+	 * mistake: the finding drawn from four real articles could be dismissed,
+	 * while the guess drawn from a plan could not. A site that does not use
+	 * categories, and plenty do not, got a full-width card above the fold on
+	 * every page load, a band telling it to set categories up first, and no
+	 * primary button anywhere on the screen, for ever. That is a louder nag
+	 * than the one the snooze removed, and it could not time out.
+	 *
+	 * Permanent rather than snoozed, because "we do not use categories" is a
+	 * decision about the site rather than an observation that might age. The
+	 * way back is to create one under Posts, Categories, which makes the
+	 * proposal moot anyway.
+	 */
+	const PROPOSAL_DECLINED_OPTION = 'octobermi_blog_category_proposal_declined';
+
+	/**
 	 * How long "not a gap" holds.
 	 *
 	 * Clearing the record alone is not an answer, because the evidence rebuilds
@@ -521,6 +539,9 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 	 */
 	public static function category_proposal() {
 		if ( OctoberMI_Blog_Writer::category_names() ) {
+			return array();
+		}
+		if ( get_option( self::PROPOSAL_DECLINED_OPTION, 0 ) ) {
 			return array();
 		}
 		$out = array();
@@ -639,6 +660,12 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			'count'     => count( $misses ),
 			'titles'    => array_values( array_filter( wp_list_pluck( $misses, 'title' ) ) ),
 			'suggested' => $suggested,
+			// When this was last dismissed, or 0. The screen says so, because
+			// a question that returns unexplained reads as one that was never
+			// answered. Every miss behind it was recorded after that date:
+			// the record is cleared on dismissal and keeps accruing during the
+			// snooze, so the evidence really is new.
+			'dismissed' => $snoozed,
 		);
 	}
 
@@ -1014,7 +1041,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 	}
 
 	/**
-	 * Create the categories somebody ticked.
+	 * Create the categories somebody asked for.
 	 *
 	 * Taxonomy is a one-way door. It shows in URLs, in menus, in the archive
 	 * and to Google, and removing a category later does not un-index the pages
@@ -1044,6 +1071,25 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		 * The snooze is not permanent either, because content drifts and a
 		 * gap that is still there in three months is worth raising again.
 		 */
+		/*
+		 * "We do not use categories." The proposal needs its own way out and
+		 * cannot borrow the gap's: the gap clears evidence that rebuilds
+		 * itself, while nothing ever empties a proposal except creating a
+		 * category. Permanent, because this is a decision about the site.
+		 */
+		if ( ! empty( $_POST['decline'] ) ) {
+			update_option( self::PROPOSAL_DECLINED_OPTION, time(), false );
+			wp_safe_redirect( add_query_arg(
+				array(
+					'page'             => self::MENU_SLUG,
+					'octobermi_notice' => rawurlencode( __( 'Noted. Posts will keep going to Uncategorized, and you can add categories yourself under Posts, Categories at any time.', 'october-mi' ) ),
+					'octobermi_ok'     => '1',
+				),
+				admin_url( 'admin.php' )
+			) );
+			exit;
+		}
+
 		if ( ! empty( $_POST['dismiss'] ) ) {
 			self::clear_category_misses();
 			update_option( self::GAP_SNOOZE_OPTION, time(), false );
@@ -1113,7 +1159,11 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			$msg = __( 'Those categories already exist. Nothing was created.', 'october-mi' );
 			$ok  = true;
 		} else {
-			$msg = __( 'Nothing was selected, so no categories were created.', 'october-mi' );
+			// There is nothing to select on this screen: only fields to fill
+			// or clear. This is also what somebody gets for clearing every
+			// field on purpose, so it names the way to say that properly
+			// rather than reading as an error they have to put right.
+			$msg = __( 'No names were filled in, so nothing was created. Use "We do not use categories" if that is what you meant.', 'october-mi' );
 			$ok  = false;
 		}
 
@@ -1597,6 +1647,18 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							} else {
 								esc_html_e( 'Nothing has been written yet. Write one now if you would rather see what it produces before then.', 'october-mi' );
 							}
+							/*
+							 * The proposal survives being ignored, so somebody
+							 * can switch autopilot on with the card still
+							 * showing. This is the last moment the warning is
+							 * worth anything: the first post is minutes away,
+							 * and both buttons above have quietly lost the
+							 * accent with nothing saying why.
+							 */
+							if ( $proposal ) {
+								echo ' ';
+								esc_html_e( 'Your categories are not set up yet, so it will be filed under Uncategorized.', 'october-mi' );
+							}
 							break;
 
 						default:
@@ -1852,7 +1914,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 				<div class="octobermi-card octobermi-categories">
 					<h2><?php esc_html_e( 'Set up your categories', 'october-mi' ); ?></h2>
 					<p class="description">
-						<?php esc_html_e( 'This site has no categories, so every post lands in Uncategorized however well it is written. These are the pillars your content plan is already organised around. They are written as planning labels, so shorten any that would read oddly as an archive heading, and clear a field to leave that one out.', 'october-mi' ); ?>
+						<?php esc_html_e( 'This site has no categories, so every post lands in Uncategorized. These are the pillars in your content plan. They are written as planning labels, so shorten any that would read oddly as an archive heading, and clear a field to leave that one out.', 'october-mi' ); ?>
 					</p>
 					<?php
 					/*
@@ -1878,19 +1940,36 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 								</p>
 							<?php endforeach; ?>
 						</div>
-						<p class="submit">
+						<p class="submit octobermi-category-actions">
 							<button type="submit" class="button button-primary">
 								<?php
 								printf(
 									/* translators: %d: how many categories will be created. */
-									esc_html( _n( 'Create this category', 'Create these %d categories', count( $proposal ), 'october-mi' ) ),
+									esc_html( _n( 'Create this %d category', 'Create these %d categories', count( $proposal ), 'october-mi' ) ),
 									count( $proposal )
 								);
 								?>
 							</button>
+							<?php
+							/*
+							 * The answer "no". Without it this card has no way
+							 * out at all, since nothing empties a proposal but
+							 * creating a category, and a site that does not use
+							 * them would see it above the fold for ever.
+							 */
+							?>
+							<button type="submit" name="decline" value="1" class="button-link octobermi-category-dismiss">
+								<?php esc_html_e( 'We do not use categories', 'october-mi' ); ?>
+							</button>
 						</p>
 						<p class="description octobermi-category-note">
-							<?php esc_html_e( 'Offered once. After this, categories are yours to manage under Posts, Categories, and each post is filed under whichever of them fits it best. This is the only thing in the plugin that creates one: a category shows in your URLs, your menus and your archive, and Google keeps what it has indexed, so it stays a decision you make rather than something autopilot does weekly.', 'october-mi' ); ?>
+							<?php
+							printf(
+								/* translators: %s: a link to the WordPress categories screen. */
+								esc_html__( 'Offered once. After this, categories are yours to manage under %s.', 'october-mi' ),
+								'<a href="' . esc_url( admin_url( 'edit-tags.php?taxonomy=category' ) ) . '">' . esc_html__( 'Posts, Categories', 'october-mi' ) . '</a>'
+							);
+							?>
 						</p>
 					</form>
 				</div>
@@ -2190,19 +2269,45 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 				 */
 				if ( $gap ) :
 					$shown = array_slice( $gap['titles'], -4 );
+					// Where unmatched posts are going, if anywhere. Since the
+					// miss is now recorded before the fallback is applied, a
+					// site with one set has every one of these posts filed and
+					// visible: saying they "found no home" would be checkable
+					// and wrong, and would read as something being broken.
+					$parked = ! empty( $brief['default_category'] )
+						? get_term( (int) $brief['default_category'], 'category' )
+						: false;
+					$parked = ( $parked && ! is_wp_error( $parked ) ) ? $parked->name : '';
 					?>
 					<div class="octobermi-cat-gap">
 						<p class="octobermi-cat-gap-lead">
 							<strong>
 								<?php
 								printf(
-									/* translators: %d: how many posts found no category. */
-									esc_html( _n( '%d post found no home.', '%d posts found no home.', (int) $gap['count'], 'october-mi' ) ),
+									/* translators: %d: how many posts matched no category. */
+									esc_html( _n( '%d post fitted none of your categories.', '%d posts fitted none of your categories.', (int) $gap['count'], 'october-mi' ) ),
 									(int) $gap['count']
 								);
 								?>
 							</strong>
-							<?php esc_html_e( 'Each was offered every category you have and fitted none of them:', 'october-mi' ); ?>
+							<?php
+							if ( $gap['dismissed'] ) {
+								echo ' ';
+								printf(
+									/* translators: %s: a month and year, e.g. "September 2026". */
+									esc_html__( 'All of them since you dismissed this in %s.', 'october-mi' ),
+									esc_html( wp_date( 'F Y', (int) $gap['dismissed'] ) )
+								);
+							}
+							if ( $parked ) {
+								echo ' ';
+								printf(
+									/* translators: %s: a category name. */
+									esc_html__( 'They went to %s, which is where unmatched posts go.', 'october-mi' ),
+									esc_html( $parked )
+								);
+							}
+							?>
 						</p>
 						<ul class="octobermi-category-misses">
 							<?php foreach ( array_reverse( $shown ) as $title ) : ?>
@@ -2246,11 +2351,19 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							<p class="octobermi-cat-gap-actions">
 								<button type="submit" class="button"><?php esc_html_e( 'Create this category', 'october-mi' ); ?></button>
 								<button type="submit" name="dismiss" value="1" class="button-link octobermi-category-dismiss">
-									<?php esc_html_e( 'Not a gap', 'october-mi' ); ?>
+									<?php esc_html_e( 'Do not add one', 'october-mi' ); ?>
 								</button>
 							</p>
 							<p class="description">
-								<?php esc_html_e( 'Dismissing it holds the question for three months. To send unmatched posts somewhere instead of leaving them unfiled, set the Category below.', 'october-mi' ); ?>
+								<?php
+								// The fallback advice is printed only to a site
+								// that has not set one. Telling somebody to do
+								// the thing they have already done reads as the
+								// screen not having looked.
+								echo $parked
+									? esc_html__( 'Saying no holds the question for three months.', 'october-mi' )
+									: esc_html__( 'Saying no holds the question for three months. To send unmatched posts somewhere instead of leaving them unfiled, set the Category below.', 'october-mi' );
+								?>
 							</p>
 						</form>
 					</div>
@@ -2320,7 +2433,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 									'hierarchical'     => true,
 								) );
 								?>
-								<p class="description"><?php esc_html_e( 'Each post is filed under whichever of your existing categories fits it best. This is where one goes when none of them do. Autopilot never creates a category on its own: the only thing that does is a button you press, and it only appears when the posts have shown one is missing.', 'october-mi' ); ?></p>
+								<p class="description"><?php esc_html_e( 'Each post is filed under whichever of your existing categories fits it best. This is where one goes when none of them do. Autopilot never creates a category on its own.', 'october-mi' ); ?></p>
 							</td>
 						</tr>
 						<tr>

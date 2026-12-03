@@ -484,6 +484,12 @@
 	margin: 14px 0 0;
 	padding: 0;
 }
+.octobermi-category-actions {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	flex-wrap: wrap;
+}
 .octobermi-category-note {
 	/* The shared measure used by the Autopilot card's detail line, in px for
 	   the same reason: ch drifts with font size. */
@@ -503,7 +509,10 @@
 	background: var(--page-bg);
 	border-radius: 0 var(--r-sm) var(--r-sm) 0;
 }
-.octobermi-cat-gap-lead {
+/* Declared after `.octobermi-cat-gap p` below would be enough, but being
+   explicit beats depending on source order for a rule whose whole point is
+   that this one paragraph has no top margin. */
+.octobermi-cat-gap p.octobermi-cat-gap-lead {
 	margin: 0;
 	color: var(--text-muted);
 }
@@ -542,9 +551,11 @@
 .octobermi-category-misses li {
 	margin-bottom: 3px;
 }
+/* Sits in the text column with the titles, not out in the bullet column:
+   flush left under four indented items it read as a stray fragment rather
+   than as the tail of the list. */
 .octobermi-cat-gap-more {
 	list-style: none;
-	margin-left: -20px;
 	color: var(--text-subtle);
 }
 /* The way out of the question, kept quiet next to the action. Same treatment

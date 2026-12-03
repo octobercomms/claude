@@ -61,10 +61,16 @@ that one out, then create them. The names are written as planning labels, so sho
 that would read oddly as an archive heading.
 
 This is offered once. Creating anything makes the site a site with categories, so the panel
-goes for good and the rest are yours to add under **Posts → Categories**. While it is
-showing, the **Turn autopilot on** button is deliberately not the loud one: switching on
-writes the first post within a couple of minutes, and on a site with no categories the only
-thing that guarantees is another article in Uncategorized.
+goes for good and the rest are yours to add under **Posts → Categories**. **We do not use
+categories** closes it for good too, and that one is permanent rather than snoozed: not
+using categories is a decision about the site, not an observation that ages. Posts keep
+going to Uncategorized, and you can still add categories by hand whenever you want.
+
+While the panel is showing, the **Turn autopilot on** button is deliberately not the loud
+one, and the line beside it says to set the categories up first: switching on writes the
+first post within a couple of minutes, and on a site with no categories the only thing that
+guarantees is another article in Uncategorized. Switch it on anyway and the panel says so
+there too, while there is still time to act on it.
 
 **A site that already has categories** keeps the scheme it has. Nothing proposes more. A
 tool that asks "what categories are you missing?" answers every time it is asked, whether or
@@ -77,9 +83,12 @@ category you have, and matches none of them, that is recorded. After four of tho
 of them were planned under. The posts are the evidence, so you can read them and judge.
 
 - The record is kept whether or not the post was caught by the **Category** fallback. Where
-  it ends up is a different question from whether something is missing.
-- **Not a gap** clears the record and holds the question for three months. It is not
-  permanent: content drifts, and a gap still there in a quarter is worth raising again.
+  a post ends up is a different question from whether something is missing. The panel says
+  which category they went to, so nothing reads as broken when it is not.
+- **Do not add one** clears the record and holds the question for three months. It is not
+  permanent: content drifts, and a gap still there in a quarter is worth raising again. When
+  it does come back it says when you last dismissed it, because every post behind it was
+  written after that date.
 - Creating a category clears the record too, and lifts any earlier dismissal.
 - A post on a site with no categories is never counted. There was nothing to choose from.
 
