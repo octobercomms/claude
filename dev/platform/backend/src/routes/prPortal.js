@@ -60,10 +60,10 @@ router.get('/:token/download', async (req, res) => {
     };
     const origin = `${req.protocol}://${req.get('host')}`;
     const fullAttachment = (u) => (u ? (u.startsWith('http') ? u : `${origin}${u}`) : '');
-    const rows = [['Publication', 'Story', 'Journalist', 'Country', 'Status', 'Issue Date', 'Link', 'Attachment']];
+    const rows = [['Publication', 'Story', 'Standfirst', 'Journalist', 'Country', 'Status', 'Access', 'Issue Date', 'Link', 'Attachment']];
     data.items.forEach((i) => rows.push([
-      i.outlet, i.story_title || '', i.journalist, i.country,
-      i.status_label, i.issue_date || '', i.story_url || '', fullAttachment(i.attachment_url),
+      i.outlet, i.story_title || '', i.standfirst || '', i.journalist, i.country,
+      i.status_label, i.access_label || '', i.issue_date || '', i.story_url || '', fullAttachment(i.attachment_url),
     ]));
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', coverageDisposition(data.client_name, 'csv'));
@@ -127,7 +127,7 @@ function renderCoveragePdfHtml(data) {
       // titles wrap across the page width instead of ballooning the row.
       // Each entry is its own <tbody> so the two rows never split across a
       // page break.
-      const hasStory = i.story_title || i.story_url;
+      const hasStory = i.story_title || i.story_url || i.standfirst;
       return `
       <tbody class="entry${hasStory ? '' : ' nostory'}">
         <tr class="data-row">
@@ -138,7 +138,8 @@ function renderCoveragePdfHtml(data) {
           <td class="nowrap">${escapeHtml(fmtDate(i.issue_date))}</td>
         </tr>
         ${hasStory ? `<tr class="story-row"><td colspan="5">
-          ${i.story_title ? `<span class="story-title">${escapeHtml(i.story_title)}</span>` : ''}
+          ${i.story_title ? `<span class="story-title">${escapeHtml(i.story_title)}${i.access_label ? ` <span class="story-access">· ${escapeHtml(i.access_label)}</span>` : ''}</span>` : ''}
+          ${i.standfirst ? `<span class="story-standfirst">${escapeHtml(i.standfirst)}</span>` : ''}
           ${i.story_url ? `<a class="story-link" href="${escapeHtml(i.story_url)}">${escapeHtml(i.story_url)}</a>` : ''}
         </td></tr>` : ''}
       </tbody>`;
@@ -178,6 +179,13 @@ function renderCoveragePdfHtml(data) {
       .story-row td { padding: 0 10px 12px; border-bottom: 1px solid #e5e3dc; }
       .story-title { font-weight: 700; font-size: 12px; }
       .story-link { display: block; margin-top: 2px; font-size: 10px; color: #6b7280; word-break: break-all; text-decoration: none; }
+      /* The publisher's own summary, and what happens when the reader clicks.
+         Both come straight from getCoverageByToken, so the PDF and the page
+         the client just looked at say the same thing. The lead image is on
+         neither: it is hot-linked from the publisher, and a PDF render would
+         block on their CDN. */
+      .story-standfirst { display: block; margin-top: 3px; font-size: 11px; line-height: 1.45; color: #4b5563; }
+      .story-access { font-weight: 400; font-size: 10px; color: #6b7280; }
       .strong { font-weight: 700; }
       .url { font-size: 10px; color: #6b7280; word-break: break-all; margin-top: 2px; }
       .nowrap { white-space: nowrap; }

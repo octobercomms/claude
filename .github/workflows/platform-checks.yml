@@ -249,6 +249,14 @@ jobs:
         run: node tests/r2-preflight.test.js
       - name: Guard — one ffmpeg for the whole backend
         run: node tests/ffmpeg-bin.test.js
+      # A coverage row is built from the publisher's own JSON-LD, and the two
+      # guards below hold the line that made that acceptable: the article body
+      # is never returned, free pieces included, and a page that ships no
+      # JSON-LD still yields a headline from og: rather than an error.
+      - name: Guard — the article body is never read out of a page's JSON-LD
+        run: node src/utils/articleJsonLd.test.js
+      - name: Guard — a page with no JSON-LD still gives the log its fields
+        run: node src/services/prCoverageExtract.test.js
       # The box installs with --omit=dev, so this asks about that tree only.
       # It replaced 59 findings (1 critical) on 31 Oct 2026; see
       # docs/omi/dependency-audit.md for what was fixed and what is accepted.

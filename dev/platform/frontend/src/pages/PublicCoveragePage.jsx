@@ -170,7 +170,12 @@ export default function PublicCoveragePage() {
               <tbody>
                 {sorted.map((i, k) => (
                   <tr key={k}>
-                    <td style={{ ...td, fontWeight: 600 }}>{i.outlet || '—'}{i.story_title ? <div style={{ fontWeight: 400, color: '#6b7280', fontSize: 'var(--fs-body)' }}>{i.story_title}</div> : null}</td>
+                    {/* The outlet alone. The headline used to print here and
+                        again as the link text in the Story column, with the
+                        raw URL broken across three lines underneath it: one
+                        piece described three times, on the page a client
+                        forwards. */}
+                    <td style={{ ...td, fontWeight: 600 }}>{i.outlet || '—'}</td>
                     <td style={td}>{i.journalist || '—'}</td>
                     <td style={td}>{i.country || ''}</td>
                     <td style={td}><StatusPill status={i.status} label={i.status_label} /></td>
@@ -181,9 +186,25 @@ export default function PublicCoveragePage() {
                           <a href={i.story_url} target="_blank" rel="noreferrer" style={{ color: ink, fontWeight: 600 }}>
                             {i.story_title || 'Read →'}
                           </a>
-                          <div style={{ fontSize: 'var(--fs-caption)', color: subtle, marginTop: 'var(--s1)', wordBreak: 'break-all' }}>{i.story_url}</div>
+                          {/* What happens when they click, not how the
+                              publisher runs their business. A walled title in
+                              design PR is the better placement; "Paywalled"
+                              reads as an asterisk on it. */}
+                          {i.access_label ? <span style={{ fontSize: 'var(--fs-caption)', color: subtle }}> · {i.access_label}</span> : null}
+                          {/* The publisher's own summary of the piece. Written
+                              to be reproduced: it is what a social card shows.
+                              The lead image is not here, because it would be
+                              hot-linked from the publisher and a report that
+                              loses its pictures months after it was sent is
+                              worse than one that never had them. */}
+                          {i.standfirst ? <div style={{ fontSize: 'var(--fs-body)', color: subtle, marginTop: 'var(--s1)', lineHeight: 1.5 }}>{i.standfirst}</div> : null}
                         </div>
-                      ) : (i.story_title || '—')}
+                      ) : (
+                        <div>
+                          {i.story_title || '—'}
+                          {i.standfirst ? <div style={{ fontSize: 'var(--fs-body)', color: subtle, marginTop: 'var(--s1)', lineHeight: 1.5 }}>{i.standfirst}</div> : null}
+                        </div>
+                      )}
                       {i.attachment_url ? (
                         <div style={{ marginTop: 'var(--s1)' }}>
                           <a href={i.attachment_url} target="_blank" rel="noreferrer" style={{ color: ink, fontSize: 'var(--fs-caption)' }}>📎 {i.attachment_filename || 'PDF'}</a>

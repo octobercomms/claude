@@ -50,6 +50,11 @@ const URL_ONLY = {
   // Superseded: SeoSuite does rankings per client, inside Owned. The global
   // page is left routable while it is decided whether anything still wants it.
   '/rankings': 'Superseded by the per-client rankings in SeoSuite (Owned). Pending removal.',
+  // The door is the browser extension's toolbar button, which is outside this
+  // app: it opens this path with a capture in the URL fragment. Opened
+  // directly it says so and offers the link-paste route instead, so there is
+  // nothing to find by clicking and a nav entry would be a dead end.
+  '/coverage-capture': 'Opened by the October Coverage Capture extension with a capture in the fragment. See docs/coverage-capture/.',
 };
 
 // Client-scoped pages nobody is meant to click to. Same contract as URL_ONLY:
