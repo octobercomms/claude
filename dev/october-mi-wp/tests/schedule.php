@@ -24,6 +24,7 @@
 define( 'ABSPATH', __DIR__ );
 define( 'WEEK_IN_SECONDS', 604800 );
 define( 'DAY_IN_SECONDS', 86400 );
+define( 'MINUTE_IN_SECONDS', 60 );
 if ( ! function_exists( '__' ) ) {
 	function __( $s, $d = null ) { return $s; }
 }
@@ -53,8 +54,13 @@ function wp_unschedule_event( $ts, $hook ) {
 $GLOBALS['brief']     = array( 'autopilot' => true, 'cadence' => 'weekly' );
 $GLOBALS['module_on'] = true;
 
+// How many posts the blog module has ever produced. 0 is a site that has
+// never seen autopilot work, which is the case the prompt first run is for.
+$GLOBALS['written'] = 3;
+
 class OctoberMI_Blog_Module {
 	public static function brief() { return $GLOBALS['brief']; }
+	public static function generated_count() { return $GLOBALS['written']; }
 }
 class OctoberMI_Settings {
 	public static function is_module_enabled( $id ) { return $GLOBALS['module_on']; }
@@ -129,13 +135,59 @@ OctoberMI_Blog_Scheduler::reschedule();
 check( 'the late run stays late', OctoberMI_Blog_Scheduler::next_run(), $late );
 check( 'rather than being pushed forward', $GLOBALS['scheduled'], 0 );
 
-echo "\nnothing pending yet\n";
+echo "\nnothing pending yet, on a site that has already published\n";
 
-$GLOBALS['cron']  = null;
-$GLOBALS['brief'] = array( 'autopilot' => true, 'cadence' => 'weekly' );
+$GLOBALS['cron']    = null;
+$GLOBALS['written'] = 3;
+$GLOBALS['brief']   = array( 'autopilot' => true, 'cadence' => 'weekly' );
 OctoberMI_Blog_Scheduler::reschedule();
-check( 'a first run is scheduled a cadence out',
+check( 'a run is scheduled a cadence out',
 	abs( OctoberMI_Blog_Scheduler::next_run() - ( time() + 604800 ) ) <= 2, true );
+
+echo "\nthe first run on a site that has never produced a post\n";
+
+// Switching autopilot on used to mean seven days of nothing on a weekly site,
+// which is indistinguishable from broken and is the worst week to be unsure:
+// the stop alert needs two cadence periods before it says anything.
+$GLOBALS['cron']    = null;
+$GLOBALS['written'] = 0;
+$GLOBALS['brief']   = array( 'autopilot' => true, 'cadence' => 'weekly' );
+OctoberMI_Blog_Scheduler::reschedule();
+check( 'is minutes away, not a cadence',
+	abs( OctoberMI_Blog_Scheduler::next_run() - ( time() + 120 ) ) <= 2, true );
+check( 'and still on the weekly recurrence, so post two is a week after it',
+	$GLOBALS['cron']['schedule'], 'octobermi_weekly' );
+
+// The cadence is what the prompt run must NOT be measured against: a monthly
+// site switching on would otherwise wait 30 days to find out whether it works.
+$GLOBALS['cron']  = null;
+$GLOBALS['brief'] = array( 'autopilot' => true, 'cadence' => 'monthly' );
+OctoberMI_Blog_Scheduler::reschedule();
+check( 'the same on a monthly cadence',
+	abs( OctoberMI_Blog_Scheduler::next_run() - ( time() + 120 ) ) <= 2, true );
+
+// This is the guard that keeps the old bug fixed. An ordinary brief save on a
+// never-published site must not restart the clock either way: same cadence,
+// pending event, nothing moves.
+$GLOBALS['brief']     = array( 'autopilot' => true, 'cadence' => 'weekly' );
+$GLOBALS['cron']      = null;
+OctoberMI_Blog_Scheduler::reschedule();
+$first                = OctoberMI_Blog_Scheduler::next_run();
+$GLOBALS['scheduled'] = 0;
+OctoberMI_Blog_Scheduler::reschedule();
+OctoberMI_Blog_Scheduler::reschedule();
+check( 'saving the brief does not re-trigger the prompt run',
+	OctoberMI_Blog_Scheduler::next_run(), $first );
+check( 'and creates no second event', $GLOBALS['scheduled'], 0 );
+
+// One post written by hand is enough: somebody who has seen what it produces
+// does not need the demonstration, so the next schedule is an ordinary one.
+$GLOBALS['cron']    = null;
+$GLOBALS['written'] = 1;
+OctoberMI_Blog_Scheduler::reschedule();
+check( 'a single post already written puts it back on the cadence',
+	abs( OctoberMI_Blog_Scheduler::next_run() - ( time() + 604800 ) ) <= 2, true );
+$GLOBALS['written'] = 3;
 
 echo "\nswitching off still clears\n";
 

@@ -66,6 +66,41 @@ class OctoberMI_Blog_Scheduler {
 	}
 
 	/**
+	 * How soon the first post is written on a site that has never had one.
+	 *
+	 * Switching autopilot on used to schedule the first run a full cadence
+	 * away, so a weekly site produced nothing for seven days. The thinking was
+	 * that no site should start spending on the API by surprise, which is
+	 * right about the money and wrong about everything else: you switch
+	 * autopilot on to find out whether it works, and a week of silence is
+	 * indistinguishable from broken. It is also the worst week to be unsure,
+	 * because the stop alert needs two cadence periods before it says
+	 * anything, so a first activation that genuinely failed stayed quiet for a
+	 * fortnight.
+	 *
+	 * Two minutes rather than zero. WP-Cron fires on a page request, so a
+	 * timestamp in the present means the save request itself can start the run
+	 * — before the screen has told anybody what it is doing, and using a brief
+	 * they may be about to correct. Two minutes still lands on practically the
+	 * next page view.
+	 */
+	const FIRST_RUN_DELAY = 2 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Has this site ever had a post out of the blog module?
+	 *
+	 * The same count the screen's `first_run` state reads, deliberately: one
+	 * signal for "nothing has been produced yet" rather than a second flag
+	 * that could disagree with it. It also self-clears, so the prompt first
+	 * run cannot fire twice, and a post written by hand with "Write one now"
+	 * counts — somebody who has already seen what it produces does not need
+	 * the demonstration.
+	 */
+	private static function nothing_written_yet() {
+		return OctoberMI_Blog_Module::generated_count() <= 0;
+	}
+
+	/**
 	 * Bring the cron schedule into line with the brief.
 	 *
 	 * Called after the brief is saved and when the module is toggled.
@@ -101,7 +136,16 @@ class OctoberMI_Blog_Scheduler {
 		}
 
 		self::clear();
-		wp_schedule_event( time() + self::interval( $brief['cadence'] ), $key, self::HOOK );
+
+		// A cadence out, except on a site that has never produced a post:
+		// then the first one is written now and the cadence runs from there.
+		// Reached only when there is no pending event, or the cadence itself
+		// changed, so an ordinary brief save cannot trigger it.
+		$delay = self::nothing_written_yet()
+			? self::FIRST_RUN_DELAY
+			: self::interval( $brief['cadence'] );
+
+		wp_schedule_event( time() + $delay, $key, self::HOOK );
 	}
 
 	public static function clear() {

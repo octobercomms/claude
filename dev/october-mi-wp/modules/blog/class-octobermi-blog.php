@@ -208,6 +208,10 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			'cadence'      => 'weekly',
 			'word_target'  => 1400,
 			'publish_mode' => 'draft', // 'draft' (review) | 'auto' (trusted auto-publish)
+			// Where a post goes when the model's category choice matches
+			// nothing on the site. 0 leaves it to WordPress, which means
+			// Uncategorized.
+			'default_category' => 0,
 			'autopilot'    => false,   // recurring auto-generation on the cadence
 			// Email if autopilot stops. On by default, because the promise
 			// this module makes is that you can stop looking at it, and that
@@ -390,6 +394,10 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			// written", and these two are what actually say.
 			'interval'     => (int) $get( 'interval', 0 ),
 			'last_post_at' => (int) $get( 'last_post_at', 0 ),
+			// Carried out again so a caller can measure `next` against the
+			// same clock the decision used, instead of calling time() itself
+			// and getting an answer a second later.
+			'now'          => $now,
 			'steps'        => array(),
 		);
 
@@ -467,6 +475,36 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 	 */
 	public static function expects_post( $code ) {
 		return in_array( $code, array( 'running', 'first_run', 'failed', 'overdue' ), true );
+	}
+
+	/**
+	 * How close a run has to be before the screen says "now" instead of a date.
+	 *
+	 * An hour, not a minute. WP-Cron fires on a page request, so a run two
+	 * minutes away on a quiet site can sit there for most of an hour, and
+	 * "being written now" is still the truer answer than a date: nothing is
+	 * waiting on the cadence, only on the next visitor.
+	 */
+	const IMMINENT_WITHIN = HOUR_IN_SECONDS;
+
+	/**
+	 * Is the post this state is waiting for being written about now?
+	 *
+	 * Deliberately not a state code of its own. Adding one would mean every
+	 * list of codes in the alerts had to learn it, and the alerts do not care:
+	 * what they watch is whether a post is coming, which `first_run` already
+	 * says. This is a question about wording.
+	 *
+	 * @param array $state A state from decide_state().
+	 * @return bool
+	 */
+	public static function imminent( array $state ) {
+		$next = isset( $state['next'] ) ? (int) $state['next'] : 0;
+		$now  = isset( $state['now'] ) ? (int) $state['now'] : 0;
+		if ( $next <= 0 || $now <= 0 ) {
+			return false;
+		}
+		return $next <= $now + self::IMMINENT_WITHIN;
 	}
 
 	/**
@@ -777,6 +815,12 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			'cadence'      => isset( $_POST['cadence'] ) && in_array( $_POST['cadence'], $cadences, true ) ? sanitize_key( $_POST['cadence'] ) : 'weekly',
 			'word_target'  => isset( $_POST['word_target'] ) ? max( 300, min( 5000, absint( $_POST['word_target'] ) ) ) : 1400,
 			'publish_mode' => isset( $_POST['publish_mode'] ) && in_array( $_POST['publish_mode'], $modes, true ) ? sanitize_key( $_POST['publish_mode'] ) : 'draft',
+			// Validated as a real category rather than trusted as a number, so
+			// a stale select from a deleted term cannot file posts under an id
+			// that no longer exists.
+			'default_category' => isset( $_POST['default_category'] ) && get_term( absint( $_POST['default_category'] ), 'category' ) instanceof WP_Term
+				? absint( $_POST['default_category'] )
+				: 0,
 			// The switch lives on the Autopilot card now, not in this form, so
 			// it is carried over rather than read from the post. Reading a
 			// field that is no longer rendered would silently switch autopilot
@@ -1128,11 +1172,18 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							break;
 						case 'first_run':
 							echo '<span class="octobermi-dot octobermi-dot-good"></span>';
-							printf(
-								/* translators: %s: a projected date, e.g. "~ Tue 9 Dec". */
-								esc_html__( 'Autopilot is on. The first post is due %s.', 'october-mi' ),
-								esc_html( self::projected_label( $state['next'] ) )
-							);
+							if ( self::imminent( $state ) ) {
+								// Printing "due ~ Thu 4 Dec" for a post being
+								// written while you read the sentence is how a
+								// working system reads as a wait.
+								esc_html_e( 'Autopilot is on. The first post is being written now.', 'october-mi' );
+							} else {
+								printf(
+									/* translators: %s: a projected date, e.g. "~ Tue 9 Dec". */
+									esc_html__( 'Autopilot is on. The first post is due %s.', 'october-mi' ),
+									esc_html( self::projected_label( $state['next'] ) )
+								);
+							}
 							break;
 						default:
 							echo '<span class="octobermi-dot octobermi-dot-good"></span>';
@@ -1208,7 +1259,16 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							break;
 
 						case 'first_run':
-							esc_html_e( 'Nothing has been written yet. Write one now if you would rather see what it produces before then.', 'october-mi' );
+							if ( self::imminent( $state ) ) {
+								printf(
+									/* translators: 1: cadence, 2: what happens to the post. */
+									esc_html__( 'It appears below in a minute or two. From then on it writes one post %1$s from your content plan and %2$s.', 'october-mi' ),
+									esc_html( $cadence ),
+									esc_html( $destination )
+								);
+							} else {
+								esc_html_e( 'Nothing has been written yet. Write one now if you would rather see what it produces before then.', 'october-mi' );
+							}
 							break;
 
 						default:
@@ -1376,6 +1436,11 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 								} elseif ( 'overdue' === $state['code'] ) {
 									// A real past date, not an estimate.
 									echo esc_html( wp_date( 'D j M', $state['next'] ) );
+								} elseif ( self::imminent( $state ) ) {
+									// Today's date under "Next post" is true
+									// and useless. The answer is that it is
+									// happening.
+									esc_html_e( 'Now', 'october-mi' );
 								} else {
 									echo esc_html( self::projected_label( $state['next'] ) );
 								}
@@ -1757,6 +1822,23 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 									<option value="monthly" <?php selected( $brief['cadence'], 'monthly' ); ?>><?php esc_html_e( 'Monthly', 'october-mi' ); ?></option>
 								</select>
 								<p class="description"><?php esc_html_e( 'Changing this reschedules the next post. Saving anything else does not.', 'october-mi' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="octobermi_default_category"><?php esc_html_e( 'Category', 'october-mi' ); ?></label></th>
+							<td>
+								<?php
+								wp_dropdown_categories( array(
+									'name'             => 'default_category',
+									'id'               => 'octobermi_default_category',
+									'selected'         => (int) $brief['default_category'],
+									'show_option_none' => __( '— Leave it to WordPress —', 'october-mi' ),
+									'option_none_value' => 0,
+									'hide_empty'       => false,
+									'hierarchical'     => true,
+								) );
+								?>
+								<p class="description"><?php esc_html_e( 'Each post is filed under whichever of your existing categories fits it best. This is where one goes when none of them do. It never creates a new category.', 'october-mi' ); ?></p>
 							</td>
 						</tr>
 						<tr>

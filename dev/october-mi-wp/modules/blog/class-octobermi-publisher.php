@@ -81,6 +81,8 @@ class OctoberMI_Blog_Publisher {
 			update_post_meta( $post_id, '_octobermi_hero_prompt', sanitize_text_field( (string) $gen['hero_image_prompt'] ) );
 		}
 
+		self::assign_category( $post_id, $gen, $brief );
+
 		if ( ! empty( $gen['tags'] ) && is_array( $gen['tags'] ) ) {
 			$tags = array_slice( array_filter( array_map( 'sanitize_text_field', $gen['tags'] ) ), 0, 8 );
 			if ( $tags ) {
@@ -89,6 +91,66 @@ class OctoberMI_Blog_Publisher {
 		}
 
 		return (int) $post_id;
+	}
+
+	/**
+	 * File the post under one of the site's own categories.
+	 *
+	 * Nothing here did this at all until now, so every generated post landed
+	 * on WordPress's default term and the blog archive filled up with
+	 * Uncategorized while the posts themselves were correctly tagged.
+	 *
+	 * Three rules, in order:
+	 *
+	 *   1. The model's choice, but only if it names a category that already
+	 *      exists. Matching is case-insensitive and ignores surrounding
+	 *      space, because "brand awareness" and "Brand Awareness " are the
+	 *      same answer badly typed, not a different one.
+	 *   2. Otherwise the brief's default category, if one is set.
+	 *   3. Otherwise nothing, and WordPress applies its own default.
+	 *
+	 * A name that matches nothing NEVER creates a term. An autopilot that
+	 * invents taxonomy is a mess that compounds weekly and that nobody is
+	 * watching for, which is the whole hazard this module is built around.
+	 *
+	 * @param int   $post_id
+	 * @param array $gen   The generated article fields.
+	 * @param array $brief The content brief.
+	 */
+	private static function assign_category( $post_id, array $gen, array $brief ) {
+		$chosen = isset( $gen['category'] ) ? trim( (string) $gen['category'] ) : '';
+		$term   = '' !== $chosen ? get_term_by( 'name', $chosen, 'category' ) : false;
+
+		// get_term_by() is already case-insensitive on name in core, but it
+		// will not forgive a stray space or a smart apostrophe, so fall back
+		// to comparing against the same list the prompt offered.
+		if ( ! $term && '' !== $chosen ) {
+			foreach ( OctoberMI_Blog_Writer::category_names() as $name ) {
+				if ( 0 === strcasecmp( trim( $name ), $chosen ) ) {
+					$term = get_term_by( 'name', $name, 'category' );
+					break;
+				}
+			}
+		}
+
+		if ( ! $term && ! empty( $brief['default_category'] ) ) {
+			$fallback = get_term( (int) $brief['default_category'], 'category' );
+			if ( $fallback && ! is_wp_error( $fallback ) ) {
+				$term = $fallback;
+			}
+		}
+
+		if ( ! $term || is_wp_error( $term ) ) {
+			// Worth a line in the log. A post filed under Uncategorized is the
+			// visible symptom of a model answer nobody saw, and without this
+			// the only evidence is the archive page.
+			if ( '' !== $chosen ) {
+				OctoberMI_Log::error( 'blog.category', 'Category not matched', array( 'returned' => $chosen ) );
+			}
+			return;
+		}
+
+		wp_set_post_terms( $post_id, array( (int) $term->term_id ), 'category', false );
 	}
 
 	/** Pick the byline: the brief's author, else the post's default fallback. */
