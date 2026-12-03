@@ -62,6 +62,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		add_action( 'admin_post_octobermi_blog_plan_clear', array( $this, 'handle_plan_clear' ) );
 		add_action( 'admin_post_octobermi_blog_plan_requeue', array( $this, 'handle_plan_requeue' ) );
 		add_action( 'admin_post_octobermi_blog_autopilot', array( $this, 'handle_autopilot' ) );
+		add_action( 'admin_post_octobermi_blog_alerts', array( $this, 'handle_alerts' ) );
 		add_action( 'wp_ajax_octobermi_blog_job_status', array( $this, 'ajax_job_status' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 
@@ -302,6 +303,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		$brief   = self::brief();
 		$job     = OctoberMI_Jobs::latest_of_type( self::GENERATE_JOB );
 		$blocked = self::blocker();
+		$latest  = self::latest_generated();
 
 		return self::decide_state( array(
 			'engine'       => OctoberMI_Claude::available(),
@@ -313,6 +315,8 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			'blocker_code' => $blocked['code'],
 			'next'         => OctoberMI_Blog_Scheduler::next_run(),
 			'written'      => self::generated_count(),
+			'interval'     => OctoberMI_Blog_Scheduler::interval( $brief['cadence'] ),
+			'last_post_at' => $latest ? (int) get_post_timestamp( $latest ) : 0,
 			'job_status'   => $job && isset( $job['status'] ) ? (string) $job['status'] : '',
 			'job_error'    => $job && isset( $job['error'] ) ? (string) $job['error'] : '',
 			// 'schedule' for a cron run, '' for one somebody pressed. The stop
@@ -380,6 +384,12 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			// somebody started by hand.
 			'source'       => '',
 			'written'      => (int) $get( 'written', 0 ),
+			// Seconds between scheduled runs, and when the most recent post
+			// was written. The stop alert measures the outcome against these:
+			// every other thing it watches is a proxy for "is the blog being
+			// written", and these two are what actually say.
+			'interval'     => (int) $get( 'interval', 0 ),
+			'last_post_at' => (int) $get( 'last_post_at', 0 ),
 			'steps'        => array(),
 		);
 
@@ -490,6 +500,29 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 	}
 
 	/** How many posts this plugin has produced, in any status. */
+	/**
+	 * The most recent post autopilot produced, whatever state it is in.
+	 *
+	 * Includes drafts, because a draft is a post that was written: the
+	 * question this answers is whether the machine is still producing, not
+	 * whether anybody has approved what it produced. Callers that quote the
+	 * date to a human have to say which, or "last post written: 2 Nov" reads
+	 * as a post on the blog when it may be sitting in the review queue.
+	 *
+	 * @return WP_Post|null
+	 */
+	public static function latest_generated() {
+		$q = new WP_Query( array(
+			'post_type'      => 'post',
+			'post_status'    => array( 'publish', 'future', 'draft', 'pending' ),
+			'meta_key'       => OctoberMI_Blog_Schema::META_GENERATED, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'posts_per_page' => 1,
+			'orderby'        => 'date',
+			'order'          => 'DESC',
+		) );
+		return $q->posts ? $q->posts[0] : null;
+	}
+
 	public static function generated_count() {
 		$q = new WP_Query( array(
 			'post_type'      => 'post',
@@ -694,6 +727,39 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		);
 	}
 
+	/**
+	 * Switch the stop alert on from the Autopilot card.
+	 *
+	 * One click, from the warning that reports it is off, rather than a scroll
+	 * past the fold into a six-field form. It only ever switches ON: the card
+	 * never offers to turn it off, because that is not an action anybody needs
+	 * one click away.
+	 */
+	public function handle_alerts() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'october-mi' ) );
+		}
+		check_admin_referer( 'octobermi_blog_alerts' );
+
+		$brief           = self::brief();
+		$brief['alerts'] = true;
+		update_option( self::BRIEF_OPTION, $brief, false );
+
+		wp_safe_redirect( add_query_arg(
+			array(
+				'page'             => self::MENU_SLUG,
+				'octobermi_notice' => rawurlencode( sprintf(
+					/* translators: %s: an email address. */
+					__( 'You will be emailed at %s if autopilot stops.', 'october-mi' ),
+					OctoberMI_Blog_Alerts::recipient()
+				) ),
+				'octobermi_ok'     => '1',
+			),
+			admin_url( 'admin.php' )
+		) );
+		exit;
+	}
+
 	public function handle_save_brief() {
 		if ( ! current_user_can( self::CAP ) ) {
 			wp_die( esc_html__( 'You do not have permission to do that.', 'october-mi' ) );
@@ -718,7 +784,12 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			// screen is being rebuilt to stop.
 			'autopilot'    => ! empty( self::brief()['autopilot'] ),
 			'alerts'       => ! empty( $_POST['alerts'] ),
-			'alert_email'  => isset( $_POST['alert_email'] ) ? sanitize_email( wp_unslash( $_POST['alert_email'] ) ) : '',
+			// Falls back to what is stored rather than to empty. A field that
+			// is absent from the post for any reason, disabled, removed by a
+			// filter, is not somebody asking for the address to be forgotten.
+			'alert_email'  => isset( $_POST['alert_email'] )
+				? sanitize_email( wp_unslash( $_POST['alert_email'] ) )
+				: (string) self::brief()['alert_email'],
 		);
 
 		update_option( self::BRIEF_OPTION, $brief, false );
@@ -1147,15 +1218,32 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 								esc_html( $cadence ),
 								esc_html( $destination )
 							);
-							// The sentence he asked for, printed only where it is
-							// true: every guard the cron checks has passed AND
-							// something is watching. With the alert switched
-							// off, "you do not need to do anything" is a claim
-							// the screen cannot back, because the only thing
-							// that would notice a stop is somebody opening
-							// this page.
-							if ( OctoberMI_Blog_Alerts::enabled() ) {
+							/*
+							 * The sentence he asked for, printed only where it
+							 * is true, which turns out to be narrower than it
+							 * first looked.
+							 *
+							 * It needs something watching: with the alert off,
+							 * the only thing that would notice a stop is
+							 * somebody opening this page.
+							 *
+							 * And it needs auto-publish. In draft mode, which
+							 * is the recommended default, the line above this
+							 * one says every post waits for a named person to
+							 * approve it. Following that with "you do not need
+							 * to do anything" made the card contradict itself
+							 * on most installs.
+							 */
+							if ( OctoberMI_Blog_Alerts::enabled() && ! $to_draft ) {
 								echo ' <strong>' . esc_html__( 'You do not need to do anything.', 'october-mi' ) . '</strong>';
+							} elseif ( OctoberMI_Blog_Alerts::enabled() && $author ) {
+								printf(
+									/* translators: %s: the author's name. */
+									' <strong>' . esc_html__( 'Drafts wait for %s. Nothing else needs doing.', 'october-mi' ) . '</strong>',
+									esc_html( $author )
+								);
+							} elseif ( OctoberMI_Blog_Alerts::enabled() ) {
+								echo ' <strong>' . esc_html__( 'Drafts wait for review. Nothing else needs doing.', 'october-mi' ) . '</strong>';
 							}
 							break;
 					}
@@ -1165,29 +1253,51 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 				<?php
 				/*
 				 * The card exists to answer "can I stop looking at this", and
-				 * that question is not answered by the current state alone: it
-				 * is answered by what happens when nobody is looking. So this
-				 * line prints only where it is running. A card already saying
-				 * it has stopped does not need to explain how you would have
-				 * found out.
+				 * the current state alone does not answer it: what happens
+				 * when nobody is looking does. watch_line() decides what is
+				 * worth saying in each state, including the stopped ones,
+				 * where somebody is standing in front of the card wondering
+				 * why nobody told them.
 				 */
-				if ( in_array( $state['code'], array( 'running', 'first_run' ), true ) ) :
-					?>
-					<?php $watching = OctoberMI_Blog_Alerts::enabled(); ?>
-					<p class="octobermi-autopilot-watch <?php echo $watching ? '' : 'is-unwatched'; ?>">
-						<?php if ( $watching ) : ?>
-							<?php
-							printf(
-								/* translators: %s: an email address. */
-								esc_html__( 'If it stops, one email goes to %s.', 'october-mi' ),
-								'<strong>' . esc_html( OctoberMI_Blog_Alerts::recipient() ) . '</strong>'
-							);
-							?>
-						<?php else : ?>
-							<?php esc_html_e( 'Nothing will tell you if it stops. Switch on the email under "If it stops" in the content brief.', 'october-mi' ); ?>
-						<?php endif; ?>
-					</p>
-				<?php endif; ?>
+					$watch = OctoberMI_Blog_Alerts::watch_line(
+						$state,
+						OctoberMI_Blog_Alerts::enabled(),
+						OctoberMI_Blog_Alerts::recipient(),
+						OctoberMI_Blog_Alerts::state()
+					);
+					if ( $watch ) :
+						?>
+						<p class="octobermi-autopilot-watch is-<?php echo esc_attr( $watch['tone'] ); ?>">
+							<?php echo esc_html( $watch['text'] ); ?>
+							<?php if ( ! empty( $watch['offer'] ) ) : ?>
+								<?php
+								/*
+								 * The action, in the warning. Before this, the
+								 * only warning on the screen told you to find
+								 * a row by its label 1,277px further down,
+								 * below the fold, inside a six-field form
+								 * whose own help text warns that changing the
+								 * cadence moves the next post. Five actions
+								 * and a visual search to set one bit.
+								 */
+								?>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+									<input type="hidden" name="action" value="octobermi_blog_alerts" />
+									<?php wp_nonce_field( 'octobermi_blog_alerts' ); ?>
+									<button type="submit" class="button button-small">
+										<?php
+										printf(
+											/* translators: %s: an email address. */
+											esc_html__( 'Email %s', 'october-mi' ),
+											esc_html( OctoberMI_Blog_Alerts::recipient() )
+										);
+										?>
+									</button>
+								</form>
+							<?php endif; ?>
+						</p>
+					<?php endif; ?>
+				<?php /* end watch line */ ?>
 
 				<?php if ( 'setup' === $state['code'] ) : ?>
 					<?php
@@ -1650,19 +1760,26 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							</td>
 						</tr>
 						<tr>
-							<th scope="row"><?php esc_html_e( 'If it stops', 'october-mi' ); ?></th>
+							<th scope="row"><label for="octobermi_alert_email"><?php esc_html_e( 'If it stops', 'october-mi' ); ?></label></th>
 							<td>
+								<?php
+								/*
+								 * "Email me" was wrong on any site with more
+								 * than one user, because the field beside it
+								 * may hold somebody else's address. "Email"
+								 * plus the field reads correctly for everyone.
+								 */
+								?>
 								<label>
-									<input type="checkbox" name="alerts" value="1" <?php checked( ! empty( $brief['alerts'] ) ); ?> />
-									<?php esc_html_e( 'Email me', 'october-mi' ); ?>
+									<input type="checkbox" name="alerts" value="1" id="octobermi_alerts"
+										<?php checked( ! empty( $brief['alerts'] ) ); ?> />
+									<?php esc_html_e( 'Email', 'october-mi' ); ?>
 								</label>
-								<p>
-									<input type="email" class="regular-text" name="alert_email"
-										value="<?php echo esc_attr( isset( $brief['alert_email'] ) ? $brief['alert_email'] : '' ); ?>"
-										placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>" />
-								</p>
+								<input type="email" class="regular-text" id="octobermi_alert_email" name="alert_email"
+									value="<?php echo esc_attr( isset( $brief['alert_email'] ) ? $brief['alert_email'] : '' ); ?>"
+									placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>" />
 								<p class="description">
-									<?php esc_html_e( 'One email when autopilot stops writing, and one line when it starts again. Nothing while it is running, and nothing when you switch it off yourself.', 'october-mi' ); ?>
+									<?php esc_html_e( 'One email when autopilot stops writing, and one line when it starts again. Nothing while it is running, and nothing when you switch it off yourself. Left blank it goes to the site admin address.', 'october-mi' ); ?>
 								</p>
 							</td>
 						</tr>

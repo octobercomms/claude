@@ -28,6 +28,9 @@ if ( ! defined( 'WEEK_IN_SECONDS' ) ) { define( 'WEEK_IN_SECONDS', 604800 ); }
 if ( ! function_exists( '__' ) ) {
 	function __( $s, $d = null ) { return $s; }
 }
+if ( ! function_exists( '_n' ) ) {
+	function _n( $single, $plural, $n, $d = null ) { return 1 === (int) $n ? $single : $plural; }
+}
 
 require_once __DIR__ . '/../modules/blog/class-octobermi-blog-alerts.php';
 
@@ -73,6 +76,8 @@ function st( $code, array $extra = array() ) {
 		'failed_at'    => 0,
 		'source'       => '',
 		'written'      => 4,
+		'interval'     => WEEK_IN_SECONDS,
+		'last_post_at' => 0,
 		'steps'        => array(),
 	), $extra );
 }
@@ -81,10 +86,13 @@ echo "states that must NEVER send an email\n";
 
 // Both of these are a decision somebody made. An alert about the switch you
 // just threw is how an alert gets ignored.
+// These report QUIET, not ''. The difference is the whole of the bug below:
+// '' means "it is writing", and a switch somebody threw is not that.
 check( 'autopilot switched off is not a fault',
-	OctoberMI_Blog_Alerts::stop_cause( st( 'off' ), $NOW ), '' );
+	OctoberMI_Blog_Alerts::stop_cause( st( 'off' ), $NOW ), OctoberMI_Blog_Alerts::QUIET );
 check( 'never set up is not a fault either',
-	OctoberMI_Blog_Alerts::stop_cause( st( 'setup' ), $NOW ), '' );
+	OctoberMI_Blog_Alerts::stop_cause( st( 'setup' ), $NOW ), OctoberMI_Blog_Alerts::QUIET );
+check( 'and neither of them is health', OctoberMI_Blog_Alerts::QUIET === '', false );
 check( 'a healthy run says nothing',
 	OctoberMI_Blog_Alerts::stop_cause( st( 'running', array( 'next' => $NOW + WEEK_IN_SECONDS ) ), $NOW ), '' );
 check( 'nor does one that has not written its first post yet',
@@ -116,10 +124,28 @@ check( 'half a day late is how WordPress cron works',
 	OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => 13 * HOUR_IN_SECONDS ) ), $NOW ), '' );
 check( 'two days late is still not an email',
 	OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => 2 * DAY_IN_SECONDS ) ), $NOW ), '' );
-check( 'three days is a site that will not catch up by itself',
-	OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => 3 * DAY_IN_SECONDS ) ), $NOW ), 'stalled' );
 check( 'and three weeks certainly is',
 	OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => 3 * WEEK_IN_SECONDS ) ), $NOW ), 'stalled' );
+
+// Lateness is relative to how often somebody expects a post. Three days flat
+// is 43% of a weekly interval, which is right, and 10% of a monthly one,
+// which is far too eager: a monthly site that is rarely visited slips a week
+// on WP-Cron alone with nothing wrong.
+$monthly = array( 'interval' => 30 * DAY_IN_SECONDS );
+check( 'a weekly site is given half its cadence',
+	OctoberMI_Blog_Alerts::stalled_after( array( 'interval' => WEEK_IN_SECONDS ) ),
+	(int) ( WEEK_IN_SECONDS / 2 ) );
+check( 'a monthly site is given fifteen days, not three',
+	OctoberMI_Blog_Alerts::stalled_after( $monthly ), 15 * DAY_IN_SECONDS );
+check( 'so a week late on a monthly cadence is not an email',
+	OctoberMI_Blog_Alerts::stop_cause(
+		st( 'overdue', array_merge( $monthly, array( 'late' => 7 * DAY_IN_SECONDS ) ) ), $NOW ), '' );
+check( 'but three weeks on the same cadence is',
+	OctoberMI_Blog_Alerts::stop_cause(
+		st( 'overdue', array_merge( $monthly, array( 'late' => 21 * DAY_IN_SECONDS ) ) ), $NOW ), 'stalled' );
+check( 'and the three-day floor still holds for anything faster',
+	OctoberMI_Blog_Alerts::stalled_after( array( 'interval' => DAY_IN_SECONDS ) ),
+	3 * DAY_IN_SECONDS );
 
 // decide_state() fills 'late', but a caller passing a state built by hand (or
 // an older stored one) may not. Falling back to the timestamp is what stops a
@@ -203,7 +229,111 @@ $changed2 = OctoberMI_Blog_Alerts::decide( 'engine', $changed['state'],
 	$NOW + 31 * DAY_IN_SECONDS + OctoberMI_Blog_Alerts::CONFIRM_AFTER );
 check( 'and it sends once confirmed', $changed2['kind'], 'stopped' );
 
-echo "\nthe all-clear\n";
+echo "\ntwo bugs a design review found, reproduced then fixed\n";
+
+/*
+ * BUG 1: the all-clear congratulating somebody on a switch they just threw.
+ *
+ * The most likely response to the first alert is to turn autopilot off until
+ * there is time to deal with it. Before the fix, stop_cause() returned '' for
+ * 'off' exactly as it does for a healthy site, decide() saw an empty cause
+ * with something marked sent, and emailed "Blog Autopilot is running again".
+ */
+$s1 = OctoberMI_Blog_Alerts::blank_state();
+$s1 = OctoberMI_Blog_Alerts::decide( 'cap', $s1, $NOW )['state'];
+$alarm = OctoberMI_Blog_Alerts::decide( 'cap', $s1, $NOW + DAY_IN_SECONDS );
+check( 'the cap alert goes out', $alarm['kind'], 'stopped' );
+$turned_off = OctoberMI_Blog_Alerts::stop_cause( st( 'off' ), $NOW + 2 * DAY_IN_SECONDS );
+$after = OctoberMI_Blog_Alerts::decide( $turned_off, $alarm['state'], $NOW + 2 * DAY_IN_SECONDS );
+check( 'switching autopilot off sends nothing at all', $after['kind'], '' );
+check( 'and closes the episode, so turning it back on can alert afresh',
+	$after['state']['sent'], '' );
+// And the all-clear still works for the case it is actually for.
+$fixed = OctoberMI_Blog_Alerts::decide( '', $alarm['state'], $NOW + 2 * DAY_IN_SECONDS );
+check( 'while a genuine recovery still sends one', $fixed['kind'], 'recovered' );
+
+/*
+ * BUG 2: a run that fails forever reported once.
+ *
+ * wp_schedule_event is recurring, so 'next' keeps advancing and the state
+ * stays 'failed' week after week. Before the fix that was one email, on day
+ * two, saying "it will try again" and then a year of silence: the exact
+ * failure this file exists to prevent, left intact.
+ *
+ * The fix is not a reminder timer. It is a cause that measures the outcome
+ * rather than the mechanism, so a fault that goes on long enough to cost
+ * posts reports itself as what it has become.
+ */
+$sched = array( 'source' => 'schedule', 'error' => 'HTTP 500', 'interval' => WEEK_IN_SECONDS );
+$s2    = OctoberMI_Blog_Alerts::blank_state();
+$sent_kinds = array();
+for ( $day = 0; $day <= 120; $day++ ) {
+	$t = $NOW + ( $day * DAY_IN_SECONDS );
+	// The last post recedes because nothing new is being written.
+	$state = st( 'failed', array_merge( $sched, array( 'last_post_at' => $NOW - DAY_IN_SECONDS ) ) );
+	$out   = OctoberMI_Blog_Alerts::decide( OctoberMI_Blog_Alerts::stop_cause( $state, $t ), $s2, $t );
+	if ( '' !== $out['kind'] ) {
+		$sent_kinds[] = $out['state']['sent'];
+	}
+	$s2 = $out['state'];
+}
+check( 'four months of weekly failures now sends two emails, not one',
+	count( $sent_kinds ), 2 );
+check( 'the first names what broke', $sent_kinds[0], 'failed' );
+check( 'the second names what it cost', $sent_kinds[1], 'silent' );
+check( 'and then it stops, because a third would be nagging',
+	OctoberMI_Blog_Alerts::decide(
+		OctoberMI_Blog_Alerts::stop_cause(
+			st( 'failed', array_merge( $sched, array( 'last_post_at' => $NOW - DAY_IN_SECONDS ) ) ),
+			$NOW + 200 * DAY_IN_SECONDS
+		), $s2, $NOW + 200 * DAY_IN_SECONDS )['kind'], '' );
+
+echo "\nthe outcome cause\n";
+
+// Every other cause watches a mechanism. This one reads the only fact that
+// matters, which is why it also catches whatever breaks next that nobody has
+// thought of.
+$fresh = array( 'interval' => WEEK_IN_SECONDS, 'last_post_at' => $NOW - 3 * DAY_IN_SECONDS );
+$stale = array( 'interval' => WEEK_IN_SECONDS, 'last_post_at' => $NOW - 3 * WEEK_IN_SECONDS );
+
+check( 'a post three days ago on a weekly cadence is fine',
+	OctoberMI_Blog_Alerts::too_quiet( $fresh, $NOW ), false );
+check( 'one period is not yet a miss: the next post is due now',
+	OctoberMI_Blog_Alerts::too_quiet(
+		array( 'interval' => WEEK_IN_SECONDS, 'last_post_at' => $NOW - WEEK_IN_SECONDS ), $NOW ), false );
+check( 'two periods is', OctoberMI_Blog_Alerts::too_quiet(
+	array( 'interval' => WEEK_IN_SECONDS, 'last_post_at' => $NOW - 2 * WEEK_IN_SECONDS ), $NOW ), true );
+check( 'a site that has never published has nothing to measure from',
+	OctoberMI_Blog_Alerts::too_quiet( array( 'interval' => WEEK_IN_SECONDS, 'last_post_at' => 0 ), $NOW ), false );
+check( 'and neither has one with no cadence',
+	OctoberMI_Blog_Alerts::too_quiet( array( 'interval' => 0, 'last_post_at' => $NOW - 99 * DAY_IN_SECONDS ), $NOW ), false );
+
+// Ordering. Early in a fault the specific, actionable cause wins because not
+// enough time has passed. Late in one the outcome wins, which is what makes
+// a persistent fault two emails rather than one.
+check( 'a fresh cost cap reports the cap',
+	OctoberMI_Blog_Alerts::stop_cause( st( 'blocked', array_merge( $fresh, array( 'blocker_code' => 'cap' ) ) ), $NOW ), 'cap' );
+check( 'the same cap three weeks on reports the posts it has cost',
+	OctoberMI_Blog_Alerts::stop_cause( st( 'blocked', array_merge( $stale, array( 'blocker_code' => 'cap' ) ) ), $NOW ), 'silent' );
+check( 'but a site that is simply switched off is still quiet, however long',
+	OctoberMI_Blog_Alerts::stop_cause( st( 'off', $stale ), $NOW ), OctoberMI_Blog_Alerts::QUIET );
+check( 'and one never set up likewise',
+	OctoberMI_Blog_Alerts::stop_cause( st( 'setup', $stale ), $NOW ), OctoberMI_Blog_Alerts::QUIET );
+check( 'a running site with recent posts says nothing',
+	OctoberMI_Blog_Alerts::stop_cause( st( 'running', array_merge( $fresh, array( 'next' => $NOW + DAY_IN_SECONDS ) ) ), $NOW ), '' );
+
+echo "\nspans of time\n";
+
+// Own formatter rather than human_time_diff(), which returns an absolute gap
+// and reads the reassuring way round when given a direction it does not have.
+check( 'hours', OctoberMI_Blog_Alerts::duration( 5 * HOUR_IN_SECONDS ), '5 hours' );
+check( 'one hour is singular', OctoberMI_Blog_Alerts::duration( HOUR_IN_SECONDS ), '1 hour' );
+check( 'days', OctoberMI_Blog_Alerts::duration( 4 * DAY_IN_SECONDS ), '4 days' );
+check( 'weeks', OctoberMI_Blog_Alerts::duration( 3 * WEEK_IN_SECONDS ), '3 weeks' );
+check( 'months', OctoberMI_Blog_Alerts::duration( 120 * DAY_IN_SECONDS ), '4 months' );
+check( 'nothing negative ever reaches a reader', OctoberMI_Blog_Alerts::duration( -500 ), '1 hour' );
+
+echo "\nthe all-clear";
 
 // An alarm with no close leaves somebody wondering, and the thing they would
 // do about it is open the screen, which is what this feature exists to avoid.
@@ -234,10 +364,15 @@ check( 'an unconfirmed blip produces no all-clear', $gone['kind'], '' );
 echo "\nthe words\n";
 
 $facts = array(
-	'site'      => 'Hillcroft Gardens',
-	'url'       => 'https://example.com/wp-admin/admin.php?page=october-mi-blog',
-	'last_post' => '2 Nov 2026',
-	'next'      => '9 Dec 2026',
+	'site'            => 'Hillcroft Gardens',
+	'url'             => 'https://example.com/wp-admin/admin.php?page=october-mi-blog',
+	'last_post'       => '2 Nov 2026',
+	'last_post_state' => 'waiting for review',
+	'quiet_for'       => '4 weeks',
+	'missed'          => 3,
+	'managed'         => false,
+	'down_for'        => '6 days',
+	'next'            => '9 Dec 2026',
 );
 
 $mail = OctoberMI_Blog_Alerts::compose( 'stopped', 'cap', $facts );
@@ -245,6 +380,8 @@ check_contains( 'the subject names the site', $mail['subject'], 'Hillcroft Garde
 check_contains( 'and what stopped it', $mail['subject'], 'cost cap' );
 check_contains( 'the body says it is not writing', $mail['body'], 'not writing' );
 check_contains( 'names the remedy', $mail['body'], 'Raise the monthly cost cap' );
+check_contains( 'with the menu path as the menu actually reads',
+	$mail['body'], 'October Marketing, then Settings' );
 // The cap is stored and displayed in US dollars. An email that said "cost cap"
 // without the currency invites somebody to raise it by the wrong amount.
 check_contains( 'states the currency the cap is set in', $mail['body'], 'US dollars' );
@@ -254,6 +391,9 @@ check_contains( 'and links to the screen', $mail['body'], 'page=october-mi-blog'
 
 $mail = OctoberMI_Blog_Alerts::compose( 'stopped', 'unscheduled', $facts );
 check_contains( 'the unscheduled email names the likely culprit', $mail['body'], 'caching' );
+// Cron vocabulary at two removes. These go to clients, not to developers.
+check_lacks( 'and does not say "run"', $mail['subject'], 'run is scheduled' );
+check_contains( 'it says what a reader cares about', $mail['subject'], 'not booked in' );
 
 $mail = OctoberMI_Blog_Alerts::compose( 'stopped', 'stalled', $facts );
 check_contains( 'the stalled email explains how WP-Cron works', $mail['body'], 'somebody visits the site' );
@@ -261,8 +401,59 @@ check_contains( 'the stalled email explains how WP-Cron works', $mail['body'], '
 $mail = OctoberMI_Blog_Alerts::compose( 'stopped', 'engine', $facts );
 check_contains( 'the engine email covers a rotated key', $mail['body'], 'rotated' );
 
+// On a site running a key October manages there is no key to add and no cap
+// to raise, so the standing advice sends a client hunting for a setting that
+// is not on their screen.
+$managed = array_merge( $facts, array( 'managed' => true ) );
+$mail = OctoberMI_Blog_Alerts::compose( 'stopped', 'engine', $managed );
+check_lacks( 'a managed site is not told to add an API key', $mail['body'], 'Add a working Claude API key' );
+check_contains( 'it is told the pairing has gone', $mail['body'], 're-pair' );
+$mail = OctoberMI_Blog_Alerts::compose( 'stopped', 'cap', $managed );
+check_lacks( 'nor to raise a cap it cannot see', $mail['body'], 'Raise the monthly cost cap' );
+
 $mail = OctoberMI_Blog_Alerts::compose( 'stopped', 'failed', $facts );
 check_contains( 'the failed email says the topic is not lost', $mail['body'], 'back into the plan' );
+
+// The silent email's subject and its cost line say the same thing, so the
+// generic opening would say it a third time.
+$m = OctoberMI_Blog_Alerts::compose( 'stopped', 'silent', $facts );
+check_lacks( 'the silent email does not state its cause three times',
+	$m['body'], 'is not writing: no posts' );
+check_contains( 'it opens on the cost', $m['body'], 'Nothing has been written for 4 weeks' );
+check_contains( 'and counts the posts', $m['body'], '3 posts missed' );
+check_contains( 'the subject carries the span', $m['subject'], 'written nothing for 4 weeks' );
+
+// A draft is a post that was written, not a post on the blog. Printing the
+// date alone reads as the latter.
+check_contains( 'a draft is named as one rather than passed off as published',
+	$m['body'], '2 Nov 2026 (waiting for review)' );
+check( 'and a published post carries no parenthetical',
+	false === strpos(
+		OctoberMI_Blog_Alerts::compose( 'stopped', 'cap',
+			array_merge( $facts, array( 'last_post_state' => '' ) ) )['body'],
+		'2 Nov 2026 (' ), true );
+check( 'a draft', OctoberMI_Blog_Alerts::post_state_label( 'draft' ), 'waiting for review' );
+check( 'a scheduled post', OctoberMI_Blog_Alerts::post_state_label( 'future' ), 'scheduled, not yet live' );
+check( 'a published one needs no label', OctoberMI_Blog_Alerts::post_state_label( 'publish' ), '' );
+
+// Default-on means the first of these lands at an address nobody chose.
+foreach ( array( 'engine', 'cap', 'unscheduled', 'stalled', 'silent', 'failed' ) as $c ) {
+	check_contains( "the '$c' email says where it is switched off",
+		OctoberMI_Blog_Alerts::compose( 'stopped', $c, $facts )['body'],
+		'switched on under "If it stops"' );
+}
+check_contains( 'and so does the all-clear',
+	OctoberMI_Blog_Alerts::compose( 'recovered', 'cap', $facts )['body'],
+	'switched on under "If it stops"' );
+check_contains( 'which also says how long it was down',
+	OctoberMI_Blog_Alerts::compose( 'recovered', 'cap', $facts )['body'], 'stopped for 6 days' );
+
+// Four surfaces were using three casings. The email should match the menu
+// item the reader is about to go hunting for.
+foreach ( array( 'engine', 'cap', 'silent' ) as $c ) {
+	check_contains( "'$c' uses the product name as the menu spells it",
+		OctoberMI_Blog_Alerts::compose( 'stopped', $c, $facts )['subject'], 'Blog Autopilot' );
+}
 
 $blank_facts = array( 'site' => 'A Site', 'url' => '', 'last_post' => '', 'next' => '' );
 $mail = OctoberMI_Blog_Alerts::compose( 'stopped', 'engine', $blank_facts );
@@ -271,7 +462,10 @@ check_contains( 'a site with no posts yet says so rather than printing nothing',
 check_lacks( 'and prints no empty date line', $mail['body'], 'Last post written: .' );
 
 $mail = OctoberMI_Blog_Alerts::compose( 'recovered', 'cap', $facts );
-check_contains( 'the all-clear says it is writing again', $mail['subject'], 'writing again' );
+// "Running", not "writing". At this point it is unblocked and scheduled and
+// nothing has been written yet, so "writing again" is a claim nothing checked.
+check_contains( 'the all-clear says it is running again', $mail['subject'], 'running again' );
+check_lacks( 'and does not claim a post has been written', $mail['subject'], 'writing again' );
 check_contains( 'tells you nothing needs doing', $mail['body'], 'Nothing needs doing' );
 check_contains( 'says what it had been', $mail['body'], 'cost cap' );
 check_contains( 'and when the next post is due', $mail['body'], '9 Dec 2026' );
@@ -318,8 +512,105 @@ check_contains( 'and that it will try again', $m['body'], 'try again' );
 // The all-clear is written in the past tense throughout, or its second line
 // contradicts its first.
 $m = OctoberMI_Blog_Alerts::compose( 'recovered', 'cap', $facts );
-check_contains( 'the all-clear puts the cause in the past', $m['body'], 'cost cap was full' );
-check_lacks( 'and does not say it still is', $m['body'], 'cost cap is full' );
+check_contains( 'the all-clear puts the cause in the past', $m['body'], 'cost cap was spent' );
+check_lacks( 'and does not say it still is', $m['body'], 'cost cap is spent' );
+
+echo "\nwhat the card says about being told\n";
+
+/*
+ * The first version printed this in two of eight states, reasoning that a
+ * card already reporting a stop need not explain how you would have found
+ * out. Backwards: a stopped card is exactly where somebody learns whether
+ * the email works.
+ */
+$addr = 'daniel@octobercomms.co.uk';
+$blank_alert = OctoberMI_Blog_Alerts::blank_state();
+
+check( 'setup says nothing: the checklist owns that card',
+	OctoberMI_Blog_Alerts::watch_line( st( 'setup' ), true, $addr, $blank_alert ), null );
+
+$w = OctoberMI_Blog_Alerts::watch_line( st( 'running' ), true, $addr, $blank_alert );
+check_contains( 'running names the address', $w['text'], $addr );
+check( 'and reads as reassurance', $w['tone'], 'ok' );
+check( 'with nothing to offer', $w['offer'], false );
+
+$w = OctoberMI_Blog_Alerts::watch_line( st( 'running' ), false, $addr, $blank_alert );
+check_contains( 'with the alert off it says so plainly', $w['text'], 'Nothing will tell you' );
+check( 'in the warning tone', $w['tone'], 'warn' );
+check( 'and offers to fix it in place', $w['offer'], true );
+
+// The card never claimed this before. "If it stops, one email goes to you" is
+// false while autopilot is off, because QUIET sends nothing.
+$w = OctoberMI_Blog_Alerts::watch_line( st( 'off' ), true, $addr, $blank_alert );
+check_contains( 'switched off says nothing is watching', $w['text'], 'Nothing is watching' );
+check( 'without alarm', $w['tone'], 'idle' );
+
+// The states somebody stares at after a stop, which said nothing before.
+// Each one is built so it actually classifies as a stop, because that is what
+// the line is reporting on.
+$stops = array(
+	'cap'         => st( 'blocked', array( 'blocker_code' => 'cap' ) ),
+	'unscheduled' => st( 'unscheduled' ),
+	'stalled'     => st( 'overdue', array( 'late' => 30 * DAY_IN_SECONDS ) ),
+	'failed'      => st( 'failed', array( 'source' => 'schedule' ) ),
+);
+foreach ( $stops as $cause => $state ) {
+	check( "('$cause') is a stop, so the line is about an email", OctoberMI_Blog_Alerts::stop_cause( $state, $NOW ), $cause );
+
+	$sent = array_merge( $blank_alert, array( 'sent' => $cause, 'sent_at' => $NOW ) );
+	$w    = OctoberMI_Blog_Alerts::watch_line( $state, true, $addr, $sent );
+	check( "a stopped card ('$cause') now says something", is_array( $w ), true );
+	check_contains( "and confirms the email went ('$cause')", $w['text'], 'has gone to ' . $addr );
+
+	$w = OctoberMI_Blog_Alerts::watch_line( $state, true, $addr, $blank_alert );
+	check_contains( "or that it has not yet ('$cause')", $w['text'], 'No email has gone out' );
+	check_contains( "while naming where it will go ('$cause')", $w['text'], $addr );
+
+	// An episode about something else is not an episode about this. Saying
+	// "an email about this has gone" off the back of a stale cause would
+	// point somebody at an inbox that holds a different story.
+	$other = array_merge( $blank_alert, array( 'sent' => 'engine', 'sent_at' => $NOW ) );
+	if ( 'cap' !== $cause ) {
+		$w = OctoberMI_Blog_Alerts::watch_line( $state, true, $addr, $other );
+		check_contains( "a sent email about another cause does not count ('$cause')", $w['text'], 'No email has gone out' );
+	}
+}
+
+/*
+ * The inverse, and the reason this block exists at all. Three stopped states
+ * are never emailed about on purpose. The card used to tell all of them that
+ * an email was coming at the next check, which is the one thing on this
+ * screen that must not be wrong: somebody reads it, stops watching, and
+ * nothing ever arrives.
+ */
+$silent_states = array(
+	'a rate limit'    => st( 'blocked', array( 'blocker_code' => 'rate' ) ),
+	'a hand-made run' => st( 'failed', array( 'source' => 'manual' ) ),
+);
+foreach ( $silent_states as $what => $state ) {
+	check( "$what is not a stop", OctoberMI_Blog_Alerts::stop_cause( $state, $NOW ), '' );
+	$w = OctoberMI_Blog_Alerts::watch_line( $state, true, $addr, $blank_alert );
+	check_contains( "and the card says no email goes out ($what)", $w['text'], 'no email goes out' );
+	check( "without promising one ($what)", false !== strpos( $w['text'], 'one goes to' ), false );
+	check( "and without alarm ($what)", $w['tone'], 'idle' );
+}
+
+// Overdue but not yet stalled is the other one, and it is different: an email
+// IS coming if it lasts, so the line gives the remaining time rather than
+// claiming the next check will do it.
+$soon = st( 'overdue', array( 'late' => DAY_IN_SECONDS ) );
+check( 'a day late is not yet a stop', OctoberMI_Blog_Alerts::stop_cause( $soon, $NOW ), '' );
+$w = OctoberMI_Blog_Alerts::watch_line( $soon, true, $addr, $blank_alert );
+check_contains( 'and the card says how long is left', $w['text'], '3 days' );
+check_contains( 'before an email goes out', $w['text'], $addr );
+check_contains( 'while saying why this is normal', $w['text'], 'quiet site' );
+
+// With the alert off, every state says the same thing and offers the same
+// fix. The warning is the only place that action is ever needed.
+foreach ( array( 'running', 'first_run', 'off', 'blocked', 'unscheduled', 'overdue', 'failed' ) as $code ) {
+	$w = OctoberMI_Blog_Alerts::watch_line( st( $code ), false, $addr, $blank_alert );
+	check( "('$code') offers the one-click switch when nothing is watching", $w['offer'], true );
+}
 
 echo "\nthe watchdog keeps its own time\n";
 
@@ -373,6 +664,20 @@ check( 'modules boot on plugins_loaded, so that init hook is still early enough'
 $blog = php_code_only( file_get_contents( __DIR__ . '/../modules/blog/class-octobermi-blog.php' ) );
 check( 'the module boots the watchdog',
 	false !== strpos( $blog, 'OctoberMI_Blog_Alerts::init();' ), true );
+
+// The hands-off claim contradicted the line above it on every install using
+// the recommended draft mode: "saves it as a draft for Daniel to approve" and
+// then, in bold, "you do not need to do anything".
+check( 'the hands-off claim needs auto-publish as well as a watcher',
+	false !== strpos( $blog, 'OctoberMI_Blog_Alerts::enabled() && ! $to_draft' ), true );
+check( 'and draft mode gets a sentence that is true instead',
+	false !== strpos( $blog, 'Nothing else needs doing.' ), true );
+check( 'the one-click switch is registered',
+	false !== strpos( $blog, "admin_post_octobermi_blog_alerts" ), true );
+// A disabled input does not submit, so this nearly shipped as a quiet wipe of
+// the stored address on the next brief save.
+check( 'an absent address field falls back to the stored one, not to empty',
+	false !== strpos( $blog, "(string) self::brief()['alert_email']" ), true );
 check( 'switching the capability off stops the watchdog with it',
 	false !== strpos( $blog, 'OctoberMI_Blog_Alerts::clear();' ), true );
 
@@ -389,6 +694,8 @@ echo "\nthe send path, run rather than read\n";
  * record that measures the confirmation window.
  */
 $MAILS   = array();
+$MANAGED = false;
+$LATEST  = (object) array( 'ID' => 7, 'post_status' => 'publish' );
 $OPTIONS = array( 'admin_email' => 'site@example.com' );
 $BRIEF   = array( 'alerts' => true, 'alert_email' => 'daniel@example.com' );
 
@@ -413,6 +720,7 @@ function wp_specialchars_decode( $s, $q = null ) { return $s; }
 function get_bloginfo( $what ) { return 'Hillcroft Gardens'; }
 function admin_url( $path ) { return 'https://example.com/wp-admin/' . $path; }
 function get_post_timestamp( $p ) { return 1762000000; }
+function get_post_status( $p ) { return is_object( $p ) && isset( $p->post_status ) ? $p->post_status : 'publish'; }
 
 class WP_Query {
 	public $posts = array();
@@ -422,6 +730,10 @@ class OctoberMI_Blog_Schema { const META_GENERATED = '_octobermi_generated'; }
 class OctoberMI_Blog_Module {
 	const MENU_SLUG = 'october-mi-blog';
 	public static function brief() { global $BRIEF; return $BRIEF; }
+	public static function latest_generated() { global $LATEST; return $LATEST; }
+}
+class OctoberMI_Settings {
+	public static function is_managed_key() { global $MANAGED; return (bool) $MANAGED; }
 }
 class OctoberMI_Log {
 	public static $errors = array();
@@ -461,7 +773,7 @@ for ( $day = 1; $day <= 30; $day++ ) {
 check( 'and then nothing for a month of the same stop', $extra, 0 );
 
 check( 'recovery sends the all-clear', tick( $healthy, $NOW + 31 * DAY_IN_SECONDS ), 1 );
-check_contains( 'which says it is writing again', $MAILS[1]['subject'], 'writing again' );
+check_contains( 'which says it is running again', $MAILS[1]['subject'], 'running again' );
 check( 'and nothing after that', tick( $healthy, $NOW + 32 * DAY_IN_SECONDS ), 0 );
 
 // With no address in the brief it falls back to whoever runs the site.
