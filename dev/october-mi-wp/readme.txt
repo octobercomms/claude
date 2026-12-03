@@ -55,8 +55,9 @@ Built by October.
 * Lateness scales with how often you publish. Three days of nothing is a stop for a weekly site and nothing at all for a monthly one, so the threshold is three days or half the cadence, whichever is longer.
 * The emails say what happened rather than how it is wired. No cron vocabulary. Each one names the site, how long it has been down, how many posts that works out to, the date of the last post and whether it is live or still waiting for review, and the one thing to do about it.
 * Switching autopilot off after an alert no longer sends an all-clear saying it is writing again. It is not writing. The alert simply closes.
+* Nor does anything else that is not writing. A per-hour limit, a run that is late but not late enough, and a "Write one now" that failed all used to read as health: fail on the schedule, press "Write one now" to see whether it is really broken, watch that fail too, and the next check congratulated you on being back up. The all-clear now waits for a state that is actually producing posts, and an unfamiliar state never clears an open alarm.
 * The Autopilot panel carries the alert in every state, not only while it is running: where a stop email would go, whether one has already gone, or why one is not coming. Three stopped states are never emailed about on purpose, and the panel now says which and why instead of promising an email that will not arrive.
-* With the alert switched off, the warning on the panel switches it on in one click rather than sending you to a form field below the fold.
+* With the alert switched off, the warning on the panel switches it on in one click rather than sending you to a form field below the fold. The button sits in the warning itself, says what pressing it does, and carries a link for anybody wanting a different address from the site admin's.
 * "You do not need to do anything" is only printed when it is true: the alert on, and posts publishing themselves. If posts wait as drafts, somebody does.
 * Set the address in the content brief under "If it stops". Left empty it goes to the site's admin email.
 

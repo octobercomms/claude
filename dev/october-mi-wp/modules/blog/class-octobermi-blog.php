@@ -1236,14 +1236,15 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							 */
 							if ( OctoberMI_Blog_Alerts::enabled() && ! $to_draft ) {
 								echo ' <strong>' . esc_html__( 'You do not need to do anything.', 'october-mi' ) . '</strong>';
-							} elseif ( OctoberMI_Blog_Alerts::enabled() && $author ) {
-								printf(
-									/* translators: %s: the author's name. */
-									' <strong>' . esc_html__( 'Drafts wait for %s. Nothing else needs doing.', 'october-mi' ) . '</strong>',
-									esc_html( $author )
-								);
 							} elseif ( OctoberMI_Blog_Alerts::enabled() ) {
-								echo ' <strong>' . esc_html__( 'Drafts wait for review. Nothing else needs doing.', 'october-mi' ) . '</strong>';
+								// Not "Drafts wait for Daniel Nelson. Nothing
+								// else needs doing." The sentence two clauses
+								// earlier already says each post is saved as a
+								// draft for that named person, so repeating it
+								// put the name in the paragraph twice and said
+								// the same fact twice. One closer, the same in
+								// both modes.
+								echo ' <strong>' . esc_html__( 'Nothing else needs doing.', 'october-mi' ) . '</strong>';
 							}
 							break;
 					}
@@ -1267,7 +1268,19 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 					);
 					if ( $watch ) :
 						?>
-						<p class="octobermi-autopilot-watch is-<?php echo esc_attr( $watch['tone'] ); ?>">
+						<?php
+						/*
+						 * A div, not a p, and that is not a style preference.
+						 * The form below is block-level, so an HTML parser
+						 * closes an enclosing <p> at its start tag: the
+						 * warning's background ended above the button and the
+						 * two read as unrelated blocks, a problem on one and
+						 * its remedy stranded on another. The markup said one
+						 * thing and the page did another, which only a render
+						 * shows.
+						 */
+						?>
+						<div class="octobermi-autopilot-watch is-<?php echo esc_attr( $watch['tone'] ); ?>">
 							<?php echo esc_html( $watch['text'] ); ?>
 							<?php if ( ! empty( $watch['offer'] ) ) : ?>
 								<?php
@@ -1286,16 +1299,37 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 									<?php wp_nonce_field( 'octobermi_blog_alerts' ); ?>
 									<button type="submit" class="button button-small">
 										<?php
-										printf(
-											/* translators: %s: an email address. */
-											esc_html__( 'Email %s', 'october-mi' ),
-											esc_html( OctoberMI_Blog_Alerts::recipient() )
-										);
+										/*
+										 * What the press does, in the words of
+										 * the sentence beside it. "Email
+										 * daniel@..." is a statement, and in a
+										 * button it reads like a mailto: press
+										 * it and something gets sent now.
+										 */
+										esc_html_e( 'Tell me if it stops', 'october-mi' );
 										?>
 									</button>
 								</form>
+								<?php
+								/*
+								 * The button uses the site's admin address.
+								 * Without this, wanting a different one means
+								 * finding an unlabelled row in a form below
+								 * the fold, which is the problem the button
+								 * was added to solve.
+								 */
+								?>
+								<a class="octobermi-autopilot-watch-alt" href="#octobermi_alert_email">
+									<?php
+									printf(
+										/* translators: %s: an email address. */
+										esc_html__( 'not %s', 'october-mi' ),
+										esc_html( OctoberMI_Blog_Alerts::recipient() )
+									);
+									?>
+								</a>
 							<?php endif; ?>
-						</p>
+						</div>
 					<?php endif; ?>
 				<?php /* end watch line */ ?>
 

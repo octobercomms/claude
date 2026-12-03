@@ -4284,6 +4284,23 @@ Then: confirm before reporting (the same cause on two checks six hours apart,
 so a deploy passes quietly), report once per episode however long it lasts, and
 send one all-clear, but only if an alarm was raised.
 
+There is a third state between a fault and health, and missing it costs an
+email. `stop_cause()` first returned `''` for everything that was not a stop,
+which made "switched off" read as "writing again". `QUIET` fixed that case and
+only that case: a per-hour limit, a run short of the lateness threshold and a
+hand-made failure still returned `''`, and `decide()` read `''` plus an open
+episode as recovery. Autopilot fails on its schedule, somebody presses *Write
+one now* to see whether it is really broken, it fails too, and the next check
+emails "Blog Autopilot is writing again".
+
+So there are three, not two: `QUIET` closes the episode silently (a switch
+somebody threw), `HOLD` changes nothing at all (transient, and not writing),
+and `''` means writing. The general shape: when a classifier's "no" has more
+than one meaning, every caller silently picks one of them, and the one it picks
+is whichever the author happened to be thinking about. Give each meaning a
+name. The unknown-code fallthrough belongs in `HOLD` too, so the next state
+code added to `decide_state()` cannot clear an open alarm by being unfamiliar.
+
 The cost of all that restraint lands on the screen, and it is easy to miss.
 Every exclusion above is a state where the Autopilot card shows a stop and no
 email is coming. The first version of the card told all of them "one email goes
@@ -4293,6 +4310,20 @@ runs `stop_cause()` rather than branching on the state code, and
 `no_email_reason()` gives each exclusion its own sentence. The general form: if
 a classifier decides what gets sent, the UI must ask the same classifier, not
 re-derive the answer from the state that fed it.
+
+### A `<form>` inside a `<p>` is not inside it
+
+The "nothing is watching" warning is a coloured band with a one-click button in
+it. The PHP nested the `<form>` inside `<p class="octobermi-autopilot-watch">`,
+the CSS said `display: inline`, and the rendered page put the button on white,
+below the band, with a gap: a problem in one block and its remedy stranded in
+another. A `<form>` start tag closes an open `<p>`, so the parser had already
+ended the band. Nothing in the source showed it and no CSS could have fixed it.
+
+This is the same lesson as the structural check below, one layer out: the file
+is not the page. If a change is about what somebody sees, render it and look.
+The shim exists for exactly this, and this bug is why `tests/alerts.php` now
+reads that one tag out of the raw file.
 
 ### A structural check passes when the line moves out of the path
 

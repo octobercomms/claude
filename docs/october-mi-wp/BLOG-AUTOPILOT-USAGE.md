@@ -125,6 +125,11 @@ broke. Weeks later, once the missing posts add up, the second names the outcome
 sends two, not sixty. When it recovers you get a single all-clear, and only if
 an alert went out first.
 
+"Recovers" means producing posts again. A state that is neither broken nor
+writing, such as a run that is late but not late enough, or a "Write one now"
+that failed, holds the alert open rather than closing it. Nothing is sent
+either way until something is actually being written.
+
 ### What is watching, and what is not
 
 The watchdog is its own twice-daily scheduled task, plus an hourly check

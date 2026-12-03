@@ -408,6 +408,13 @@
 	display: inline;
 	margin-left: 8px;
 }
+/* The way out of the one-click default, kept quiet: most people want the
+   button, and the person who does not is looking for exactly this. */
+.octobermi-autopilot-watch-alt {
+	margin-left: 8px;
+	color: var(--text-muted);
+	font-size: 12px;
+}
 
 /* The address only applies when the box is ticked. Dimming it live beats
    disabling it, which would stop the field submitting and quietly wipe the

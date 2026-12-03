@@ -88,6 +88,20 @@ class OctoberMI_Blog_Alerts {
 	 */
 	const QUIET = 'quiet';
 
+	/**
+	 * Not a stop, and not writing either. Change nothing, say nothing.
+	 *
+	 * QUIET closed the episode for a switch somebody threw. These are the
+	 * states in between: a per-hour limit that clears itself, a run that is
+	 * late but not late enough, a "Write one now" that failed. Reading them
+	 * as health sent an all-clear about a blog that had just failed twice in
+	 * a row. Reading them as QUIET would close the episode and let the next
+	 * scheduled failure announce itself as fresh news. So HOLD defers both:
+	 * the all-clear waits until something is genuinely writing again, and ''
+	 * means only that.
+	 */
+	const HOLD = 'hold';
+
 	public static function init() {
 		add_action( self::HOOK, array( __CLASS__, 'check' ) );
 
@@ -172,7 +186,7 @@ class OctoberMI_Blog_Alerts {
 				// is no email to send because there is nothing left running to
 				// send it, and that is the right outcome for a switch somebody
 				// has just thrown on purpose.
-				return in_array( $why, array( 'engine', 'cap' ), true ) ? $why : '';
+				return in_array( $why, array( 'engine', 'cap' ), true ) ? $why : self::HOLD;
 
 			case 'unscheduled':
 				return 'unscheduled';
@@ -182,7 +196,7 @@ class OctoberMI_Blog_Alerts {
 				if ( $late <= 0 && ! empty( $state['next'] ) ) {
 					$late = $now - (int) $state['next'];
 				}
-				return $late >= self::stalled_after( $state ) ? 'stalled' : '';
+				return $late >= self::stalled_after( $state ) ? 'stalled' : self::HOLD;
 
 			case 'failed':
 				// Only a scheduled run. A "Write one now" that failed already
@@ -192,10 +206,14 @@ class OctoberMI_Blog_Alerts {
 				// report itself if the fault is real.
 				return 'schedule' === ( isset( $state['source'] ) ? (string) $state['source'] : '' )
 					? 'failed'
-					: '';
+					: self::HOLD;
 		}
 
-		return '';
+		// Everything that reaches here is 'running' or 'first_run', or a code
+		// nobody has added yet. Only the first two are health; an unknown
+		// code holds rather than clearing an open alarm on a state this
+		// function has never seen.
+		return self::expects_quiet( $code ) ? '' : self::HOLD;
 	}
 
 	/**
@@ -261,6 +279,13 @@ class OctoberMI_Blog_Alerts {
 		$now   = (int) $now;
 		$state = $last;
 		$state['checked_at'] = $now;
+
+		if ( self::HOLD === $cause ) {
+			// Deliberately inert. Not an alarm, not an all-clear, and not a
+			// close: the stored episode is exactly as it was, so a fault that
+			// resumes is still the same fault and is not re-announced.
+			return array( 'kind' => '', 'state' => $state );
+		}
 
 		if ( '' === $cause || self::QUIET === $cause ) {
 			// Working, or deliberately not. An all-clear only where an alarm
@@ -366,7 +391,7 @@ class OctoberMI_Blog_Alerts {
 		// this card exists to settle.
 		$cause = self::stop_cause( $state );
 
-		if ( '' === $cause ) {
+		if ( '' === $cause || self::HOLD === $cause ) {
 			return array(
 				'text'  => self::no_email_reason( $state, $recipient ),
 				'tone'  => 'idle',

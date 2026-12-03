@@ -104,16 +104,16 @@ check( 'nor does one that has not written its first post yet',
 // "Write one now" a dozen times in an afternoon. It clears itself within the
 // hour and autopilot never missed a scheduled run.
 check( 'the per-hour generation limit is transient, not a stop',
-	OctoberMI_Blog_Alerts::stop_cause( st( 'blocked', array( 'blocker_code' => 'rate' ) ), $NOW ), '' );
+	OctoberMI_Blog_Alerts::stop_cause( st( 'blocked', array( 'blocker_code' => 'rate' ) ), $NOW ), OctoberMI_Blog_Alerts::HOLD );
 
 // Switching the capability off in Settings runs the module teardown, which
 // clears this watchdog with it. There is nothing left to send the email, and
 // that is correct for a switch somebody just threw.
 check( 'the capability being switched off is not alerted on',
-	OctoberMI_Blog_Alerts::stop_cause( st( 'blocked', array( 'blocker_code' => 'module' ) ), $NOW ), '' );
+	OctoberMI_Blog_Alerts::stop_cause( st( 'blocked', array( 'blocker_code' => 'module' ) ), $NOW ), OctoberMI_Blog_Alerts::HOLD );
 
 check( 'an unrecognised blocker is not guessed at',
-	OctoberMI_Blog_Alerts::stop_cause( st( 'blocked', array( 'blocker_code' => 'something-new' ) ), $NOW ), '' );
+	OctoberMI_Blog_Alerts::stop_cause( st( 'blocked', array( 'blocker_code' => 'something-new' ) ), $NOW ), OctoberMI_Blog_Alerts::HOLD );
 
 echo "\nlateness: WP-Cron slippage versus a site that has stopped\n";
 
@@ -121,9 +121,9 @@ echo "\nlateness: WP-Cron slippage versus a site that has stopped\n";
 // reading it. Emailing on the same threshold would email most quiet sites most
 // weeks, because WP-Cron fires on traffic.
 check( 'half a day late is how WordPress cron works',
-	OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => 13 * HOUR_IN_SECONDS ) ), $NOW ), '' );
+	OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => 13 * HOUR_IN_SECONDS ) ), $NOW ), OctoberMI_Blog_Alerts::HOLD );
 check( 'two days late is still not an email',
-	OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => 2 * DAY_IN_SECONDS ) ), $NOW ), '' );
+	OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => 2 * DAY_IN_SECONDS ) ), $NOW ), OctoberMI_Blog_Alerts::HOLD );
 check( 'and three weeks certainly is',
 	OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => 3 * WEEK_IN_SECONDS ) ), $NOW ), 'stalled' );
 
@@ -139,7 +139,7 @@ check( 'a monthly site is given fifteen days, not three',
 	OctoberMI_Blog_Alerts::stalled_after( $monthly ), 15 * DAY_IN_SECONDS );
 check( 'so a week late on a monthly cadence is not an email',
 	OctoberMI_Blog_Alerts::stop_cause(
-		st( 'overdue', array_merge( $monthly, array( 'late' => 7 * DAY_IN_SECONDS ) ) ), $NOW ), '' );
+		st( 'overdue', array_merge( $monthly, array( 'late' => 7 * DAY_IN_SECONDS ) ) ), $NOW ), OctoberMI_Blog_Alerts::HOLD );
 check( 'but three weeks on the same cadence is',
 	OctoberMI_Blog_Alerts::stop_cause(
 		st( 'overdue', array_merge( $monthly, array( 'late' => 21 * DAY_IN_SECONDS ) ) ), $NOW ), 'stalled' );
@@ -171,7 +171,7 @@ check( 'a scheduled run that errored',
 // run is still scheduled and will report itself if the fault is real.
 check( 'but a run somebody started by hand is not emailed about',
 	OctoberMI_Blog_Alerts::stop_cause(
-		st( 'failed', array( 'error' => 'HTTP 401', 'source' => '' ) ), $NOW ), '' );
+		st( 'failed', array( 'error' => 'HTTP 401', 'source' => '' ) ), $NOW ), OctoberMI_Blog_Alerts::HOLD );
 
 echo "\nconfirmation: a stop is seen twice before it is reported\n";
 
@@ -246,6 +246,61 @@ check( 'the cap alert goes out', $alarm['kind'], 'stopped' );
 $turned_off = OctoberMI_Blog_Alerts::stop_cause( st( 'off' ), $NOW + 2 * DAY_IN_SECONDS );
 $after = OctoberMI_Blog_Alerts::decide( $turned_off, $alarm['state'], $NOW + 2 * DAY_IN_SECONDS );
 check( 'switching autopilot off sends nothing at all', $after['kind'], '' );
+
+/*
+ * BUG 1b, the same hole one door along, found by the second review pass.
+ *
+ * QUIET covered the switch somebody throws. It did not cover the states that
+ * are not a stop and not health either: a per-hour limit, a run short of the
+ * lateness threshold, a hand-made run that failed. stop_cause() returns ''
+ * for all three, and decide() read '' plus an open episode as recovery.
+ *
+ * The trace needs no coincidence. Autopilot fails on its schedule and emails
+ * about it. Daniel presses "Write one now" to see whether it is really broken.
+ * It fails too, which is the point. The source is now 'manual', so the cause
+ * is '', and the next check emails "Blog Autopilot is writing again" about a
+ * blog that has failed twice in a row.
+ */
+$s2    = OctoberMI_Blog_Alerts::decide( 'failed', OctoberMI_Blog_Alerts::blank_state(), $NOW )['state'];
+$alarm = OctoberMI_Blog_Alerts::decide( 'failed', $s2, $NOW + DAY_IN_SECONDS );
+check( 'the failed-run alert goes out', $alarm['kind'], 'stopped' );
+
+$by_hand = OctoberMI_Blog_Alerts::stop_cause( st( 'failed', array( 'source' => 'manual' ) ), $NOW + 2 * DAY_IN_SECONDS );
+$after2  = OctoberMI_Blog_Alerts::decide( $by_hand, $alarm['state'], $NOW + 2 * DAY_IN_SECONDS );
+check( 'a hand-made failure does not read as recovery', $after2['kind'], '' );
+
+// And it must not close the episode either, or the next scheduled failure
+// would be announced as a fresh stop. HOLD changes nothing.
+check( 'the open episode is held, not closed', $after2['state']['sent'], 'failed' );
+check( 'with its first-sighting time intact', $after2['state']['seen_at'], $alarm['state']['seen_at'] );
+
+// The same for a run that is late but not late enough, which is where a cap
+// alert lands once the cap is raised and the slipped run has not caught up.
+$not_late_enough = OctoberMI_Blog_Alerts::stop_cause( st( 'overdue', array( 'late' => DAY_IN_SECONDS ) ), $NOW + 2 * DAY_IN_SECONDS );
+$after3 = OctoberMI_Blog_Alerts::decide( $not_late_enough, $alarm['state'], $NOW + 2 * DAY_IN_SECONDS );
+check( 'nor does a run that is merely late', $after3['kind'], '' );
+check( 'and that episode is held too', $after3['state']['sent'], 'failed' );
+
+// The all-clear still has to work, or the fix has traded one silence for
+// another. Only a state that is actually writing clears it.
+$running = OctoberMI_Blog_Alerts::stop_cause( st( 'running' ), $NOW + 3 * DAY_IN_SECONDS );
+$clear   = OctoberMI_Blog_Alerts::decide( $running, $alarm['state'], $NOW + 3 * DAY_IN_SECONDS );
+check( 'but writing again does send the all-clear', $clear['kind'], 'recovered' );
+check( 'and closes the episode', $clear['state']['sent'], '' );
+
+// And a state code this function has never seen. decide_state() has gained
+// codes twice already; the next one must not clear an open alarm merely by
+// being unrecognised, which is the failure mode that reads as working.
+check( 'an unknown state code holds rather than clearing',
+	OctoberMI_Blog_Alerts::stop_cause( st( 'paused-for-christmas' ), $NOW ), OctoberMI_Blog_Alerts::HOLD );
+$unknown = OctoberMI_Blog_Alerts::decide(
+	OctoberMI_Blog_Alerts::stop_cause( st( 'paused-for-christmas' ), $NOW ),
+	$alarm['state'],
+	$NOW + 2 * DAY_IN_SECONDS
+);
+check( 'so it sends nothing', $unknown['kind'], '' );
+check( 'and leaves the episode open', $unknown['state']['sent'], 'failed' );
+
 check( 'and closes the episode, so turning it back on can alert afresh',
 	$after['state']['sent'], '' );
 // And the all-clear still works for the case it is actually for.
@@ -588,7 +643,7 @@ $silent_states = array(
 	'a hand-made run' => st( 'failed', array( 'source' => 'manual' ) ),
 );
 foreach ( $silent_states as $what => $state ) {
-	check( "$what is not a stop", OctoberMI_Blog_Alerts::stop_cause( $state, $NOW ), '' );
+	check( "$what is not a stop", OctoberMI_Blog_Alerts::stop_cause( $state, $NOW ), OctoberMI_Blog_Alerts::HOLD );
 	$w = OctoberMI_Blog_Alerts::watch_line( $state, true, $addr, $blank_alert );
 	check_contains( "and the card says no email goes out ($what)", $w['text'], 'no email goes out' );
 	check( "without promising one ($what)", false !== strpos( $w['text'], 'one goes to' ), false );
@@ -599,7 +654,7 @@ foreach ( $silent_states as $what => $state ) {
 // IS coming if it lasts, so the line gives the remaining time rather than
 // claiming the next check will do it.
 $soon = st( 'overdue', array( 'late' => DAY_IN_SECONDS ) );
-check( 'a day late is not yet a stop', OctoberMI_Blog_Alerts::stop_cause( $soon, $NOW ), '' );
+check( 'a day late is not yet a stop', OctoberMI_Blog_Alerts::stop_cause( $soon, $NOW ), OctoberMI_Blog_Alerts::HOLD );
 $w = OctoberMI_Blog_Alerts::watch_line( $soon, true, $addr, $blank_alert );
 check_contains( 'and the card says how long is left', $w['text'], '3 days' );
 check_contains( 'before an email goes out', $w['text'], $addr );
@@ -680,6 +735,26 @@ check( 'an absent address field falls back to the stored one, not to empty',
 	false !== strpos( $blog, "(string) self::brief()['alert_email']" ), true );
 check( 'switching the capability off stops the watchdog with it',
 	false !== strpos( $blog, 'OctoberMI_Blog_Alerts::clear();' ), true );
+
+/*
+ * Read from the raw file, not the comment-stripped copy: this is about markup,
+ * and the regression is invisible in a source review. A <form> is block-level,
+ * so an HTML parser closes an enclosing <p> at its start tag. The warning band
+ * ended above its own button, which rendered as a problem on one block and its
+ * remedy stranded on another, while the source read as one element.
+ */
+$blog_raw = file_get_contents( __DIR__ . '/../modules/blog/class-octobermi-blog.php' );
+check( 'the warning band is a div, so the form it carries stays inside it',
+	false !== strpos( $blog_raw, '<div class="octobermi-autopilot-watch is-' ), true );
+check( 'and is not a paragraph, which the parser would close at the form',
+	false !== strpos( $blog_raw, '<p class="octobermi-autopilot-watch' ), false );
+
+// "Email daniel@example.com" on a button is a statement, and reads like a
+// mailto: press it and something gets sent now.
+check( 'the button says what pressing it does',
+	false !== strpos( $blog_raw, "'Tell me if it stops'" ), true );
+check( 'and there is a route to a different address',
+	false !== strpos( $blog_raw, '#octobermi_alert_email' ), true );
 
 echo "\nthe send path, run rather than read\n";
 
