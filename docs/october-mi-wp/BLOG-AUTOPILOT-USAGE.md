@@ -41,7 +41,7 @@ immediately).
 
 Saving the brief does not move your next post. Only changing **how often** reschedules it.
 
-**If it stops:** tick **Email me** and give an address. Leave the address blank and it goes
+**If it stops:** tick **Email** and give an address. Leave the address blank and it goes
 to the site's admin email. See section 7.
 
 ## 5. Switch it on
@@ -63,58 +63,89 @@ checks the scheduler makes rather than from the switch alone. It has eight state
 | Overdue | A scheduled run is more than twelve hours late. WP-Cron fires on site visits, so this happens on quiet sites. |
 | The last run failed | With the error and the date. The topic goes back into the plan automatically. |
 | The first post is due… | On and scheduled, nothing produced yet. |
-| Running | On, scheduled, producing. Only this state prints "You do not need to do anything", and only when the stop alert is switched on. |
+| Running | On, scheduled, producing. Only this state prints "You do not need to do anything", and only when the stop alert is on and posts publish themselves. |
 
 Drift of under twelve hours is normal and is not reported.
 
-While it is running, the panel also says where a stop alert would go. With the alert off it
-says nothing is watching, and drops the "you do not need to do anything" line, because
-without it you do.
+In every state but the checklist, the panel also says what the alert is doing: where a stop
+email would go while it is running, whether one has already gone after a stop, or why one
+is not coming when the state is not an emailable stop. With the alert switched off it says
+nothing is watching, offers a one-click switch in place, and drops the "you do not need to
+do anything" line, because without it you do. That line is also dropped when posts wait as
+drafts, since somebody has to approve them.
 
 ## 7. If it stops
 
-The screen above is only read by somebody who opens it. The alert is for the rest of the
-time. One email when autopilot stops writing, one line when it starts again, and nothing in
-between.
+The screen above is only read by somebody who opens it. The alert is for the
+rest of the time. One email when autopilot stops writing, one line when it
+starts again, and nothing in between.
 
 ### What it will email about
 
 | Cause | What happened |
 |---|---|
-| The content engine is not configured | No API key, or one rotated or revoked somewhere else. |
-| The monthly cost cap is full | Generation is blocked until the cap is raised or the month rolls over. The cap is set in US dollars. |
-| No run is scheduled | The WordPress scheduled task has gone. Usually a caching or optimisation plugin clearing them. |
-| Scheduled runs have stopped firing | Nothing has run for three days or more. |
-| Could not write the last post | A scheduled run errored. Headed differently from the rest, because it will try again on the cadence with the topic back in the plan. |
+| The content engine is not set up | No API key, or one rotated or revoked somewhere else. |
+| The monthly cost cap is spent | Generation is blocked until the cap is raised or the month rolls over. The cap is set in US dollars. |
+| The next post is not booked in | The WordPress scheduled task has gone. Usually a caching or optimisation plugin clearing them. |
+| The next post is overdue | Nothing has run for three days, or half the cadence if that is longer. A monthly site gets two weeks before this counts. |
+| No posts are being written | The outcome rather than the mechanism: two cadence periods have passed with nothing published. This is what arrives when a fault lasts. |
+| The last run failed | A scheduled run errored. Headed differently from the rest, because it will try again on the cadence with the topic back in the plan. |
+
+Every email names the site, how long it has been down, how many posts that
+works out to, the date of the last one and what state it is in, and what to do
+about it. A draft waiting for review is said to be waiting for review, because
+"last post 3 December" reads as healthy when the post is still sitting in the
+queue.
 
 ### What it will not email about
 
 - **Autopilot switched off.** That is a decision, not a fault.
 - **A site that was never set up.** Same reason.
-- **A run less than three days late.** WordPress runs scheduled tasks when somebody visits
-  the site, so a quiet week makes every site late. The screen calls it overdue after twelve
-  hours, which is right for somebody reading it and far too eager for an inbox.
-- **The per-hour limit on manual generation.** It clears itself within the hour and no
-  scheduled run was missed.
-- **A "Write one now" that failed.** You were watching when it did, and the error is on the
-  screen. Only a failed *scheduled* run is emailed about.
-- **The capability switched off in Settings.** Switching it off stops the watchdog too.
-  Nothing is left running to send the email, which is the right outcome for a switch
-  somebody has just thrown.
+- **A run less than three days late** (or less than half the cadence). WordPress
+  runs scheduled tasks when somebody visits the site, so a quiet week makes
+  every site late. The screen calls it overdue after twelve hours, which is
+  right for somebody reading it and far too eager for an inbox.
+- **The per-hour limit on manual generation.** It clears itself within the hour
+  and no scheduled run was missed.
+- **A "Write one now" that failed.** You were watching when it did, and the
+  error is on the screen. Only a failed *scheduled* run is emailed about.
+
+In each of those cases the Autopilot panel says so in as many words, rather
+than telling you an email is on its way.
 
 ### How often
 
-A cause has to be there on two checks at least six hours apart before anything is sent, so
-a deploy or a key swapped and swapped back passes quietly. After that it is one email for
-that cause, however long it lasts: a cost cap full for a month sends one, not sixty. When it
-recovers you get a single all-clear, and only if an alert went out first.
+A cause has to be there on two checks at least six hours apart before anything
+is sent, so a deploy or a key swapped and swapped back passes quietly. After
+that it is one email for that cause, however long it lasts.
 
-The watchdog runs on its own twice-daily schedule, plus an hourly check whenever somebody
-opens wp-admin. It is deliberately not the autopilot's own schedule: a check riding on that
-could never report that schedule having stopped, which is the most common way this breaks.
+A fault that persists produces two emails and then stops. The first names what
+broke. Weeks later, once the missing posts add up, the second names the outcome
+("no posts are being written") with the count. A cost cap full for a month
+sends two, not sixty. When it recovers you get a single all-clear, and only if
+an alert went out first.
 
-**The one case nothing can report:** deactivating the plugin itself. Nothing is left running
-to send an email. Everything short of that is covered.
+### What is watching, and what is not
+
+The watchdog is its own twice-daily scheduled task, plus an hourly check
+whenever somebody opens wp-admin. It is deliberately not the autopilot's own
+schedule: a check riding on that could never report that schedule having
+stopped, which is the most common way this breaks.
+
+Four things it cannot report, and none of them is a bug:
+
+- **WP-Cron itself stopping.** The watchdog is a WordPress scheduled task too.
+  If the site gets no traffic at all, nothing runs, including this. Opening
+  wp-admin triggers the check. A real server cron (`wp cron event run --due-now`)
+  removes the gap entirely and is worth setting up on a low-traffic site.
+- **A site that has never published through autopilot.** The outcome check
+  measures from the last post, so it has nothing to measure from yet. The
+  mechanism causes above still work.
+- **The capability switched off in Settings.** Switching it off runs the
+  module's teardown, which clears the watchdog with it. Nothing is left running
+  to send the email, which is the right outcome for a switch somebody has just
+  thrown.
+- **Deactivating the plugin.** Same, and more so.
 
 ## 8. The Schedule
 

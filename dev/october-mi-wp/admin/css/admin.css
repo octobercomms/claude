@@ -363,7 +363,10 @@
 .octobermi-autopilot-detail {
 	color: var(--text-muted);
 	font-size: 13px;
-	max-width: 85ch;
+	/* A shared measure in px, not 85ch: ch is relative to font size, so the
+	   same declaration on a 13px line and a 12px one came out 31px apart, and
+	   the band below has a background, which made that a visible step. */
+	max-width: 700px;
 	margin: 0 0 14px;
 }
 .octobermi-autopilot-detail strong {
@@ -375,24 +378,42 @@
    the card for "will this keep going" should land on it. */
 .octobermi-autopilot-watch {
 	color: var(--text-muted);
-	font-size: 12px;
+	/* 13px, matching the line above. This sentence carries the whole promise
+	   of the feature and was the smallest type on the screen. */
+	font-size: 13px;
 	margin: 0 0 14px;
 	padding: 8px 10px;
 	border-left: 3px solid var(--card-border);
 	background: var(--page-bg);
 	border-radius: 0 var(--r-sm) var(--r-sm) 0;
-	max-width: 85ch;
+	max-width: 700px;
 }
 .octobermi-autopilot-watch strong {
 	color: var(--text);
 	font-weight: 600;
 }
 /* Nothing is watching. Not an error, so not red, but it is the one thing on a
-   green card that still wants doing. */
-.octobermi-autopilot-watch.is-unwatched {
+   green card that still wants doing, and it carries the button that fixes it. */
+.octobermi-autopilot-watch.is-warn {
 	border-left-color: var(--accent);
 	background: var(--accent-soft);
 	color: var(--text);
+}
+/* The alert is on but autopilot is not running, or no email has gone yet.
+   A statement of fact, so it gets no colour. */
+.octobermi-autopilot-watch.is-idle {
+	border-left-color: var(--card-border);
+}
+.octobermi-autopilot-watch form {
+	display: inline;
+	margin-left: 8px;
+}
+
+/* The address only applies when the box is ticked. Dimming it live beats
+   disabling it, which would stop the field submitting and quietly wipe the
+   stored address on the next save. */
+.octobermi-wrap tr:has( #octobermi_alerts:not(:checked) ) #octobermi_alert_email {
+	opacity: 0.55;
 }
 
 /* The dot states. Green means one thing on this screen: running unattended

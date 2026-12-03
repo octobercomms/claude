@@ -4246,10 +4246,21 @@ disappearing, and a check on a hook that no longer fires reports nothing
 forever while looking perfectly healthy in the code.
 
 `OctoberMI_Blog_Alerts` owns `octobermi_blog_watchdog`, re-asserts its own
-schedule from `init` on every request, and carries an hourly `admin_init`
-fallback for a site with no traffic at all. The same rule applies to anything
-that reports on a scheduled job: give it its own clock, or it only works while
-the thing it watches already does.
+schedule from `init` on every request, and also checks on `admin_init` at most
+hourly.
+
+Be precise about what that buys, because the first version of this note was
+not. A separate event protects against the *autopilot hook* being unscheduled,
+which is the common break and the one a caching or optimisation plugin causes.
+It does not protect against WP-Cron itself being dead, because the watchdog is
+a WP-Cron event too. Nothing scheduled inside WordPress can report that
+WordPress stopped running schedules; the `admin_init` check narrows the gap to
+"somebody opens wp-admin", not to zero. An outcome check (`too_quiet()`: no
+post for two cadence periods) catches the rest *once somebody looks*, which is
+a different promise from an email.
+
+The rule that generalises: give a reporter its own clock, and then write down
+which failure that clock still shares with its subject.
 
 ### An alert's hard part is the silence, not the send
 
@@ -4272,6 +4283,16 @@ then the real one is invisible too. Three rules earned their place here:
 Then: confirm before reporting (the same cause on two checks six hours apart,
 so a deploy passes quietly), report once per episode however long it lasts, and
 send one all-clear, but only if an alarm was raised.
+
+The cost of all that restraint lands on the screen, and it is easy to miss.
+Every exclusion above is a state where the Autopilot card shows a stop and no
+email is coming. The first version of the card told all of them "one email goes
+out at the next check", which is the single worst thing it could say: somebody
+reads it, stops watching, and nothing ever arrives. `watch_line()` therefore
+runs `stop_cause()` rather than branching on the state code, and
+`no_email_reason()` gives each exclusion its own sentence. The general form: if
+a classifier decides what gets sent, the UI must ask the same classifier, not
+re-derive the answer from the state that fed it.
 
 ### A structural check passes when the line moves out of the path
 
