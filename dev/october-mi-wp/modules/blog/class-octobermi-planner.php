@@ -74,19 +74,87 @@ class OctoberMI_Blog_Planner {
 	 * behind it, and the only way back is to rebuild the plan. So every exit
 	 * from a generate job that did not produce a post releases the claim.
 	 *
-	 * Matches on the title, which is what claim_next() hands out (with the
-	 * angle appended), because the job only ever carries the topic string.
-	 *
 	 * @param string $topic The topic string returned by claim_next().
 	 * @return bool Whether a row was released.
 	 */
 	public static function release( $topic ) {
-		$topic = trim( (string) $topic );
-		if ( '' === $topic ) {
+		$plan = self::all();
+		$i    = self::find_claimed( $plan, $topic );
+		if ( null === $i ) {
 			return false;
 		}
-		$plan    = self::all();
-		$changed = false;
+		$plan[ $i ]['status'] = 'queued';
+		unset( $plan[ $i ]['post_id'], $plan[ $i ]['written'] );
+		update_option( self::OPTION, $plan, false );
+		return true;
+	}
+
+	/**
+	 * Record which post a claimed topic became.
+	 *
+	 * Without this the plan can say "Written" and nothing more: no way to open
+	 * the post, no way to see whether it is a draft or live. The row is the
+	 * only place the two are connected, because the post itself does not know
+	 * which plan item it came from.
+	 *
+	 * @param string $topic   The topic string returned by claim_next().
+	 * @param int    $post_id The post that was created from it.
+	 * @return bool Whether a row was updated.
+	 */
+	public static function mark_written( $topic, $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 ) {
+			return false;
+		}
+		$plan = self::all();
+		$i    = self::find_claimed( $plan, $topic );
+		if ( null === $i ) {
+			return false;
+		}
+		$plan[ $i ]['post_id'] = $post_id;
+		$plan[ $i ]['written'] = time();
+		update_option( self::OPTION, $plan, false );
+		return true;
+	}
+
+	/**
+	 * Put one row back in the queue by its position in the plan.
+	 *
+	 * release() only fires from a run that is still in progress. A row stranded
+	 * before that existed — or whose post has since been deleted — stays
+	 * "Written" forever with nothing behind it, and the only cure was to clear
+	 * the whole plan. This is the per-row cure.
+	 *
+	 * @param int $index Position in the plan as stored.
+	 * @return bool Whether a row was requeued.
+	 */
+	public static function requeue( $index ) {
+		$plan  = self::all();
+		$index = (int) $index;
+		if ( ! isset( $plan[ $index ] ) ) {
+			return false;
+		}
+		$plan[ $index ]['status'] = 'queued';
+		unset( $plan[ $index ]['post_id'], $plan[ $index ]['written'] );
+		update_option( self::OPTION, $plan, false );
+		return true;
+	}
+
+	/**
+	 * Index of the claimed row a topic string refers to, or null.
+	 *
+	 * Matches on the title, which is what claim_next() hands out (with the
+	 * angle appended), because a job only ever carries the topic string.
+	 *
+	 * @param array  $plan  The plan as stored.
+	 * @param string $topic The topic string returned by claim_next().
+	 * @return int|null
+	 */
+	private static function find_claimed( array $plan, $topic ) {
+		$topic = trim( (string) $topic );
+		if ( '' === $topic ) {
+			return null;
+		}
 		foreach ( $plan as $i => $item ) {
 			if ( empty( $item['title'] ) || 'used' !== ( isset( $item['status'] ) ? $item['status'] : '' ) ) {
 				continue;
@@ -96,15 +164,49 @@ class OctoberMI_Blog_Planner {
 				$full .= ' — ' . $item['angle'];
 			}
 			if ( $full === $topic || $item['title'] === $topic ) {
-				$plan[ $i ]['status'] = 'queued';
-				$changed              = true;
-				break;
+				return $i;
 			}
 		}
-		if ( $changed ) {
-			update_option( self::OPTION, $plan, false );
+		return null;
+	}
+
+	/**
+	 * When each queued topic is expected to be written.
+	 *
+	 * The plan is worked through one topic per run, in order, so the nth
+	 * queued topic lands n cadences after the next run. That is arithmetic,
+	 * not a promise: WP-Cron only fires when the site gets a request, so on a
+	 * quiet site every date slips together. Hence "expected", and hence the
+	 * clamp below.
+	 *
+	 * A next run already in the past means cron has not fired yet. Projecting
+	 * from that timestamp would date the first few topics in the past, which
+	 * reads as a backlog of failures rather than a schedule waiting on a
+	 * visitor. Counting from now instead is the truer answer: that is when the
+	 * next request will set it off.
+	 *
+	 * @param int $next_run Timestamp of the next scheduled run, 0 if none.
+	 * @param int $interval Seconds between runs.
+	 * @return array Plan index => expected timestamp, for queued rows only.
+	 *               Empty when nothing is scheduled.
+	 */
+	public static function projected_dates( $next_run, $interval ) {
+		$next_run = (int) $next_run;
+		$interval = (int) $interval;
+		if ( $next_run <= 0 || $interval <= 0 ) {
+			return array();
 		}
-		return $changed;
+		$first = max( $next_run, time() );
+		$out   = array();
+		$n     = 0;
+		foreach ( self::all() as $i => $item ) {
+			if ( ! empty( $item['status'] ) && 'queued' !== $item['status'] ) {
+				continue;
+			}
+			$out[ $i ] = $first + ( $n * $interval );
+			$n++;
+		}
+		return $out;
 	}
 
 	// =====================================================================
