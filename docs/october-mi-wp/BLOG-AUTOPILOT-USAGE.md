@@ -41,10 +41,47 @@ immediately).
 
 **Category** is a fallback, not an instruction. Each post is filed under whichever of your
 existing categories fits it best, chosen by the writer from the list your site already has.
-This setting is where a post goes when none of them fit. It never creates a category: an
-autopilot that invents taxonomy weekly makes a mess nobody is watching for.
+This setting is where a post goes when none of them fit. Autopilot never creates a category
+on its own: one that invented taxonomy weekly would make a mess nobody is watching for.
+Section 4b is the one route to a new category, and it is a button you press.
 
 Saving the brief does not move your next post. Only changing **how often** reschedules it.
+
+## 4b. Categories
+
+Autopilot files posts; it does not invent taxonomy. A category shows in your URLs, your
+menus and your archive, and Google keeps what it has indexed, so creating one is always a
+button somebody presses. There are two moments when that button appears, and never both at
+once.
+
+**A site with no categories.** Everything lands in Uncategorized however well the post is
+written, so the Autopilot screen offers the pillars your content plan is already organised
+around. One field per pillar, above the two columns. Edit a name, or clear a field to leave
+that one out, then create them. The names are written as planning labels, so shorten any
+that would read oddly as an archive heading.
+
+This is offered once. Creating anything makes the site a site with categories, so the panel
+goes for good and the rest are yours to add under **Posts → Categories**. While it is
+showing, the **Turn autopilot on** button is deliberately not the loud one: switching on
+writes the first post within a couple of minutes, and on a site with no categories the only
+thing that guarantees is another article in Uncategorized.
+
+**A site that already has categories** keeps the scheme it has. Nothing proposes more. A
+tool that asks "what categories are you missing?" answers every time it is asked, whether or
+not anything is missing, and a year of saying yes to that leaves an archive of eleven
+categories with two posts each.
+
+Instead a missing category has to prove itself. When a post is written, offered every
+category you have, and matches none of them, that is recorded. After four of those, the
+**Content brief** card lists the posts and offers one category, named from the pillar most
+of them were planned under. The posts are the evidence, so you can read them and judge.
+
+- The record is kept whether or not the post was caught by the **Category** fallback. Where
+  it ends up is a different question from whether something is missing.
+- **Not a gap** clears the record and holds the question for three months. It is not
+  permanent: content drifts, and a gap still there in a quarter is worth raising again.
+- Creating a category clears the record too, and lifts any earlier dismissal.
+- A post on a site with no categories is never counted. There was nothing to choose from.
 
 **If it stops:** tick **Email** and give an address. Leave the address blank and it goes
 to the site's admin email. See section 7.

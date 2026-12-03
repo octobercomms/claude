@@ -455,6 +455,105 @@
 	color: var(--text-subtle);
 }
 
+/* --- Categories ------------------------------------------------------- */
+/* Full width under the Autopilot card, and only on screen when there is
+   something to do: a site with no categories to offer a scheme to, or a gap
+   its own articles have proved. It is not a permanent panel, so it gets no
+   sticky position and no colour of its own. */
+.octobermi-categories {
+	margin-bottom: 18px;
+}
+/* One field per proposed name, on one line at desktop width. A plan has three
+   or four pillars, and four short names stacked vertically read as four
+   separate decisions when they are one. A grid rather than a flex row so the
+   fields keep equal widths as they wrap. */
+.octobermi-category-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+	gap: 10px 12px;
+	margin: 12px 0 0;
+	max-width: 1000px;
+}
+.octobermi-category-fields p {
+	margin: 0;
+}
+.octobermi-category-fields input[type="text"] {
+	width: 100%;
+}
+.octobermi-categories .submit {
+	margin: 14px 0 0;
+	padding: 0;
+}
+.octobermi-category-note {
+	/* The shared measure used by the Autopilot card's detail line, in px for
+	   the same reason: ch drifts with font size. */
+	max-width: 700px;
+	margin: 12px 0 0;
+}
+
+/* The gap the content has proved, at the top of the Content brief card.
+   Deliberately the quiet idiom rather than a card or an accent: nothing is
+   broken, posts are being filed, and this is a suggestion drawn from four
+   articles. Same treatment as the alert line, which is the same register. */
+.octobermi-cat-gap {
+	font-size: 13px;
+	margin: 0 0 16px;
+	padding: 10px 12px;
+	border-left: 3px solid var(--card-border);
+	background: var(--page-bg);
+	border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.octobermi-cat-gap-lead {
+	margin: 0;
+	color: var(--text-muted);
+}
+.octobermi-cat-gap-lead strong {
+	color: var(--text);
+	font-weight: 600;
+}
+.octobermi-cat-gap form {
+	margin: 0;
+}
+.octobermi-cat-gap p {
+	margin: 8px 0 0;
+}
+.octobermi-cat-gap input[type="text"] {
+	width: 100%;
+}
+.octobermi-cat-gap-say {
+	color: var(--text-muted);
+}
+.octobermi-cat-gap-actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+/* The evidence. Titles of real posts, so the claim can be checked rather
+   than taken on trust. The newest four, with a count for the rest: nine
+   two-line titles in a side column is a block that grows while it is
+   ignored. */
+.octobermi-category-misses {
+	margin: 8px 0 0;
+	padding-left: 20px;
+	font-size: 13px;
+	color: var(--text);
+}
+.octobermi-category-misses li {
+	margin-bottom: 3px;
+}
+.octobermi-cat-gap-more {
+	list-style: none;
+	margin-left: -20px;
+	color: var(--text-subtle);
+}
+/* The way out of the question, kept quiet next to the action. Same treatment
+   as the alert line's escape hatch, which is the same kind of link. */
+.octobermi-category-dismiss {
+	color: var(--text-muted);
+	font-size: 12px;
+}
+
 /* --- Schedule table --------------------------------------------------- */
 .octobermi-schedule .octobermi-col-when {
 	white-space: nowrap;

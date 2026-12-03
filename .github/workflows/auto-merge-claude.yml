@@ -52,7 +52,7 @@ on:
   # workflow_run does fire for Actions workflows, so this is the trigger that
   # lets the gate see CI finish.
   workflow_run:
-    workflows: ["Platform checks", "Auto-merge gate", "October Forms checks"]
+    workflows: ["Platform checks", "Auto-merge gate", "October Forms checks", "October MI plugin — Checks"]
     types: [completed]
   schedule:
     - cron: '*/30 * * * *'   # safety net for any missed events
@@ -126,6 +126,14 @@ jobs:
             # a failure would not have stopped the merge.
             if printf '%s\n' "$files" | grep -q '^dev/oc-forms/'; then
               required="$required forms"
+            fi
+            # Same reasoning for the WordPress plugin, and the same history.
+            # Its eight PHP suites ran nowhere until 4 December 2026, so a
+            # plugin-only PR merged on Cloudflare Pages and this bot's own
+            # check: two green ticks, neither of which had read a line of PHP.
+            # 1.14.0 reached the live site that way.
+            if printf '%s\n' "$files" | grep -q '^dev/october-mi-wp/'; then
+              required="$required plugin"
             fi
             # The briefs guard runs in the backend job and reads docs/omi/, the
             # root CLAUDE.md and .claude/agents/. platform-checks lists those

@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.14.0
+Stable tag: 1.15.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,16 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.15.0 =
+* Categories are proposed when the blog is set up, and the proposal comes from the content plan itself. A new site has no categories, so every post landed under Uncategorized however well the writer chose one. The plan already organises topics into three or four pillars; those pillars are the categories, and the screen now offers them with a button that creates them.
+* Offered only to a site that has no categories of its own. An established site keeps the scheme it has. A proposal engine pointed at a working taxonomy finds something to suggest every time it runs, somebody approves one in a hurry, and a year later the archive holds eleven categories with two posts each.
+* On a site that does have a scheme, a missing category has to prove itself. A post that was written, was offered every category the site has and matched none of them is recorded. After four of those the screen names the posts and offers one category, drawn from the pillar most of them were planned under. Nothing is guessed: a model asked which categories a site is missing will answer whether or not anything is missing.
+* Creating one is still a click somebody makes. Names are editable first, nothing runs on a schedule, and creating a category clears the record rather than leaving the screen asking for what it has just been given.
+* A post on a site with no categories is not counted as a miss. There was nothing to choose from, so it is evidence of a site at setup rather than of a gap.
+* The record is kept whether or not the Category fallback caught the post. It used to be written only after the fallback had been tried, so every site that followed the brief's own advice and set one was silently exempt, and those are exactly the established sites the gap was written for.
+* "Not a gap" holds the question for three months. Clearing the record alone was not an answer, because it rebuilds itself from the next four posts, so a site filing unmatched posts under a general category on purpose would have been asked the same thing monthly.
+* While categories are still to be made, "Turn autopilot on" is no longer the loudest button on the screen, and the line beside it says to set the categories up first. Switching on writes the first post within a couple of minutes, so on a site with no categories the one thing it guaranteed was another article in Uncategorized.
 
 = 1.14.0 =
 * The first post is written straight away. Switching autopilot on used to schedule the first run a full cadence out, so a weekly site produced nothing for seven days and a monthly one nothing for thirty. You switch it on to find out whether it works, and silence is indistinguishable from broken. Worse, it was the worst week to be unsure: the stop alert needs two cadence periods before it says anything, so a first activation that genuinely failed stayed quiet for a fortnight. The first post now lands within a couple of minutes and the cadence runs from there.
