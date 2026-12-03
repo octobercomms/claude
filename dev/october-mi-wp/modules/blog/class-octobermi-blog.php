@@ -234,6 +234,199 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		return '';
 	}
 
+	/**
+	 * How long a scheduled run may slip before it counts as overdue.
+	 *
+	 * WP-Cron fires on site requests, not on a clock, so some drift is normal
+	 * and reporting it would cry wolf on every quiet weekend. Half a day of
+	 * silence is not drift.
+	 */
+	const OVERDUE_AFTER = 12 * HOUR_IN_SECONDS;
+
+	/**
+	 * What is going to happen next, and whether anything is.
+	 *
+	 * Read from the same predicates the cron entry point checks, because a
+	 * readout that can disagree with the scheduler is decoration. Scheduler::run()
+	 * returns early and writes only to the log when the module is off, when
+	 * generation is blocked, or when the site has never been learned. Before
+	 * this existed the screen went on saying "Autopilot is on. Next run in 6
+	 * days" through every one of those, every week, indefinitely. A site that
+	 * reached its cost cap in January showed a confident green status all year
+	 * and published nothing.
+	 *
+	 * @return array See decide_state().
+	 */
+	public static function autopilot_state() {
+		$brief = self::brief();
+		$job   = OctoberMI_Jobs::latest_of_type( self::GENERATE_JOB );
+
+		return self::decide_state( array(
+			'engine'     => OctoberMI_Claude::available(),
+			'learned'    => (bool) OctoberMI_Blog_Context_Pack::get(),
+			'planned'    => count( OctoberMI_Blog_Planner::all() ) > 0,
+			'autopilot'  => ! empty( $brief['autopilot'] ),
+			'module_on'  => OctoberMI_Settings::is_module_enabled( 'blog' ),
+			'blocker'    => self::generation_blocked(),
+			'next'       => OctoberMI_Blog_Scheduler::next_run(),
+			'written'    => self::generated_count(),
+			'job_status' => $job && isset( $job['status'] ) ? (string) $job['status'] : '',
+			'job_error'  => $job && isset( $job['error'] ) ? (string) $job['error'] : '',
+			'job_at'     => $job && ! empty( $job['updated_at'] ) ? (int) strtotime( $job['updated_at'] . ' UTC' ) : 0,
+			'now'        => time(),
+		) );
+	}
+
+	/**
+	 * The decision itself, with every input passed in.
+	 *
+	 * Separated from autopilot_state() so the ordering can be tested without a
+	 * WordPress install, because the ordering is the whole substance: which of
+	 * several true things the operator is told first.
+	 *
+	 * Precedence, most to least urgent:
+	 *
+	 *   setup       nothing can run yet — no engine, or the site was never read
+	 *   off         the switch is off, which is a decision, not a fault; said
+	 *                 before any blocker, since turning a blocker off would not
+	 *                 start anything either way
+	 *   blocked     on, but the next run will be skipped: cost cap, rate limit,
+	 *                 capability switched off in Settings
+	 *   unscheduled on, but no cron event exists, so nothing will fire
+	 *   overdue     on and scheduled, but the run is more than OVERDUE_AFTER late
+	 *   failed      on and scheduled; the last attempt errored and it will retry
+	 *   first_run   on and scheduled; nothing has been produced yet
+	 *   running     on, scheduled, and producing
+	 *
+	 * blocked and unscheduled outrank failed because they describe a condition
+	 * that will stop the next run too. A failure is a past event the engine
+	 * already recovered from: release() put the topic back.
+	 *
+	 * @param array $in Inputs; see autopilot_state().
+	 * @return array {
+	 *     @type string $code    One of the codes above.
+	 *     @type string $blocker Why, when the code is 'blocked'.
+	 *     @type int    $next    Timestamp of the next run, 0 if none.
+	 *     @type int    $late    Seconds overdue, 0 if not.
+	 *     @type string $error   Last failure message, when the code is 'failed'.
+	 *     @type int    $failed_at When that failure was, when the code is 'failed'.
+	 *     @type int    $written  How many posts exist.
+	 *     @type array  $steps    Setup checklist, when the code is 'setup'.
+	 * }
+	 */
+	public static function decide_state( array $in ) {
+		$get = function ( $k, $d = null ) use ( $in ) {
+			return array_key_exists( $k, $in ) ? $in[ $k ] : $d;
+		};
+		$now = (int) $get( 'now', 0 );
+		$out = array(
+			'code'      => 'running',
+			'blocker'   => '',
+			'next'      => (int) $get( 'next', 0 ),
+			'late'      => 0,
+			'error'     => '',
+			'failed_at' => 0,
+			'written'   => (int) $get( 'written', 0 ),
+			'steps'     => array(),
+		);
+
+		if ( ! $get( 'engine' ) || ! $get( 'learned' ) ) {
+			$out['code']  = 'setup';
+			$out['steps'] = array(
+				'engine'   => (bool) $get( 'engine' ),
+				'learned'  => (bool) $get( 'learned' ),
+				'planned'  => (bool) $get( 'planned' ),
+				'switched' => (bool) $get( 'autopilot' ),
+			);
+			return $out;
+		}
+
+		if ( ! $get( 'autopilot' ) ) {
+			$out['code'] = 'off';
+			return $out;
+		}
+
+		if ( ! $get( 'module_on', true ) ) {
+			$out['code']    = 'blocked';
+			$out['blocker'] = __( 'The Blog Autopilot capability is switched off in Settings.', 'october-mi' );
+			return $out;
+		}
+
+		$blocker = (string) $get( 'blocker', '' );
+		if ( '' !== $blocker ) {
+			$out['code']    = 'blocked';
+			$out['blocker'] = $blocker;
+			return $out;
+		}
+
+		if ( $out['next'] <= 0 ) {
+			$out['code'] = 'unscheduled';
+			return $out;
+		}
+
+		if ( $out['next'] < $now - self::OVERDUE_AFTER ) {
+			$out['code'] = 'overdue';
+			$out['late'] = $now - $out['next'];
+			return $out;
+		}
+
+		if ( 'error' === (string) $get( 'job_status', '' ) ) {
+			$out['code']      = 'failed';
+			$out['error']     = (string) $get( 'job_error', '' );
+			$out['failed_at'] = (int) $get( 'job_at', 0 );
+			return $out;
+		}
+
+		if ( $out['written'] <= 0 ) {
+			$out['code'] = 'first_run';
+			return $out;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * "in 6 days" or "6 days overdue".
+	 *
+	 * human_time_diff() reports an absolute difference, so a run three weeks
+	 * late and a run three weeks away produced the same four words. The only
+	 * forward-looking fact on the screen was unsigned, which on a stalled cron
+	 * is the reassuring reading of a failure.
+	 *
+	 * @param int $ts  The moment in question.
+	 * @param int $now Treated as current; defaults to now.
+	 * @return string Empty when there is no moment to describe.
+	 */
+	public static function when_label( $ts, $now = 0 ) {
+		$ts  = (int) $ts;
+		$now = $now > 0 ? (int) $now : time();
+		if ( $ts <= 0 ) {
+			return '';
+		}
+		$diff = $ts - $now;
+		if ( abs( $diff ) < MINUTE_IN_SECONDS ) {
+			return __( 'any moment', 'october-mi' );
+		}
+		if ( $diff > 0 ) {
+			/* translators: %s: a length of time, e.g. "6 days". */
+			return sprintf( __( 'in %s', 'october-mi' ), human_time_diff( $now, $ts ) );
+		}
+		/* translators: %s: a length of time, e.g. "6 days". */
+		return sprintf( __( '%s overdue', 'october-mi' ), human_time_diff( $ts, $now ) );
+	}
+
+	/** How many posts this plugin has produced, in any status. */
+	public static function generated_count() {
+		$q = new WP_Query( array(
+			'post_type'      => 'post',
+			'post_status'    => array( 'publish', 'draft', 'future', 'pending' ),
+			'meta_key'       => OctoberMI_Blog_Schema::META_GENERATED, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+		) );
+		return (int) $q->found_posts;
+	}
+
 	/** "every week" / "every two weeks" / "every month", for a sentence. */
 	private static function cadence_label( $cadence ) {
 		$map = array(
