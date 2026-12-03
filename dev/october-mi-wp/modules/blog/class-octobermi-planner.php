@@ -27,6 +27,61 @@ class OctoberMI_Blog_Planner {
 		return is_array( $plan ) ? $plan : array();
 	}
 
+	/**
+	 * The distinct pillars in the plan, in the order they first appear.
+	 *
+	 * These are what the categories should be. The planner is already asked
+	 * for "~12 topics organised into 3-4 clusters", so a site's category
+	 * scheme has been generated every time anyone pressed Plan; it was simply
+	 * stored as a label on each row and never used as anything.
+	 *
+	 * Deriving the proposal from here rather than asking the model a second
+	 * question is deliberate. Two prompts about the same site will disagree,
+	 * and then the plan says one thing and the archive says another.
+	 *
+	 * @return string[]
+	 */
+	public static function clusters() {
+		$out  = array();
+		$seen = array();
+		foreach ( self::all() as $item ) {
+			$name = isset( $item['cluster'] ) ? trim( (string) $item['cluster'] ) : '';
+			if ( '' === $name ) {
+				continue;
+			}
+			$key = strtolower( $name );
+			if ( isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+			$out[]        = $name;
+		}
+		return $out;
+	}
+
+	/**
+	 * Which pillar a written post came from, if the plan still records it.
+	 *
+	 * Used to suggest a name when posts keep failing to find a category: the
+	 * pillar they were planned under is a better first guess than anything
+	 * worked out afresh from their titles, and it costs nothing.
+	 *
+	 * @param int $post_id
+	 * @return string '' when the post is not in the plan or has no pillar.
+	 */
+	public static function cluster_for_post( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 ) {
+			return '';
+		}
+		foreach ( self::all() as $item ) {
+			if ( isset( $item['post_id'] ) && (int) $item['post_id'] === $post_id ) {
+				return isset( $item['cluster'] ) ? trim( (string) $item['cluster'] ) : '';
+			}
+		}
+		return '';
+	}
+
 	public static function queued() {
 		return array_values( array_filter( self::all(), function ( $i ) {
 			return empty( $i['status'] ) || 'queued' === $i['status'];

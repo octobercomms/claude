@@ -63,6 +63,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		add_action( 'admin_post_octobermi_blog_plan_requeue', array( $this, 'handle_plan_requeue' ) );
 		add_action( 'admin_post_octobermi_blog_autopilot', array( $this, 'handle_autopilot' ) );
 		add_action( 'admin_post_octobermi_blog_alerts', array( $this, 'handle_alerts' ) );
+		add_action( 'admin_post_octobermi_blog_categories', array( $this, 'handle_categories' ) );
 		add_action( 'wp_ajax_octobermi_blog_job_status', array( $this, 'ajax_job_status' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 
@@ -477,6 +478,170 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		return in_array( $code, array( 'running', 'first_run', 'failed', 'overdue' ), true );
 	}
 
+	// =====================================================================
+	// Categories
+	// =====================================================================
+
+	/** Posts that found no category, newest last. */
+	const MISSES_OPTION = 'octobermi_blog_category_misses';
+
+	/** How many misses before the screen says a category is missing. */
+	const GAP_AFTER = 4;
+
+	/** Most misses kept. Older ones have stopped being evidence of anything. */
+	const MISSES_KEPT = 12;
+
+	/** When the answer was last "that is not a gap". */
+	const GAP_SNOOZE_OPTION = 'octobermi_blog_category_gap_snoozed';
+
+	/**
+	 * How long "not a gap" holds.
+	 *
+	 * Clearing the record alone is not an answer, because the evidence rebuilds
+	 * itself: a site that routes unmatched posts to a general category on
+	 * purpose would be asked the same question every four posts, which on a
+	 * weekly blog is monthly, for ever. A quarter is long enough that the
+	 * question only returns if the content has gone on diverging for three
+	 * months, and short enough that a real gap is not buried.
+	 */
+	const GAP_SNOOZE = 90 * DAY_IN_SECONDS;
+
+	/**
+	 * Categories to offer at setup, or an empty array.
+	 *
+	 * Offered ONLY to a site with no categories of its own. An established
+	 * site keeps the scheme it has: a proposal engine pointed at a working
+	 * taxonomy finds something to suggest every time it runs, somebody
+	 * approves one in a hurry, and a year later the archive holds eleven
+	 * categories with two posts each. The only route to a new category on
+	 * such a site is category_gap(), which waits for articles that have
+	 * actually failed to find a home.
+	 *
+	 * @return string[] Proposed names, already filtered of anything existing.
+	 */
+	public static function category_proposal() {
+		if ( OctoberMI_Blog_Writer::category_names() ) {
+			return array();
+		}
+		$out = array();
+		foreach ( OctoberMI_Blog_Planner::clusters() as $name ) {
+			if ( ! get_term_by( 'name', $name, 'category' ) ) {
+				$out[] = $name;
+			}
+		}
+		// A blog with more than this is using categories as tags, and nobody
+		// browses an archive of fourteen near-identical headings.
+		return array_slice( $out, 0, 8 );
+	}
+
+	/**
+	 * Record a post that no category fitted.
+	 *
+	 * The evidence this keeps is the whole argument for not guessing. A model
+	 * asked "what categories is this site missing?" will answer, every time,
+	 * whether or not anything is missing. A post that was written, offered
+	 * every category the site has, and matched none of them is a gap that has
+	 * happened rather than one that has been imagined.
+	 *
+	 * @param int $post_id
+	 */
+	public static function record_category_miss( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id <= 0 ) {
+			return;
+		}
+		// A post on a site with no categories did not fail to find a home.
+		// There was no home to find, the writer was offered nothing to choose
+		// from, and category_proposal() already covers that site. Without this
+		// line a blank site reaches the threshold on its first four posts and
+		// the screen shows the proposal and the proved gap at once, both
+		// naming the same clusters.
+		if ( ! OctoberMI_Blog_Writer::category_names() ) {
+			return;
+		}
+		$misses = self::category_misses();
+		foreach ( $misses as $m ) {
+			if ( (int) $m['post_id'] === $post_id ) {
+				return; // a regenerated post is not a second piece of evidence
+			}
+		}
+		$misses[] = array(
+			'post_id' => $post_id,
+			'title'   => (string) get_the_title( $post_id ),
+			'cluster' => OctoberMI_Blog_Planner::cluster_for_post( $post_id ),
+			'at'      => time(),
+		);
+		update_option( self::MISSES_OPTION, array_slice( $misses, -self::MISSES_KEPT ), false );
+	}
+
+	/** @return array The recorded misses, oldest first. */
+	public static function category_misses() {
+		$stored = get_option( self::MISSES_OPTION, array() );
+		if ( ! is_array( $stored ) ) {
+			return array();
+		}
+		// A post deleted since is no longer evidence of anything.
+		return array_values( array_filter( $stored, function ( $m ) {
+			return is_array( $m ) && ! empty( $m['post_id'] ) && get_post_status( (int) $m['post_id'] );
+		} ) );
+	}
+
+	public static function clear_category_misses() {
+		delete_option( self::MISSES_OPTION );
+	}
+
+	/**
+	 * A category the content has proved is missing, or null.
+	 *
+	 * @return array|null {
+	 *     @type int      $count     How many posts found no home.
+	 *     @type string[] $titles    Their titles.
+	 *     @type string   $suggested A name to prefill, from the pillar those
+	 *                               posts were planned under. '' when the plan
+	 *                               no longer records one.
+	 * }
+	 */
+	public static function category_gap() {
+		$snoozed = (int) get_option( self::GAP_SNOOZE_OPTION, 0 );
+		if ( $snoozed && ( $snoozed + self::GAP_SNOOZE ) > time() ) {
+			return null;
+		}
+
+		$misses = self::category_misses();
+		if ( count( $misses ) < self::GAP_AFTER ) {
+			return null;
+		}
+
+		// The commonest pillar among them, which is a suggestion drawn from
+		// the plan rather than a second opinion about the site.
+		$tally = array();
+		foreach ( $misses as $m ) {
+			$c = isset( $m['cluster'] ) ? trim( (string) $m['cluster'] ) : '';
+			if ( '' === $c || get_term_by( 'name', $c, 'category' ) ) {
+				continue;
+			}
+			$key = strtolower( $c );
+			if ( ! isset( $tally[ $key ] ) ) {
+				$tally[ $key ] = array( 'name' => $c, 'n' => 0 );
+			}
+			$tally[ $key ]['n']++;
+		}
+		$suggested = '';
+		$best      = 0;
+		foreach ( $tally as $row ) {
+			if ( $row['n'] > $best ) {
+				$best      = $row['n'];
+				$suggested = $row['name'];
+			}
+		}
+
+		return array(
+			'count'     => count( $misses ),
+			'titles'    => array_values( array_filter( wp_list_pluck( $misses, 'title' ) ) ),
+			'suggested' => $suggested,
+		);
+	}
+
 	/**
 	 * How close a run has to be before the screen says "now" instead of a date.
 	 *
@@ -848,6 +1013,121 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		exit;
 	}
 
+	/**
+	 * Create the categories somebody ticked.
+	 *
+	 * Taxonomy is a one-way door. It shows in URLs, in menus, in the archive
+	 * and to Google, and removing a category later does not un-index the pages
+	 * it made. So nothing here runs on a schedule and nothing runs without a
+	 * person: the names are proposed, they are editable before creation, and
+	 * creating them is a click somebody makes.
+	 *
+	 * The writer is told to choose from the categories that exist and the
+	 * publisher resolves against the same list, so neither of them can reach
+	 * this code. This is the only place in the module that creates a term.
+	 */
+	public function handle_categories() {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'october-mi' ) );
+		}
+		check_admin_referer( 'octobermi_blog_categories' );
+
+		/*
+		 * "That is not a gap." Without this the finding has no way out: the
+		 * misses are already recorded, so a screen reporting four posts with
+		 * no home would go on reporting them after the answer is no.
+		 *
+		 * It clears the evidence AND holds the question for a quarter. Clearing
+		 * alone would not have been an answer: the record rebuilds itself from
+		 * the next four posts, so a site filing unmatched posts under a
+		 * general category on purpose would be asked the same thing monthly.
+		 * The snooze is not permanent either, because content drifts and a
+		 * gap that is still there in three months is worth raising again.
+		 */
+		if ( ! empty( $_POST['dismiss'] ) ) {
+			self::clear_category_misses();
+			update_option( self::GAP_SNOOZE_OPTION, time(), false );
+			wp_safe_redirect( add_query_arg(
+				array(
+					'page'             => self::MENU_SLUG,
+					'octobermi_notice' => rawurlencode( __( 'Noted. You will not be asked again for three months.', 'october-mi' ) ),
+					'octobermi_ok'     => '1',
+				),
+				admin_url( 'admin.php' )
+			) );
+			exit;
+		}
+
+		$raw   = isset( $_POST['category'] ) && is_array( $_POST['category'] ) ? wp_unslash( $_POST['category'] ) : array();
+		$made  = array();
+		$had   = array();
+		$seen  = array();
+
+		foreach ( $raw as $name ) {
+			$name = sanitize_text_field( (string) $name );
+			$name = trim( preg_replace( '/\s+/', ' ', $name ) );
+			if ( '' === $name || mb_strlen( $name ) > 60 ) {
+				continue;
+			}
+			// Two boxes typed with the same name is one category, not an
+			// error worth stopping for.
+			$key = strtolower( $name );
+			if ( isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+
+			if ( get_term_by( 'name', $name, 'category' ) ) {
+				$had[] = $name;
+				continue;
+			}
+			$term = wp_insert_term( $name, 'category' );
+			if ( is_wp_error( $term ) ) {
+				OctoberMI_Log::error( 'blog.category', 'Could not create category', array(
+					'name'    => $name,
+					'message' => $term->get_error_message(),
+				) );
+				continue;
+			}
+			$made[] = $name;
+		}
+
+		if ( $made ) {
+			// The misses were the argument for creating one. Once a category
+			// exists, keeping them would have the screen asking for the same
+			// thing again on the next post.
+			self::clear_category_misses();
+			// And a dismissal from three months ago must not gag a gap that
+			// the new scheme turns out not to cover.
+			delete_option( self::GAP_SNOOZE_OPTION );
+		}
+
+		if ( $made ) {
+			$msg = sprintf(
+				/* translators: %s: a comma-separated list of category names. */
+				_n( 'Created the category %s.', 'Created the categories %s.', count( $made ), 'october-mi' ),
+				implode( ', ', $made )
+			);
+			$ok = true;
+		} elseif ( $had ) {
+			$msg = __( 'Those categories already exist. Nothing was created.', 'october-mi' );
+			$ok  = true;
+		} else {
+			$msg = __( 'Nothing was selected, so no categories were created.', 'october-mi' );
+			$ok  = false;
+		}
+
+		wp_safe_redirect( add_query_arg(
+			array(
+				'page'              => self::MENU_SLUG,
+				'octobermi_notice'  => rawurlencode( $msg ),
+				'octobermi_ok'      => $ok ? '1' : '0',
+			),
+			admin_url( 'admin.php' )
+		) );
+		exit;
+	}
+
 	// =====================================================================
 	// Learn my site (Context Pack)
 	// =====================================================================
@@ -1067,6 +1347,21 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		// the cron entry point checks. Everything below reads from it.
 		$state    = self::autopilot_state();
 		$rows     = self::schedule_rows( $state, $gen_running );
+
+		/*
+		 * Categories, worked out up here because the Autopilot card below has
+		 * to know. An outstanding proposal changes what the right next action
+		 * is, and the card's own switch was happy to be the primary button
+		 * while the real next step sat below it.
+		 *
+		 * Mutually exclusive: record_category_miss() records nothing on a site
+		 * with no categories, so these cannot both be live, and the suggested
+		 * name in a gap is drawn from the same clusters a proposal would
+		 * offer. Belt and braces, because the same name in two inputs under
+		 * two headings is the worst version of this screen.
+		 */
+		$proposal = self::category_proposal();
+		$gap      = $proposal ? null : self::category_gap();
 		$author   = $brief['author_id'] ? get_the_author_meta( 'display_name', (int) $brief['author_id'] ) : '';
 		$cadence  = self::cadence_label( $brief['cadence'] );
 		$to_draft = ! isset( $brief['publish_mode'] ) || 'auto' !== $brief['publish_mode'];
@@ -1119,7 +1414,19 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 								<input type="hidden" name="action" value="octobermi_blog_autopilot" />
 								<input type="hidden" name="on" value="<?php echo empty( $brief['autopilot'] ) ? '1' : '0'; ?>" />
 								<?php wp_nonce_field( 'octobermi_blog_autopilot' ); ?>
-								<button type="submit" class="button <?php echo empty( $brief['autopilot'] ) ? 'button-primary' : ''; ?>">
+								<?php
+								/*
+								 * Not the primary button while categories are
+								 * still to be made. The band says "turn it on"
+								 * in the loudest control on the page, and on a
+								 * site with no categories that is the wrong
+								 * next move: the first post is written within
+								 * minutes and lands in Uncategorized. The
+								 * stylesheet reserves the accent for the
+								 * action, so two of them means neither is.
+								 */
+								?>
+								<button type="submit" class="button <?php echo ( empty( $brief['autopilot'] ) && ! $proposal ) ? 'button-primary' : ''; ?>">
 									<?php echo empty( $brief['autopilot'] )
 										? esc_html__( 'Turn autopilot on', 'october-mi' )
 										: esc_html__( 'Turn autopilot off', 'october-mi' ); ?>
@@ -1129,7 +1436,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 							<input type="hidden" name="action" value="octobermi_blog_generate" />
 							<?php wp_nonce_field( 'octobermi_blog_generate' ); ?>
-							<button type="submit" class="button <?php echo ( 'first_run' === $state['code'] || 'setup' === $state['code'] ) ? 'button-primary' : ''; ?>" <?php disabled( ! $engine_ready || $gen_running ); ?>>
+							<button type="submit" class="button <?php echo ( ( 'first_run' === $state['code'] || 'setup' === $state['code'] ) && ! $proposal ) ? 'button-primary' : ''; ?>" <?php disabled( ! $engine_ready || $gen_running ); ?>>
 								<?php echo 0 === $state['written']
 									? esc_html__( 'Write the first post now', 'october-mi' )
 									: esc_html__( 'Write one now', 'october-mi' ); ?>
@@ -1206,13 +1513,34 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							break;
 
 						case 'off':
-							printf(
-								/* translators: 1: topic count, 2: cadence, 3: what happens to the post. */
-								esc_html__( 'You have %1$d topics planned. Turn it on and it writes one post %2$s and %3$s.', 'october-mi' ),
-								(int) $queued,
-								esc_html( $cadence ),
-								esc_html( $destination )
-							);
+							/*
+							 * With categories still to make, this line used to
+							 * instruct the wrong move: the first post is
+							 * written within a couple of minutes of switching
+							 * on, so on a site with no categories the one
+							 * thing "turn it on" guarantees is an article
+							 * filed under Uncategorized. The sequence is five
+							 * steps on a new site and the screen shows three,
+							 * and the checklist cannot carry the fourth
+							 * because it has already gone by this state.
+							 */
+							if ( $proposal ) {
+								printf(
+									/* translators: 1: topic count, 2: cadence, 3: what happens to the post. */
+									esc_html__( 'You have %1$d topics planned and no categories to file them under. Set those up below first, then turn it on: it writes one post %2$s and %3$s.', 'october-mi' ),
+									(int) $queued,
+									esc_html( $cadence ),
+									esc_html( $destination )
+								);
+							} else {
+								printf(
+									/* translators: 1: topic count, 2: cadence, 3: what happens to the post. */
+									esc_html__( 'You have %1$d topics planned. Turn it on and it writes one post %2$s and %3$s.', 'october-mi' ),
+									(int) $queued,
+									esc_html( $cadence ),
+									esc_html( $destination )
+								);
+							}
 							break;
 
 						case 'blocked':
@@ -1496,6 +1824,78 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 				</div>
 			</div>
 
+			<?php
+			/*
+			 * Categories.
+			 *
+			 * Two cases, deliberately in two different places, because they
+			 * are two different kinds of thing.
+			 *
+			 * The proposal is a setup step on a site that has produced
+			 * nothing, so it gets the full width directly under the Autopilot
+			 * card: it is a step in the sequence and it disappears for good
+			 * once it is done. The gap is hygiene on a site that has been
+			 * running correctly for a month, so it sits in the Content brief
+			 * card further down, next to the Category fallback that is the
+			 * other answer to it. The band across the top is where somebody
+			 * looks to find out whether the blog is being written, and
+			 * spending it on taxonomy, every page load, on a working site,
+			 * taxes the one question this screen exists to answer.
+			 *
+			 *
+			 * Both are computed at the top of this method, because the
+			 * Autopilot card above needs to know about an outstanding
+			 * proposal before it decides which button is the action.
+			 */
+			?>
+			<?php if ( $proposal ) : ?>
+				<div class="octobermi-card octobermi-categories">
+					<h2><?php esc_html_e( 'Set up your categories', 'october-mi' ); ?></h2>
+					<p class="description">
+						<?php esc_html_e( 'This site has no categories, so every post lands in Uncategorized however well it is written. These are the pillars your content plan is already organised around. They are written as planning labels, so shorten any that would read oddly as an archive heading, and clear a field to leave that one out.', 'october-mi' ); ?>
+					</p>
+					<?php
+					/*
+					 * octobermi-form-block because .octobermi-card form is
+					 * inline-block by default, which shrink-wraps to its
+					 * contents: without it the field grid sizes itself to four
+					 * full-width columns and hangs out of the card on a narrow
+					 * screen, whatever the grid's own max-width says.
+					 */
+					?>
+					<form class="octobermi-form-block" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="octobermi_blog_categories" />
+						<?php wp_nonce_field( 'octobermi_blog_categories' ); ?>
+						<div class="octobermi-category-fields">
+							<?php foreach ( $proposal as $i => $name ) : ?>
+								<p>
+									<label class="screen-reader-text" for="octobermi_cat_<?php echo (int) $i; ?>">
+										<?php esc_html_e( 'Category name', 'october-mi' ); ?>
+									</label>
+									<input type="text" id="octobermi_cat_<?php echo (int) $i; ?>"
+										name="category[]" value="<?php echo esc_attr( $name ); ?>"
+										maxlength="60" />
+								</p>
+							<?php endforeach; ?>
+						</div>
+						<p class="submit">
+							<button type="submit" class="button button-primary">
+								<?php
+								printf(
+									/* translators: %d: how many categories will be created. */
+									esc_html( _n( 'Create this category', 'Create these %d categories', count( $proposal ), 'october-mi' ) ),
+									count( $proposal )
+								);
+								?>
+							</button>
+						</p>
+						<p class="description octobermi-category-note">
+							<?php esc_html_e( 'Offered once. After this, categories are yours to manage under Posts, Categories, and each post is filed under whichever of them fits it best. This is the only thing in the plugin that creates one: a category shows in your URLs, your menus and your archive, and Google keeps what it has indexed, so it stays a decision you make rather than something autopilot does weekly.', 'october-mi' ); ?>
+						</p>
+					</form>
+				</div>
+			<?php endif; ?>
+
 			<div class="octobermi-grid">
 			<div class="octobermi-col octobermi-col-main">
 
@@ -1774,6 +2174,88 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 			<div class="octobermi-card">
 				<h2><?php esc_html_e( 'Content brief', 'october-mi' ); ?></h2>
 				<p class="description"><?php esc_html_e( 'What autopilot writes, who it is for, and how it sounds. Saving this does not move the next post.', 'october-mi' ); ?></p>
+
+				<?php
+				/*
+				 * The gap the content has proved. Above the brief's own form
+				 * rather than beside the Category row inside it, because that
+				 * form is one block posting to one action: a nested form is
+				 * invalid HTML, and placing this after the form puts it below
+				 * the Save button, where it reads as something the save did.
+				 *
+				 * Quiet on purpose. Nothing is broken, posts are being filed,
+				 * and this is a suggestion drawn from four articles. No accent
+				 * and no primary button: the stylesheet reserves both for the
+				 * action on the page, and on a running site that is not this.
+				 */
+				if ( $gap ) :
+					$shown = array_slice( $gap['titles'], -4 );
+					?>
+					<div class="octobermi-cat-gap">
+						<p class="octobermi-cat-gap-lead">
+							<strong>
+								<?php
+								printf(
+									/* translators: %d: how many posts found no category. */
+									esc_html( _n( '%d post found no home.', '%d posts found no home.', (int) $gap['count'], 'october-mi' ) ),
+									(int) $gap['count']
+								);
+								?>
+							</strong>
+							<?php esc_html_e( 'Each was offered every category you have and fitted none of them:', 'october-mi' ); ?>
+						</p>
+						<ul class="octobermi-category-misses">
+							<?php foreach ( array_reverse( $shown ) as $title ) : ?>
+								<li><?php echo esc_html( $title ); ?></li>
+							<?php endforeach; ?>
+							<?php if ( count( $gap['titles'] ) > count( $shown ) ) : ?>
+								<li class="octobermi-cat-gap-more">
+									<?php
+									printf(
+										/* translators: %d: how many further posts are not listed. */
+										esc_html( _n( 'and %d more', 'and %d more', count( $gap['titles'] ) - count( $shown ), 'october-mi' ) ),
+										count( $gap['titles'] ) - count( $shown )
+									);
+									?>
+								</li>
+							<?php endif; ?>
+						</ul>
+						<form class="octobermi-form-block" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="octobermi_blog_categories" />
+							<?php wp_nonce_field( 'octobermi_blog_categories' ); ?>
+							<p class="octobermi-cat-gap-say">
+								<?php
+								if ( $gap['suggested'] ) {
+									printf(
+										/* translators: %s: a category name taken from the content plan. */
+										esc_html__( 'Most were planned under %s. Create it, or change the name first.', 'october-mi' ),
+										'<em>' . esc_html( $gap['suggested'] ) . '</em>'
+									);
+								} else {
+									esc_html_e( 'Your plan does not record a pillar for these, so the name is yours to write.', 'october-mi' );
+								}
+								?>
+							</p>
+							<p>
+								<label class="screen-reader-text" for="octobermi_cat_gap"><?php esc_html_e( 'Category name', 'october-mi' ); ?></label>
+								<input type="text" id="octobermi_cat_gap" name="category[]"
+									value="<?php echo esc_attr( $gap['suggested'] ); ?>"
+									maxlength="60"
+									placeholder="<?php esc_attr_e( 'A name for these posts', 'october-mi' ); ?>" />
+							</p>
+							<p class="octobermi-cat-gap-actions">
+								<button type="submit" class="button"><?php esc_html_e( 'Create this category', 'october-mi' ); ?></button>
+								<button type="submit" name="dismiss" value="1" class="button-link octobermi-category-dismiss">
+									<?php esc_html_e( 'Not a gap', 'october-mi' ); ?>
+								</button>
+							</p>
+							<p class="description">
+								<?php esc_html_e( 'Dismissing it holds the question for three months. To send unmatched posts somewhere instead of leaving them unfiled, set the Category below.', 'october-mi' ); ?>
+							</p>
+						</form>
+					</div>
+				<?php endif; ?>
+
 				<form class="octobermi-form-block" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="octobermi_blog_save_brief" />
 					<?php wp_nonce_field( 'octobermi_blog_save_brief' ); ?>
@@ -1838,7 +2320,7 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 									'hierarchical'     => true,
 								) );
 								?>
-								<p class="description"><?php esc_html_e( 'Each post is filed under whichever of your existing categories fits it best. This is where one goes when none of them do. It never creates a new category.', 'october-mi' ); ?></p>
+								<p class="description"><?php esc_html_e( 'Each post is filed under whichever of your existing categories fits it best. This is where one goes when none of them do. Autopilot never creates a category on its own: the only thing that does is a button you press, and it only appears when the posts have shown one is missing.', 'october-mi' ); ?></p>
 							</td>
 						</tr>
 						<tr>

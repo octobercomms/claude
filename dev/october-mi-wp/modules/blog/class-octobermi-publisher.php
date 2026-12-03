@@ -133,19 +133,34 @@ class OctoberMI_Blog_Publisher {
 			}
 		}
 
-		if ( ! $term && ! empty( $brief['default_category'] ) ) {
-			$fallback = get_term( (int) $brief['default_category'], 'category' );
-			if ( $fallback && ! is_wp_error( $fallback ) ) {
-				$term = $fallback;
-			}
-		}
-
 		if ( ! $term || is_wp_error( $term ) ) {
 			// Worth a line in the log. A post filed under Uncategorized is the
 			// visible symptom of a model answer nobody saw, and without this
 			// the only evidence is the archive page.
 			if ( '' !== $chosen ) {
 				OctoberMI_Log::error( 'blog.category', 'Category not matched', array( 'returned' => $chosen ) );
+			}
+			/*
+			 * Recorded BEFORE the fallback is applied, which is the whole
+			 * point. The miss is a statement about the taxonomy — the writer
+			 * was shown every category this site has and none of them fitted
+			 * — not about where the post ended up. The fallback is a holding
+			 * pen, so filing a post there answers the question "where does
+			 * this go" and leaves "should something else exist" untouched.
+			 *
+			 * Recording after it, as this did at first, meant the gap could
+			 * only ever be found on a site that had left the Category setting
+			 * alone. Every site that followed the brief's own advice and set a
+			 * fallback was silently exempt, and those are the established,
+			 * well-run sites the gap was written for.
+			 */
+			OctoberMI_Blog_Module::record_category_miss( $post_id );
+
+			if ( ! empty( $brief['default_category'] ) ) {
+				$fallback = get_term( (int) $brief['default_category'], 'category' );
+				if ( $fallback && ! is_wp_error( $fallback ) ) {
+					wp_set_post_terms( $post_id, array( (int) $fallback->term_id ), 'category', false );
+				}
 			}
 			return;
 		}

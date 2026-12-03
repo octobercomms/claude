@@ -1,0 +1,138 @@
+# Pre-merge checks for the October Marketing Intelligence WordPress plugin.
+#
+# The plugin has nine PHP suites and, until this file existed, nothing ran
+# them. platform-checks is scoped to dev/platform/**, so a change touching only
+# the plugin merged on Cloudflare Pages and the auto-merge bot's own check: two
+# green ticks, neither of which had read a line of PHP. 1.14.0 went to the live
+# site that way. It passed, because the suites were run by hand before the push,
+# but "somebody remembered" is not a check.
+#
+# What runs here is what the plugin already has, nothing new:
+#   - php -l on every file, which catches the parse error a zip would ship
+#   - the suites, which are plain `php tests/x.php` and need no framework
+#   - the version guards below, because a release is cut from the plugin header.
+#     1.13.0 is the case they exist for: eight alert fixes landed on main under
+#     a version that had already been released, so the Action saw nothing to
+#     publish, the self-updater had nothing to offer, and every site kept
+#     running the old build while the repository said it was current.
+name: October MI plugin — Checks
+
+on:
+  pull_request:
+    paths:
+      - 'dev/october-mi-wp/**'
+      - '.github/workflows/october-mi-wp-checks.yml'
+
+concurrency:
+  group: october-mi-wp-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dev/october-mi-wp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The release guard diffs this branch against the base, so it needs
+          # more than the default single commit.
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          # The plugin's own minimum (readme.txt: Requires PHP 8.3). Testing on
+          # anything newer would pass code the supported floor rejects.
+          php-version: '8.3'
+          coverage: none
+      - name: Syntax check every PHP file
+        run: |
+          set -e
+          find . -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+      # Each named, so a failure says which part of the plugin broke rather
+      # than "tests failed".
+      - name: Autopilot state machine
+        run: php tests/autopilot-state.php
+      - name: The schedule, and what a brief save does to it
+        run: php tests/schedule.php
+      - name: Stop alerts — classification, confirmation, de-duplication
+        run: php tests/alerts.php
+      - name: Content plan
+        run: php tests/content-plan.php
+      - name: Categories — what is proposed, and what proves a gap
+        run: php tests/categories.php
+      - name: JSON repair
+        run: php tests/json-repair.php
+      - name: Model parameters
+        run: php tests/model-params.php
+      - name: Truncation
+        run: php tests/truncation.php
+      # Reads every static call in the plugin and checks the method exists.
+      # PHP resolves these at the moment they run, so a typo on an error path
+      # ships looking correct and fails in front of whoever hit that path.
+      - name: Every static call reaches a method that exists
+        run: php tests/static-calls.php
+      # The steps above are named one by one so a failure says which part of
+      # the plugin broke. The cost of that is a list somebody has to extend,
+      # and the ninth suite was written in a session that nearly forgot to.
+      # This is the same lesson as the suites themselves: a check nobody runs
+      # is not a check, and a list nobody verifies is not a list.
+      - name: Every suite in tests/ is actually run above
+        run: |
+          set -e
+          missing=0
+          for f in tests/*.php; do
+            grep -qF "php $f" ../../.github/workflows/october-mi-wp-checks.yml && continue
+            echo "::error::$f exists but no step in october-mi-wp-checks.yml runs it. Add a named step for it."
+            missing=1
+          done
+          [ "$missing" = "0" ] && echo "Every suite in tests/ has a step."
+          exit $missing
+      # Three files have to agree, or a release is cut for one version while
+      # the notes describe another.
+      - name: The plugin header, the constant, the stable tag and the changelog agree
+        run: |
+          set -e
+          header=$(grep -m1 -E '^\s*\*\s*Version:' october-marketing-intelligence.php | sed -E 's/.*Version:[[:space:]]*//' | tr -d '[:space:]')
+          const=$(grep -m1 -E "define\(\s*'OCTOBERMI_VERSION'" october-marketing-intelligence.php | sed -E "s/.*'OCTOBERMI_VERSION'[^']*'([^']*)'.*/\1/")
+          stable=$(grep -m1 -E '^Stable tag:' readme.txt | sed -E 's/^Stable tag:[[:space:]]*//' | tr -d '[:space:]')
+          latest=$(grep -m1 -E '^= [0-9]+\.[0-9]+\.[0-9]+ =' readme.txt | tr -d '= ' | tr -d '[:space:]')
+          echo "plugin header:     $header"
+          echo "OCTOBERMI_VERSION: $const"
+          echo "stable tag:        $stable"
+          echo "top changelog:     $latest"
+          fail=0
+          [ "$header" = "$stable" ] || { echo "::error::The plugin header says $header and readme.txt'"'"'s stable tag says $stable."; fail=1; }
+          [ "$header" = "$latest" ] || { echo "::error::The newest changelog section is $latest but the plugin is $header. A release is cut from the header, so those notes would never ship."; fail=1; }
+          # The constant cache-busts the admin CSS and JS and is the version
+          # the plugin reports to the platform. Left behind, every site keeps
+          # serving the old stylesheet after an update and the platform logs
+          # a version nobody is running.
+          [ "$header" = "$const" ] || { echo "::error::The plugin header says $header and OCTOBERMI_VERSION says $const. That constant busts the admin asset cache, so the new CSS and JS would not reach a single site."; fail=1; }
+          exit $fail
+      # And the version in the header must not already have a release. This is
+      # the one that would have caught 1.13.0: the changelog was edited rather
+      # than extended, so every file above still agreed with itself while the
+      # code they described could not reach a single site.
+      #
+      # tests/ and bin/ are excluded because build-zip.sh excludes them. A
+      # change that cannot alter the installed plugin does not need a bump.
+      - name: Shipped code changed, so the version is not one already released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          header=$(grep -m1 -E '^\s*\*\s*Version:' october-marketing-intelligence.php | sed -E 's/.*Version:[[:space:]]*//' | tr -d '[:space:]')
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- . \
+            | grep -vE '^dev/october-mi-wp/(tests|bin)/' || true)
+          if [ -z "$changed" ]; then
+            echo "Nothing that ships changed. No bump needed."
+            exit 0
+          fi
+          echo "Shipped files changed:"
+          echo "$changed" | sed 's/^/  /'
+          if gh api "repos/${{ github.repository }}/releases/tags/omi-wp-v$header" >/dev/null 2>&1; then
+            echo "::error::omi-wp-v$header is already released, and this PR changes code that ships. The release Action only publishes when the header moves, so these changes would sit on main, live, under a version every site already has. Bump the version in october-marketing-intelligence.php and readme.txt, and give the changes their own changelog section."
+            exit 1
+          fi
+          echo "No release exists for $header yet. Good."
