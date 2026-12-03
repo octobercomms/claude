@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.13.0
+Stable tag: 1.13.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,11 +46,7 @@ Built by October.
 
 == Changelog ==
 
-= 1.13.0 =
-* Blog Autopilot emails you if it stops. The point of autopilot is that you stop checking it, and a system nobody checks can fail silently for a year: the cost cap fills, an API key is rotated, a caching plugin wipes the WordPress scheduled tasks, and the screen reports it perfectly to nobody. One email now goes out when it stops writing, and one line when it starts again.
-* It stays quiet about everything else. Switching autopilot off yourself is not a fault. Nor is a site that was never set up. A run that slips by a day is how WordPress scheduled tasks work, so lateness is only reported after three days of nothing. The per-hour limit on manual generation clears itself within the hour. A "Write one now" that failed in front of you is not emailed about either, only a failed scheduled run. An alert that cries wolf is worse than none.
-* A stop is confirmed before it is reported, and reported once. The cause has to still be there on a second check, at least six hours later, so a deploy or a key swapped and swapped back passes without an email. A cost cap that stays full for the rest of the month sends one email, not sixty.
-* The watchdog keeps its own schedule, separate from the autopilot's, plus an hourly check whenever somebody opens wp-admin. A check running on the autopilot's own schedule could never report that schedule having stopped, which is the most common way this breaks.
+= 1.13.1 =
 * It also watches the outcome, not only the mechanism. Two cadence periods with nothing published sends an email naming that, whatever the machinery says about itself. A fault that lasts therefore produces two emails and then stops: what broke, and later what it cost in posts.
 * Lateness scales with how often you publish. Three days of nothing is a stop for a weekly site and nothing at all for a monthly one, so the threshold is three days or half the cadence, whichever is longer.
 * The emails say what happened rather than how it is wired. No cron vocabulary. Each one names the site, how long it has been down, how many posts that works out to, the date of the last post and whether it is live or still waiting for review, and the one thing to do about it.
@@ -59,6 +55,13 @@ Built by October.
 * The Autopilot panel carries the alert in every state, not only while it is running: where a stop email would go, whether one has already gone, or why one is not coming. Three stopped states are never emailed about on purpose, and the panel now says which and why instead of promising an email that will not arrive.
 * With the alert switched off, the warning on the panel switches it on in one click rather than sending you to a form field below the fold. The button sits in the warning itself, says what pressing it does, and carries a link for anybody wanting a different address from the site admin's.
 * "You do not need to do anything" is only printed when it is true: the alert on, and posts publishing themselves. If posts wait as drafts, somebody does.
+
+= 1.13.0 =
+* Blog Autopilot emails you if it stops. The point of autopilot is that you stop checking it, and a system nobody checks can fail silently for a year: the cost cap fills, an API key is rotated, a caching plugin wipes the WordPress scheduled tasks, and the screen reports it perfectly to nobody. One email now goes out when it stops writing, and one line when it starts again.
+* It stays quiet about everything else. Switching autopilot off yourself is not a fault. Nor is a site that was never set up. A run that slips by a day is how WordPress scheduled tasks work, so lateness is only reported after three days of nothing. The per-hour limit on manual generation clears itself within the hour. A "Write one now" that failed in front of you is not emailed about either, only a failed scheduled run. An alert that cries wolf is worse than none.
+* A stop is confirmed before it is reported, and reported once. The cause has to still be there on a second check, at least six hours later, so a deploy or a key swapped and swapped back passes without an email. A cost cap that stays full for the rest of the month sends one email, not sixty.
+* The watchdog keeps its own schedule, separate from the autopilot's, plus an hourly check whenever somebody opens wp-admin. A check running on the autopilot's own schedule could never report that schedule having stopped, which is the most common way this breaks.
+* The Autopilot panel says where the alert goes. With the alert switched off it says so instead, and stops claiming you do not need to do anything, because in that case you do.
 * Set the address in the content brief under "If it stops". Left empty it goes to the site's admin email.
 
 = 1.12.0 =
