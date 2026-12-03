@@ -25,6 +25,11 @@
 define( 'ABSPATH', __DIR__ );
 define( 'HOUR_IN_SECONDS', 3600 );
 define( 'MINUTE_IN_SECONDS', 60 );
+define( 'WEEK_IN_SECONDS', 604800 );
+date_default_timezone_set( 'UTC' );
+if ( ! function_exists( 'wp_date' ) ) {
+	function wp_date( $f, $ts = null ) { return date( $f, null === $ts ? time() : (int) $ts ); }
+}
 if ( ! function_exists( '__' ) ) {
 	function __( $s, $d = null ) { return $s; }
 }
@@ -192,6 +197,61 @@ check( 'and twenty seconds late is also imminent, not overdue',
 	OctoberMI_Blog_Module::when_label( NOW - 20, NOW ), 'any moment' );
 check( 'nothing scheduled describes nothing',
 	OctoberMI_Blog_Module::when_label( 0, NOW ), '' );
+
+echo "\nis a post actually coming?\n";
+
+// The single definition behind both the header stat and the table's dates.
+// They used to be worked out separately, which is how the card could say
+// "cannot write" while the stat beside it promised a date next Wednesday.
+check( 'running',     OctoberMI_Blog_Module::expects_post( 'running' ), true );
+check( 'first run',   OctoberMI_Blog_Module::expects_post( 'first_run' ), true );
+check( 'failed, because it retries on the cadence',
+	OctoberMI_Blog_Module::expects_post( 'failed' ), true );
+check( 'overdue, because cron fires it on the next visit',
+	OctoberMI_Blog_Module::expects_post( 'overdue' ), true );
+// Each of these leaves a live cron timestamp lying about. Printing it is the
+// promise the old screen made and did not keep.
+check( 'off',         OctoberMI_Blog_Module::expects_post( 'off' ), false );
+check( 'blocked',     OctoberMI_Blog_Module::expects_post( 'blocked' ), false );
+check( 'unscheduled', OctoberMI_Blog_Module::expects_post( 'unscheduled' ), false );
+check( 'setup',       OctoberMI_Blog_Module::expects_post( 'setup' ), false );
+
+echo "\ndates at the precision they deserve\n";
+
+$mon = mktime( 9, 0, 0, 12, 7, 2026 );   // Monday 7 December 2026
+check( 'a date inside the window keeps its weekday',
+	OctoberMI_Blog_Module::projected_label( $mon, $mon - 86400 ), '~ Mon 7 Dec' );
+// Beyond about two months a single slipped run moves every later date, so
+// naming a weekday would be precision the arithmetic cannot support.
+check( 'a date beyond it drops to the month',
+	OctoberMI_Blog_Module::projected_label( $mon + ( 30 * 604800 ), $mon ), '~ Jul 2027' );
+check( 'eight weeks out is still inside',
+	OctoberMI_Blog_Module::projected_label( $mon + ( 8 * 604800 ), $mon ), '~ Mon 1 Feb' );
+check( 'nine is not',
+	OctoberMI_Blog_Module::projected_label( $mon + ( 9 * 604800 ), $mon ), '~ Feb 2027' );
+// Never a time of day: WP-Cron fires on site requests, so an hour-precise
+// projection is a lie anyone can measure.
+check( 'and never a time of day',
+	false === strpos( OctoberMI_Blog_Module::projected_label( $mon, $mon - 86400 ), ':' ), true );
+check( 'nothing scheduled gets no date at all',
+	OctoberMI_Blog_Module::projected_label( 0, $mon ), '' );
+
+echo "\none vocabulary end to end\n";
+
+// The plan said Queued/Written; the post list said Draft (review)/Published.
+// Neither reached from one end to the other, which is why "one says written
+// but where?" was a fair question.
+check( 'planned',   OctoberMI_Blog_Module::stage_label( 'planned' ), 'Planned' );
+check( 'next up',   OctoberMI_Blog_Module::stage_label( 'next' ), 'Next up' );
+check( 'writing',   OctoberMI_Blog_Module::stage_label( 'writing' ), 'Writing now' );
+check( 'in review', OctoberMI_Blog_Module::stage_label( 'review' ), 'In review' );
+check( 'published', OctoberMI_Blog_Module::stage_label( 'published' ), 'Published' );
+// The word that described our bookkeeping while being read as a statement
+// about the blog: a topic is marked used BEFORE the article exists.
+check( 'and "Written" is gone from the vocabulary',
+	in_array( 'Written', array_map( array( 'OctoberMI_Blog_Module', 'stage_label' ),
+		array( 'planned', 'next', 'writing', 'review', 'scheduled', 'published', 'missing' ) ), true ),
+	false );
 
 printf( "\n%d checks, %d failures\n", $checks, $failures );
 exit( $failures > 0 ? 1 : 0 );

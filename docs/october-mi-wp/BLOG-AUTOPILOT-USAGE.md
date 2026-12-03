@@ -14,35 +14,83 @@ central oversight and platform-run research once the OMI side is built
    it (stored encrypted, shown only as a mask afterwards). Optionally set a **Monthly cost
    cap (USD)** as a safety rail (0 = unlimited).
 
+The order below is enforced by the code, not merely recommended: planning is refused
+before the site has been learned. The **Autopilot** panel at the top of the screen shows
+the same steps as a checklist and ticks them off.
+
 ## 2. Teach it your business
 
-**Blog Autopilot → Company knowledge → Learn my site.** It reads your own published pages
-and posts and builds a profile: positioning, products, ICP, brand voice, themes, an
-internal-link map, and author hints. Re-learn any time your site changes.
+**Company knowledge → Learn my business.** It reads your own published pages and posts and
+builds a profile: positioning, products, ICP, brand voice, themes, an internal-link map,
+and author hints. Re-learn any time your site changes. Until this is done autopilot skips
+every scheduled run.
 
-## 3. Plan topics (recommended)
+## 3. Plan topics
 
-**Content plan → Plan topics.** It builds a pillar/cluster plan of specific topics grounded
-in what it learned (no invented search volumes). Autopilot works through this so the blog
-builds topical authority instead of scattering one-off posts. "Add more topics" extends it.
+**Schedule → Plan topics.** It builds a pillar/cluster plan of specific topics grounded in
+what it learned (no invented search volumes). Autopilot works through it one topic per
+cycle, and tops it up automatically before it runs out. "Add more topics" extends it by
+hand.
 
 ## 4. Set the brief
 
 **Content brief:** topics/focus, audience, tone of voice, the **attributed author** (a real
-person — this is the E-E-A-T byline), cadence, target length, and publishing mode
-(**draft for review** — recommended — or trusted auto-publish). Turn on **Autopilot** to
-generate on the cadence automatically; the page shows the next run.
+person — this is the byline), how often, target length, and what happens when a post is
+written (**wait as a draft for your author to approve** — recommended — or go live
+immediately).
 
-## 5. Generate
+Saving the brief does not move your next post. Only changing **how often** reschedules it.
 
-- **On demand:** **Create content → Generate a post now** (optionally type a topic; leave
-  blank to take the next planned topic).
-- **Autopilot:** with the toggle on, a scheduled run generates one post per cycle.
+## 5. Switch it on
 
-Either way the work runs in the background (nothing blocks your site), and each post lands
-in the **Editorial queue** as a draft (unless you chose auto-publish), bylined to your
-author, with meta description, tags, FAQ, and JSON-LD schema
-(`BlogPosting` + `Person` author + `FAQPage`). Review and publish from the queue.
+**Autopilot → Turn autopilot on.** This is the master switch and it lives on that panel,
+beside the sentence describing what it will do.
+
+## 6. Watch it
+
+The **Autopilot** panel states what is actually going to happen, worked out from the same
+checks the scheduler makes rather than from the switch alone. It has eight states:
+
+| It says | It means |
+|---|---|
+| Not set up yet | No API key, or the site has never been learned. A checklist shows what is left. |
+| Off | The switch is off. Nothing will be written. |
+| On but it cannot write | The next run will be skipped: cost cap reached, rate limited, or the capability switched off in Settings. The reason and the date of the last post are given. |
+| On but no run is scheduled | The cron event has gone. Save the brief to schedule one. |
+| Overdue | A scheduled run is more than twelve hours late. WP-Cron fires on site visits, so this happens on quiet sites. |
+| The last run failed | With the error and the date. The topic goes back into the plan automatically. |
+| The first post is due… | On and scheduled, nothing produced yet. |
+| Running | On, scheduled, producing. Only this state prints "You do not need to do anything". |
+
+Drift of under twelve hours is normal and is not reported.
+
+## 7. The Schedule
+
+One table, not two. Planned topics with the date each is due, a line marking today, then
+the posts that exist, newest first. A planned row shows no date when autopilot is off or
+blocked, because there is none to show.
+
+Dates are marked `~`. WordPress runs scheduled tasks when somebody visits the site, so a
+post can arrive a few hours late; beyond about eight weeks the dates drop to the month
+rather than naming a day the arithmetic cannot support.
+
+One set of words covers the whole life of a topic:
+
+`Planned` → `Next up` → `Writing now` → `In review` → `Published`
+
+A written row links to the post and carries its real status. A row reading **Not written /
+Did not run** is a topic a failed run claimed before the article existed; **Put back in the
+queue** on that row returns it without touching anything else. **Clear unwritten topics**
+removes the unwritten ones and leaves the record of what was published.
+
+## 8. Writing one by hand
+
+**Write a specific post** takes a topic and writes it now. Leave the field blank, or use
+**Write one now** on the Autopilot panel, to take the next planned topic instead.
+
+The work runs in the background (nothing blocks your site). Each post is bylined to your
+author, with meta description, tags, FAQ, and JSON-LD schema (`BlogPosting` + `Person`
+author + `FAQPage`).
 
 ## Safety & cost
 

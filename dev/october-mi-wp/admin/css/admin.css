@@ -51,13 +51,6 @@
 	color: var(--text);
 }
 
-.octobermi-wrap .octobermi-tagline {
-	color: var(--text-muted);
-	font-size: 14px;
-	max-width: 60ch;
-	margin: 4px 0 20px;
-}
-
 /* --- Cards (bentos) --------------------------------------------------- */
 .octobermi-card {
 	background: var(--surface);
@@ -94,6 +87,13 @@
 .octobermi-card form {
 	display: inline-block;
 	margin-right: 12px;
+}
+/* An inline-block form shrinks to fit its contents, so a field inside one
+   asking for width:100% resolves against nothing and collapses to a few
+   characters. Any form carrying a full-width input says so. */
+.octobermi-card form.octobermi-form-block {
+	display: block;
+	margin-right: 0;
 }
 .octobermi-wrap > form {
 	display: block;
@@ -318,8 +318,128 @@
 }
 
 /* A long plan should scroll inside its own card rather than push the page
-   down past everything else. */
+   down past everything else. Written in 1.11.0 and never applied to any
+   markup, so a two-year-old schedule grew the page without limit. */
 .octobermi-col-main .octobermi-plan-scroll {
 	max-height: 70vh;
 	overflow-y: auto;
+}
+
+/* --- Autopilot card -------------------------------------------------- */
+/* Full width above the two columns. A band across the top is the one place a
+   glance reliably lands, and whether the blog is being written is the subject
+   of this screen. */
+.octobermi-autopilot {
+	margin-bottom: 18px;
+}
+.octobermi-autopilot-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+}
+.octobermi-autopilot-actions {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.octobermi-autopilot-actions form {
+	display: inline-block;
+	margin: 0;
+}
+/* Same size and weight as a stat value, which is the largest type the card
+   language already has. No new type scale for one sentence. */
+.octobermi-autopilot-headline {
+	font-size: 20px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	line-height: 1.3;
+	margin: 2px 0 6px;
+	color: var(--text);
+}
+.octobermi-autopilot-detail {
+	color: var(--text-muted);
+	font-size: 13px;
+	max-width: 85ch;
+	margin: 0 0 14px;
+}
+.octobermi-autopilot-detail strong {
+	color: var(--text);
+}
+
+/* The dot states. Green means one thing on this screen: running unattended
+   and correctly. It used to mean "an API key exists". */
+.octobermi-dot {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	margin-right: 9px;
+	vertical-align: 2px;
+	flex: none;
+}
+.octobermi-dot-good { background: var(--positive); }
+.octobermi-dot-bad  { background: var(--negative); }
+.octobermi-dot-warn { background: var(--accent); }
+.octobermi-dot-idle { background: var(--text-subtle); }
+
+/* --- Setup checklist -------------------------------------------------- */
+/* The order is mandatory in the code: planning is refused before the site is
+   learned. The screen used to present the steps as peers, so the sequence was
+   discovered by being told off. */
+.octobermi-setup-steps {
+	margin: 0 0 8px;
+	padding-left: 22px;
+	font-size: 14px;
+}
+.octobermi-setup-steps li {
+	margin-bottom: 5px;
+}
+.octobermi-setup-steps li.done {
+	color: var(--text-subtle);
+}
+
+/* --- Schedule table --------------------------------------------------- */
+.octobermi-schedule .octobermi-col-when {
+	white-space: nowrap;
+	width: 1%;
+	font-variant-numeric: tabular-nums;
+}
+/* The divider between what is coming and what exists. */
+.octobermi-wrap table.widefat tr.octobermi-today td {
+	background: var(--accent-soft);
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--text-muted);
+	padding: 5px 10px;
+}
+.octobermi-schedule form {
+	display: block;
+	margin: 2px 0 0;
+}
+.octobermi-date-legend {
+	font-size: 12px;
+	margin: 8px 0 4px;
+	max-width: 75ch;
+}
+.octobermi-plan-actions {
+	margin: 10px 0;
+}
+
+/* --- Company knowledge disclosure ------------------------------------- */
+.octobermi-knowledge summary {
+	cursor: pointer;
+	font-weight: 700;
+	font-size: 13px;
+	margin-bottom: 8px;
+}
+.octobermi-knowledge table.widefat {
+	margin-bottom: 10px;
+}
+
+/* A destructive action should not look like a sibling of a constructive one. */
+.octobermi-danger-link {
+	color: var(--negative);
 }
