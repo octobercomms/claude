@@ -15,6 +15,20 @@
 #     a version that had already been released, so the Action saw nothing to
 #     publish, the self-updater had nothing to offer, and every site kept
 #     running the old build while the repository said it was current.
+#
+# Changing a step below? Run the real body, not a paraphrase of it. The first
+# run of this file went red on a shell quoting error in the version guard,
+# because it had been tested by hand-copying the logic into a script and
+# rewriting the error messages, which is where the broken quote lived. Extract
+# every `run:` verbatim and execute it:
+#
+#   python3 -c "import yaml,os;d=yaml.safe_load(open('.github/workflows/october-mi-wp-checks.yml'));\
+#   [open(f'/tmp/s{i}.sh','w').write('set -e\n'+s['run']) for i,s in \
+#   enumerate(d['jobs']['plugin']['steps']) if 'run' in s]"
+#   cd dev/october-mi-wp && for f in /tmp/s*.sh; do bash -n $f && bash $f; done
+#
+# Substitute github.base_ref and github.repository, and export GH_TOKEN, for
+# the two steps that need them.
 name: October MI plugin — Checks
 
 on:
@@ -102,7 +116,7 @@ jobs:
           echo "stable tag:        $stable"
           echo "top changelog:     $latest"
           fail=0
-          [ "$header" = "$stable" ] || { echo "::error::The plugin header says $header and readme.txt'"'"'s stable tag says $stable."; fail=1; }
+          [ "$header" = "$stable" ] || { echo "::error::The plugin header says $header and the stable tag in readme.txt says $stable."; fail=1; }
           [ "$header" = "$latest" ] || { echo "::error::The newest changelog section is $latest but the plugin is $header. A release is cut from the header, so those notes would never ship."; fail=1; }
           # The constant cache-busts the admin CSS and JS and is the version
           # the plugin reports to the platform. Left behind, every site keeps
