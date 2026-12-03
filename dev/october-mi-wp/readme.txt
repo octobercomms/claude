@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.10.1
+Stable tag: 1.10.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,9 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.10.2 =
+* Blog Autopilot's Engine status said the draft-and-publish pipeline was still to come. It has been there all along: each run takes the next topic from your content plan, writes the article, creates the post and attaches a hero image. The panel now says what actually happens, whether posts are saved as drafts or published, and when the next scheduled run is.
 
 = 1.10.1 =
 * Fixed Blog Autopilot failing to learn a company profile. The step asked the model for a limited number of tokens, the model spent them reasoning before it wrote anything, and the half-finished reply was reported as an unreadable profile. All three Blog Autopilot steps now allow room for both.
