@@ -248,6 +248,13 @@ jobs:
         run: node tests/social-report.test.js
       - name: Guard — the autopilot is off unless somebody turned it on
         run: node tests/autopilot-off.test.js
+      # Sits next to the autopilot guard on purpose. Both answer the same
+      # question: what in OMI acts on the live world without a human
+      # clicking go. The Xero one is here because the answer used to be
+      # "the accounts pre-coding cron", and it wrote 236 fictional
+      # transactions into October's live books before anyone noticed.
+      - name: Guard — OMI is read-only against Xero
+        run: node tests/xero-read-only.test.js
       - name: Guard — every settings field is one the server will store
         run: node tests/settings-keys.test.js
       - name: Guard — a hand-added journalist is a journalist, added once

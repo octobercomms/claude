@@ -124,11 +124,37 @@ function findBestMatch(queueItem, driveFiles) {
   return best;
 }
 
-// Attach a matched invoice file to its Xero transaction.
+// The one write OMI still does, by Daniel's decision on 7 December 2026.
+//
+// Attaching a PDF to a bank transaction touches neither the ledger nor the
+// VAT return. It reaches Xero through xero.attachFile(), which goes through
+// xeroPutAttachment() rather than the frozen xeroPut(): one entity type, one
+// GUID, one Attachments segment, and nothing else.
+//
+// This is only in bounds BECAUSE A HUMAN CLICKS IT, which is hard rule 2.
+// The match being attached is the output of a fuzzy matcher, so it is
+// inferred, so somebody has to look at it. Every caller must be a route a
+// person triggered against one visible row. "Attach all", which looped every
+// matched row, is gone from the route and from the UI and does not come back:
+// an invoice matched wrongly would be filed against someone else's
+// transaction with nobody looking.
+//
+// Matching itself never stopped. The scanners record every match in
+// acct_invoice_matches whether or not anything is pushed to Xero.
 async function attachToXero(matchId, fileBuffer, filename, contentType) {
   const { rows } = await db.query('SELECT * FROM acct_invoice_matches WHERE id = $1', [matchId]);
   if (!rows.length) throw new Error('Invoice match not found');
   const match = rows[0];
+
+  // Hard rule 4: check before you write. Xero replaces an attachment of the
+  // same filename rather than adding a second, so a repeat is not destructive,
+  // but a double-click should not report two successes and the record should
+  // not be rewritten under a second attachment id.
+  if (match.attached_to_xero) {
+    const err = new Error('That invoice is already attached in Xero.');
+    err.code = 'XERO_ALREADY_ATTACHED';
+    throw err;
+  }
 
   const token = await xero.getValidToken();
   const result = await xero.attachFile(

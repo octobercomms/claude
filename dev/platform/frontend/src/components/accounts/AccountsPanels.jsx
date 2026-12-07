@@ -120,7 +120,6 @@ export function DashboardPanel() {
       <StatStrip items={[
         { label: 'Pending review', value: q.pending || 0 },
         { label: 'Confirmed', value: q.confirmed || 0 },
-        { label: 'Written to Xero', value: q.written || 0 },
         { label: 'Errors', value: q.error || 0, color: (q.error || 0) > 0 ? 'var(--danger)' : undefined },
       ]} />
 
@@ -201,7 +200,6 @@ export function ReconcilePanel() {
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState(null);
   const [autoConfirming, setAutoConfirming] = useState(false);
-  const [writingBack, setWritingBack] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editCode, setEditCode] = useState('');
   const [editTax, setEditTax] = useState('');
@@ -330,16 +328,6 @@ export function ReconcilePanel() {
     finally { setAutoConfirming(false); }
   }
 
-  async function handleWriteBack() {
-    setWritingBack(true);
-    try {
-      const r = await api.post('/accounts/queue/write-back');
-      toast(`Written back: ${r.written ?? 0} items to Xero`);
-      load();
-    } catch (e) { toast(e.message, 'error'); }
-    finally { setWritingBack(false); }
-  }
-
   function startApprove(item) {
     setEditingId(item.id);
     setEditCode(item.suggested_code || '');
@@ -434,13 +422,12 @@ export function ReconcilePanel() {
         <StatStrip items={[
           { label: 'Pending', value: stats.pending ?? 0, feature: true },
           { label: 'Confirmed', value: stats.confirmed ?? 0 },
-          { label: 'Written to Xero', value: stats.written ?? 0 },
           { label: 'Total in queue', value: stats.total ?? 0 },
         ]} />
       )}
 
       <div style={{ padding: 'var(--s3)', fontSize: 'var(--fs-body-sm)', color: 'var(--text-muted)', background: 'var(--surface-alt, var(--surface))', borderRadius: 'var(--radius, 6px)', borderLeft: '3px solid var(--text-muted)' }}>
-        OMI pre-codes bank transactions so Xero can match them automatically. Unreconciled statement lines are not available via the Xero API; check your Xero dashboard for the full reconciliation view.
+        OMI suggests a code and VAT treatment for each bank line, and the Xero Brain extension shows it beside the line while you reconcile. Unreconciled statement lines are not available via the Xero API, so Xero stays the place you reconcile.
       </div>
 
       <div className="row between center" style={{ gap: 'var(--s3)', flexWrap: 'wrap' }}>
@@ -466,11 +453,8 @@ export function ReconcilePanel() {
           <button className="btn" {...roWrite(readOnly, { onClick: handleSync, disabled: syncing })} style={syncError ? { borderColor: 'var(--red)' } : undefined}>
             {syncing ? 'Syncing…' : syncError ? 'Sync failed – retry' : 'Sync now'}
           </button>
-          <button className="btn" {...roWrite(readOnly, { onClick: handleAutoConfirm, disabled: autoConfirming })}>
+          <button className="btn btn-primary" {...roWrite(readOnly, { onClick: handleAutoConfirm, disabled: autoConfirming })}>
             {autoConfirming ? 'Confirming...' : 'Auto-confirm'}
-          </button>
-          <button className="btn btn-primary" {...roWrite(readOnly, { onClick: handleWriteBack, disabled: writingBack })}>
-            {writingBack ? 'Writing...' : 'Write back to Xero'}
           </button>
           <a
             href={`/api/accounts/queue/export.csv?status=${status}`}
@@ -847,7 +831,7 @@ export function InvoicesPanel() {
   const [driveStatus, setDriveStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
-  const [attachingAll, setAttachingAll] = useState(false);
+  const [attachingId, setAttachingId] = useState(null);
   const [quarter, setQuarter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
@@ -874,6 +858,24 @@ export function InvoicesPanel() {
 
   useEffect(() => { load(); }, [load]);
 
+  // One row, triggered by a person who can see what matched what. That is
+  // what keeps this inside hard rule 2, and it is the whole difference
+  // between this and the "Attach all" that is not coming back.
+  //
+  // The toast names the file, because attaching the right file to the wrong
+  // transaction is the failure this is guarding against and "Done" would hide
+  // it. 409 comes back when it is already attached; the message is plain
+  // enough to show as it is.
+  async function handleAttach(matchId, fileName) {
+    setAttachingId(matchId);
+    try {
+      await api.post(`/accounts/drive/attach/${matchId}`);
+      toast(fileName ? `Attached ${fileName} in Xero` : 'Attached in Xero');
+      load();
+    } catch (e) { toast(e.message, 'error'); }
+    finally { setAttachingId(null); }
+  }
+
   async function handleScan() {
     setScanning(true);
     try {
@@ -886,24 +888,6 @@ export function InvoicesPanel() {
       load();
     } catch (e) { toast(e.message, 'error'); }
     finally { setScanning(false); }
-  }
-
-  async function handleAttach(matchId) {
-    try {
-      await api.post(`/accounts/drive/attach/${matchId}`);
-      toast('Invoice attached to Xero');
-      load();
-    } catch (e) { toast(e.message, 'error'); }
-  }
-
-  async function handleAttachAll() {
-    setAttachingAll(true);
-    try {
-      const r = await api.post('/accounts/drive/attach-all');
-      toast(`Attached ${r.attached} invoices to Xero${r.errors?.length ? `, ${r.errors.length} errors` : ''}`);
-      load();
-    } catch (e) { toast(e.message, 'error'); }
-    finally { setAttachingAll(false); }
   }
 
   if (loading) return <div className="text-muted" style={{ padding: 'var(--s5)' }}>Loading...</div>;
@@ -924,9 +908,6 @@ export function InvoicesPanel() {
           <div style={{ display: 'flex', gap: 'var(--s2)' }}>
             <button className="btn btn-primary" {...roWrite(readOnly, { onClick: handleScan, disabled: scanning || !driveStatus?.configured })}>
               {scanning ? 'Scanning...' : 'Scan Drive folder'}
-            </button>
-            <button className="btn" {...roWrite(readOnly, { onClick: handleAttachAll, disabled: attachingAll || !stats?.matched })}>
-              {attachingAll ? 'Attaching...' : 'Attach all to Xero'}
             </button>
           </div>
         </div>
@@ -979,8 +960,15 @@ export function InvoicesPanel() {
                 <td className="text-muted">{inv.drive_file_name || '—'}</td>
                 <td style={{ textAlign: 'right' }}>
                   {inv.drive_file_id && inv.status === 'matched' && (
-                    <button className="btn btn-ghost" style={{ fontSize: 'var(--fs-body-sm)' }} {...roWrite(readOnly, { onClick: () => handleAttach(inv.id) })}>
-                      Attach to Xero
+                    <button
+                      className="btn btn-ghost"
+                      style={{ fontSize: 'var(--fs-body-sm)' }}
+                      {...roWrite(readOnly, {
+                        onClick: () => handleAttach(inv.id, inv.drive_file_name),
+                        disabled: attachingId === inv.id,
+                      })}
+                    >
+                      {attachingId === inv.id ? 'Attaching…' : 'Attach to Xero'}
                     </button>
                   )}
                 </td>
@@ -1056,9 +1044,16 @@ export function InvoicesPanel() {
                     {inv.drive_file_name ? 'Drive' : inv.email_message_id ? 'Email' : inv.xero_txn_id ? 'Xero' : '—'}
                   </td>
                   <td style={{ textAlign: 'right' }}>
-                    {inv.drive_file_id && inv.status === 'matched' && (
-                      <button className="btn btn-ghost" style={{ fontSize: 'var(--fs-body-sm)' }} {...roWrite(readOnly, { onClick: () => handleAttach(inv.id) })}>
-                        Attach
+                    {inv.drive_file_id && inv.status === 'matched' && !inv.attached_to_xero && (
+                      <button
+                        className="btn btn-ghost"
+                        style={{ fontSize: 'var(--fs-body-sm)' }}
+                        {...roWrite(readOnly, {
+                          onClick: () => handleAttach(inv.id, inv.drive_file_name),
+                          disabled: attachingId === inv.id,
+                        })}
+                      >
+                        {attachingId === inv.id ? 'Attaching…' : 'Attach'}
                       </button>
                     )}
                     {inv.attached_to_xero && (
@@ -2222,6 +2217,12 @@ export function XeroPanel() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s4)' }}>
       <div className="h4">Xero connection</div>
 
+      <div className="callout">
+        <strong>OMI reads from Xero and does not write to it.</strong> Coding
+        suggestions appear here and in the Xero Brain extension; you apply them
+        in Xero.
+      </div>
+
       <div className="card" style={{ padding: 'var(--s4)' }}>
         {status?.connected ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s3)' }}>
@@ -3179,123 +3180,22 @@ export function ExtensionPanel() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// PrecodePanel — preview and trigger pre-coded spend transactions
-// ---------------------------------------------------------------------------
-
-export function PrecodePanel() {
-  const toast = useToast();
-  const [stats, setStats] = useState(null);
-  const [preview, setPreview] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [previewing, setPreviewing] = useState(false);
-
-  const loadStats = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await api.get('/accounts/precode/stats');
-      setStats(data);
-    } catch (e) { toast(e.message, 'error'); }
-    finally { setLoading(false); }
-  }, [toast]);
-
-  useEffect(() => { loadStats(); }, [loadStats]);
-
-  const runPreview = async () => {
-    setPreviewing(true);
-    try {
-      const data = await api.get('/accounts/precode/preview');
-      setPreview(data);
-    } catch (e) { toast(e.message, 'error'); }
-    finally { setPreviewing(false); }
-  };
-
-  const stateLabel = {
-    not_run: 'Never run',
-    ran_nothing_eligible: 'Last run found nothing eligible',
-    has_writes: 'Has written transactions',
-  };
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s4)' }}>
-      <div className="h4">Pre-coding</div>
-      <p className="body-sm text-muted" style={{ margin: 0 }}>
-        Pre-coding creates spend-money transactions in Xero for suppliers whose coding has been
-        confirmed 5+ times. Each transaction is booked to the supplier's known account code with
-        the correct VAT treatment, and any matched invoice is attached.
-      </p>
-
-      {loading ? (
-        <div className="text-muted" style={{ padding: 'var(--s5)' }}>Loading stats...</div>
-      ) : stats && (
-        <StatStrip items={[
-          { label: 'Status', value: stateLabel[stats.state] || stats.state },
-          { label: 'Eligible now', value: stats.eligible_now ?? '?' },
-          { label: 'Written', value: stats.written ?? 0 },
-          { label: 'Matched', value: stats.matched ?? 0 },
-          { label: 'Errors', value: stats.errors ?? 0 },
-          { label: 'Total amount', value: stats.total_amount ? `${Number(stats.total_amount).toLocaleString('en-GB', { minimumFractionDigits: 2 })}` : '0.00' },
-        ]} />
-      )}
-
-      <div className="row center" style={{ gap: 'var(--s3)' }}>
-        <button className="btn btn-primary" disabled={previewing} onClick={runPreview}>
-          {previewing ? 'Loading preview...' : 'Preview next pass'}
-        </button>
-      </div>
-
-      {preview && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s3)' }}>
-          {preview.state === 'nothing_eligible' ? (
-            <div className="card" style={{ padding: 'var(--s5)', textAlign: 'center' }}>
-              <div className="text-muted">No suppliers are eligible for pre-coding. A supplier needs 5+ confirmed codings, a known account code, and a known VAT treatment.</div>
-            </div>
-          ) : (
-            <>
-              <StatStrip items={[
-                { label: 'Eligible', value: preview.eligible },
-                { label: 'Would write', value: preview.wouldWrite },
-                { label: 'Would skip', value: preview.wouldSkip },
-              ]} />
-
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Supplier</th>
-                    <th>Account</th>
-                    <th>VAT</th>
-                    <th style={{ textAlign: 'right' }}>Amount</th>
-                    <th>Currency</th>
-                    <th>Confidence</th>
-                    <th>Invoice</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.preview.map(p => (
-                    <tr key={p.supplierId} style={p.wouldSkip ? { opacity: 0.5 } : undefined}>
-                      <td className="body-sm">{p.supplierName}</td>
-                      <td className="body-sm">{p.accountCode}{p.accountName ? ` (${p.accountName})` : ''}</td>
-                      <td className="body-sm">
-                        {p.vatTreatment}
-                        {p.isReverseCharge && <span style={{ marginLeft: 4, color: 'var(--amber-600, #d97706)', fontSize: 'var(--fs-body-sm)' }}>RC</span>}
-                      </td>
-                      <td className="body-sm" style={{ textAlign: 'right' }}>{p.amount != null ? p.amount.toLocaleString('en-GB', { minimumFractionDigits: 2 }) : '—'}</td>
-                      <td className="body-sm">{p.currency}</td>
-                      <td className="body-sm">{p.confidenceCounter}x</td>
-                      <td className="body-sm">{p.matchedInvoice ? 'Yes' : '—'}</td>
-                      <td className="body-sm">{p.wouldSkip ? <span style={{ color: 'var(--red-600, #dc2626)' }}>{p.skipReason}</span> : <span style={{ color: 'var(--green-600, #16a34a)' }}>Ready</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+// PrecodePanel was here, and is deleted with the job it fronted.
+//
+// It showed the suppliers OMI was confident about and offered a preview of
+// what the Wednesday cron would write. Two things made retitling it the
+// wrong move. Its stat strip read acct_precode_log, so with the job stopped
+// it rendered Written 236 and Total amount 78,407.20 as bold tiles: the
+// worst event in the module's history presented as a productivity metric.
+// And its data already has two better homes, both shipped. Supplier brain
+// is the same rows with more columns and an editor, and the Xero Brain
+// extension puts the same suggestion beside each bank line on
+// go.xero.com, which is where reconciliation actually happens.
+//
+// docs/omi/briefs/xero-write-freeze.md records what a Suggestions panel
+// would look like if one is ever wanted, and the better idea that came out
+// of the same review: flag the recurring suppliers worth ten minutes of
+// Xero Bank Rules, which retires the work instead of assisting it weekly.
 
 // ---------------------------------------------------------------------------
 // AuditPanel — confirmation audit trail

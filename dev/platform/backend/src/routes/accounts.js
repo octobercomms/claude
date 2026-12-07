@@ -349,13 +349,21 @@ router.post('/queue/auto-confirm', async (req, res) => {
   }
 });
 
+// Frozen. This answered 200 with { written: 0 } once the service stopped
+// writing, which is the worst of the three outcomes: the button on the
+// default Accounts tab reported success and did nothing. 410 says what is
+// true, and the control is gone from the UI as well.
+//
+// The queue's terminal action is now Auto-confirm. A confirmed coding is
+// recorded in acct_confirmations and read back by the Chrome extension
+// beside the bank line in Xero, which is where it gets applied.
 router.post('/queue/write-back', async (req, res) => {
-  try {
-    const result = await accounts.reconcile.writeBackToXero();
-    res.json(result);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  res.status(410).json({
+    error: 'OMI is read-only against Xero. Write-back is frozen.',
+    instead: 'Auto-confirm the queue. The Xero Brain extension shows the '
+      + 'confirmed coding beside the bank line while you reconcile.',
+    brief: 'docs/omi/briefs/xero-write-freeze.md',
+  });
 });
 
 router.post('/queue/batch-approve', async (req, res) => {
@@ -760,35 +768,39 @@ router.get('/drive/files', async (req, res) => {
   }
 });
 
+// The one write OMI still makes, by Daniel's decision on 7 December 2026.
+//
+// In bounds because it is one row, triggered by a person who can see what
+// matched what. That is hard rule 2 applied to an inferred match, and it is
+// the whole difference between this and the attach-all below.
+//
+// 409 rather than 500 when the file is already attached, because a repeat is
+// a state the operator should be told about plainly, not an error.
 router.post('/drive/attach/:matchId', async (req, res) => {
   try {
     const result = await accounts.driveScanner.attachMatchedInvoice(parseInt(req.params.matchId));
     res.json(result);
   } catch (err) {
+    if ('XERO_ALREADY_ATTACHED' === err.code) {
+      return res.status(409).json({ error: err.message });
+    }
     res.status(500).json({ error: err.message });
   }
 });
 
+// Stays frozen, and it is the route above that explains why rather than any
+// general rule about writing. It looped every row with status = 'matched' and
+// pushed each one, so an invoice the scanner matched wrongly was filed against
+// someone else's transaction with nobody looking. Per row, a person sees the
+// match and decides. In bulk, nobody does.
 router.post('/drive/attach-all', async (req, res) => {
-  try {
-    const { rows } = await db.query(
-      `SELECT id FROM acct_invoice_matches WHERE status = 'matched' AND drive_file_id IS NOT NULL`
-    );
-    if (!rows.length) return res.json({ attached: 0, errors: [] });
-
-    const results = { attached: 0, errors: [] };
-    for (const row of rows) {
-      try {
-        await accounts.driveScanner.attachMatchedInvoice(row.id);
-        results.attached++;
-      } catch (err) {
-        results.errors.push({ matchId: row.id, error: err.message });
-      }
-    }
-    res.json(results);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  res.status(410).json({
+    error: 'Attaching in bulk is not coming back.',
+    reason: 'A match is inferred, so a person approves it. Attach all pushed '
+      + 'every matched row with nobody looking at any of them.',
+    instead: 'Attach the rows you want from the invoice table, one at a time.',
+    brief: 'docs/omi/briefs/xero-write-freeze.md',
+  });
 });
 
 router.get('/drive/subfolders', async (req, res) => {
@@ -1249,15 +1261,21 @@ router.get('/precode/preview', async (req, res) => {
   }
 });
 
+// Frozen rather than removed, so a stale tab or a saved request gets an
+// answer that explains itself instead of a 404 somebody debugs.
+//
+// The service layer refuses too. This route exists to put the reason on the
+// screen: 410 is correct here, because the capability is gone deliberately
+// and is not coming back in this form.
 router.post('/precode/run', async (req, res) => {
-  try {
-    const bankAccountId = req.body.bankAccountId;
-    if (!bankAccountId) return res.status(400).json({ error: 'bankAccountId required' });
-    const result = await accounts.precode.runPrecodePass(bankAccountId);
-    res.json(result);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  res.status(410).json({
+    error: 'OMI is read-only against Xero. Pre-coding is frozen.',
+    reason: 'Four runs of this job wrote 236 fictional transactions totalling '
+      + 'GBP 78,407.20 into the live org between 11 Nov and 2 Dec 2026.',
+    instead: 'Pre-coding advice belongs in OMI as a suggestion, or in Xero as a '
+      + 'Bank Rule set up by hand at the point of reconciliation.',
+    brief: 'docs/omi/briefs/xero-write-freeze.md',
+  });
 });
 
 // --- Email invoice scanner ---

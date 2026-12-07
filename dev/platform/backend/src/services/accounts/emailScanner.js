@@ -192,7 +192,26 @@ async function resolveSupplierFolder(folderId, supplierName) {
 }
 
 // Attach a matched email invoice to Xero and file to Drive.
+//
+// FROZEN, and not because attaching an email invoice is worse than attaching
+// a Drive one. It is frozen because nothing calls this. No route reaches it
+// and no cron reaches it; it is an export with no caller, and the per-row
+// attach that Daniel approved is only in bounds because a person looks at the
+// match first. Wiring this to anything that does not show the match, or to a
+// scan, would reintroduce the exact shape of "Attach all".
+//
+// If email invoices should be attachable, give them the same treatment the
+// Drive ones have: a route triggered per row, from a table that shows what
+// matched what. See docs/omi/briefs/xero-write-freeze.md.
 async function attachAndFile(matchId, attachment, folderId) {
+  const err = new Error(
+    'Attaching email invoices is not wired up. OMI attaches per row, from a '
+    + 'table where the match is visible, because the match is inferred. '
+    + 'See docs/omi/briefs/xero-write-freeze.md.'
+  );
+  err.code = 'XERO_WRITE_FROZEN';
+  throw err;
+  /* eslint-disable no-unreachable */
   const result = await invoices.attachToXero(
     matchId,
     attachment.data,
@@ -225,6 +244,7 @@ async function attachAndFile(matchId, attachment, folderId) {
   }
 
   return { xero: result, filed };
+  /* eslint-enable no-unreachable */
 }
 
 async function getMatchSupplier(matchId) {
