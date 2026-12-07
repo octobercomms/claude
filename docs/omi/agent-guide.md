@@ -36,6 +36,13 @@
 > write path to get a job working, including "temporarily". The brief says
 > what is allowed instead.
 >
+> The guard also fails if anything in `frontend/src` posts to one of the four
+> frozen routes. That check exists because the first pass froze the backend
+> and left four buttons on screen that could only fail, one of them the
+> `btn-primary` on the tab the operator lands on, which answered 200 and did
+> nothing. **Freezing a service is half the job; the controls that call it are
+> the other half.**
+>
 > **Caro Communications is a live, scoped, unstarted project.** Read
 > `docs/omi/briefs/caro-agency.md` before touching social analytics or the
 > user model. Two things in it will catch a session out. OMI has no tenant or
@@ -4496,6 +4503,17 @@ only thing that kept that default unreached was a `vat_treatment IS NOT NULL`
 clause in the eligibility query. One supplier row saved without a VAT
 treatment and the open quarter would have carried about GBP 15,680 of input
 VAT that no supplier ever charged.
+
+The Pre-coding panel is deleted rather than renamed, and the reason is worth
+knowing before you reach for a rename anywhere else. `getPrecodeStats()`
+counts `status = 'written'` in `acct_precode_log`, so with the job stopped the
+panel rendered Written 236 and Total amount 78,407.20 as bold stat tiles: the
+worst event in the module's history as a productivity metric. Its data was
+already in two better places, Supplier brain and the Chrome extension. The
+brief records what a Suggestions panel would look like if one is ever wanted,
+and the better idea from the same review: flag the recurring suppliers worth
+ten minutes of Xero Bank Rules, which retires the work rather than assisting
+it weekly.
 
 `reconcile.writeBackToXero()` is frozen too, and is the more instructive of
 the pair. It was gated behind `WRITE_BACK_ENABLED` and had always been off,

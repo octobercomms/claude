@@ -124,19 +124,25 @@ function findBestMatch(queueItem, driveFiles) {
   return best;
 }
 
-// FROZEN. Attaching a PDF touches neither the ledger nor the VAT return, so
-// this is the mildest of the write paths. It is frozen anyway, for two
-// reasons: the records it attaches to are the 236 being deleted, so it would
-// be filing real invoices against fictional transactions; and a freeze with
-// an exception in it is a freeze somebody has to remember the shape of.
+// FROZEN, and the one of the write paths that could reasonably come back.
+//
+// Attaching a PDF touches neither the ledger nor the VAT return. Filing a
+// document against a transaction a human already reconciled is not inferring
+// a ledger entry, and nine of the ten hard rules in the brief survive it
+// untouched. It was caught here because attachFile() goes through xeroPut(),
+// which is the chokepoint, rather than because it was judged.
+//
+// It stays frozen until that is decided, rather than half-working, and the
+// Attach controls are out of the UI either way: a button that always fails is
+// worse than a missing feature.
 //
 // Matching still works. The scanners record the match in acct_invoice_matches
 // and that is where the value is. Only the push to Xero stops.
 async function attachToXero(matchId, fileBuffer, filename, contentType) {
   const err = new Error(
-    'OMI does not write to Xero. Invoice attachment is frozen while the 236 '
-    + 'pre-coded transactions are being removed; the match is recorded in OMI. '
-    + 'See docs/omi/briefs/xero-write-freeze.md.'
+    'OMI does not write to Xero. Invoice attachment is frozen; the match is '
+    + 'recorded in OMI. Whether attachment should return as the one safe write '
+    + 'path is an open question in docs/omi/briefs/xero-write-freeze.md.'
   );
   err.code = 'XERO_WRITE_FROZEN';
   throw err;

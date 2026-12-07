@@ -668,8 +668,9 @@ export const SECTIONS = {
         { tab: 'deadlines',  label: 'Deadlines' },
         { tab: 'vat',        label: 'VAT' },
       ] },
-      { heading: 'Automation', rows: [
-        { tab: 'precode',    label: 'Pre-coding' },
+      // "Automation" named a promise OMI no longer keeps. The extension is
+      // what helps at the moment of reconciliation, so the group says so.
+      { heading: 'Reconciling in Xero', rows: [
         { tab: 'extension',  label: 'Extension' },
       ] },
       { heading: 'Setup', rows: [

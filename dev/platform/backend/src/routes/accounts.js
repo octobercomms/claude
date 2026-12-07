@@ -349,13 +349,21 @@ router.post('/queue/auto-confirm', async (req, res) => {
   }
 });
 
+// Frozen. This answered 200 with { written: 0 } once the service stopped
+// writing, which is the worst of the three outcomes: the button on the
+// default Accounts tab reported success and did nothing. 410 says what is
+// true, and the control is gone from the UI as well.
+//
+// The queue's terminal action is now Auto-confirm. A confirmed coding is
+// recorded in acct_confirmations and read back by the Chrome extension
+// beside the bank line in Xero, which is where it gets applied.
 router.post('/queue/write-back', async (req, res) => {
-  try {
-    const result = await accounts.reconcile.writeBackToXero();
-    res.json(result);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  res.status(410).json({
+    error: 'OMI is read-only against Xero. Write-back is frozen.',
+    instead: 'Auto-confirm the queue. The Xero Brain extension shows the '
+      + 'confirmed coding beside the bank line while you reconcile.',
+    brief: 'docs/omi/briefs/xero-write-freeze.md',
+  });
 });
 
 router.post('/queue/batch-approve', async (req, res) => {
@@ -760,35 +768,29 @@ router.get('/drive/files', async (req, res) => {
   }
 });
 
+// Frozen with the rest of the write paths. Attaching a PDF touches neither
+// the ledger nor the VAT return, so this is the one that could reasonably
+// come back; whether it should is an open question in the brief. Until it is
+// answered the route refuses rather than half-works, and the Attach controls
+// are out of the UI, because a button that always fails is worse than a
+// missing feature.
+//
+// Matching is unaffected. The scanners still record every match in
+// acct_invoice_matches, which is where the useful part was.
 router.post('/drive/attach/:matchId', async (req, res) => {
-  try {
-    const result = await accounts.driveScanner.attachMatchedInvoice(parseInt(req.params.matchId));
-    res.json(result);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  res.status(410).json({
+    error: 'OMI is read-only against Xero. Attaching invoices is frozen.',
+    instead: 'The match is recorded in OMI. Attach the file in Xero if you need it there.',
+    brief: 'docs/omi/briefs/xero-write-freeze.md',
+  });
 });
 
 router.post('/drive/attach-all', async (req, res) => {
-  try {
-    const { rows } = await db.query(
-      `SELECT id FROM acct_invoice_matches WHERE status = 'matched' AND drive_file_id IS NOT NULL`
-    );
-    if (!rows.length) return res.json({ attached: 0, errors: [] });
-
-    const results = { attached: 0, errors: [] };
-    for (const row of rows) {
-      try {
-        await accounts.driveScanner.attachMatchedInvoice(row.id);
-        results.attached++;
-      } catch (err) {
-        results.errors.push({ matchId: row.id, error: err.message });
-      }
-    }
-    res.json(results);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  res.status(410).json({
+    error: 'OMI is read-only against Xero. Attaching invoices is frozen.',
+    instead: 'Matches are recorded in OMI. Attach files in Xero if you need them there.',
+    brief: 'docs/omi/briefs/xero-write-freeze.md',
+  });
 });
 
 router.get('/drive/subfolders', async (req, res) => {

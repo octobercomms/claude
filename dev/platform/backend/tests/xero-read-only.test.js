@@ -142,6 +142,64 @@ const threw = async (fn) => {
   ok(/status\(410\)/.test(runHandler), 'POST /precode/run answers 410');
   ok(!/runPrecodePass/.test(runHandler), 'and does not reach the service at all');
 
+  // --- every frozen route answers for itself ------------------------------
+  // Four routes could reach a write. Each must answer 410 rather than 404,
+  // which somebody debugs, or 200, which is what /queue/write-back did once
+  // the service stopped writing: the primary button on the default Accounts
+  // tab reported success and did nothing.
+  const FROZEN_ROUTES = [
+    "router.post('/precode/run'",
+    "router.post('/queue/write-back'",
+    "router.post('/drive/attach/:matchId'",
+    "router.post('/drive/attach-all'",
+  ];
+  for (const decl of FROZEN_ROUTES) {
+    const at = routes.indexOf(decl);
+    ok(at !== -1, `${decl} still exists, so a stale request gets an answer`);
+    if (at === -1) continue;
+    const body = routes.slice(at, routes.indexOf('});', at) + 3);
+    ok(/status\(410\)/.test(body), `${decl} answers 410`);
+    ok(/brief:/.test(body), `${decl} names the brief`);
+    ok(!/await accounts\./.test(body), `${decl} does not reach the service`);
+  }
+
+  // --- no control in the UI posts to a frozen route -----------------------
+  // This is the guard that matters most going forward. The freeze was
+  // written in the backend and left four buttons on screen that could only
+  // fail, one of them the btn-primary on the tab the operator lands on.
+  // A button is not caught by any check on the service it calls.
+  const uiDir = path.join(root, '..', 'frontend', 'src');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) return walk(full);
+    return /\.(jsx?|tsx?)$/.test(e.name) ? [full] : [];
+  });
+  const FROZEN_CALLS = [
+    '/accounts/queue/write-back',
+    '/accounts/drive/attach-all',
+    '/accounts/drive/attach/',
+    '/accounts/precode/run',
+  ];
+  const uiOffenders = [];
+  if (fs.existsSync(uiDir)) {
+    for (const file of walk(uiDir)) {
+      const src = fs.readFileSync(file, 'utf8');
+      for (const call of FROZEN_CALLS) {
+        if (src.includes(call)) uiOffenders.push(`${path.relative(uiDir, file)} → ${call}`);
+      }
+    }
+  }
+  ok(fs.existsSync(uiDir), 'the frontend source is where this test expects it', uiDir);
+  ok(uiOffenders.length === 0, 'nothing in the frontend posts to a frozen route', JSON.stringify(uiOffenders));
+
+  // And the panel that fronted the job is gone rather than renamed. Its
+  // stat strip read acct_precode_log, so with the job stopped it rendered
+  // "Written 236" and "Total amount 78,407.20" as bold tiles.
+  const panels = read('../frontend/src/components/accounts/AccountsPanels.jsx');
+  ok(!/export function PrecodePanel/.test(panels), 'PrecodePanel is deleted');
+  ok(!/Written to Xero/.test(panels), 'and no stat tile counts writes that can no longer happen');
+  ok(/does not write to it/.test(panels), 'and the Xero panel states the boundary once');
+
   // --- the brief it all points at exists ----------------------------------
   const brief = path.join(root, '..', '..', '..', 'docs', 'omi', 'briefs', 'xero-write-freeze.md');
   ok(fs.existsSync(brief), 'docs/omi/briefs/xero-write-freeze.md exists', brief);

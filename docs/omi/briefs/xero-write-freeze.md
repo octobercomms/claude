@@ -112,7 +112,114 @@ recurring spend, flagging duplicates and uncoded items, reporting.
 | `src/services/accounts/reconcile.js` | `writeBackToXero()` refuses unconditionally. It was gated behind `WRITE_BACK_ENABLED` and the gate is gone, because a flag that is never set reads as caution and functions as camouflage. |
 | `src/services/accounts/invoices.js` | `attachToXero()` refuses. Matching still records in `acct_invoice_matches`; only the push stops. |
 | `src/routes/accounts.js` | `POST /precode/run` answers 410 with the reason, rather than 404. |
-| `tests/xero-read-only.test.js` | New. Checks behaviour, source and schedule. Wired into `platform-checks.yml`. |
+| `routes/accounts.js` | `POST /queue/write-back`, `POST /drive/attach/:matchId` and `POST /drive/attach-all` also answer 410. |
+| `AccountsPanels.jsx` | The four controls that could only fail are removed. `PrecodePanel` deleted. The two "Written to Xero" tiles dropped. Reconcile blurb rewritten. One line in `XeroPanel` stating the boundary. |
+| `nav/sections.js`, `SettingsPage.jsx` | The Pre-coding row and panel registration are gone. The "Automation" group is now "Reconciling in Xero". |
+| `tests/xero-read-only.test.js` | New. 52 checks: behaviour, source, schedule, the four frozen routes, and that nothing in the frontend posts to one. Wired into `platform-checks.yml`. |
+
+### The four buttons the first pass left behind
+
+The freeze was written in the backend and left four controls on screen that
+could only fail. A design review found them; they are worth recording because
+the worst of them was a defect the freeze itself introduced.
+
+**`POST /queue/write-back` answered 200.** `writeBackToXero()` returns
+`{ written: 0, message }` rather than throwing, and the route wrapped that in
+`res.json()`. So "Write back to Xero", the `btn-primary` on the tab the
+operator lands on, reported success and did nothing. That is worse than a
+button that errors. The route now answers 410 and the button is gone;
+Auto-confirm takes the accent, which is correct, because a confirmed coding in
+`acct_confirmations` is what the extension reads back beside the bank line.
+
+**"Attach all to Xero", and two per-row "Attach" buttons.** All three posted
+through `attachToXero()`. Removed rather than disabled: a disabled primary
+button is a permanent advertisement for a capability, and the same argument
+retired `WRITE_BACK_ENABLED`.
+
+**`PrecodePanel` rendered the incident as a scoreboard.** `getPrecodeStats()`
+counts `status = 'written'` in `acct_precode_log`, and `precodeSupplier()`
+wrote such a row for every one of the 236. With the job stopped the panel
+showed Status "Has written transactions", Written 236, Total amount 78,407.20
+in bold tiles, with nothing saying those were the fictional records. No
+retitling fixes that, so the panel is deleted. Its data has two better homes
+already shipped: Supplier brain is the same rows with more columns and an
+editor, and the Chrome extension puts the same suggestion beside each bank
+line on `go.xero.com`.
+
+The same went for two "Written to Xero" stat tiles, on Overview and Reconcile.
+Both sat next to a live "Confirmed" tile, counting something that can no
+longer increase. A KPI frozen at a number reads as a live number.
+
+**No freeze notice on the Accounts screen.** One line in the Xero connection
+panel, present tense: "OMI reads from Xero and does not write to it." A banner
+explaining the incident would address the one person who commissioned the fix,
+every working day, and would follow the module into any second deployment as an
+advertisement for something that went wrong.
+
+### Recommended by the same review, deliberately not built
+
+Development of the accounts section is stopped, so these are recorded rather
+than done. In order of value.
+
+1. **Flag the suppliers worth a Bank Rule.** A chip on any supplier with a
+   weekly, monthly, quarterly or annual `expected_cadence` and
+   `confidence_counter >= 10`, sorted to the top of Supplier brain. This is
+   option 3 above made actionable, it is about a day's work, and it retires the
+   coding work permanently instead of assisting it every week. The best idea to
+   come out of the incident.
+2. **A coding-status filter on Supplier brain**, beside the existing VAT
+   filter: All / Needs a code / Needs a VAT treatment / Still learning /
+   Confident. Backed by columns that already exist, on an endpoint that already
+   takes query params. The deleted panel showed the suppliers needing no
+   attention; the operator's question is the inverse.
+3. **One vocabulary for confidence.** The extension says New / Learning /
+   Confident / Settled at 0, 3, 5, 10. Supplier brain says "Settled (10+
+   confirmations)", "Learning (<3)" and "Auto-coding". The deleted panel said
+   "5+ confirmed codings" and "5x". Three vocabularies for one column. The
+   extension's should win, because it is the one read at the moment of the
+   decision. "Auto-coding" has to go whatever happens: it names something OMI
+   no longer does.
+4. **The 236 belong in the audit trail, not nowhere.**
+   `GET /accounts/precode/log` already returns them with their Xero transaction
+   IDs, which is exactly what deleting them in the Xero UI needs. Two sentences
+   and a CSV export inside `AuditPanel`, collapsed, following the pattern
+   `ExtensionPanel` already uses for revoked tokens.
+5. **`getEligibleSuppliers()` never checked `auto_code`.** A supplier the
+   operator had deliberately ticked off was still eligible for pre-coding.
+   `rules.js:170` honours the flag correctly, so the checkbox worked for
+   suggestions and never worked for writes. Moot now that pre-coding is frozen,
+   and a live defect again the moment anything reads that function for a write.
+   Its label, "Auto-code transactions", should read "Suggest this coding
+   automatically".
+
+Also measured and worth keeping as a general rule: `rowSizeClass` in
+`utils/statValue.js` sizes a whole stat row from its longest value, and
+`.ds-stat__value--xs` is 19px against a 40px default. The deleted panel's
+Status tile held "Last run found nothing eligible", 31 characters, which
+dropped all six figures in that row to 19px. **StatStrip value slots take
+numbers, not sentences.**
+
+### One open question, which is Daniel's
+
+Should invoice attachment come back as the brief's "only safe write path"?
+
+Attaching a PDF touches neither the ledger nor the VAT return, and filing a
+document against a transaction a human has already reconciled is not inferring
+a ledger entry. It was frozen because `attachFile()` goes through `xeroPut()`,
+which is the chokepoint, rather than because it was judged on its own merits.
+
+Checked against the eight rules rather than asserted: rules 1, 3, 4, 5, 6, 7
+and 8 do not reach it. Rule 2 does, and it splits the two controls. The
+per-row Attach was a human looking at a fuzzy match and clicking, which is the
+approval rule 2 asks for. **"Attach all" was not**: it looped every
+`status = 'matched'` row and pushed each one, so an invoice matched wrongly by
+the scanner would have been filed against someone else's transaction without
+anyone seeing it. If attachment returns, it returns per row with the match
+visible, and not in bulk.
+
+It stays frozen until that is decided. The Attach controls are out of the UI
+either way, because a button that always fails is worse than a missing
+feature.
 
 ### Why the freeze sits at the HTTP verb
 
