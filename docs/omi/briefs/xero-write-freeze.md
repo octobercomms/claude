@@ -1,12 +1,19 @@
 # Xero: OMI is read-only, and here is why
 
-**Status: frozen, 7 December 2026.** Not paused, not gated, not behind a flag.
-Every write path from OMI into Xero refuses, and `tests/xero-read-only.test.js`
-fails if one comes back.
+**Source:** the incident brief Daniel's PA agent produced on 7 December 2026
+after working through the live Xero org, plus Daniel's decisions in
+conversation the same day: stop development of the accounts section, and bring
+back the per-row invoice attach without the bulk one. The code findings are
+this session's, read off the shipped tree and verified line by line.
 
-The incident record below is from the brief Daniel's PA agent produced on
-7 December 2026 after working through the live org. The code findings are this
-session's, read off the shipped tree and verified line by line.
+**Where an implementation plan or a roadmap item disagrees with this file, this file wins**
+until Daniel says otherwise. That matters more here than in most
+briefs: the thing being ruled out is a feature somebody will want again, and
+the reasons it is ruled out are not obvious from the code that remains.
+
+**Status: frozen, 7 December 2026.** Not paused, not gated, not behind a flag.
+Every write path from OMI into Xero refuses except a per-row invoice
+attachment, and `tests/xero-read-only.test.js` fails if another comes back.
 
 ---
 
@@ -106,21 +113,23 @@ recurring spend, flagging duplicates and uncoded items, reporting.
 
 | File | Change |
 |------|--------|
-| `src/connectors/xero.js` | `xeroPost()` and `xeroPut()` throw `XERO_WRITE_FROZEN`. These are the only two write primitives in the codebase, so every path above them dies at the chokepoint. `xeroGet()` untouched. |
+| `src/connectors/xero.js` | `xeroPost()` and `xeroPut()` throw `XERO_WRITE_FROZEN`. `xeroPutAttachment()` is the single narrow exception: one entity type, one GUID, one Attachments segment. `xeroGet()` untouched. |
 | `src/services/scheduler.js` | The Wednesday 20:00 registration (`0 20 * * 3`) is **deleted**, not commented out. |
 | `src/services/accounts/precode.js` | `createSpendTransaction()` refuses, with the six defects annotated in place above the body that committed them. |
 | `src/services/accounts/reconcile.js` | `writeBackToXero()` refuses unconditionally. It was gated behind `WRITE_BACK_ENABLED` and the gate is gone, because a flag that is never set reads as caution and functions as camouflage. |
-| `src/services/accounts/invoices.js` | `attachToXero()` refuses. Matching still records in `acct_invoice_matches`; only the push stops. |
-| `src/routes/accounts.js` | `POST /precode/run` answers 410 with the reason, rather than 404. |
-| `routes/accounts.js` | `POST /queue/write-back`, `POST /drive/attach/:matchId` and `POST /drive/attach-all` also answer 410. |
-| `AccountsPanels.jsx` | The four controls that could only fail are removed. `PrecodePanel` deleted. The two "Written to Xero" tiles dropped. Reconcile blurb rewritten. One line in `XeroPanel` stating the boundary. |
+| `src/services/accounts/invoices.js` | `attachToXero()` is the one write that still works, per row only, and refuses a second attach of the same match. |
+| `src/routes/accounts.js` | `POST /precode/run`, `POST /queue/write-back` and `POST /drive/attach-all` answer 410 with the reason, rather than 404. `POST /drive/attach/:matchId` works, and answers 409 when the file is already attached. |
+| `src/services/accounts/emailScanner.js` | `attachAndFile()` refuses, being an export with no caller. |
+| `AccountsPanels.jsx` | The bulk-attach and write-back controls are removed; the two per-row Attach buttons are back. `PrecodePanel` deleted. The two "Written to Xero" tiles dropped. Reconcile blurb rewritten. One line in `XeroPanel` stating the boundary. |
 | `nav/sections.js`, `SettingsPage.jsx` | The Pre-coding row and panel registration are gone. The "Automation" group is now "Reconciling in Xero". |
-| `tests/xero-read-only.test.js` | New. 52 checks: behaviour, source, schedule, the four frozen routes, and that nothing in the frontend posts to one. Wired into `platform-checks.yml`. |
+| `tests/xero-read-only.test.js` | New. 74 checks: behaviour, source, schedule, the three frozen routes, the shape of the one allowed write, and that nothing in the frontend posts to a frozen route. Wired into `platform-checks.yml`. |
 
 ### The four buttons the first pass left behind
 
-The freeze was written in the backend and left four controls on screen that
-could only fail. A design review found them; they are worth recording because
+Two of these came back once the attachment question was settled; see the
+section after this one. The point of recording them is the pattern, which is
+that the freeze was written in the backend and left four controls on screen
+that could only fail. A design review found them; they are worth recording because
 the worst of them was a defect the freeze itself introduced.
 
 **`POST /queue/write-back` answered 200.** `writeBackToXero()` returns
@@ -134,7 +143,8 @@ Auto-confirm takes the accent, which is correct, because a confirmed coding in
 **"Attach all to Xero", and two per-row "Attach" buttons.** All three posted
 through `attachToXero()`. Removed rather than disabled: a disabled primary
 button is a permanent advertisement for a capability, and the same argument
-retired `WRITE_BACK_ENABLED`.
+retired `WRITE_BACK_ENABLED`. The two per-row buttons were then restored, and
+"Attach all" was not.
 
 **`PrecodePanel` rendered the incident as a scoreboard.** `getPrecodeStats()`
 counts `status = 'written'` in `acct_precode_log`, and `precodeSupplier()`
