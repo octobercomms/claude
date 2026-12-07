@@ -768,27 +768,37 @@ router.get('/drive/files', async (req, res) => {
   }
 });
 
-// Frozen with the rest of the write paths. Attaching a PDF touches neither
-// the ledger nor the VAT return, so this is the one that could reasonably
-// come back; whether it should is an open question in the brief. Until it is
-// answered the route refuses rather than half-works, and the Attach controls
-// are out of the UI, because a button that always fails is worse than a
-// missing feature.
+// The one write OMI still makes, by Daniel's decision on 7 December 2026.
 //
-// Matching is unaffected. The scanners still record every match in
-// acct_invoice_matches, which is where the useful part was.
+// In bounds because it is one row, triggered by a person who can see what
+// matched what. That is hard rule 2 applied to an inferred match, and it is
+// the whole difference between this and the attach-all below.
+//
+// 409 rather than 500 when the file is already attached, because a repeat is
+// a state the operator should be told about plainly, not an error.
 router.post('/drive/attach/:matchId', async (req, res) => {
-  res.status(410).json({
-    error: 'OMI is read-only against Xero. Attaching invoices is frozen.',
-    instead: 'The match is recorded in OMI. Attach the file in Xero if you need it there.',
-    brief: 'docs/omi/briefs/xero-write-freeze.md',
-  });
+  try {
+    const result = await accounts.driveScanner.attachMatchedInvoice(parseInt(req.params.matchId));
+    res.json(result);
+  } catch (err) {
+    if ('XERO_ALREADY_ATTACHED' === err.code) {
+      return res.status(409).json({ error: err.message });
+    }
+    res.status(500).json({ error: err.message });
+  }
 });
 
+// Stays frozen, and it is the route above that explains why rather than any
+// general rule about writing. It looped every row with status = 'matched' and
+// pushed each one, so an invoice the scanner matched wrongly was filed against
+// someone else's transaction with nobody looking. Per row, a person sees the
+// match and decides. In bulk, nobody does.
 router.post('/drive/attach-all', async (req, res) => {
   res.status(410).json({
-    error: 'OMI is read-only against Xero. Attaching invoices is frozen.',
-    instead: 'Matches are recorded in OMI. Attach files in Xero if you need them there.',
+    error: 'Attaching in bulk is not coming back.',
+    reason: 'A match is inferred, so a person approves it. Attach all pushed '
+      + 'every matched row with nobody looking at any of them.',
+    instead: 'Attach the rows you want from the invoice table, one at a time.',
     brief: 'docs/omi/briefs/xero-write-freeze.md',
   });
 });

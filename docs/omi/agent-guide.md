@@ -36,8 +36,19 @@
 > write path to get a job working, including "temporarily". The brief says
 > what is allowed instead.
 >
-> The guard also fails if anything in `frontend/src` posts to one of the four
-> frozen routes. That check exists because the first pass froze the backend
+> **One write survives, and its shape is the point.** Attaching an invoice PDF
+> to one bank transaction, per row, from a table where a person can see what
+> matched what. It goes through `xeroPutAttachment()`, a separate primitive
+> whose entire licence is a literal path check: one entity type, one GUID, one
+> Attachments segment, no wildcards. It is separate rather than a hole in
+> `xeroPut()` because a hole in `xeroPut()` is a hole for every future PUT.
+> Attaching in bulk is not coming back: a match is inferred, so hard rule 2
+> wants a person to approve it, and "Attach all" pushed every matched row with
+> nobody looking at any of them.
+>
+> The guard also fails if anything in `frontend/src` posts to one of the three
+> frozen routes, and if the per-row attach control goes missing: a freeze that
+> quietly loses its approved exception is as wrong as one that leaks. That check exists because the first pass froze the backend
 > and left four buttons on screen that could only fail, one of them the
 > `btn-primary` on the tab the operator lands on, which answered 200 and did
 > nothing. **Freezing a service is half the job; the controls that call it are

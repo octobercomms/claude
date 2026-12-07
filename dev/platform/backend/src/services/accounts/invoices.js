@@ -124,32 +124,37 @@ function findBestMatch(queueItem, driveFiles) {
   return best;
 }
 
-// FROZEN, and the one of the write paths that could reasonably come back.
+// The one write OMI still does, by Daniel's decision on 7 December 2026.
 //
-// Attaching a PDF touches neither the ledger nor the VAT return. Filing a
-// document against a transaction a human already reconciled is not inferring
-// a ledger entry, and nine of the ten hard rules in the brief survive it
-// untouched. It was caught here because attachFile() goes through xeroPut(),
-// which is the chokepoint, rather than because it was judged.
+// Attaching a PDF to a bank transaction touches neither the ledger nor the
+// VAT return. It reaches Xero through xero.attachFile(), which goes through
+// xeroPutAttachment() rather than the frozen xeroPut(): one entity type, one
+// GUID, one Attachments segment, and nothing else.
 //
-// It stays frozen until that is decided, rather than half-working, and the
-// Attach controls are out of the UI either way: a button that always fails is
-// worse than a missing feature.
+// This is only in bounds BECAUSE A HUMAN CLICKS IT, which is hard rule 2.
+// The match being attached is the output of a fuzzy matcher, so it is
+// inferred, so somebody has to look at it. Every caller must be a route a
+// person triggered against one visible row. "Attach all", which looped every
+// matched row, is gone from the route and from the UI and does not come back:
+// an invoice matched wrongly would be filed against someone else's
+// transaction with nobody looking.
 //
-// Matching still works. The scanners record the match in acct_invoice_matches
-// and that is where the value is. Only the push to Xero stops.
+// Matching itself never stopped. The scanners record every match in
+// acct_invoice_matches whether or not anything is pushed to Xero.
 async function attachToXero(matchId, fileBuffer, filename, contentType) {
-  const err = new Error(
-    'OMI does not write to Xero. Invoice attachment is frozen; the match is '
-    + 'recorded in OMI. Whether attachment should return as the one safe write '
-    + 'path is an open question in docs/omi/briefs/xero-write-freeze.md.'
-  );
-  err.code = 'XERO_WRITE_FROZEN';
-  throw err;
-  /* eslint-disable no-unreachable */
   const { rows } = await db.query('SELECT * FROM acct_invoice_matches WHERE id = $1', [matchId]);
   if (!rows.length) throw new Error('Invoice match not found');
   const match = rows[0];
+
+  // Hard rule 4: check before you write. Xero replaces an attachment of the
+  // same filename rather than adding a second, so a repeat is not destructive,
+  // but a double-click should not report two successes and the record should
+  // not be rewritten under a second attachment id.
+  if (match.attached_to_xero) {
+    const err = new Error('That invoice is already attached in Xero.');
+    err.code = 'XERO_ALREADY_ATTACHED';
+    throw err;
+  }
 
   const token = await xero.getValidToken();
   const result = await xero.attachFile(
@@ -168,7 +173,6 @@ async function attachToXero(matchId, fileBuffer, filename, contentType) {
   );
 
   return result;
-  /* eslint-enable no-unreachable */
 }
 
 // Stats for the dashboard.

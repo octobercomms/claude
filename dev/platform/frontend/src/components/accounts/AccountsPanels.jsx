@@ -831,6 +831,7 @@ export function InvoicesPanel() {
   const [driveStatus, setDriveStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
+  const [attachingId, setAttachingId] = useState(null);
   const [quarter, setQuarter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
@@ -856,6 +857,24 @@ export function InvoicesPanel() {
   }, [toast, quarter, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
+
+  // One row, triggered by a person who can see what matched what. That is
+  // what keeps this inside hard rule 2, and it is the whole difference
+  // between this and the "Attach all" that is not coming back.
+  //
+  // The toast names the file, because attaching the right file to the wrong
+  // transaction is the failure this is guarding against and "Done" would hide
+  // it. 409 comes back when it is already attached; the message is plain
+  // enough to show as it is.
+  async function handleAttach(matchId, fileName) {
+    setAttachingId(matchId);
+    try {
+      await api.post(`/accounts/drive/attach/${matchId}`);
+      toast(fileName ? `Attached ${fileName} in Xero` : 'Attached in Xero');
+      load();
+    } catch (e) { toast(e.message, 'error'); }
+    finally { setAttachingId(null); }
+  }
 
   async function handleScan() {
     setScanning(true);
@@ -941,7 +960,16 @@ export function InvoicesPanel() {
                 <td className="text-muted">{inv.drive_file_name || '—'}</td>
                 <td style={{ textAlign: 'right' }}>
                   {inv.drive_file_id && inv.status === 'matched' && (
-                    <span className="body-sm text-muted">Matched in OMI</span>
+                    <button
+                      className="btn btn-ghost"
+                      style={{ fontSize: 'var(--fs-body-sm)' }}
+                      {...roWrite(readOnly, {
+                        onClick: () => handleAttach(inv.id, inv.drive_file_name),
+                        disabled: attachingId === inv.id,
+                      })}
+                    >
+                      {attachingId === inv.id ? 'Attaching…' : 'Attach to Xero'}
+                    </button>
                   )}
                 </td>
               </tr>
@@ -1017,7 +1045,16 @@ export function InvoicesPanel() {
                   </td>
                   <td style={{ textAlign: 'right' }}>
                     {inv.drive_file_id && inv.status === 'matched' && !inv.attached_to_xero && (
-                      <span className="body-sm text-muted">Matched</span>
+                      <button
+                        className="btn btn-ghost"
+                        style={{ fontSize: 'var(--fs-body-sm)' }}
+                        {...roWrite(readOnly, {
+                          onClick: () => handleAttach(inv.id, inv.drive_file_name),
+                          disabled: attachingId === inv.id,
+                        })}
+                      >
+                        {attachingId === inv.id ? 'Attaching…' : 'Attach'}
+                      </button>
                     )}
                     {inv.attached_to_xero && (
                       <span className="body-sm text-muted">In Xero</span>

@@ -199,58 +199,63 @@ Status tile held "Last run found nothing eligible", 31 characters, which
 dropped all six figures in that row to 19px. **StatStrip value slots take
 numbers, not sentences.**
 
-### One open question, which is Daniel's
+### The one write OMI still makes
 
-Should invoice attachment come back as the brief's "only safe write path"?
+**Decided by Daniel, 7 December 2026: per-row attach comes back. Bulk does
+not.**
 
-Attaching a PDF touches neither the ledger nor the VAT return, and filing a
-document against a transaction a human has already reconciled is not inferring
-a ledger entry. It was frozen because `attachFile()` goes through `xeroPut()`,
-which is the chokepoint, rather than because it was judged on its own merits.
+Attaching an invoice PDF to a bank transaction touches neither the ledger nor
+the VAT return, and Xero's PUT replaces an attachment of the same filename
+rather than adding a second, so a repeat is not destructive.
 
-Checked against the eight rules rather than asserted: rules 1, 3, 4, 5, 6, 7
-and 8 do not reach it. Rule 2 does, and it splits the two controls. The
-per-row Attach was a human looking at a fuzzy match and clicking, which is the
-approval rule 2 asks for. **"Attach all" was not**: it looped every
-`status = 'matched'` row and pushed each one, so an invoice matched wrongly by
-the scanner would have been filed against someone else's transaction without
-anyone seeing it. If attachment returns, it returns per row with the match
-visible, and not in bulk.
+Checked against the eight rules rather than asserted. Seven do not reach it.
+Rule 2 does, and it is exactly what separates the two controls that used to
+exist:
 
-It stays frozen until that is decided. The Attach controls are out of the UI
-either way, because a button that always fails is worse than a missing
-feature.
+- **Per-row Attach** is a person looking at a fuzzy match and clicking. The
+  click is the approval rule 2 asks for, and the row shows which file is going
+  onto which transaction.
+- **"Attach all"** looped every row with `status = 'matched'` and pushed each
+  one. An invoice the scanner matched wrongly would have been filed against
+  someone else's transaction with nobody looking at any of them. It is gone
+  from the route and the UI and does not come back.
 
-### Why the freeze sits at the HTTP verb
+#### How the exception is shaped so it cannot spread
 
-The call sites are the part that keeps getting added. A guard on
-`createSpendTransaction` stops the job that is known to have done damage. A
-guard on POST and PUT stops the next one, whatever it turns out to be, and it
-is one place to read rather than six to remember.
+`xeroPost()` and `xeroPut()` remain absolute refusals. The attachment goes
+through a **separate primitive**, `xeroPutAttachment()`, because a hole in
+`xeroPut()` would be a hole for every future PUT. Its whole licence is one
+literal path check:
 
-### What the freeze does not fix
+```
+/^\/BankTransactions\/[0-9a-fA-F-]{36}\/Attachments\/[^/]+$/
+```
 
-- **The 236 records themselves.** Deleting them is Daniel's and the PA agent's
-  work in the Xero UI. The job is stopped first on purpose: deleting while the
-  cron was still armed would have meant cleaning up 295 of them a week later.
-- **The transfer convention.** Money moving from Wise to PayPal is a transfer
-  between bank accounts, never an expense; the expense is recorded once, in
-  PayPal, when PayPal pays the supplier. That convention held from July to
-  October 2026 and broke in November. `reconcile.js` does not know it, and
-  nothing in the queue model expresses it. Separate failure, still open.
-- **The token's own permissions.** `connectors/xero.js` requests
-  `accounting.banktransactions` and `accounting.attachments`, which are write
-  scopes, alongside the read ones. The freeze is in OMI's code; the connection
-  itself is still authorised to write. Narrowing that is a reconnect in Xero,
-  not a code change, because the stored refresh token keeps the scopes it was
-  granted. Worth doing: it makes the freeze true at the boundary rather than
-  only in the calling code, and it would have turned the 236 writes into 236
-  rejections. Until then, treat the scope list as a loaded gun with the safety
-  on in software.
-- **Tax treatment.** The reverse-charge test is the invoice, not the supplier
-  name: Google Cloud EMEA bills from Dublin, shows its Irish VAT number and
-  October's GB number, and charges 0%. That is Reverse Charge Expenses, not
-  Exempt. Nothing in OMI makes this distinction today.
+One entity type, one GUID, one Attachments segment, no wildcards. A filename
+containing a slash fails it, so the path cannot be walked out of.
+`attachFile()` additionally rejects any entity type but `BankTransactions`:
+Xero takes attachments on invoices and contacts too, and none of those have
+been thought about.
+
+Two more things follow from rule 2 rather than from the verb:
+
+- **`emailScanner.attachAndFile()` stays frozen.** Not because an email
+  invoice is worse than a Drive one, but because nothing calls it. No route,
+  no cron: an export with no caller. Wiring it to a scan, or to anything that
+  does not show the match, would rebuild "Attach all" under another name. If
+  email invoices should be attachable, give them what the Drive ones have: a
+  route triggered per row from a table that shows what matched what.
+- **`attachToXero()` refuses a second attach** of the same match, with
+  `XERO_ALREADY_ATTACHED`, which the route turns into a 409. That is hard rule
+  4 applied to the one write that remains.
+
+The guard suite is **74 checks**. Most of them are the shape of this
+exception: every refused path tried by name, the allowed one proved to reach
+the network, the single `axios.put` counted and located inside the primitive,
+and the path regex pinned literally so that loosening a segment fails the
+build. Four mutations were run and all four were caught: widening the regex to
+any `/Attachments/` path (5 failures), un-freezing `xeroPut` (4), removing the
+double-attach guard (2), and putting a bulk-attach button back in the UI (2).
 
 ---
 

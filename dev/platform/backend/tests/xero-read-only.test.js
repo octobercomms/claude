@@ -8,8 +8,15 @@
  * creation and posted straight to the ledger. Expenses were overstated by up
  * to GBP 78,407.20 in a year whose reported position is a GBP 16,518 loss.
  *
- * This suite is what stops it coming back. It checks the freeze three ways,
- * because each one catches a different way of undoing it:
+ * One write survives, by Daniel's decision on 7 December 2026: attaching an
+ * invoice PDF to one bank transaction, from a table where a person can see
+ * what matched what. It touches neither the ledger nor the VAT return, and
+ * hard rule 2 is satisfied by the click. Attaching in bulk is not coming
+ * back, and most of what this suite checks is the shape of that exception:
+ * one primitive, one entity type, one path.
+ *
+ * This suite is what stops the rest coming back. It checks the freeze three
+ * ways, because each one catches a different way of undoing it:
  *
  *   - behaviour: the write primitives throw when called
  *   - source:    nothing in the connector can reach axios.post or axios.put
@@ -44,18 +51,45 @@ const threw = async (fn) => {
   const xero = require('../src/connectors/xero');
   const token = { accessToken: 'not-a-real-token', tenantId: 'not-a-real-tenant' };
 
-  // xeroPut is not exported, so it is reached through attachFile, which is
-  // the only thing that ever used it. Testing the export would have tested a
-  // surface no caller has.
   for (const [name, call] of [
     ['xeroPost', () => xero.xeroPost('/BankTransactions', token, { BankTransactions: [] })],
-    ['attachFile (xeroPut)', () => xero.attachFile(token, 'BankTransactions', 'x', 'invoice.pdf', Buffer.from(''), 'application/pdf')],
+    // xeroPut stays an absolute refusal. The attachment exception is a
+    // separate primitive precisely so that this one can remain absolute: a
+    // hole in xeroPut would be a hole for every future PUT.
+    ['xeroPut', () => xero.xeroPut('/Invoices', token, {})],
   ]) {
     const err = await threw(call);
     ok(err !== null, `${name} refuses rather than sending`);
     ok(err && err.code === 'XERO_WRITE_FROZEN', `${name} says why, with a code callers can match`, err && err.code);
     ok(err && /read-only/i.test(err.message), `${name}'s message names the rule`, err && err.message.slice(0, 60));
     ok(err && /xero-write-freeze/.test(err.message), `${name}'s message points at the brief`);
+  }
+
+  // --- behaviour: the one write that works, and only in one shape --------
+  const GUID = '11111111-2222-3333-4444-555555555555';
+  for (const [label, bad] of [
+    ['a bank transaction itself', '/BankTransactions'],
+    ['an invoice', `/Invoices/${GUID}`],
+    ['an invoice attachment', `/Invoices/${GUID}/Attachments/x.pdf`],
+    ['a contact attachment', `/Contacts/${GUID}/Attachments/x.pdf`],
+    ['a filename with a path in it', `/BankTransactions/${GUID}/Attachments/../../Invoices`],
+    ['no attachment segment', `/BankTransactions/${GUID}`],
+    ['a short id', '/BankTransactions/123/Attachments/x.pdf'],
+  ]) {
+    const err = await threw(() => xero.xeroPutAttachment(bad, token, Buffer.from(''), 'application/pdf'));
+    ok(err && err.code === 'XERO_WRITE_FROZEN', `xeroPutAttachment refuses ${label}`, err && err.code);
+  }
+  // The allowed shape must actually attempt the call, or the exception is
+  // theoretical. The fake token means Xero rejects it, which is the proof:
+  // an axios error rather than ours.
+  const allowed = await threw(() => xero.xeroPutAttachment(
+    `/BankTransactions/${GUID}/Attachments/invoice.pdf`, token, Buffer.from(''), 'application/pdf'));
+  ok(allowed && allowed.code !== 'XERO_WRITE_FROZEN',
+    'and lets a bank transaction attachment through to Xero', allowed && allowed.code);
+
+  for (const entity of ['Invoices', 'Contacts', 'Accounts']) {
+    const err = await threw(() => xero.attachFile(token, entity, GUID, 'x.pdf', Buffer.from(''), 'application/pdf'));
+    ok(err && err.code === 'XERO_WRITE_FROZEN', `attachFile refuses entity type ${entity}`, err && err.code);
   }
 
   // --- behaviour: the function that did it --------------------------------
@@ -81,11 +115,26 @@ const threw = async (fn) => {
   ok(wb && wb.written === 0, 'writeBackToXero writes nothing with WRITE_BACK_ENABLED=true', JSON.stringify(wb));
   ok(wb && /frozen, not gated/.test(wb.message || ''), 'and says it is frozen rather than gated', wb && wb.message);
 
-  // --- behaviour: the attachment path ------------------------------------
-  const invoices = require('../src/services/accounts/invoices');
-  const attachErr = await threw(() => invoices.attachToXero(1, Buffer.from(''), 'invoice.pdf', 'application/pdf'));
-  ok(attachErr !== null, 'attachToXero refuses');
-  ok(attachErr && attachErr.code === 'XERO_WRITE_FROZEN', 'with the same code', attachErr && attachErr.code);
+  // --- the attachment path, by source: it needs a database to run --------
+  const invoicesSrc = read('src/services/accounts/invoices.js');
+  const attachAt = invoicesSrc.indexOf('async function attachToXero');
+  ok(attachAt !== -1, 'attachToXero exists');
+  const attachBody = invoicesSrc.slice(attachAt, invoicesSrc.indexOf('return result', attachAt));
+  ok(!attachBody.includes('XERO_WRITE_FROZEN'),
+    'and is not frozen, because per-row attach is allowed');
+  ok(/if \(\s*match\.attached_to_xero\s*\)/.test(attachBody),
+    'it refuses a second attach of the same match (hard rule 4)');
+  ok(attachBody.includes('XERO_ALREADY_ATTACHED'), 'with a code the route turns into a 409');
+  ok(attachBody.includes('xero.attachFile('), 'and reaches Xero through attachFile');
+  ok(!/xero\.xeroPut\s*\(|xero\.xeroPost\s*\(|xero\.xeroPutAttachment\s*\(/.test(invoicesSrc),
+    'and never calls a write primitive directly');
+
+  // The uncalled email export stays shut. Nothing reaches it today, and
+  // wiring it to a scan would rebuild "Attach all" by another name.
+  const emailSrc = read('src/services/accounts/emailScanner.js');
+  const aafAt = emailSrc.indexOf('async function attachAndFile');
+  ok(emailSrc.slice(aafAt, aafAt + 600).includes('XERO_WRITE_FROZEN'),
+    'attachAndFile refuses, being an export with no caller');
 
   // --- source: nothing in the connector can send a write ------------------
   const connector = read('src/connectors/xero.js');
@@ -94,9 +143,20 @@ const threw = async (fn) => {
   // assertion is about the accounting API base, not about the verb.
   const writesToApi = (verb) => new RegExp(`axios\\.${verb}\\(\\s*\`\\$\\{API\\}`).test(connector);
   ok(!writesToApi('post'), 'nothing POSTs to the accounting API');
-  ok(!writesToApi('put'), 'nothing PUTs to the accounting API');
   ok(!writesToApi('patch'), 'nothing PATCHes it');
   ok(!writesToApi('delete'), 'nothing DELETEs from it');
+  // One PUT is allowed, and only inside the primitive that validates its
+  // path. Counting it pins the exception to one place: a second axios.put
+  // anywhere in the file fails this, whatever it claims to be for.
+  const puts = (connector.match(/axios\.put\s*\(/g) || []).length;
+  ok(puts === 1, 'exactly one axios.put remains in the file', `${puts} found`);
+  const primAt = connector.indexOf('async function xeroPutAttachment');
+  ok(primAt !== -1 && connector.slice(primAt, connector.indexOf('\n}', primAt)).includes('axios.put'),
+    'and it is inside xeroPutAttachment');
+  // The path check pinned literally. A wildcard or a loosened segment here
+  // is how one allowed shape becomes several.
+  ok(connector.includes("/^\\/BankTransactions\\/[0-9a-fA-F-]{36}\\/Attachments\\/[^/]+$/"),
+    'whose path check is the literal attachment shape, with no wildcards');
   const posts = (connector.match(/axios\.post\s*\(/g) || []).length;
   ok(posts === 1, 'exactly one axios.post remains in the file', `${posts} found`);
   ok(/axios\.post\(\s*\n?\s*TOKEN_URL/.test(connector), 'and it is the OAuth token refresh');
@@ -150,7 +210,6 @@ const threw = async (fn) => {
   const FROZEN_ROUTES = [
     "router.post('/precode/run'",
     "router.post('/queue/write-back'",
-    "router.post('/drive/attach/:matchId'",
     "router.post('/drive/attach-all'",
   ];
   for (const decl of FROZEN_ROUTES) {
@@ -162,6 +221,16 @@ const threw = async (fn) => {
     ok(/brief:/.test(body), `${decl} names the brief`);
     ok(!/await accounts\./.test(body), `${decl} does not reach the service`);
   }
+
+  // The per-row attach is the exception, so check it is wired rather than
+  // only un-frozen. A freeze that quietly loses its approved exception is as
+  // wrong as one that leaks.
+  const perRowAt = routes.indexOf("router.post('/drive/attach/:matchId'");
+  ok(perRowAt !== -1, 'POST /drive/attach/:matchId exists');
+  const perRowBody = routes.slice(perRowAt, routes.indexOf('\n});', perRowAt));
+  ok(!perRowBody.includes('status(410)'), 'and is not frozen');
+  ok(perRowBody.includes('attachMatchedInvoice'), 'and reaches the service');
+  ok(perRowBody.includes('status(409)'), 'answering 409 when it is already attached');
 
   // --- no control in the UI posts to a frozen route -----------------------
   // This is the guard that matters most going forward. The freeze was
@@ -177,7 +246,6 @@ const threw = async (fn) => {
   const FROZEN_CALLS = [
     '/accounts/queue/write-back',
     '/accounts/drive/attach-all',
-    '/accounts/drive/attach/',
     '/accounts/precode/run',
   ];
   const uiOffenders = [];
@@ -199,6 +267,13 @@ const threw = async (fn) => {
   ok(!/export function PrecodePanel/.test(panels), 'PrecodePanel is deleted');
   ok(!/Written to Xero/.test(panels), 'and no stat tile counts writes that can no longer happen');
   ok(/does not write to it/.test(panels), 'and the Xero panel states the boundary once');
+  ok(panels.includes('/accounts/drive/attach/${matchId}'), 'the per-row attach control is wired');
+  ok(panels.includes('handleAttach(inv.id, inv.drive_file_name)'),
+    'and names the file it is attaching, so the wrong file is visible');
+  ok(!panels.includes('attach-all'), 'and nothing in the panels reaches attach-all');
+  // The bulk control's own state. Its absence is what the route's 410 is
+  // for; a reinstated button would bring this back with it.
+  ok(!panels.includes('attachingAll'), 'and no bulk-attach state survives');
 
   // --- the brief it all points at exists ----------------------------------
   const brief = path.join(root, '..', '..', '..', 'docs', 'omi', 'briefs', 'xero-write-freeze.md');

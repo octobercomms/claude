@@ -239,6 +239,39 @@ async function xeroPut(path, token, body, contentType = 'application/json') { //
   throw writeFrozen(`PUT ${path}`);
 }
 
+// The one exception, decided by Daniel on 7 December 2026, and deliberately
+// shaped so that it cannot become a general write path.
+//
+// Attaching a PDF to a bank transaction touches neither the ledger nor the
+// VAT return. Of the eight hard rules in the brief, seven do not reach it.
+// Rule 2 does, and it is what splits the two controls that used to exist:
+// per-row Attach is a human looking at a fuzzy match and clicking, which is
+// the approval rule 2 asks for. "Attach all" looped every matched row and
+// pushed each one, so an invoice the scanner matched wrongly would have been
+// filed against someone else's transaction with nobody looking. That one
+// stays gone, at the route and in the UI.
+//
+// This is a separate primitive rather than a hole in xeroPut, because a hole
+// in xeroPut is a hole for every future PUT. xeroPost and xeroPut remain
+// absolute refusals. This function is the only write in the codebase that
+// works, and the path check below is the whole of its licence: one entity
+// type, one GUID, one Attachments segment. A caller that wants anything else
+// gets the same refusal as before.
+const ATTACHMENT_PATH = /^\/BankTransactions\/[0-9a-fA-F-]{36}\/Attachments\/[^/]+$/;
+
+async function xeroPutAttachment(path, token, body, contentType) {
+  if (!ATTACHMENT_PATH.test(path)) {
+    const err = writeFrozen(`PUT ${path}`);
+    err.message += ' This primitive attaches a file to one bank transaction'
+      + ' and reaches nothing else.';
+    throw err;
+  }
+  const { accessToken, tenantId } = token;
+  const hdrs = { ...headers(accessToken, tenantId), 'Content-Type': contentType || 'application/octet-stream' };
+  const res = await axios.put(`${API}${path}`, body, { headers: hdrs, timeout: XERO_TIMEOUT_MS });
+  return res.data;
+}
+
 // --- Public API ---
 
 async function getBankAccounts(token) {
@@ -448,9 +481,24 @@ async function createBankTransactionLineItems(token, bankTransactionId, lineItem
 }
 
 // Attach a file (e.g. an invoice PDF) to a Xero bank transaction.
+//
+// BankTransactions only. Xero will take an attachment on invoices, contacts
+// and more, and none of those have been thought about here. Naming the one
+// supported entity is cheaper than discovering later which others leaked in.
+//
+// PUT rather than POST is also what makes this safe to repeat: Xero replaces
+// an attachment of the same filename rather than adding a second one.
 async function attachFile(token, entityType, entityId, filename, buffer, contentType) {
+  if ('BankTransactions' !== entityType) {
+    const err = new Error(
+      `OMI attaches files to bank transactions only, not to ${entityType}. `
+      + 'See docs/omi/briefs/xero-write-freeze.md.'
+    );
+    err.code = 'XERO_WRITE_FROZEN';
+    throw err;
+  }
   const path = `/${entityType}/${entityId}/Attachments/${encodeURIComponent(filename)}`;
-  return xeroPut(path, token, buffer, contentType || 'application/octet-stream');
+  return xeroPutAttachment(path, token, buffer, contentType || 'application/octet-stream');
 }
 
 // Get the trial balance report for year-end pack.
@@ -523,4 +571,6 @@ module.exports = {
   parseXeroDate,
   testConnection,
   xeroPost,
+  xeroPut,
+  xeroPutAttachment,
 };
