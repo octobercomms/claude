@@ -124,8 +124,23 @@ function findBestMatch(queueItem, driveFiles) {
   return best;
 }
 
-// Attach a matched invoice file to its Xero transaction.
+// FROZEN. Attaching a PDF touches neither the ledger nor the VAT return, so
+// this is the mildest of the write paths. It is frozen anyway, for two
+// reasons: the records it attaches to are the 236 being deleted, so it would
+// be filing real invoices against fictional transactions; and a freeze with
+// an exception in it is a freeze somebody has to remember the shape of.
+//
+// Matching still works. The scanners record the match in acct_invoice_matches
+// and that is where the value is. Only the push to Xero stops.
 async function attachToXero(matchId, fileBuffer, filename, contentType) {
+  const err = new Error(
+    'OMI does not write to Xero. Invoice attachment is frozen while the 236 '
+    + 'pre-coded transactions are being removed; the match is recorded in OMI. '
+    + 'See docs/omi/briefs/xero-write-freeze.md.'
+  );
+  err.code = 'XERO_WRITE_FROZEN';
+  throw err;
+  /* eslint-disable no-unreachable */
   const { rows } = await db.query('SELECT * FROM acct_invoice_matches WHERE id = $1', [matchId]);
   if (!rows.length) throw new Error('Invoice match not found');
   const match = rows[0];
@@ -147,6 +162,7 @@ async function attachToXero(matchId, fileBuffer, filename, contentType) {
   );
 
   return result;
+  /* eslint-enable no-unreachable */
 }
 
 // Stats for the dashboard.

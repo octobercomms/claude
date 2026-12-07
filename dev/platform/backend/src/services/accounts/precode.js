@@ -17,7 +17,37 @@ async function getEligibleSuppliers() {
   return rows;
 }
 
+// FROZEN. This is the function that wrote the 236 records.
+//
+// Every one of the six defects in the December brief is visible in the body
+// below, and it is kept rather than deleted so that it stays visible:
+//
+//   - a BankTransaction, which has no draft state, so it is live in the
+//     ledger the instant it exists
+//   - no Status field at all, hence "Approved by System Generated"
+//   - no Idempotency-Key, on a job that ran weekly
+//   - no query for an existing record of the same supplier, date and amount
+//   - Contact: { Name: contactName } from a raw vendor string, which is how
+//     the live org acquired a supplier called "I want my name"
+//   - TaxType falling back to INPUT2, which is 20% VAT on Expenses. Only the
+//     "vat_treatment IS NOT NULL" clause in getEligibleSuppliers() kept that
+//     default unreached. Had it fired, the quarter would have carried about
+//     GBP 15,680 of input VAT that no supplier ever charged, on a return that
+//     is still open.
+//
+// connectors/xero.js refuses POST as well, so this guard is the second of
+// two. It exists for the error message: whoever reaches here needs to know
+// what to build instead, not just that something threw.
 async function createSpendTransaction(token, params) {
+  const err = new Error(
+    'OMI does not write to Xero. createSpendTransaction is frozen: this is the '
+    + 'function that wrote 236 fictional transactions into the live org between '
+    + '11 Nov and 2 Dec 2026. Pre-coding belongs in OMI as a suggestion, or in '
+    + 'Xero as a Bank Rule set up by hand. See docs/omi/briefs/xero-write-freeze.md.'
+  );
+  err.code = 'XERO_WRITE_FROZEN';
+  throw err;
+  /* eslint-disable no-unreachable */
   const {
     contactId,
     contactName,
@@ -56,6 +86,7 @@ async function createSpendTransaction(token, params) {
     total: tx.Total,
     date: tx.Date,
   };
+  /* eslint-enable no-unreachable */
 }
 
 async function precodeSupplier(supplier, bankAccountId, opts = {}) {

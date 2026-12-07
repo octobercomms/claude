@@ -25,6 +25,17 @@
 > claims from design reviews that did not survive measurement and should not
 > be rebuilt.
 >
+> **OMI IS READ-ONLY AGAINST XERO as of 7 December 2026.** Not paused, not
+> behind a flag. Read `docs/omi/briefs/xero-write-freeze.md` before touching
+> anything under `services/accounts/` or `connectors/xero.js`. The short
+> version: the pre-coding cron wrote 236 fictional transactions totalling
+> GBP 78,407.20 into October's live Xero org over four weekly runs before
+> anyone noticed, every one approved on creation. `xeroPost` and `xeroPut`
+> now throw, the Wednesday cron is deleted, and
+> `tests/xero-read-only.test.js` fails if either comes back. Do not restore a
+> write path to get a job working, including "temporarily". The brief says
+> what is allowed instead.
+>
 > **Caro Communications is a live, scoped, unstarted project.** Read
 > `docs/omi/briefs/caro-agency.md` before touching social analytics or the
 > user model. Two things in it will catch a session out. OMI has no tenant or
@@ -4388,9 +4399,22 @@ The Accounts section lives under Settings > Accounts and handles automated
 bookkeeping for October Communications. It connects to Xero via OAuth2 for
 bank reconciliation and uses a three-tier classification system: a
 deterministic rules engine first, the supplier brain for known payees, and
-Claude AI for unknowns. The end goal is that most bank lines arrive
-pre-coded in Xero before Daniel opens it; the Friday digest reports what
-was done and what still needs a human eye.
+Claude AI for unknowns. The Friday digest reports what was found and what
+still needs a human eye.
+
+**The module reads Xero and never writes to it.** The stated goal used to be
+that most bank lines "arrive pre-coded in Xero before Daniel opens it", and
+pursuing it is what put 236 fictional transactions in the live books. A line
+cannot arrive pre-coded without something creating it, and the Xero object
+that can be created has no draft state. The goal is now that Daniel opens
+Xero and OMI has already worked out what each line is, in OMI. See
+`docs/omi/briefs/xero-write-freeze.md`.
+
+Worth noticing before building anything here: this guide has said for months
+that the Chrome extension is "strictly read-only" and called it a compliance
+requirement, while the backend beside it was posting approved transactions on
+a weekly timer. The discipline existed. It was written down about the wrong
+component.
 
 ### Architecture
 
@@ -4450,26 +4474,34 @@ rows in `acct_supplier_codings`, each with optional trigger patterns that
 disambiguate from the full statement line text. The supplier row's own
 `account_code`/`vat_treatment` remain the default.
 
-### Pre-coding
+### Pre-coding — frozen, and this is the one to read first
 
-`services/accounts/precode.js` writes spend-money transactions to Xero
-*before* the bank feed arrives, so those lines show up pre-matched for
-one-click reconciliation. Only suppliers with `confidence_counter >= 5`
-qualify (env var `AUTO_CODE_CONFIDENCE_THRESHOLD`, default 5).
+`services/accounts/precode.js` used to write spend-money transactions into
+Xero ahead of the bank feed. It is frozen. `createSpendTransaction()` throws
+`XERO_WRITE_FROZEN`, the Wednesday 20:00 cron is deleted, and
+`POST /accounts/precode/run` answers 410.
 
-Key functions:
-- `getEligibleSuppliers()` returns suppliers above the threshold
-- `createSpendTransaction(supplier, bankAccountId)` writes one spend-money
-  line to Xero using the supplier's default coding
-- `runPrecodePass(bankAccountId)` processes all eligible suppliers
-- `previewPrecodePass()` dry-run showing what would be written
-- `getPrecodeStats()` dashboard summary
-- `getRecentPrecodes(since)` used by the digest to report what was written
+What still works, and is where the value was all along:
+- `getEligibleSuppliers()` — suppliers with `confidence_counter >= 5`, an
+  account code and a VAT treatment (env `AUTO_CODE_CONFIDENCE_THRESHOLD`)
+- `previewPrecodePass()` — what OMI would suggest for each of them
+- `getPrecodeStats()` — the dashboard summary. Its `written` count is now a
+  count of the damage, not of work done
+- `getRecentPrecodes(since)` — the record of the four runs
 
-The scheduler runs this on Wednesday 20:00 so transactions settle before
-the Friday digest reports on them. Uses the first GBP bank account;
-skips silently if Xero is not connected or no suppliers qualify. Budget-
-gated via the `accounts` task cap.
+The six defects are annotated in the file, above the body that committed
+them, and the near miss is worth knowing even if you never touch accounts:
+the tax type fell back to `INPUT2`, which is 20% VAT on Expenses, and the
+only thing that kept that default unreached was a `vat_treatment IS NOT NULL`
+clause in the eligibility query. One supplier row saved without a VAT
+treatment and the open quarter would have carried about GBP 15,680 of input
+VAT that no supplier ever charged.
+
+`reconcile.writeBackToXero()` is frozen too, and is the more instructive of
+the pair. It was gated behind `WRITE_BACK_ENABLED` and had always been off,
+which is most of the reason nobody read this file while the ungated job next
+door ran weekly. A flag that is never set reads as caution and functions as
+camouflage.
 
 ### Chrome extension
 
@@ -4490,12 +4522,14 @@ extension directory as a zip). Tokens stored in `acct_extension_tokens`
 
 | Day | Time (UK) | Job | Entry point |
 |-----|-----------|-----|-------------|
-| Wednesday | 20:00 | Pre-coding: writes spend-money transactions for suppliers with 5+ confirmed codings | `precode.runPrecodePass(primaryBankAccountId)` |
 | Friday | 07:30 | Weekly digest email | `digest.buildAndSend()` |
 | Sunday | 21:00 | Reconciliation: pull + classify + auto-confirm + Drive scan + email scan + deadline inference | `reconcile.pullAndClassify` + `reconcile.autoConfirmHighConfidence(0.95)` |
 | Weekdays | 08:15 | Tax deadline alerts (14-day lookahead) | `deadlines.sendAlerts(14)` |
 
-All four jobs are budget-gated via the `accounts` task in the budget
+The Wednesday 20:00 pre-coding job was here and is deleted. Nothing in the
+accounts module now writes to Xero on a timer, or at all.
+
+All three jobs are budget-gated via the `accounts` task in the budget
 system. The digest was previously on Monday 07:30; it moved to Friday so
 the Sunday reconciliation results are fresh when it lands.
 

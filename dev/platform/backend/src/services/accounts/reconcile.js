@@ -316,11 +316,26 @@ async function autoConfirmHighConfidence(threshold = 0.95) {
   return count;
 }
 
-// Write confirmed items back to Xero (when WRITE_BACK_ENABLED=true).
+// FROZEN. Was "write confirmed items back to Xero when WRITE_BACK_ENABLED=true".
+//
+// The environment gate is why this is worth reading rather than deleting. It
+// was off, it had always been off, and its being off is most of the reason
+// nobody looked at this file while the pre-coding job next door wrote 236
+// records with no gate at all. A flag that is never set reads as caution and
+// functions as camouflage.
+//
+// It also carries the convention error the brief describes separately: it
+// codes whatever the queue confirmed, and the queue does not know that money
+// moving from Wise to PayPal is a transfer between bank accounts rather than
+// an expense. That convention held from July to October 2026 and broke in
+// November. Coding the funding leg counts the expense twice.
 async function writeBackToXero() {
-  if (process.env.WRITE_BACK_ENABLED !== 'true') {
-    return { written: 0, message: 'Write-back is disabled (WRITE_BACK_ENABLED != true)' };
-  }
+  return {
+    written: 0,
+    message: 'OMI is read-only against Xero. Write-back is frozen, not gated. '
+      + 'See docs/omi/briefs/xero-write-freeze.md.',
+  };
+  /* eslint-disable no-unreachable */
 
   const token = await xero.getValidToken();
   const { rows } = await db.query(
@@ -354,6 +369,7 @@ async function writeBackToXero() {
   }
 
   return { written, errors };
+  /* eslint-enable no-unreachable */
 }
 
 // Queue stats for the dashboard.

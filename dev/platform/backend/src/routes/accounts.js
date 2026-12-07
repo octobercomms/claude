@@ -1249,15 +1249,21 @@ router.get('/precode/preview', async (req, res) => {
   }
 });
 
+// Frozen rather than removed, so a stale tab or a saved request gets an
+// answer that explains itself instead of a 404 somebody debugs.
+//
+// The service layer refuses too. This route exists to put the reason on the
+// screen: 410 is correct here, because the capability is gone deliberately
+// and is not coming back in this form.
 router.post('/precode/run', async (req, res) => {
-  try {
-    const bankAccountId = req.body.bankAccountId;
-    if (!bankAccountId) return res.status(400).json({ error: 'bankAccountId required' });
-    const result = await accounts.precode.runPrecodePass(bankAccountId);
-    res.json(result);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  res.status(410).json({
+    error: 'OMI is read-only against Xero. Pre-coding is frozen.',
+    reason: 'Four runs of this job wrote 236 fictional transactions totalling '
+      + 'GBP 78,407.20 into the live org between 11 Nov and 2 Dec 2026.',
+    instead: 'Pre-coding advice belongs in OMI as a suggestion, or in Xero as a '
+      + 'Bank Rule set up by hand at the point of reconciliation.',
+    brief: 'docs/omi/briefs/xero-write-freeze.md',
+  });
 });
 
 // --- Email invoice scanner ---

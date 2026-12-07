@@ -1053,29 +1053,27 @@ cron.schedule('0 21 * * 0', async () => {
   } catch (e) { console.error('[Accounts] reconcile failed:', e.message); }
 });
 
-// Accounts pre-coding: Wednesday 20:00. Writes spend-money transactions in
-// Xero for suppliers with 5+ confirmed codings, so those lines arrive
-// pre-matched for one-click reconciliation. Runs mid-week so transactions
-// settle before the Friday digest reports on them. Uses the first GBP bank
-// account; skips silently if Xero is not connected or no suppliers qualify.
-cron.schedule('0 20 * * 3', async () => {
-  try {
-    const budget = require('./budget');
-    if (await budget.taskCapReached('accounts')) {
-      console.warn('[Accounts] pre-coding skipped — monthly budget reached');
-      return;
-    }
-    const xero = require('../connectors/xero');
-    const token = await xero.getValidToken();
-    if (!token) { console.warn('[Accounts] pre-coding skipped — no Xero token'); return; }
-    const bankAccounts = await xero.getBankAccounts(token);
-    const primary = bankAccounts.find(a => a.currency === 'GBP') || bankAccounts[0];
-    if (!primary) { console.warn('[Accounts] pre-coding skipped — no bank account found'); return; }
-    const accounts = require('./accounts');
-    const r = await accounts.precode.runPrecodePass(primary.accountId);
-    console.log(`[Accounts] pre-coded ${r.ran} supplier(s): ${r.results.filter(x => x.transaction).length} written, ${r.results.filter(x => x.error).length} errors, ${r.results.filter(x => x.skipped).length} skipped`);
-  } catch (e) { console.error('[Accounts] pre-coding failed:', e.message); }
-});
+// Accounts pre-coding ran here, at Wednesday 20:00, and is DELETED.
+//
+// It wrote Spend Money transactions into the live Xero org for any supplier
+// with five or more confirmed codings, inferring the amount from the last
+// one it had seen. Over four runs on 11 and 18 and 25 November and 2
+// December 2026 it created 236 transactions totalling GBP 78,407.20, each
+// one approved on creation, none of them real. 59 records per run, the same
+// 59 every week, because the job had no idempotency key and never checked
+// whether it had already written them.
+//
+// It is deleted rather than commented out or guarded by a flag. A commented
+// cron gets uncommented, and the version of this that was gated behind an
+// environment variable, reconcile.writeBackToXero, is the proof: it survived
+// precisely because the gate made it look handled. The write primitives in
+// connectors/xero.js now refuse as well, so restoring this block would
+// throw rather than post.
+//
+// What the operator actually wanted from it is pre-coding advice at the
+// moment of reconciliation, which Xero does natively with Bank Rules and
+// which has no API to create. OMI's job is to say which rules are worth
+// making. See docs/omi/briefs/xero-write-freeze.md.
 
 // Accounts weekly digest: Friday 07:30. Builds the digest and emails it.
 // Lands at the end of the working week so anything flagged can be triaged
