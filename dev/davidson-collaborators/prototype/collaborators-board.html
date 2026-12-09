@@ -43,6 +43,10 @@
 }
 
 *{box-sizing:border-box;margin:0;padding:0}
+/* one weight, everywhere. headings, th and b default to bold in the browser,
+   and with no bold face loaded the browser fakes one, so kill both. */
+h1,h2,h3,h4,h5,h6,th,b,strong{font-weight:400}
+*{font-synthesis:none;-webkit-font-synthesis:none}
 html{-webkit-text-size-adjust:100%}
 body{
   font-family:"FK Grotesk",Helvetica,Arial,sans-serif;
