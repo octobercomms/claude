@@ -4,34 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Collaborators Board | The Davidson Prize</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* ===========================================================
    THE DAVIDSON PRIZE - COLLABORATORS BOARD (prototype)
-   Brand system read from thedavidsonprize.com:
-   - FK Grotesk Regular, single weight. Space Grotesk stands in
-     here (same designer, free licence). Drop the licensed
-     FKGrotesk-Regular.woff2 into /fonts for production.
-   - Flat colour fields, black text, zero border radius.
+   Brand system from thedavidsonprize.com:
+   - FK Grotesk. Regular carries everything, as the site does.
+     Bold is loaded and used only for inline emphasis.
+   - Palette: purple primary, mint background, green / amber /
+     orange accents, black type, white reversed.
+   - Flat colour fields, zero border radius.
    - Buttons: 1px black border, uppercase, tight padding.
    - Spacing on a 1/16 viewport grid (6.25vw).
    - skewY section dividers.
    =========================================================== */
 
+@font-face{
+  font-family:"FK Grotesk";font-style:normal;font-weight:400;font-display:swap;
+  src:url("fonts/FKGrotesk-Regular.woff2") format("woff2"),
+      url("fonts/FKGrotesk-Regular.woff") format("woff");
+}
+@font-face{
+  font-family:"FK Grotesk";font-style:normal;font-weight:700;font-display:swap;
+  src:url("fonts/FKGrotesk-Bold.woff2") format("woff2"),
+      url("fonts/FKGrotesk-Bold.woff") format("woff");
+}
+
 :root{
-  --ink:#1D1D1B;
-  --off:#0A0B09;
-  --paper:#FFFFFF;
-  --mint:#78E6D0;
-  --purple:#685BC7;
-  --amber:#F2A900;
-  --green:#00BF6F;
-  --orange:#FE5000;
-  --yellow:#FDC843;
-  --grey:#D9D9D9;
-  --grey2:#B2B2B2;
+  --ink:#000000;          /* all type, and the primary logotype */
+  --paper:#FFFFFF;        /* reversed logotype on black */
+  --purple:#685BC7;       /* primary brand colour */
+  --mint:#78E6D0;         /* site background, the colour the Prize is known by */
+  --green:#00BF6F;        /* accent */
+  --amber:#F2A900;        /* accent */
+  --orange:#FE5000;       /* accent */
 
   --u:6.25vw;          /* 1/16 of viewport, the site's base unit */
   --gut:2.5vw;
@@ -44,23 +49,25 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
 body{
-  font-family:"FK Grotesk","FKGrotesk-Regular","Space Grotesk",Helvetica,Arial,sans-serif;
+  font-family:"FK Grotesk",Helvetica,Arial,sans-serif;
   font-weight:400;
   font-size:18px;
   color:var(--ink);
-  background:var(--grey);
+  background:var(--mint);
   line-height:1.25;
   -webkit-font-smoothing:antialiased;
   transition:background-color .4s ease;
 }
 body[data-view="join"]{background:var(--purple)}
-body[data-view="person"],body[data-view="team"],body[data-view="mycard"]{background:var(--mint)}
+body[data-view="person"],body[data-view="team"]{background:var(--paper)}
+body[data-view="mycard"]{background:var(--amber)}
 body[data-view="newteam"]{background:var(--green)}
 
 a{color:inherit;text-decoration:none}
 img,svg{display:block;max-width:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 
+b,strong{font-weight:700}
 .txt-large{font-size:var(--t-large);line-height:.95;letter-spacing:-.02em}
 .txt-med{font-size:var(--t-med);line-height:1.1}
 .txt-small{font-size:var(--t-small)}
@@ -90,13 +97,17 @@ button,input,select,textarea{font:inherit;color:inherit}
   display:flex;align-items:center;justify-content:space-between;
   gap:var(--gut);padding:1.1vw var(--gut);
   border-bottom:1px solid var(--ink);
-  background:var(--grey);
+  background:var(--mint);
 }
 body[data-view="join"] .header{background:var(--purple)}
-body[data-view="person"] .header,body[data-view="team"] .header,body[data-view="mycard"] .header{background:var(--mint)}
+body[data-view="person"] .header,body[data-view="team"] .header{background:var(--paper)}
+body[data-view="mycard"] .header{background:var(--amber)}
 body[data-view="newteam"] .header{background:var(--green)}
-.header__logo{font-size:var(--t-small);text-transform:uppercase;letter-spacing:.08em;line-height:1.15}
-.header__logo b{display:block;font-weight:400;letter-spacing:.02em;text-transform:none;font-size:1.25em}
+.header__logo{display:block;line-height:1}
+.header__logo .wordmark{display:block;font-size:var(--t-small);text-transform:uppercase;letter-spacing:.01em;line-height:1}
+.header__logo .sub{display:block;font-size:var(--t-small);letter-spacing:.01em;line-height:1.2;margin-top:.15em}
+/* stacked wordmark, as the supplied logo sets it */
+.wordmark--stack{text-transform:uppercase;letter-spacing:-.005em;line-height:.86;font-size:var(--t-med);display:block}
 .header__nav{display:flex;gap:1.4vw;align-items:center;flex-wrap:wrap}
 .header__nav a{font-size:var(--t-small);border-bottom:1px solid transparent}
 .header__nav a:hover,.header__nav a[aria-current="page"]{border-bottom-color:var(--ink)}
@@ -112,7 +123,7 @@ body[data-view="newteam"] .header{background:var(--green)}
 .counts div span{display:block;font-size:var(--t-large);line-height:1}
 
 /* ---------- controls ---------- */
-.controls{position:sticky;top:0;z-index:40;background:var(--grey);border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+.controls{position:sticky;top:0;z-index:40;background:var(--mint);border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
 .tabs{display:flex;border-bottom:1px solid var(--ink)}
 .tab{flex:0 0 auto;padding:.85em 1.4em;border:0;border-right:1px solid var(--ink);background:transparent;text-transform:uppercase;letter-spacing:.07em;font-size:var(--t-small);cursor:pointer}
 .tab[aria-selected="true"]{background:var(--ink);color:var(--paper)}
@@ -138,6 +149,10 @@ body[data-view="newteam"] .header{background:var(--green)}
 }
 .card:hover{transform:translateY(-3px);box-shadow:6px 6px 0 var(--ink)}
 .card__bar{height:10px;background:var(--accent,var(--ink));border-bottom:1px solid var(--ink)}
+.card--light .card__bar{background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink)}
+.card--light .card__media{background:repeating-linear-gradient(135deg,var(--ink) 0 3px,transparent 3px 15px),var(--paper)}
+.chip--light i,.mem--light i{background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink)}
+.role--light{background:var(--paper)}
 .card__media{
   aspect-ratio:4/3;border-bottom:1px solid var(--ink);position:relative;overflow:hidden;
   background:repeating-linear-gradient(135deg,var(--accent,var(--ink)) 0 10px,transparent 10px 20px),var(--paper);
@@ -153,13 +168,15 @@ body[data-view="newteam"] .header{background:var(--green)}
 .card--progress .card__role{opacity:.6;font-style:italic}
 
 /* greyed: on a team this cycle, still visible */
-.card--taken{filter:grayscale(1);opacity:.42}
-.card--taken:hover{transform:none;box-shadow:none;opacity:.62}
+.card--taken{filter:grayscale(1)}
+.card--taken::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.62);pointer-events:none;z-index:1}
+.card--taken:hover{transform:none;box-shadow:none}
+.card--taken:hover::after{background:rgba(255,255,255,.3)}
 .stamp{
   position:absolute;top:28%;left:50%;transform:translate(-50%,-50%) rotate(-9deg);
   border:2px solid var(--ink);padding:.3em .55em;background:var(--paper);
   font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.1em;text-align:center;
-  pointer-events:none;z-index:2;max-width:86%;
+  pointer-events:none;z-index:3;max-width:86%;
 }
 
 /* team cards */
@@ -174,10 +191,12 @@ body[data-view="newteam"] .header{background:var(--green)}
 .mem i{width:.6em;height:.6em;background:var(--dot,var(--ink));display:block}
 .mem--pending{border-style:dashed;opacity:.7}
 .roles{display:flex;flex-wrap:wrap;gap:.3em}
-.role{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.07em;padding:.22em .5em;border:1px solid var(--ink);background:var(--accent,var(--yellow))}
+.role{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.07em;padding:.22em .5em;border:1px solid var(--ink);background:var(--accent,var(--amber))}
 .tcard__foot{margin-top:auto;padding:.7em .85em;border-top:1px solid var(--ink);display:flex;justify-content:space-between;gap:.5em;align-items:center;font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em}
-.tcard--complete{filter:grayscale(1);opacity:.5}
-.tcard--complete:hover{transform:none;box-shadow:none;opacity:.7}
+.tcard--complete{filter:grayscale(1)}
+.tcard--complete::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.55);pointer-events:none;z-index:1}
+.tcard--complete:hover{transform:none;box-shadow:none}
+.tcard--complete:hover::after{background:rgba(255,255,255,.25)}
 
 /* ---------- detail pages ---------- */
 .detail{padding:3vw var(--gut) 6vw;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:3vw;align-items:start}
@@ -212,22 +231,26 @@ textarea.input{min-height:5.5em;resize:vertical}
 .consent input[type=checkbox]:checked::after{content:"";position:absolute;inset:2px;background:var(--ink)}
 .consent p{font-size:var(--t-small);line-height:1.35}
 .consent .hint{margin-top:.25em}
-.consent--primary{background:var(--yellow)}
+.consent--primary{background:var(--amber)}
 .bulk{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--ink);margin-top:.5em}
 .bulk th,.bulk td{border:1px solid var(--ink);padding:0}
-.bulk th{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;font-weight:400;padding:.5em .6em;text-align:left;background:var(--grey)}
+.bulk th{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;font-weight:400;padding:.5em .6em;text-align:left;background:var(--mint)}
 .bulk input,.bulk select{width:100%;border:0;background:transparent;padding:.55em .6em;font-size:var(--t-small)}
 .bulk input:focus,.bulk select:focus,.input:focus{outline:2px solid var(--ink);outline-offset:-2px}
 
 /* ---------- slant + footer ---------- */
 .slant{position:relative;z-index:1;padding-top:var(--u);padding-bottom:calc(var(--u)*1.4)}
 .slant::before{content:"";position:absolute;inset:0;background:inherit;z-index:-1;transform:skewY(-9deg);transform-origin:0}
-.foot{background:var(--mint);border-top:1px solid var(--ink);padding:3vw var(--gut) 2vw;margin-top:4vw}
+.foot{background:var(--ink);color:var(--paper);padding:3vw var(--gut) 2.4vw;margin-top:5vw;position:relative}
+.foot::before{content:"";position:absolute;left:0;right:0;top:0;height:5vw;background:var(--ink);transform:skewY(-3.5deg);transform-origin:0;z-index:-1}
+.foot__mark{display:block;margin-bottom:1.6vw}
+.foot__mark .wordmark--stack{color:var(--paper)}
+.logo-slot{border:1px dashed currentColor;opacity:.45;padding:.5em .7em;font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.09em;display:inline-block}
 .foot__grid{display:flex;gap:3vw;justify-content:space-between;flex-wrap:wrap;align-items:flex-start}
-.foot a{border-bottom:1px solid var(--ink)}
+.foot a{border-bottom:1px solid var(--paper)}
 .foot .txt-micro{opacity:.8;line-height:1.7}
 
-.banner{background:var(--yellow);border:1px solid var(--ink);padding:1em 1.1em;margin:0 var(--gut) 1.5vw;display:flex;gap:1.5vw;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.banner{background:var(--amber);border:1px solid var(--ink);padding:1em 1.1em;margin:0 var(--gut) 1.5vw;display:flex;gap:1.5vw;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .pill{display:inline-block;border:1px solid var(--ink);padding:.2em .5em;font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em}
 .flag{background:var(--mint);border:1px dashed var(--ink);padding:.9em 1em;font-size:var(--t-small);line-height:1.45;margin-top:1.2vw}
 
@@ -245,7 +268,10 @@ textarea.input{min-height:5.5em;resize:vertical}
 <body data-view="board">
 
 <header class="header">
-  <a class="header__logo" href="#/board">The&nbsp;Davidson&nbsp;Prize <b>Collaborators Board</b></a>
+  <a class="header__logo" href="#/board">
+    <span class="wordmark">The Davidson Prize</span>
+    <span class="sub">Collaborators Board</span>
+  </a>
   <nav class="header__nav">
     <a href="#/board" data-nav="board">Board</a>
     <a href="#/teams" data-nav="teams">Teams</a>
@@ -265,6 +291,7 @@ textarea.input{min-height:5.5em;resize:vertical}
 <main id="view"></main>
 
 <footer class="foot">
+  <div class="foot__mark"><span class="wordmark--stack">The<br>Davidson<br>Prize</span></div>
   <div class="foot__grid">
     <div style="max-width:30ch">
       <p class="txt-small">The Collaborators Board is where teams for The Davidson Prize find the people they are missing.</p>
@@ -280,23 +307,27 @@ textarea.input{min-height:5.5em;resize:vertical}
       <a href="#">Code of conduct</a><br>
       <a href="#">hello@thedavidsonprize.com</a>
     </div>
-    <div class="txt-micro" style="max-width:24ch;opacity:.7">
-      Prototype. Type is Space Grotesk standing in for FK Grotesk.
+    <div class="txt-micro" style="max-width:26ch">
+      <span class="logo-slot">Foundation roundel SVG</span>
+      <p style="opacity:.6;margin-top:.8em">Prototype. FK Grotesk, and the Prize palette.</p>
     </div>
   </div>
 </footer>
 
 <script>
 /* ===================== MOCK DATA ===================== */
+/* Seven groups on the official palette: black, the four accents,
+   mint, and white outlined for the seventh. No colour invented. */
 const GROUPS = {
-  arch:    {label:"Architecture (ARB/RIAI)",         colour:"#1D1D1B"},
-  film:    {label:"Film & motion",                   colour:"#685BC7"},
-  comms:   {label:"Communication craft",             colour:"#F2A900"},
-  climate: {label:"Climate & engineering",           colour:"#00BF6F"},
-  land:    {label:"Landscape & urban",               colour:"#78E6D0"},
+  arch:    {label:"Architecture (ARB/RIAI)",          colour:"#000000"},
+  film:    {label:"Film & motion",                    colour:"#685BC7"},
+  comms:   {label:"Communication craft",              colour:"#F2A900"},
+  climate: {label:"Climate & engineering",            colour:"#00BF6F"},
+  land:    {label:"Landscape & urban",                colour:"#78E6D0"},
   people:  {label:"Health, people & lived experience",colour:"#FE5000"},
-  product: {label:"Product, housing & delivery",     colour:"#FDC843"}
+  product: {label:"Product, housing & delivery",      colour:"#FFFFFF", light:true}
 };
+const lightCls = (k,base) => GROUPS[k] && GROUPS[k].light ? " "+base+"--light" : "";
 
 const PEOPLE = [
   {id:"p01",name:"Marguerite Oyelaran",role:"Documentary director",group:"film",region:"London",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Short-form documentary and vertical film. Two years making housing films for a London council, so I know how to film people in their own homes without it feeling extractive.",tags:["9:16","Interviews","Editing","Colour"]},
@@ -398,7 +429,7 @@ function filtered(){
 /* ===================== PARTS ===================== */
 function controls(tab){
   const chips = Object.entries(GROUPS).map(([k,g])=>
-    `<button class="chip" data-group="${k}" style="--dot:${g.colour}" aria-pressed="${state.groups.has(k)}"><i></i>${esc(g.label)}</button>`).join("");
+    `<button class="chip${g.light?" chip--light":""}" data-group="${k}" style="--dot:${g.colour}" aria-pressed="${state.groups.has(k)}"><i></i>${esc(g.label)}</button>`).join("");
   return `
   <div class="controls">
     <div class="tabs">
@@ -421,7 +452,7 @@ function personCard(p){
   const taken = p.status==="team";
   const t = taken && p.teamId ? team(p.teamId) : null;
   return `
-  <article class="card ${taken?"card--taken":""} ${p.complete?"":"card--progress"}" data-person="${p.id}" style="--accent:${g.colour}">
+  <article class="card ${taken?"card--taken":""} ${p.complete?"":"card--progress"}${lightCls(p.group,"card")}" data-person="${p.id}" style="--accent:${g.colour}">
     ${taken?`<div class="stamp">On a team<br>for 2027</div>`:""}
     <div class="card__bar"></div>
     <div class="card__media"><div class="card__initials">${esc(initials(p.name))}</div></div>
@@ -446,8 +477,8 @@ function teamCard(t){
     </div>
     <div class="tcard__body">
       <p class="tcard__angle">${esc(t.angle)}</p>
-      <div class="members">${t.members.map(m=>`<span class="mem ${m.confirmed?"":"mem--pending"}" style="--dot:${GROUPS[m.group].colour}"><i></i>${esc(firstName(m.name))} ${m.confirmed?"":"(pending)"}</span>`).join("")}</div>
-      ${t.open.length?`<div><p class="txt-micro" style="margin-bottom:.4em">Looking for</p><div class="roles">${t.open.map(r=>`<span class="role" style="--accent:${GROUPS[r.group].colour}">${esc(r.label)}</span>`).join("")}</div></div>`:""}
+      <div class="members">${t.members.map(m=>`<span class="mem ${m.confirmed?"":"mem--pending"}${lightCls(m.group,"mem")}" style="--dot:${GROUPS[m.group].colour}"><i></i>${esc(firstName(m.name))} ${m.confirmed?"":"(pending)"}</span>`).join("")}</div>
+      ${t.open.length?`<div><p class="txt-micro" style="margin-bottom:.4em">Looking for</p><div class="roles">${t.open.map(r=>`<span class="role${lightCls(r.group,"role")}" style="--accent:${GROUPS[r.group].colour}">${esc(r.label)}</span>`).join("")}</div></div>`:""}
     </div>
     <div class="tcard__foot">
       <span>${t.status==="complete"?"Team complete":t.status==="registered"?"Registered":"Forming"}</span>
@@ -542,9 +573,9 @@ function viewTeam(id){
       <h1 class="txt-large" style="margin-top:.5em">${esc(t.name)}</h1>
       <p class="txt-med" style="margin-top:.4em;max-width:40ch">${esc(t.angle)}</p>
       <h3 class="txt-micro" style="margin-top:2vw">The team</h3>
-      <div class="members" style="margin-top:.6em">${t.members.map(m=>`<span class="mem ${m.confirmed?"":"mem--pending"}" style="--dot:${GROUPS[m.group].colour};font-size:var(--t-small);padding:.35em .6em"><i></i>${esc(m.name)}, ${esc(m.role)}${m.confirmed?"":" (pending confirmation)"}</span>`).join("")}</div>
+      <div class="members" style="margin-top:.6em">${t.members.map(m=>`<span class="mem ${m.confirmed?"":"mem--pending"}${lightCls(m.group,"mem")}" style="--dot:${GROUPS[m.group].colour};font-size:var(--t-small);padding:.35em .6em"><i></i>${esc(m.name)}, ${esc(m.role)}${m.confirmed?"":" (pending confirmation)"}</span>`).join("")}</div>
       <p class="note">The lead listed the full team at registration. Anyone listed by a lead gets one email and can confirm or remove themselves in a click.</p>
-      ${t.open.length?`<h3 class="txt-micro" style="margin-top:2vw">Still looking for</h3><div class="roles" style="margin-top:.6em">${t.open.map(r=>`<span class="role" style="--accent:${GROUPS[r.group].colour};font-size:var(--t-small);padding:.35em .7em">${esc(r.label)}</span>`).join("")}</div>`:`<p class="flag" style="margin-top:2vw"><b>This team is complete.</b> It stays on the board as a record of who went in together.</p>`}
+      ${t.open.length?`<h3 class="txt-micro" style="margin-top:2vw">Still looking for</h3><div class="roles" style="margin-top:.6em">${t.open.map(r=>`<span class="role${lightCls(r.group,"role")}" style="--accent:${GROUPS[r.group].colour};font-size:var(--t-small);padding:.35em .7em">${esc(r.label)}</span>`).join("")}</div>`:`<p class="flag" style="margin-top:2vw"><b>This team is complete.</b> It stays on the board as a record of who went in together.</p>`}
     </div>
     <aside>
       <div class="panel">

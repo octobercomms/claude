@@ -59,35 +59,47 @@ actually requires:
 
 | Group | Colour |
 |---|---|
-| Architecture (ARB/RIAI) | `#1D1D1B` |
-| Film & motion | `#685BC7` |
-| Communication craft | `#F2A900` |
-| Climate & engineering | `#00BF6F` |
-| Landscape & urban | `#78E6D0` |
-| Health, people & lived experience | `#FE5000` |
-| Product, housing & delivery | `#FDC843` |
+| Architecture (ARB/RIAI) | Black `#000000` |
+| Film & motion | Purple `#685BC7` |
+| Communication craft | Amber `#F2A900` |
+| Climate & engineering | Green `#00BF6F` |
+| Landscape & urban | Mint `#78E6D0` |
+| Health, people & lived experience | Orange `#FE5000` |
+| Product, housing & delivery | White `#FFFFFF`, outlined in black |
+
+Seven groups on five accents plus black and white. No colour is invented. The
+seventh group is drawn as a white swatch with a black outline and fine black
+stripes, which keeps it distinct from architecture's solid black.
 
 ## Brand system
 
 Read from the live site's stylesheet (`thedavidsonprize.com/assets/styles/build/style.css`).
 
-- **Type**: FK Grotesk Regular, single weight 400, base 18px. The prototype uses
-  Space Grotesk as a stand-in (same designer, free licence). Drop the licensed
-  `FKGrotesk-Regular.woff2` into `/fonts` for production.
+- **Type**: FK Grotesk, self-hosted in `prototype/fonts/`. Regular 400 carries
+  everything, as the live site does. Bold 700 is loaded and used only for
+  inline emphasis. The Regular woff2 was generated from the supplied OTF
+  because only the woff was provided.
 - **Fluid scale**: large 12.5vw mobile / 4.5vw desktop; medium 5vw / 2vw;
   small 4.375vw / 1.4166vw.
-- **Colour**: flat fields, black text, one colour per page type. Mint `#78E6D0`
-  default, purple `#685BC7` awards, amber `#F2A900` about, green `#00BF6F`
-  stories, grey `#D9D9D9` index and utility pages, orange `#FE5000` notices,
-  yellow `#FDC843` scrolled header.
+- **Colour**, from the brand sheet: purple `#685BC7` primary, mint `#78E6D0`
+  the background the Prize is known by, green `#00BF6F` / amber `#F2A900` /
+  orange `#FE5000` accents, black `#000000` for all type and the primary
+  logotype, white `#FFFFFF` for the reversed logotype on black.
 - **Buttons**: 1px solid black, uppercase, tight padding, invert on hover.
 - **Zero border radius** anywhere.
 - **Spacing**: 1/16 viewport grid. 6.25vw base unit, 2.5vw gutter.
 - **Section dividers**: `skewY` slants, around -9 to -18 degrees.
 - **Captions**: prefixed with a bullet.
 
-Board pages use grey `#D9D9D9` because the site treats index and listing pages
-that way. Signup is purple, detail pages mint, team registration green.
+Page colours: board and teams mint, signup purple, team registration green,
+detail pages white, my card amber, the deadline bar orange, footer black with
+the logotype reversed.
+
+**Logos.** The Prize wordmark is FK Grotesk set uppercase and stacked, so it is
+live type rather than an image, which means it scales and needs no asset. The
+footer reverses it out of a black `skewY` slant, matching the Prize's angled
+logo lockup. The Alan Davidson Foundation roundel uses a different, rounded
+typeface and does need its SVG; the footer carries a marked slot for it.
 
 ## Stack
 
