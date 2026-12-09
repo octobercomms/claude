@@ -318,6 +318,22 @@ console.log('\n== erasure ==');
   check('the address can be used again after erasure', reuse.status === 201, reuse.body);
 }
 
+console.log('\n== an unfinished deployment ==');
+{
+  // A database with no schema is a deploy that has not been migrated yet.
+  // The board has to read that as not open rather than as a fault, so the
+  // guard maps it and the page shows the waiting state.
+  const dropped = sql('SELECT name FROM sqlite_master WHERE type = "table" AND name = "people"');
+  check('the local database has the schema, so this is checked by renaming it', dropped.length === 1, dropped);
+  sql('ALTER TABLE people RENAME TO people_hidden');
+  const board = await api('/api/board');
+  check('a missing table answers 503, not 500', board.status === 503, { status: board.status, body: board.body });
+  check('and names itself no_schema', board.body.error && board.body.error.code === 'no_schema', board.body);
+  sql('ALTER TABLE people_hidden RENAME TO people');
+  const back = await api('/api/board');
+  check('the board recovers once the table is back', back.status === 200, back.status);
+}
+
 console.log('\n== configuration ==');
 {
   const cfg = await api('/api/config');

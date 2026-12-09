@@ -57,6 +57,12 @@ export function guard(handler) {
       return await handler(context);
     } catch (err) {
       console.error('unhandled', err && err.stack ? err.stack : String(err));
+      // A database with no schema in it is a deployment that is not finished,
+      // not a fault. The board says "opens shortly" for this rather than
+      // showing a visitor an error nobody can act on.
+      if (/no such table/i.test(String(err))) {
+        return fail(503, 'no_schema', 'The board is not open yet.');
+      }
       return fail(500, 'server_error', 'Something went wrong. Try again.');
     }
   };

@@ -229,6 +229,21 @@ else touched.
 An apex domain would need the zone on Cloudflare either way, but the board is a
 subdomain, so Pages avoids the question entirely.
 
+### Portraits are a placeholder, not a feature
+
+Nine of the sample cards carry a flat SVG figure in place of a photograph, so
+the photo treatment can be shown to the client before any decision about
+hosting. It is a property of the sample set: no real card has one, and a
+browser test holds that line.
+
+If portraits are wanted for real, R2 is the route and its free allowance
+covers it several times over (10 GB of storage, a million writes and ten
+million reads a month, no egress charge; a few hundred portraits at 200 KB is
+about 60 MB). The obstacle is the card on file, not the bill. What comes with
+it is not storage cost: upload handling, resizing, moderation of what people
+upload, and a photograph of an identifiable person in the record, which the
+privacy notice and the DPIA both have to cover.
+
 ### R2 needs a card, so the plan should avoid it
 
 R2's free tier covers far more than this board would ever use, but activating
@@ -420,6 +435,10 @@ honest shape for that.
   is on, so the two halves cannot disagree: no site key, no widget, and the
   server is not asking for a token either. Set one key without the other and
   every submission fails, so `/api/admin/status` reports `half_configured`.
+- **A missing schema is not an error.** A database with no tables in it means
+  the deploy has not been migrated yet, so the guard answers `503 no_schema`
+  and the board shows its waiting state rather than a 500 a visitor cannot
+  act on.
 - **CSV export guards against formula injection**: a cell starting `=`, `+`,
   `-` or `@` is prefixed with an apostrophe.
 
@@ -475,7 +494,7 @@ rather than an error. The static site is unaffected.
 
 ### Tests
 
-146 checks across four suites, all against a real local D1 and the real HTTP
+151 checks across four suites, all against a real local D1 and the real HTTP
 surface. See `dev/davidson-collaborators/test/README.md`. Run them before
 touching the auth, teams or erasure paths.
 
