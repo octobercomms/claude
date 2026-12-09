@@ -1,0 +1,16 @@
+{
+  "name": "davidson-collaborators",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev --local --port 8788 --ip 127.0.0.1",
+    "migrate:local": "wrangler d1 execute davidson-collaborators --local --file=schema/0001_init.sql",
+    "migrate:remote": "wrangler d1 execute davidson-collaborators --remote --file=schema/0001_init.sql",
+    "test": "node test/api.test.mjs",
+    "test:ui": "node test/ui-public.cjs && node test/ui-mycard.cjs",
+    "test:all": "npm run test && npm run test:ui"
+  },
+  "devDependencies": {
+    "wrangler": "^4.42.0"
+  }
+}

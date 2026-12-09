@@ -5,13 +5,21 @@ people they are missing, and where individuals list what they offer. It doubles
 as the prize's register-your-interest step and the route to the brief.
 
 Code: `dev/davidson-collaborators/`
-Prototype: `dev/davidson-collaborators/prototype/collaborators-board.html` (open in a browser)
 
 ## Status
 
-Clickable front-end prototype complete and deployed to Cloudflare Pages on the
-Prize account: <https://davidson-collaborators.pages.dev>. Every person and
-team on it is invented sample data and a preview bar says so. No backend yet.
+Live at <https://davidson-collaborators.pages.dev>, on Cloudflare Pages in the
+Prize account.
+
+Collaborator cards are **real records** backed by D1: signup, magic-link
+sign-in, card editing, hiding, erasure, moderation and CSV export all work.
+Teams are still sample data. Adding `?demo=1` to the URL swaps the whole board
+for the invented sample set, which is how the design gets reviewed without
+touching anyone's record. The preview bar says which mode the page is in.
+
+**Not yet switched on**, and the board cannot take real signups until they
+are: the D1 database itself, the transactional email key, and Turnstile.
+`GET /api/admin/status` reports exactly which of those are missing.
 
 ## The problem it solves
 
@@ -223,13 +231,14 @@ it at all demands a card number, expiry, security code and billing address
 before it will switch on. Checked in the dashboard on 9 December 2026: the
 subscription reads £0.00 due today and still blocks on payment details.
 
-Work samples were the only thing R2 was for. The better answer is to drop
-hosted uploads and take up to three **links** instead: a portfolio site, a
-Vimeo page, an Instagram account. That removes the card, the storage cost, the
-image resizing, the moderation of uploaded images, and the takedown obligation
-that comes with hosting other people's work. It also matches how these
-disciplines actually present themselves. Reconsider R2 only if links prove not
-to be enough.
+Work samples were the only thing R2 was for. **Decided on 9 December 2026: up
+to three links instead**, a portfolio site, a Vimeo page, an Instagram account.
+That removes the card, the storage cost, the image resizing, the moderation of
+uploaded images, and the takedown obligation that comes with hosting other
+people's work. It also matches how these disciplines actually present
+themselves. Links must be `https`, carry no credentials, and are validated
+server-side; anything else is dropped and the owner is told which. Reconsider
+R2 only if links prove not to be enough.
 
 ### Deploys run from a GitHub Action, not Cloudflare's Git integration
 
@@ -301,7 +310,7 @@ All free tier, no monthly cost.
 |---|---|
 | App | Cloudflare Pages (Pages Functions) |
 | Database | Cloudflare D1, primary in Western Europe |
-| Images | Cloudflare R2, resized on upload, max 3 per person |
+| Work samples | Up to three links. No image hosting, so no R2 |
 | Spam | Cloudflare Turnstile |
 | Campaigns | Mailchimp (already in use): brief delivery, weekly digest, annual reconfirmation |
 | Transactional | Separate sender for magic links, invites and claim links |
@@ -309,10 +318,111 @@ All free tier, no monthly cost.
 Pages rather than Workers because Pages custom domains accept a CNAME while the
 DNS zone stays elsewhere. Craft CMS on the apex is untouched.
 
-**Caching rule, not optional:** cache the board listing at the edge for 60
-seconds and paginate at 48 cards. Querying D1 per visitor on a 600-card board
-burns the 5 million daily row reads. Serve R2 images through a cached custom
-domain.
+**Caching rule, not optional:** the board listing is cached at the edge for 60
+seconds. Querying D1 per visitor on a 600-card board burns the 5 million daily
+row reads; cached, it costs one query a minute however many people are looking.
+
+`/api/board` returns 48 cards a page by default. The board page asks for
+`?all=1`, which returns up to 1000 in one cached response and filters in the
+browser, because that is what makes the discipline chips feel instant. Past
+1000 cards, filtering moves to the server.
+
+## Backend
+
+Pages Functions in `dev/davidson-collaborators/functions/`, shared code in
+`lib/`, schema in `schema/`, tests in `test/`. `wrangler.toml` is the source of
+truth for the project's configuration: a binding added in the dashboard and
+not here is lost on the next deploy.
+
+The static site is `public/`. It was called `prototype/` until the backend
+landed; the name was a lie once it started serving real people.
+
+### Endpoints
+
+| Method and path | Who | Does |
+|---|---|---|
+| `GET /api/board` | anyone | Listing. `?all=1` for the whole set, `?group=`, `?region=`, `?page=`. Cached 60s. |
+| `GET /api/person/:id` | anyone | One card. Cached 60s. |
+| `POST /api/signup` | anyone | Creates a card, sends the brief and a sign-in link. |
+| `POST /api/login` | anyone | Sends a sign-in link. |
+| `GET /api/auth/:token` | link holder | Consumes the link, sets the session, redirects to the card. |
+| `POST /api/logout` | signed in | Ends the session. |
+| `GET /api/me` | signed in | The owner's own record, email included. |
+| `PATCH /api/me` | signed in | Edits any subset of fields. |
+| `DELETE /api/me` | signed in | Erasure. |
+| `POST /api/intro` | anyone | Relayed invite or introduction. |
+| `GET /api/admin/status` | admin | What is configured and what is not. |
+| `POST /api/admin/migrate` | admin | Applies a posted migration. Off unless `ALLOW_MIGRATIONS=1`. |
+| `GET /api/admin/people` | admin | Moderation queue. |
+| `POST /api/admin/people` | admin | `ok`, `hold`, `block` or `delete` one card. |
+| `GET /api/admin/export` | admin | CSV. `?consent=marketing` for the mailing list only. |
+
+Admin endpoints take `Authorization: Bearer <ADMIN_TOKEN>`, compared in
+constant time. There is no admin user table: two or three people administer
+this, from two organisations, and a shared secret they can rotate is the
+honest shape for that.
+
+### Decisions worth knowing before changing anything
+
+- **No passwords, ever.** Magic links only. 32 bytes of randomness, SHA-256
+  before storage, single use, 30 minutes. A database leak is not a set of
+  working logins. Sessions work the same way: the cookie value is never
+  stored, only its hash.
+- **Signup never reveals whether an address is already registered.** A second
+  signup with a known address sends a sign-in link and answers exactly as a
+  new one does. `/api/login` answers identically whether or not the address
+  exists. Anything else turns the board into a way of asking who has joined.
+- **Erasure overwrites rather than deletes.** `DELETE /api/me` blanks every
+  field a person would recognise as theirs, drops their sessions and
+  outstanding links, and detaches them from any team row, in one batch. What
+  survives is an id, a cycle and the fact a deletion happened, which is what
+  the audit trail needs. The address can be used to sign up again afterwards.
+- **Consent is evidenced, not just flagged.** `consent_source` records what
+  the person was shown, and every grant and withdrawal goes in `events`.
+- **Rate limits are counted in `events`**, not in KV: five sign-in links an
+  hour per address, ten relayed messages a day per sender.
+- **Turnstile fails closed.** If the verification endpoint cannot be reached,
+  the request is refused. A human retries; a script does not get a free pass.
+  With no secret configured, verification is skipped entirely, which is right
+  for a preview and wrong for production, so `/api/admin/status` reports it.
+- **CSV export guards against formula injection**: a cell starting `=`, `+`,
+  `-` or `@` is prefixed with an apostrophe.
+
+### Configuration
+
+Pages project secrets, none of them in the repository:
+
+| Name | For |
+|---|---|
+| `ADMIN_TOKEN` | the admin endpoints |
+| `BREVO_API_KEY` | transactional email |
+| `MAIL_FROM` | verified sender address |
+| `MAIL_FROM_NAME` | sender display name, a plain variable is fine |
+| `TURNSTILE_SECRET_KEY` | the spam check |
+| `ALLOW_MIGRATIONS` | set to `1` only while applying a migration, then clear it |
+
+### The database
+
+D1 is not reachable from a cloud session: the credential proxy rewrites the
+`Authorization` header, so every Cloudflare API call from one is refused. The
+deploy token lives in GitHub, so database jobs run from the **Davidson D1**
+workflow (`list`, `create`, `migrate`, `query`).
+
+That token has Pages but **not D1**: `wrangler d1 create` returns
+`Authentication error [code: 10000]`, and the token permission picker returns
+nothing for a `d1` search on this account. So either the database is created
+in the dashboard, or D1 permission is added to the token. Once it exists, put
+its `database_id` in `wrangler.toml` and run the workflow's `migrate` action.
+
+Until the binding resolves, `functions/_middleware.js` answers every `/api/`
+request with `503 no_database` and the board shows "The board opens shortly"
+rather than an error. The static site is unaffected.
+
+### Tests
+
+94 checks across three suites, all against a real local D1 and the real HTTP
+surface. See `dev/davidson-collaborators/test/README.md`. Run them before
+touching the auth or erasure paths.
 
 ## Data protection
 
