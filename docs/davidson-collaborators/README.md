@@ -148,7 +148,8 @@ who can recover the database if the relationship with the agency ends.
 
 Setting it up, once an account exists:
 
-1. Workers & Pages, Create, Pages, Connect to Git, pick `octobercomms/claude`.
+1. Workers & Pages, Create, **Pages**, Connect to Git, pick
+   `octobercomms/claude`. Not the Workers flow, see below.
 2. Production branch `main`. Build command: leave empty. Build output
    directory: `dev/davidson-collaborators/prototype`.
 3. Deploy. The board is live on a `*.pages.dev` address straight away.
@@ -185,11 +186,34 @@ on the next call. `wrangler pages deploy` fails the same way for the same
 reason. Do not spend time on token permissions, it is not a permissions
 problem.
 
-So the Pages project must be connected to Git, which also means every merge to
+So the project must be connected to Git, which also means every merge to
 `main` deploys itself with nobody involved. The connection is OAuth and can
 only be made in the dashboard; the API cannot do it. A direct-upload project
 cannot be converted to a git-connected one later, so do not create one as a
 stopgap.
+
+### It has to be Pages, not Workers
+
+The dashboard's Workers flow will happily host these static files, and on
+9 December 2026 it did: a Worker named `claude`, after the repo, serving
+correctly at `claude.davidson-collaborators.workers.dev`. It has to be a Pages
+project instead, for one reason.
+
+`thedavidsonprize.com` runs on Craft CMS and its DNS stays where it is. The
+plan has always been a single CNAME for `teams.thedavidsonprize.com`, nothing
+else touched.
+
+- **Pages** takes a custom subdomain whose DNS lives with another provider. Add
+  the hostname in the project's Custom domains tab **first**, then create the
+  CNAME to `<project>.pages.dev` at the registrar. Doing it in the other order
+  gives a 522.
+- **Workers** custom domains require an active Cloudflare zone for the domain.
+  A Worker cannot be reached by a CNAME from external DNS. Taking that route
+  means moving the whole `thedavidsonprize.com` zone to Cloudflare, which means
+  touching the live Craft site's DNS.
+
+An apex domain would need the zone on Cloudflare either way, but the board is a
+subdomain, so Pages avoids the question entirely.
 
 R2 needs enabling once in the dashboard before the API will touch it.
 
