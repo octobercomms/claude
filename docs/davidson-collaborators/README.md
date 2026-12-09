@@ -75,14 +75,14 @@ stripes, which keeps it distinct from architecture's solid black.
 
 Read from the live site's stylesheet (`thedavidsonprize.com/assets/styles/build/style.css`).
 
-- **Type**: FK Grotesk Regular 400, self-hosted in `prototype/fonts/`, and
+- **Type**: FK Grotesk Regular 400, self-hosted in `prototype/fonts/` (originals in `brand-source/fonts/`), and
   nothing else. The main site runs on a single weight, so the bold face is not
   loaded at all and no italic is synthesised. Hierarchy comes from size and
   case: headings, card names and the header lockup are uppercase, and inline
   emphasis that would have been bold is set in caps at the same weight. The
   Regular woff2 was generated from the supplied OTF because only the woff was
-  provided. `FKGrotesk-Bold.*` stays in `fonts/` unused, in case a later
-  requirement needs it.
+  provided. The unused cuts (Bold, and the OTF originals) sit in
+  `dev/davidson-collaborators/brand-source/fonts/`, out of the deploy root.
 - **Fluid scale**: large 12.5vw mobile / 4.5vw desktop; medium 5vw / 2vw;
   small 4.375vw / 1.4166vw.
 - **Colour**, from the brand sheet: purple `#685BC7` primary, mint `#78E6D0`
@@ -122,6 +122,41 @@ itself rather than a skewed pseudo-element: a skewed box pivoted at its left
 edge lifts its right corner by `width x tan(angle)`, which outruns any fixed
 height and opens a wedge of page colour at wide viewports. A clip of the panel
 cannot gap at any width.
+
+## Deploying
+
+`dev/davidson-collaborators/prototype/` is the Pages output directory. Its
+contents are served at the root of the site, so `index.html` is the board,
+`fonts/` and `logos/` sit beside it, and `_headers` and `robots.txt` keep the
+preview out of search results.
+
+| File | Does |
+|---|---|
+| `index.html` | The whole front end. No build step. |
+| `_headers` | `noindex` on everything, plus a year of cache on the fonts. |
+| `robots.txt` | `Disallow: /` while it is a preview. |
+
+**Before launch**, three things come out: the `.preview-bar` element and its CSS
+rule, the `X-Robots-Tag` line in `_headers`, and `robots.txt`. All three are
+marked in place.
+
+**Account ownership.** The board accumulates personal data over years, and the
+Foundation is the controller. An account owned by the Foundation with Caro and
+October added as members survives a change of PR agency; an account owned by
+the agency does not. Whichever is chosen, record it here, because it determines
+who can recover the database if the relationship with the agency ends.
+
+Setting it up, once an account exists:
+
+1. Workers & Pages, Create, Pages, Connect to Git, pick `octobercomms/claude`.
+2. Production branch `main`. Build command: leave empty. Build output
+   directory: `dev/davidson-collaborators/prototype`.
+3. Deploy. The board is live on a `*.pages.dev` address straight away.
+4. The CNAME for `teams.thedavidsonprize.com` goes on last, in Custom domains.
+
+An API token with Account / Cloudflare Pages / Edit, and later D1 / Edit and
+Workers R2 Storage / Edit, lets the deploy, the database and the storage be
+driven from here instead of the dashboard.
 
 ## Stack
 

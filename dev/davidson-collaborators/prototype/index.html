@@ -9,8 +9,9 @@
 /* ===========================================================
    THE DAVIDSON PRIZE - COLLABORATORS BOARD (prototype)
    Brand system from thedavidsonprize.com:
-   - FK Grotesk. Regular carries everything, as the site does.
-     Bold is loaded and used only for inline emphasis.
+   - FK Grotesk Regular only. The site runs on one weight, so no
+     bold face is loaded and font synthesis is off. Hierarchy is
+     size and case: titles are uppercase.
    - Palette: purple primary, mint background, green / amber /
      orange accents, black type, white reversed.
    - Flat colour fields, zero border radius.
@@ -92,6 +93,16 @@ b,strong{font-weight:400;text-transform:uppercase;letter-spacing:.04em}
 .button--block{display:block;width:100%;text-align:center}
 .button--lg{font-size:var(--t-med);padding:.26em .5em}
 .button[disabled]{opacity:.35;cursor:not-allowed}
+
+/* ---------- preview bar ----------
+   REMOVE THIS RULE AND THE .preview-bar ELEMENT AT LAUNCH. */
+.preview-bar{
+  background:var(--ink);color:var(--paper);
+  padding:.7em var(--gut);
+  display:flex;gap:1.2em;justify-content:space-between;align-items:baseline;flex-wrap:wrap;
+  font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.09em;
+}
+.preview-bar span:last-child{opacity:.7}
 
 /* ---------- header ---------- */
 .header{
@@ -272,6 +283,12 @@ textarea.input{min-height:5.5em;resize:vertical}
 </style>
 </head>
 <body data-view="board">
+
+<!-- PREVIEW ONLY. Remove this bar and its .preview-bar CSS rule at launch. -->
+<div class="preview-bar">
+  <span>Preview for review. Every person and team shown is invented sample data.</span>
+  <span>Nothing submitted here is stored</span>
+</div>
 
 <header class="header">
   <a class="header__logo" href="#/board">
