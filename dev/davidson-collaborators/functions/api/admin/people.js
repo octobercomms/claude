@@ -1,13 +1,13 @@
 import { json, forbidden, badRequest, readJson, guard } from '../../../lib/http.js';
 import { nowIso } from '../../../lib/ids.js';
-import { isAdmin } from '../../../lib/auth.js';
+import { adminOk } from '../../../lib/auth.js';
 import { logEvent, parseJson } from '../../../lib/db.js';
 import { clean } from '../../../lib/validate.js';
 
 // The moderation queue. Shows everything, held and hidden cards included,
 // which is the whole point of it.
 export const onRequestGet = guard(async ({ request, env }) => {
-  if (!isAdmin(request, env)) return forbidden();
+  if (!(await adminOk(request, env))) return forbidden();
 
   const url = new URL(request.url);
   const state = url.searchParams.get('state') || 'all';
@@ -47,7 +47,7 @@ export const onRequestGet = guard(async ({ request, env }) => {
 // Moderate one card. Blocking takes it off the board without destroying it,
 // which matters if the decision is later disputed.
 export const onRequestPost = guard(async ({ request, env }) => {
-  if (!isAdmin(request, env)) return forbidden();
+  if (!(await adminOk(request, env))) return forbidden();
 
   const body = await readJson(request);
   if (!body) return badRequest('Send JSON.');

@@ -283,6 +283,16 @@ textarea.input{min-height:5.5em;resize:vertical}
 .consent--primary{background:var(--amber)}
 .bulk{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--ink);margin-top:.5em}
 .bulk th,.bulk td{border:1px solid var(--ink);padding:0}
+/* The moderation queue is read, not scanned: an email address set in capitals
+   is slower to read and easy to misread. Cells keep the case they were typed
+   in, whatever the surrounding type treatment does. */
+.adminq td{padding:.5em .6em;vertical-align:top;text-transform:none}
+.adminq td .sub{display:block;font-size:var(--t-micro);opacity:.7;text-transform:none;letter-spacing:0}
+.adminq td .button{padding:.25em .5em;font-size:var(--t-micro)}
+/* Five columns of it do not fit a phone, and the queue is worth reading on
+   one. Scroll the table rather than crushing the columns. */
+.adminq-scroll{overflow-x:auto}
+.adminq-scroll .adminq{min-width:52em}
 .bulk th{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;font-weight:400;padding:.5em .6em;text-align:left;background:var(--mint)}
 .bulk input,.bulk select{width:100%;border:0;background:transparent;padding:.55em .6em;font-size:var(--t-small)}
 .bulk input:focus,.bulk select:focus,.input:focus{outline:2px solid var(--ink);outline-offset:-2px}
@@ -478,7 +488,10 @@ let NEW_ROLES = [];                            // open roles typed on the regist
 /* Everything typed into the registration form. Adding an open role re-renders
    the view, which would otherwise empty every field the person had filled in.
    The draft is read back when the form is rebuilt. */
-let NEW_TEAM = { name:"", angle:"", arch_name:"", arch_reg:"", join_by:"", members:[] };   // teams are still sample data; the backend lands next
+let NEW_TEAM = { name:"", angle:"", arch_name:"", arch_reg:"", join_by:"", members:[] };
+/* The admin screen. The shared token is posted once and traded for an
+   HttpOnly cookie, so it is never held anywhere this script can read it. */
+let ADMIN = { state:"unknown", status:null, people:[], filter:"all", note:"", bad:false };   // teams are still sample data; the backend lands next
 let LOAD   = DEMO ? "ready" : "loading";   // loading | ready | empty | error | nodb
 let ME = null;
 let ME_STATE = "unknown";                  // unknown | loading | out | in
@@ -1133,6 +1146,167 @@ function viewNewTeam(){
   </section>`;
 }
 
+/* ======================= ADMIN ======================= */
+
+async function adminCheck(){
+  const r = await api("/api/admin/session");
+  if(!r.ok || !r.body || !r.body.ok){ ADMIN.state = "error"; render(); return; }
+  if(!r.body.configured){ ADMIN.state = "unconfigured"; render(); return; }
+  if(!r.body.signed_in){ ADMIN.state = "out"; render(); return; }
+  ADMIN.state = "in";
+  adminLoad();
+}
+
+async function adminLoad(){
+  const [st, pp] = await Promise.all([
+    api("/api/admin/status"),
+    api(`/api/admin/people?state=${encodeURIComponent(ADMIN.filter)}`)
+  ]);
+  if(st.status === 403 || pp.status === 403){ ADMIN.state = "out"; render(); return; }
+  ADMIN.status = st.ok && st.body ? st.body : null;
+  ADMIN.people = pp.ok && pp.body ? (pp.body.people || []) : [];
+  ADMIN.state = "in";
+  render();
+}
+
+async function adminSignIn(){
+  const token = ((document.getElementById("ad-token")||{}).value || "").trim();
+  if(!token){ say("ad-status", "Paste the admin token.", true); return; }
+  busy("ad-submit", true, "Checking…");
+  const r = await api("/api/admin/session", { method:"POST", body: JSON.stringify({ token }) });
+  busy("ad-submit", false, "Sign in");
+  if(r.status === 429){ say("ad-status", "Too many attempts. Wait an hour.", true); return; }
+  if(!r.ok){ say("ad-status", (r.body && r.body.error && r.body.error.message) || "That did not work.", true); return; }
+  ADMIN.state = "in";
+  adminLoad();
+}
+
+async function adminSignOut(){
+  await api("/api/admin/session", { method:"DELETE" });
+  ADMIN = { state:"out", status:null, people:[], filter:"all", note:"", bad:false };
+  render();
+}
+
+async function adminModerate(id, action, name){
+  if(action === "delete" && !confirm(`Erase ${name}'s card? Their details are overwritten and this cannot be undone.`)) return;
+  const r = await api("/api/admin/people", { method:"POST", body: JSON.stringify({ id, action }) });
+  if(r.status === 403){ ADMIN.state = "out"; render(); return; }
+  ADMIN.bad = !r.ok;
+  ADMIN.note = r.ok
+    ? `${name}: ${r.body.outcome === "deleted" ? "erased" : r.body.outcome}.`
+    : ((r.body && r.body.error && r.body.error.message) || "That did not work.");
+  adminLoad();
+}
+
+/* The export needs the cookie on the request, so it cannot be a plain link.
+   Fetch it, then hand the browser the file. */
+async function adminExport(which){
+  const res = await fetch(`/api/admin/export${which === "marketing" ? "?consent=marketing" : ""}`, { credentials:"same-origin" });
+  if(!res.ok){ ADMIN.note = "The export was refused."; ADMIN.bad = true; render(); return; }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = which === "marketing" ? "davidson-marketing-list.csv" : "davidson-collaborators.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function adminRow(p){
+  const state = p.moderation === "ok" ? (p.published ? "Live" : "Hidden by them") : p.moderation === "held" ? "Held" : "Blocked";
+  return `<tr>
+    <td><b>${esc(p.name)}</b><span class="sub">${esc(p.email)}</span></td>
+    <td>${esc(grp(p.discipline_group).label)}<span class="sub">${esc(p.role||"No role given")}</span></td>
+    <td>${esc(p.region||"-")}</td>
+    <td>${state}${p.consent_marketing?'<span class="sub">Mailing list</span>':""}</td>
+    <td style="white-space:nowrap">
+      <button class="button" data-mod="ok|${esc(p.id)}|${esc(p.name)}">Clear</button>
+      <button class="button" data-mod="hold|${esc(p.id)}|${esc(p.name)}">Hold</button>
+      <button class="button" data-mod="block|${esc(p.id)}|${esc(p.name)}">Block</button>
+      <button class="button" data-mod="delete|${esc(p.id)}|${esc(p.name)}">Erase</button>
+    </td>
+  </tr>`;
+}
+
+function viewAdmin(){
+  if(DEMO) return `
+    <section class="form">
+      <h1 class="txt-large">Not in sample mode.</h1>
+      <p class="txt-med" style="margin-top:1em;max-width:40ch">The admin screen works on real records only. Switch sample data off.</p>
+    </section>`;
+
+  if(ADMIN.state === "unknown"){ ADMIN.state = "checking"; adminCheck(); }
+  if(ADMIN.state === "checking") return `<div class="wrap" style="padding:3vw 0"><p class="txt-med">One moment&hellip;</p></div>`;
+  if(ADMIN.state === "error") return `<div class="wrap" style="padding:3vw 0"><p class="txt-med">The admin screen could not load. Reload the page.</p></div>`;
+  if(ADMIN.state === "unconfigured") return `
+    <section class="form">
+      <h1 class="txt-large">No admin token.</h1>
+      <p class="txt-med" style="margin-top:1em;max-width:44ch">This deployment has no <code>ADMIN_TOKEN</code> set, so there is nothing to sign in with. Add it as a secret on the Pages project and redeploy.</p>
+    </section>`;
+
+  if(ADMIN.state === "out") return `
+    <section class="form">
+      <h1 class="txt-large">Admin.</h1>
+      <p class="txt-med" style="margin-top:1em;max-width:42ch">Paste the shared admin token. It is exchanged for a sign-in that lasts twelve hours, and the token itself is not kept in this browser.</p>
+      <div style="background:#fff;border:1px solid var(--ink);padding:1.6vw 1.7vw;margin-top:2vw;max-width:34em">
+        <div class="field">
+          <label for="ad-token">Admin token</label>
+          <input class="input" id="ad-token" type="password" autocomplete="current-password" placeholder="Paste it here">
+        </div>
+        <button class="button button--solid button--lg button--block" id="ad-submit">Sign in</button>
+        <p class="hint" id="ad-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>`;
+
+  const s = ADMIN.status || {};
+  const db = s.database || {}, mail = s.email || {}, ts = s.turnstile || {};
+  const flag = (ok, yes, no) => ok ? `<b>${yes}</b>` : `<b style="color:#c0392b">${no}</b>`;
+  // The loaded list is whatever the active filter asked for, so only that
+  // filter can honestly carry a number. Labelling the others from it would
+  // have "All" read as 1 the moment you filtered down to one card.
+  const loaded = ADMIN.people.length;
+
+  return `
+  <section class="wrap" style="padding-top:2vw;padding-bottom:4vw">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:1em;flex-wrap:wrap">
+      <h1 class="txt-large">Admin.</h1>
+      <button class="button" id="ad-out">Sign out</button>
+    </div>
+    ${ADMIN.note?`<p class="flag" style="${ADMIN.bad?"border-color:#c0392b":""}">${esc(ADMIN.note)}</p>`:""}
+
+    <div class="panel" style="margin-top:1.6vw">
+      <h3>This deployment</h3>
+      <dl class="deflist" style="margin-top:.7em">
+        <dt>Database</dt><dd>${db.bound ? `${(db.tables||[]).length} tables, ${db.people === null ? "not counted" : db.people + " cards"}` : flag(false,"","Not bound")}</dd>
+        <dt>Email</dt><dd>${mail.configured ? `Configured, from ${esc(mail.from||"")}` : flag(false,"","Not configured, so nothing is sent")}</dd>
+        <dt>Spam check</dt><dd>${ts.half_configured ? flag(false,"","Half configured. Every form is failing") : ts.configured ? "On" : flag(false,"","Off")}</dd>
+        <dt>Migrations</dt><dd>${s.migrations_enabled ? flag(false,"","Still switched on. Clear ALLOW_MIGRATIONS") : "Off"}</dd>
+        <dt>Ready</dt><dd>${s.ready_for_launch ? "<b>Yes</b>" : "Not yet"}</dd>
+      </dl>
+    </div>
+
+    <div class="panel" style="margin-top:1.2vw">
+      <h3>Export</h3>
+      <div style="display:flex;gap:.6em;flex-wrap:wrap;margin-top:.7em">
+        <button class="button" data-export="all">Everyone (CSV)</button>
+        <button class="button" data-export="marketing">Mailing list only (CSV)</button>
+      </div>
+      <p class="hint">The mailing list holds only the people who ticked the box, and the file records when and what they agreed to.</p>
+    </div>
+
+    <h3 class="txt-micro" style="margin-top:2vw">Cards ${ADMIN.filter === "all" ? "" : "("+esc(ADMIN.filter)+")"}</h3>
+    <div style="display:flex;gap:.5em;flex-wrap:wrap;margin:.7em 0 1em">
+      ${["all","held","blocked","hidden"].map(f=>`<button class="button${f===ADMIN.filter?" button--solid":""}" data-adfilter="${f}">${f[0].toUpperCase()+f.slice(1)}${f===ADMIN.filter?` (${loaded})`:""}</button>`).join("")}
+    </div>
+    ${ADMIN.people.length ? `
+    <div class="adminq-scroll"><table class="bulk adminq">
+      <thead><tr><th style="width:28%">Who</th><th style="width:24%">What</th><th style="width:12%">Where</th><th style="width:14%">State</th><th>Actions</th></tr></thead>
+      <tbody>${ADMIN.people.map(adminRow).join("")}</tbody>
+    </table></div>` : `<p class="txt-med">Nothing here.</p>`}
+    <p class="note">Blocking takes a card off the board without destroying it. Erasing overwrites the details and cannot be undone.</p>
+  </section>`;
+}
+
 function viewOutcome(){
   if(OUTCOME && OUTCOME.kind === "joined") return `
   <section class="form">
@@ -1231,6 +1405,7 @@ function render(){
     case "person": html = viewPerson(arg); break;
     case "team": html = viewTeam(arg); view = "teams"; break;
     case "claim": html = viewClaim(arg); view = "teams"; break;
+    case "admin": html = viewAdmin(); view = "admin"; break;
     case "join": html = viewJoin(); break;
     case "newteam": html = viewNewTeam(); break;
     case "mycard":
@@ -1286,7 +1461,16 @@ document.addEventListener("click",e=>{
   const applyBtn = e.target.closest("[data-team-apply]");
   if(applyBtn){ applyToTeam(applyBtn.dataset.teamApply); return; }
 
+  const mod = e.target.closest("[data-mod]");
+  if(mod){ const [action,id,name] = mod.dataset.mod.split("|"); adminModerate(id, action, name); return; }
+  const exp = e.target.closest("[data-export]");
+  if(exp){ adminExport(exp.dataset.export); return; }
+  const adf = e.target.closest("[data-adfilter]");
+  if(adf){ ADMIN.filter = adf.dataset.adfilter; ADMIN.note = ""; adminLoad(); return; }
+
   switch(e.target.id){
+    case "ad-submit":  adminSignIn(); return;
+    case "ad-out":     adminSignOut(); return;
     case "am-submit":  addTeamMember(); return;
     case "te-save":    saveTeamCard(); return;
     case "or-add":     addOpenRole(); return;

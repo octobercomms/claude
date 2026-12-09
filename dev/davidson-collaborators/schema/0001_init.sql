@@ -83,7 +83,7 @@ CREATE INDEX IF NOT EXISTS team_members_person ON team_members (person_id);
 -- anyone a working login.
 CREATE TABLE IF NOT EXISTS auth_tokens (
   token_hash     TEXT PRIMARY KEY,
-  kind           TEXT NOT NULL,                 -- login|claim
+  kind           TEXT NOT NULL,                 -- login|claim|admin
   person_id      TEXT,
   team_member_id TEXT,
   email_key      TEXT,

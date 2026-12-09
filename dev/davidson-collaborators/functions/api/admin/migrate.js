@@ -1,6 +1,6 @@
 import { json, badRequest, forbidden, guard } from '../../../lib/http.js';
 import { nowIso } from '../../../lib/ids.js';
-import { isAdmin } from '../../../lib/auth.js';
+import { adminOk } from '../../../lib/auth.js';
 import { SCHEMA_NAME, SCHEMA_SQL } from '../../../lib/schema.js';
 
 // Applies a migration. With no body it applies the schema bundled with this
@@ -13,7 +13,7 @@ import { SCHEMA_NAME, SCHEMA_SQL } from '../../../lib/schema.js';
 // Guarded twice: the admin bearer token, and ALLOW_MIGRATIONS=1. Clear the
 // variable once the schema is in and the endpoint is inert.
 export const onRequestPost = guard(async ({ request, env }) => {
-  if (!isAdmin(request, env)) return forbidden();
+  if (!(await adminOk(request, env))) return forbidden();
   if (env.ALLOW_MIGRATIONS !== '1') {
     return forbidden('Migrations are switched off. Set ALLOW_MIGRATIONS=1 to run one.');
   }

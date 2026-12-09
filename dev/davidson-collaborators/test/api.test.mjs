@@ -318,6 +318,50 @@ console.log('\n== erasure ==');
   check('the address can be used again after erasure', reuse.status === 201, reuse.body);
 }
 
+console.log('\n== admin sign-in ==');
+{
+  const probe = await api('/api/admin/session');
+  check('the screen can ask whether it is signed in', probe.status === 200 && probe.body.configured === true, probe.body);
+  check('and it is not, to begin with', probe.body.signed_in === false, probe.body);
+
+  const wrong = await api('/api/admin/session', { method: 'POST', body: JSON.stringify({ token: 'not-the-token' }) });
+  check('a wrong token is refused', wrong.status === 403, wrong.body);
+  check('and the attempt is counted', Number(sql(`SELECT COUNT(*) AS n FROM events WHERE kind = 'admin_login_failed'`)[0].n) >= 1, 'no event');
+
+  const right = await api('/api/admin/session', { method: 'POST', body: JSON.stringify({ token: ADMIN }) });
+  const setCookie = right.headers.get('set-cookie') || '';
+  check('the right token signs in', right.status === 200, right.body);
+  check('the cookie is HttpOnly', /httponly/i.test(setCookie), setCookie);
+  check('the cookie is Secure', /secure/i.test(setCookie), setCookie);
+  check('the cookie is SameSite=Lax', /samesite=lax/i.test(setCookie), setCookie);
+
+  const value = (setCookie.match(/dpc_admin=([^;]+)/) || [])[1] || '';
+  check('the admin token itself is not the cookie', value && value !== ADMIN, 'the cookie repeats the shared token');
+  const stored = sql(`SELECT COUNT(*) AS n FROM auth_tokens WHERE kind = 'admin' AND token_hash = '${value.replace(/'/g, '')}'`);
+  check('the cookie value is never stored as given', Number(stored[0].n) === 0, stored);
+
+  const cookie = `dpc_admin=${value}`;
+  const withCookie = await api('/api/admin/status', { headers: { cookie } });
+  check('the cookie works in place of the token', withCookie.status === 200, withCookie.status);
+  const peopleByCookie = await api('/api/admin/people', { headers: { cookie } });
+  check('and on the moderation queue', peopleByCookie.status === 200, peopleByCookie.status);
+  const exportByCookie = await api('/api/admin/export', { headers: { cookie } });
+  check('and on the export', exportByCookie.status === 200, exportByCookie.status);
+
+  const forged = await api('/api/admin/status', { headers: { cookie: 'dpc_admin=' + 'x'.repeat(43) } });
+  check('a forged admin cookie is refused', forged.status === 403, forged.status);
+
+  const out = await api('/api/admin/session', { method: 'DELETE', headers: { cookie } });
+  check('signing out clears the cookie', /dpc_admin=;/.test(out.headers.get('set-cookie') || ''), out.headers.get('set-cookie'));
+  const after = await api('/api/admin/status', { headers: { cookie } });
+  check('and the cookie stops working', after.status === 403, after.status);
+
+  // The bearer token still works, because the migration path and anything
+  // scripted uses it.
+  const stillBearer = await admin('/api/admin/status');
+  check('the bearer token still works', stillBearer.status === 200, stillBearer.status);
+}
+
 console.log('\n== an unfinished deployment ==');
 {
   // A database with no schema is a deploy that has not been migrated yet.
