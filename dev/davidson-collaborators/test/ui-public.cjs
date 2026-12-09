@@ -62,6 +62,24 @@ await p.click('#s-submit');
 await p.waitForTimeout(1200);
 t('sign-in gives a neutral answer', (await p.locator('#s-status').innerText()).toLowerCase().includes('if that address'), await p.locator('#s-status').innerText());
 
+// Demo mode must write nothing, and must still show the card editor.
+await p.goto(`${B}/?demo=1#/mycard`, { waitUntil: 'networkidle' });
+await p.waitForTimeout(600);
+t('demo shows the card editor', await p.locator('#m-save').count() === 1, (await p.locator('#view').innerText()).slice(0, 140));
+t('demo editor has three link rows', await p.locator('[data-link-url]').count() === 3, await p.locator('[data-link-url]').count());
+let wrote = false;
+p.on('request', r => { if (r.url().includes('/api/') && r.method() !== 'GET') wrote = true; });
+await p.click('#m-save');
+await p.waitForTimeout(500);
+t('demo save writes nothing', !wrote && (await p.locator('#m-status').innerText()).toLowerCase().includes('demo mode'), await p.locator('#m-status').innerText());
+await p.click('#m-delete');
+await p.waitForTimeout(500);
+t('demo delete writes nothing', !wrote, 'a write escaped demo mode');
+await p.goto(`${B}/?demo=1#/join`, { waitUntil: 'networkidle' });
+await p.click('#f-submit');
+await p.waitForTimeout(500);
+t('demo signup writes nothing', !wrote && (await p.locator('#f-status').innerText()).toLowerCase().includes('demo mode'), await p.locator('#f-status').innerText());
+
 await p.screenshot({ path: 'ui-board.png', fullPage: false });
 console.log(out.join('\n'));
 console.log('\nconsole errors:', errs.length ? errs : 'none');

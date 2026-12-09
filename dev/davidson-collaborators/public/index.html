@@ -904,6 +904,11 @@ function render(){
     case "join": html = viewJoin(); break;
     case "newteam": html = viewNewTeam(); break;
     case "mycard":
+      if(DEMO && ME_STATE === "unknown"){
+        ME = { ...SAMPLE_PEOPLE[0], published: true, consent_marketing: false,
+               links: [{label:"Portfolio", url:"https://example.com/work"}, {label:"Vimeo", url:"https://vimeo.com/example"}] };
+        ME_STATE = "in";
+      }
       if(!DEMO && ME_STATE === "unknown"){ ME_STATE = "loading"; FLASH = ""; FLASH_BAD = false; loadMe(); }
       html = viewMyCard();
       break;
@@ -984,6 +989,7 @@ function busy(id, on, label){
 }
 
 async function submitJoin(){
+  if(DEMO){ say("f-status", "Demo mode. Nothing is submitted or stored."); return; }
   const val = id => (document.getElementById(id)||{}).value || "";
   const payload = {
     name: val("f-name").trim(),
@@ -1020,6 +1026,7 @@ async function submitJoin(){
 }
 
 async function submitSignIn(){
+  if(DEMO){ say("s-status", "Demo mode. No link is sent."); return; }
   const email = ((document.getElementById("s-email")||{}).value || "").trim();
   if(!email){ say("s-status", "Enter your email address.", true); return; }
   busy("s-submit", true, "Sending\u2026");
@@ -1032,6 +1039,7 @@ async function submitSignIn(){
 }
 
 async function saveCard(){
+  if(DEMO){ say("m-status", "Demo mode. Nothing is saved."); return; }
   const val = id => (document.getElementById(id)||{}).value || "";
   const links = [0,1,2].map(i => ({
     label: (document.querySelector(`[data-link-label="${i}"]`)||{}).value || "",
@@ -1066,6 +1074,7 @@ async function saveCard(){
 }
 
 async function deleteCard(){
+  if(DEMO){ say("m-status", "Demo mode. Nothing is deleted."); return; }
   if(!window.confirm("Delete your card and everything on it? This cannot be undone.")) return;
   busy("m-delete", true, "Deleting\u2026");
   const r = await api("/api/me", { method:"DELETE" });
@@ -1085,6 +1094,7 @@ document.addEventListener("click", e => {
   if(t.closest("#m-delete")){ e.preventDefault(); deleteCard(); return; }
   if(t.closest("#m-signout")){
     e.preventDefault();
+    if(DEMO){ location.hash = "#/board"; return; }
     api("/api/logout", { method:"POST" }).then(() => { ME = null; ME_STATE = "out"; location.hash = "#/board"; render(); });
   }
 });
