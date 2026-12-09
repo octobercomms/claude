@@ -99,9 +99,17 @@ export function introEmail({ toName, fromName, teamName, message, kind }) {
   const what =
     kind === 'invite'
       ? `${fromName} would like you to join their Davidson Prize team${teamName ? `, ${teamName}` : ''}.`
-      : `${fromName} asked to be introduced to you through the Collaborators Board.`;
+      : kind === 'application'
+        ? `${fromName} would like to join${teamName ? ` ${teamName}` : ' your team'}.`
+        : `${fromName} asked to be introduced to you through the Collaborators Board.`;
+  const subject =
+    kind === 'invite'
+      ? 'An invitation from a Davidson Prize team'
+      : kind === 'application'
+        ? `Someone would like to join${teamName ? ` ${teamName}` : ' your team'}`
+        : 'An introduction request';
   return {
-    subject: kind === 'invite' ? 'An invitation from a Davidson Prize team' : 'An introduction request',
+    subject,
     text: `${greeting}
 
 ${what}

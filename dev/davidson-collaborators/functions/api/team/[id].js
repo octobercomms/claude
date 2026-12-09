@@ -2,13 +2,29 @@ import { json, cachedJson, badRequest, unauthorised, forbidden, notFound, readJs
 import { nowIso } from '../../../lib/ids.js';
 import { logEvent } from '../../../lib/db.js';
 import { teamFields, clean } from '../../../lib/validate.js';
-import { currentPerson } from '../../../lib/auth.js';
+import { currentPerson, SESSION_COOKIE } from '../../../lib/auth.js';
 import { loadTeam, shapeTeam } from '../../../lib/teams.js';
 
-export const onRequestGet = guard(async ({ params, env }) => {
+export const onRequestGet = guard(async ({ params, request, env }) => {
   const loaded = await loadTeam(env.DB, clean(params.id, 40));
   if (!loaded) return notFound('No such team.');
-  return cachedJson({ ok: true, team: shapeTeam(loaded.team, loaded.members) }, 60);
+  const team = shapeTeam(loaded.team, loaded.members);
+
+  // A signed-out reader gets the cached public team. A signed-in one gets an
+  // uncached answer that says whether this is theirs to edit, because the
+  // page cannot work that out from a card that never names the lead's id.
+  if (!(request.headers.get('cookie') || '').includes(`${SESSION_COOKIE}=`)) {
+    return cachedJson({ ok: true, team }, 60);
+  }
+  const person = await currentPerson(request, env.DB);
+  return json({
+    ok: true,
+    team,
+    you: {
+      lead: Boolean(person && person.id === loaded.team.lead_person_id),
+      member: Boolean(person && loaded.members.some(m => m.person_id === person.id)),
+    },
+  });
 });
 
 // Only the lead edits the team. Members confirm or remove themselves and

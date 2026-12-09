@@ -108,7 +108,7 @@ CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at);
 -- Relayed invites and introduction requests. Nobody sees anybody's address.
 CREATE TABLE IF NOT EXISTS intros (
   id             TEXT PRIMARY KEY,
-  kind           TEXT NOT NULL,                 -- invite|introduction
+  kind           TEXT NOT NULL,                 -- invite|introduction|application
   from_person_id TEXT,
   from_name      TEXT NOT NULL DEFAULT '',
   from_email_key TEXT,

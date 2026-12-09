@@ -13,8 +13,9 @@ Prize account.
 
 Collaborator cards are **real records** backed by D1: signup, magic-link
 sign-in, card editing, hiding, erasure, moderation and CSV export all work.
-The teams API is complete and tested; the teams screens are not built yet, so
-the Teams tab still shows sample data.
+Teams are real too: registration, the lead's own controls on their card, the
+confirm-or-remove link a listed member receives, and asking a team to let you
+join.
 
 Adding `?demo=1` to the URL swaps the whole board for the invented sample set,
 which is how the design gets shown without touching anyone's record. The
@@ -374,7 +375,8 @@ landed; the name was a lie once it started serving real people.
 | `GET /api/config` | anyone | What the page needs to know: whether the spam check is on, and its site key. Cached 5m. |
 | `GET /api/teams` | anyone | Every cycle's teams with their members. `?cycle=` to narrow. Cached 60s. |
 | `POST /api/teams` | signed in | Registers a team. The creator becomes the lead. |
-| `GET /api/team/:id` | anyone | One team. |
+| `GET /api/team/:id` | anyone | One team. Cached 60s when signed out; signed in it adds `you.lead` and is not cached. |
+| `POST /api/team/:id/apply` | anyone | Asks the lead to join. Relayed, so neither address is shown. |
 | `PATCH /api/team/:id` | team lead | Edits any subset of fields. |
 | `POST /api/team/:id/members` | team lead | Adds members and sends each a claim link. |
 | `DELETE /api/team/:id/members?member=` | team lead | Removes a member. |
@@ -439,6 +441,16 @@ honest shape for that.
   the deploy has not been migrated yet, so the guard answers `503 no_schema`
   and the board shows its waiting state rather than a 500 a visitor cannot
   act on.
+- **A team card never names its lead's id.** That is why asking to join is its
+  own endpoint rather than the person relay: the page has no person to address.
+  The lead's address is never exposed and reply-to carries the applicant's.
+- **A signed-in reader's team is not cached.** `you.lead` is per-viewer, and a
+  cached response cannot carry it. Signed out, the team is cached for everyone
+  as before.
+- **The registration form keeps a draft.** Adding an open role re-renders the
+  view, which would otherwise empty every field already filled in. The draft is
+  read back when the form is rebuilt. Worth knowing before adding anything else
+  to that screen that re-renders.
 - **CSV export guards against formula injection**: a cell starting `=`, `+`,
   `-` or `@` is prefixed with an apostrophe.
 
@@ -494,7 +506,7 @@ rather than an error. The static site is unaffected.
 
 ### Tests
 
-151 checks across four suites, all against a real local D1 and the real HTTP
+184 checks across five suites, all against a real local D1 and the real HTTP
 surface. See `dev/davidson-collaborators/test/README.md`. Run them before
 touching the auth, teams or erasure paths.
 
