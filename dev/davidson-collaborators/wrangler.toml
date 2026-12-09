@@ -1,0 +1,23 @@
+# Source of truth for the Pages project's configuration. Once this file carries
+# pages_build_output_dir, Cloudflare reads it instead of the dashboard, so a
+# binding added in the dashboard and not here is lost on the next deploy.
+name = "davidson-collaborators"
+pages_build_output_dir = "./public"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Filled in from `wrangler d1 create` via the "Davidson D1" workflow. Both
+# local development and the deployed project read the binding from here, so
+# there is one place to look and one place to change.
+[[d1_databases]]
+binding = "DB"
+database_name = "davidson-collaborators"
+database_id = "PLACEHOLDER_SET_AFTER_CREATE"
+
+# Secrets are NOT here. These go in the Pages project as encrypted secrets:
+#   ADMIN_TOKEN           bearer token for /api/admin/*
+#   BREVO_API_KEY         transactional email
+#   MAIL_FROM             verified sender address
+#   MAIL_FROM_NAME        sender display name (plain variable is fine)
+#   TURNSTILE_SECRET_KEY  spam check
+#   ALLOW_MIGRATIONS      set to 1 only while applying a migration

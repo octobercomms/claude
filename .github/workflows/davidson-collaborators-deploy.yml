@@ -38,7 +38,7 @@ on:
     branches: [ main ]
     paths:
       # Keep this list and DEPLOY_PATHS below in step.
-      - 'dev/davidson-collaborators/prototype/**'
+      - 'dev/davidson-collaborators/**'
       - '.github/workflows/davidson-collaborators-deploy.yml'
   workflow_run:
     workflows: ["Auto-merge Claude PRs"]
@@ -55,7 +55,7 @@ concurrency:
 
 env:
   MARKER_TAG: deployed/davidson-collaborators
-  DEPLOY_PATHS: dev/davidson-collaborators/prototype .github/workflows/davidson-collaborators-deploy.yml
+  DEPLOY_PATHS: dev/davidson-collaborators .github/workflows/davidson-collaborators-deploy.yml
 
 jobs:
   deploy:
@@ -144,8 +144,28 @@ jobs:
           esac
 
           export CLOUDFLARE_API_TOKEN="$TOKEN"
-          npx --yes wrangler@4 pages deploy dev/davidson-collaborators/prototype \
-            --project-name=davidson-collaborators \
+          # The project is configured by dev/davidson-collaborators/wrangler.toml,
+          # which names the output directory and the D1 binding, so wrangler is
+          # run from that directory and given no paths of its own.
+          cd dev/davidson-collaborators
+
+          # The D1 binding is committed with a placeholder id so local
+          # development has one source of truth to read. Cloudflare would
+          # reject it, so it comes out here until the database exists; the API
+          # then answers 503 no_database and the board says so politely.
+          # Once wrangler.toml carries a real id this block does nothing.
+          if grep -q 'PLACEHOLDER_SET_AFTER_CREATE' wrangler.toml; then
+            echo "::warning::No D1 database yet, deploying without the binding. The API answers 503 until wrangler.toml carries a real database_id."
+            awk '/^\[\[d1_databases\]\]/{skip=1} skip && /PLACEHOLDER_SET_AFTER_CREATE/{skip=0; next} skip{next} {print}' \
+              wrangler.toml > wrangler.stripped.toml
+            mv wrangler.stripped.toml wrangler.toml
+            if grep -q 'd1_databases' wrangler.toml; then
+              echo "::error::Failed to strip the placeholder binding."
+              exit 1
+            fi
+          fi
+
+          npx --yes wrangler@4 pages deploy \
             --branch=main \
             --commit-dirty=true
           echo "published=true" >> "$GITHUB_OUTPUT"

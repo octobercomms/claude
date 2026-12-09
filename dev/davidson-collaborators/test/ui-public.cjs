@@ -1,0 +1,70 @@
+const { chromium } = require('playwright');
+(async () => {
+const B = 'http://127.0.0.1:8788';
+const b = await chromium.launch({ args: ['--no-sandbox'] });
+const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+const p = await ctx.newPage();
+const errs = [];
+// An unauthenticated /api/me probe logs a 401 in the console by design.
+p.on('console', m => {
+  if (m.type() !== 'error') return;
+  if (m.text().includes('status of 401')) return;
+  errs.push(m.text());
+});
+p.on('pageerror', e => errs.push('pageerror: ' + e.message));
+
+const out = [];
+const t = (n, c, d) => out.push(`${c ? 'ok  ' : 'FAIL'} ${n}${c ? '' : '  ' + JSON.stringify(d).slice(0, 220)}`);
+
+await p.goto(`${B}/#/board`, { waitUntil: 'networkidle' });
+await p.waitForTimeout(800);
+t('board renders live cards', await p.locator('.card').count() > 0, await p.locator('.grid').innerText().catch(()=>''));
+// The bar is uppercased by CSS, so compare case-insensitively.
+t('preview bar says live mode', (await p.locator('#preview-bar').innerText()).toLowerCase().includes('live records'), await p.locator('#preview-bar').innerText());
+
+// demo mode still works
+await p.goto(`${B}/?demo=1#/board`, { waitUntil: 'networkidle' });
+await p.waitForTimeout(400);
+t('demo mode shows the sample set', await p.locator('.card').count() >= 28, await p.locator('.card').count());
+t('preview bar says demo', (await p.locator('#preview-bar').innerText()).toLowerCase().includes('invented sample data'), await p.locator('#preview-bar').innerText());
+
+// signup, for real
+const email = `ui-${Date.now()}@example.com`;
+await p.goto(`${B}/#/join`, { waitUntil: 'networkidle' });
+await p.fill('#f-name', 'Tobias Renwick');
+await p.fill('#f-email', email);
+await p.selectOption('#f-group', 'comms');
+await p.fill('#f-role', 'Art director');
+await p.selectOption('#f-region', 'North West');
+await p.check('#f-marketing');
+await p.click('#f-submit');
+await p.waitForTimeout(1500);
+t('signup reaches the confirmation', (await p.locator('#view').innerText()).toLowerCase().includes('check your email'), (await p.locator('#view').innerText()).slice(0, 200));
+t('confirmation survives the board refresh', (await p.locator('#view').innerText()).toLowerCase().includes('check your email'), 'wiped by re-render');
+
+// validation feedback
+await p.goto(`${B}/#/join`, { waitUntil: 'networkidle' });
+await p.click('#f-submit');
+await p.waitForTimeout(400);
+t('empty signup is explained', (await p.locator('#f-status').innerText()).length > 10, await p.locator('#f-status').innerText());
+
+// the new card is on the board
+await p.goto(`${B}/#/board`, { waitUntil: 'networkidle' });
+await p.waitForTimeout(900);
+t('new signup appears on the board', (await p.locator('.grid').innerText()).toLowerCase().includes('tobias renwick'), (await p.locator('.grid').innerText()).slice(0,200));
+
+// signed-out card route shows the sign-in form
+await p.goto(`${B}/#/mycard`, { waitUntil: 'networkidle' });
+await p.waitForTimeout(900);
+t('my card asks you to sign in', await p.locator('#s-submit').count() === 1, (await p.locator('#view').innerText()).slice(0, 160));
+await p.fill('#s-email', email);
+await p.click('#s-submit');
+await p.waitForTimeout(1200);
+t('sign-in gives a neutral answer', (await p.locator('#s-status').innerText()).toLowerCase().includes('if that address'), await p.locator('#s-status').innerText());
+
+await p.screenshot({ path: 'ui-board.png', fullPage: false });
+console.log(out.join('\n'));
+console.log('\nconsole errors:', errs.length ? errs : 'none');
+await b.close();
+process.exit(out.some(l => l.startsWith('FAIL')) || errs.length ? 1 : 0);
+})();

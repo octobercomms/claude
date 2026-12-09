@@ -285,10 +285,7 @@ textarea.input{min-height:5.5em;resize:vertical}
 <body data-view="board">
 
 <!-- PREVIEW ONLY. Remove this bar and its .preview-bar CSS rule at launch. -->
-<div class="preview-bar">
-  <span>Preview for review. Every person and team shown is invented sample data.</span>
-  <span>Nothing submitted here is stored</span>
-</div>
+<div class="preview-bar" id="preview-bar"></div>
 
 <header class="header">
   <a class="header__logo" href="#/board">
@@ -355,7 +352,7 @@ const GROUPS = {
 };
 const lightCls = (k,base) => GROUPS[k] && GROUPS[k].light ? " "+base+"--light" : "";
 
-const PEOPLE = [
+const SAMPLE_PEOPLE = [
   {id:"p01",name:"Marguerite Oyelaran",role:"Documentary director",group:"film",region:"London",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Short-form documentary and vertical film. Two years making housing films for a London council, so I know how to film people in their own homes without it feeling extractive.",tags:["9:16","Interviews","Editing","Colour"]},
   {id:"p02",name:"Tobias Renwick",role:"Art director",group:"comms",region:"Manchester",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Fifteen years in advertising, mostly outdoor. If the billboard has to stop someone at 40mph, that is the bit I do.",tags:["Billboard","Campaign idea","Typography","OOH"]},
   {id:"p03",name:"Dr Ayesha Kandiah",role:"Building physics engineer",group:"climate",region:"Bristol",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Overheating risk in existing stock. I model what actually happens to a top-floor flat in a 2050 summer, and what the cheapest fix is.",tags:["Overheating","TM59","Retrofit","Passive cooling"]},
@@ -386,7 +383,7 @@ const PEOPLE = [
   {id:"p28",name:"Benedict Oyinlola",role:"Animator",group:"film",region:"Brighton",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"2D animation and explainer work. Good at making a technical idea legible in 30 seconds.",tags:["2D animation","Explainer","Illustration"]}
 ];
 
-const TEAMS = [
+const SAMPLE_TEAMS = [
   {id:"t01",name:"Studio Marchetti + Oduya",year:2027,lead:"Sophie Marchetti",arch:{name:"Sophie Marchetti",reg:"ARB 0771xx",confirmed:true},status:"forming",joinBy:"20 January",
    angle:"Retrofitting 1960s deck-access blocks with a shading and ventilation kit that residents fit themselves.",
    members:[{name:"Sophie Marchetti",group:"arch",role:"Architect, lead",confirmed:true},{name:"Beatrix Oduya",group:"product",role:"Industrial designer",confirmed:true},{name:"Rafe Attenborough",group:"climate",role:"Building physics",confirmed:false}],
@@ -427,10 +424,55 @@ const TEAMS = [
 
 /* ===================== STATE ===================== */
 const state = {groups:new Set(), region:"all", q:"", availableOnly:false, tab:"board"};
+/* ===================== DATA =====================
+   The board runs on live data from /api/board. Adding ?demo=1 to the URL
+   swaps in the invented sample set instead, which is how the design gets
+   reviewed without touching anyone's real record. */
+const DEMO = new URLSearchParams(location.search).has("demo");
+
+let PEOPLE = DEMO ? SAMPLE_PEOPLE.slice() : [];
+let TEAMS  = SAMPLE_TEAMS.slice();   // teams are still sample data; the backend lands next
+let LOAD   = DEMO ? "ready" : "loading";   // loading | ready | empty | error | nodb
+let ME = null;
+let ME_STATE = "unknown";                  // unknown | loading | out | in
+let OUTCOME = null;                        // {kind:"joined"|"deleted", email}
+let FLASH = "";                            // survives the re-render a save sets off
+let FLASH_BAD = false;
+
+async function api(path, options){
+  const res = await fetch(path, {
+    credentials: "same-origin",
+    ...options,
+    headers: { ...(options && options.body ? {"content-type":"application/json"} : {}), ...((options||{}).headers||{}) }
+  });
+  let body = null;
+  try { body = await res.json(); } catch { body = null; }
+  return { status: res.status, ok: res.ok, body };
+}
+
+async function loadBoard(){
+  if(DEMO) return;
+  const r = await api("/api/board?all=1");
+  if(r.status === 503 && r.body && r.body.error && r.body.error.code === "no_database"){ LOAD = "nodb"; render(); return; }
+  if(!r.ok || !r.body || !r.body.ok){ LOAD = "error"; render(); return; }
+  PEOPLE = r.body.people || [];
+  LOAD = PEOPLE.length ? "ready" : "empty";
+  render();
+}
+
+async function loadMe(){
+  if(DEMO){ ME = SAMPLE_PEOPLE[0]; ME.published = true; ME.consent_marketing = false; ME_STATE = "in"; return; }
+  ME_STATE = "loading";
+  const r = await api("/api/me");
+  if(r.ok && r.body && r.body.person){ ME = r.body.person; ME_STATE = "in"; }
+  else { ME = null; ME_STATE = "out"; }
+  render();
+}
+
 const el = document.getElementById("view");
 const esc = s => (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const initials = n => n.split(/\s+/).slice(0,2).map(w=>w[0]).join("");
-const regions = ["all",...new Set(PEOPLE.map(p=>p.region))].sort((a,b)=>a==="all"?-1:b==="all"?1:a.localeCompare(b));
+const regions = () => ["all",...new Set(PEOPLE.map(p=>p.region))].sort((a,b)=>a==="all"?-1:b==="all"?1:a.localeCompare(b));
 const person = id => PEOPLE.find(p=>p.id===id);
 const firstName = n => n.replace(/^(Dr|Prof|Professor|Mr|Ms|Mrs)\.?\s+/i,"").split(" ")[0];
 const team = id => TEAMS.find(t=>t.id===id);
@@ -466,7 +508,7 @@ function controls(tab){
       ${chips}
       <div class="filters__right">
         <input class="search" id="q" placeholder="Search" value="${esc(state.q)}">
-        <select class="search" id="region">${regions.map(r=>`<option value="${esc(r)}" ${state.region===r?"selected":""}>${r==="all"?"All regions":esc(r)}</option>`).join("")}</select>
+        <select class="search" id="region">${regions().map(r=>`<option value="${esc(r)}" ${state.region===r?"selected":""}>${r==="all"?"All regions":esc(r)}</option>`).join("")}</select>
         <label class="toggle"><input type="checkbox" id="availOnly" ${state.availableOnly?"checked":""}> Available only</label>
       </div>
     </div>`:""}
@@ -514,8 +556,17 @@ function teamCard(t){
 }
 
 /* ===================== VIEWS ===================== */
+function boardState(){
+  if(LOAD === "loading") return `<p class="txt-med" style="padding:2em 0">Loading the board&hellip;</p>`;
+  if(LOAD === "nodb")    return `<p class="txt-med" style="padding:2em 0">The board opens shortly. <a href="#/join" style="border-bottom:1px solid">Join it now</a> and you will be on it the day it does.</p>`;
+  if(LOAD === "error")   return `<p class="txt-med" style="padding:2em 0">The board could not be loaded. Reload the page, and tell us if it keeps happening.</p>`;
+  if(LOAD === "empty")   return `<p class="txt-med" style="padding:2em 0">Nobody has joined yet. <a href="#/join" style="border-bottom:1px solid">Be the first.</a></p>`;
+  return null;
+}
+
 function viewBoard(){
-  const list = filtered();
+  const pending = boardState();
+  const list = pending ? [] : filtered();
   const avail = PEOPLE.filter(p=>p.status==="available").length;
   const forming = TEAMS.filter(t=>t.status!=="complete"&&t.year===2027).length;
   const complete = TEAMS.filter(t=>t.status==="complete"&&t.year===2027).length;
@@ -537,7 +588,7 @@ function viewBoard(){
     </div>
   </section>
   ${controls("board")}
-  <div class="grid">${list.length?list.map(personCard).join(""):`<p class="txt-med" style="padding:2em 0">Nobody matches that yet. Clear a filter, or <a href="#/join" style="border-bottom:1px solid">add yourself</a>.</p>`}</div>`;
+  ${pending ? pending : `<div class="grid">${list.length?list.map(personCard).join(""):`<p class="txt-med" style="padding:2em 0">Nobody matches that yet. Clear a filter, or <a href="#/join" style="border-bottom:1px solid">add yourself</a>.</p>`}</div>`}`;
 }
 
 function viewTeams(){
@@ -566,8 +617,10 @@ function viewPerson(id){
       ${taken?`<p class="flag"><b>On a team for 2027.</b> ${t?esc(p.name.split(" ")[0])+" joined "+esc(t.name)+".":""} Their card stays listed and comes back as available when the 2028 cycle opens.</p>`:""}
       ${p.bio?`<p class="txt-small" style="margin-top:1.2em;max-width:52ch;line-height:1.45">${esc(p.bio)}</p>`:`<p class="flag">This card is still in progress. ${esc(p.name.split(" ")[0])} signed up to get the brief and has not filled it in yet.</p>`}
       ${p.tags&&p.tags.length?`<div class="tags">${p.tags.map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>`:""}
-      <div class="work"><div style="--accent:${g.colour}"></div><div style="--accent:${g.colour}"></div><div style="--accent:${g.colour}"></div></div>
-      <p class="note">Work samples. Up to three, resized on upload. No portrait is required and none is shown by default.</p>
+      ${(p.links&&p.links.length)
+        ? `<div class="tags" style="margin-top:1.2em">${p.links.map(l=>`<a class="tag" href="${esc(l.url)}" target="_blank" rel="noopener nofollow ugc">${esc(l.label)} &nearr;</a>`).join("")}</div>
+           <p class="note">Work samples, linked rather than hosted here. They open on the owner's own site.</p>`
+        : `<p class="note">No work samples linked yet.</p>`}
     </div>
     <aside>
       <div class="panel">
@@ -665,14 +718,15 @@ function viewJoin(){
         </label>
 
         <label class="consent">
-          <input type="checkbox">
+          <input type="checkbox" id="f-marketing">
           <p>Email me about The Davidson Prize, the deadlines and future editions.
           <span class="hint">Separate from the above, and you can stop it at any time.</span></p>
         </label>
 
         <p class="hint" style="margin:1em 0 1.4em">You need to be 18 or over. Hide or delete your card at any time from your card link. The Alan Davidson Foundation is the data controller. <a href="#" style="border-bottom:1px solid">Privacy notice</a>.</p>
 
-        <button class="button button--solid button--lg button--block">Join the board and download the brief</button>
+        <button class="button button--solid button--lg button--block" id="f-submit">Join the board and download the brief</button>
+        <p class="hint" id="f-status" style="margin-top:.9em" role="status" aria-live="polite"></p>
       </div>
 
       <div class="flag" style="margin-top:1.6vw">
@@ -751,8 +805,51 @@ function viewNewTeam(){
   </section>`;
 }
 
+function viewOutcome(){
+  if(OUTCOME && OUTCOME.kind === "joined") return `
+  <section class="form">
+    <h1 class="txt-large">Check your email.</h1>
+    <p class="txt-med" style="margin-top:1em;max-width:40ch">The brief and a private link to your card are on their way to ${esc(OUTCOME.email)}. The link signs you in without a password.</p>
+    <p class="txt-small" style="margin-top:1.4em;max-width:40ch">Nothing within a few minutes? Check the spam folder, then <a href="#/join" style="border-bottom:1px solid">try again</a>.</p>
+    <p style="margin-top:1.6em"><a class="button button--lg" href="#/board">See the board</a></p>
+  </section>`;
+  if(OUTCOME && OUTCOME.kind === "deleted") return `
+  <section class="form">
+    <h1 class="txt-large">Deleted.</h1>
+    <p class="txt-med" style="margin-top:1em;max-width:40ch">Your card and your details are gone from the board. You are welcome back whenever you like.</p>
+    <p style="margin-top:1.6em"><a class="button button--lg" href="#/board">Back to the board</a></p>
+  </section>`;
+  return viewBoard();
+}
+
+function viewSignIn(expired){
+  return `
+  <section class="form">
+    <h1 class="txt-large">Your card.</h1>
+    <p class="txt-med" style="margin-top:.8em;max-width:40ch">${expired ? "That link has been used or has expired. Links work once and last 30 minutes." : "Enter the address you joined with and we will send you a link. No password to remember or lose."}</p>
+    <div style="background:#fff;border:1px solid var(--ink);padding:1.6vw 1.7vw;margin-top:2vw;max-width:34em">
+      <div class="field">
+        <label for="s-email">Email</label>
+        <input class="input" id="s-email" type="email" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <button class="button button--solid button--lg button--block" id="s-submit">Send me a link</button>
+      <p class="hint" id="s-status" style="margin-top:.9em" role="status" aria-live="polite"></p>
+    </div>
+  </section>`;
+}
+
+function linkRow(i, link){
+  const l = link || {label:"",url:""};
+  return `<div style="display:grid;grid-template-columns:1fr 2fr;gap:.5em;margin-bottom:.5em">
+    <input class="input" data-link-label="${i}" placeholder="Label" value="${esc(l.label)}">
+    <input class="input" data-link-url="${i}" placeholder="https://" value="${esc(l.url)}">
+  </div>`;
+}
+
 function viewMyCard(){
-  const p = person("p01");
+  if(ME_STATE === "loading") return `<section class="form"><p class="txt-med" style="padding:2em 0">One moment&hellip;</p></section>`;
+  if(ME_STATE !== "in") return viewSignIn(new URLSearchParams(location.hash.split("?")[1]||"").has("expired"));
+  const p = ME;
   return `
   <section class="form">
     <div class="banner" style="margin:0 0 1.6vw">
@@ -764,32 +861,32 @@ function viewMyCard(){
     <p class="txt-med" style="margin-top:.8em;max-width:38ch">Everything here is yours to change or remove, without asking anyone.</p>
 
     <div style="background:#fff;border:1px solid var(--ink);padding:1.6vw 1.7vw;margin-top:2vw">
-      <div class="field"><label>Name</label><input class="input" value="${esc(p.name)}"></div>
-      <div class="field"><label>What you do</label><input class="input" value="${esc(p.role)}"></div>
-      <div class="field"><label>About you</label><textarea class="input">${esc(p.bio)}</textarea>
+      <div class="field"><label>Name</label><input class="input" id="m-name" value="${esc(p.name)}"></div>
+      <div class="field"><label>What you do</label><input class="input" id="m-role" value="${esc(p.role)}"></div>
+      <div class="field"><label>About you</label><textarea class="input" id="m-bio">${esc(p.bio)}</textarea>
         <p class="hint">Two or three sentences. What you would bring to a team working on this brief.</p></div>
-      <div class="field"><label>Skills</label><div class="tags" style="margin-top:0">${p.tags.map(t=>`<span class="tag">${esc(t)} &times;</span>`).join("")}<span class="tag" style="border-style:dashed">+ Add</span></div></div>
+      <div class="field"><label for="m-tags">Skills</label>
+        <input class="input" id="m-tags" value="${esc((p.tags||[]).join(", "))}" placeholder="Interviews, Editing, Colour">
+        <p class="hint">Up to six, separated by commas.</p></div>
       <div class="field"><label>Work samples</label>
-        <div class="work" style="margin-top:.5em;grid-template-columns:repeat(4,1fr)">
-          <div style="--accent:${GROUPS[p.group].colour}"></div><div style="--accent:${GROUPS[p.group].colour}"></div><div style="--accent:${GROUPS[p.group].colour}"></div>
-          <div style="display:flex;align-items:center;justify-content:center;background:#fff;border-style:dashed" class="txt-micro">+ Upload</div>
-        </div>
-        <p class="hint">Three maximum, resized on upload. A portrait is optional and off by default.</p></div>
-      <div class="field"><label>Hours a week</label><select class="input" style="width:auto"><option>2-4 hrs/wk</option><option selected>4-8 hrs/wk</option><option>8-12 hrs/wk</option><option>12+ hrs/wk</option></select></div>
+        ${[0,1,2].map(i=>linkRow(i,(p.links||[])[i])).join("")}
+        <p class="hint">Up to three links. A portfolio site, a Vimeo page, an Instagram account. Nothing is uploaded or hosted here, so what you link stays yours to change or take down.</p></div>
+      <div class="field"><label for="m-hours">Hours a week</label><select class="input" id="m-hours" style="width:auto">${["2-4 hrs/wk","4-8 hrs/wk","8-12 hrs/wk","12+ hrs/wk"].map(h=>`<option ${p.hrs===h?"selected":""}>${h}</option>`).join("")}</select></div>
 
       <hr class="rule" style="margin:1.4vw 0">
       <h3 class="txt-micro" style="margin-bottom:.8em">Status</h3>
-      <label class="consent"><input type="checkbox" checked><p>Show my card on the board</p></label>
+      <label class="consent"><input type="checkbox" id="m-pub" ${p.published?"checked":""}><p>Show my card on the board</p></label>
       <label class="consent"><input type="checkbox"><p>I have joined a team for 2027
         <span class="hint">Your card greys out for this cycle and comes back automatically when 2028 opens.</span></p></label>
       <label class="consent"><input type="checkbox"><p>Open to a second team<span class="hint">Two teams maximum.</span></p></label>
-      <label class="consent"><input type="checkbox"><p>Email me about the prize and future editions</p></label>
+      <label class="consent"><input type="checkbox" id="m-marketing" ${p.consent_marketing?"checked":""}><p>Email me about the prize and future editions</p></label>
 
       <div style="display:flex;gap:.6em;margin-top:1.4vw;flex-wrap:wrap">
-        <button class="button button--solid button--lg">Save</button>
-        <button class="button button--lg">Hide my card</button>
-        <button class="button button--lg">Delete everything</button>
+        <button class="button button--solid button--lg" id="m-save">Save</button>
+        <button class="button button--lg" id="m-signout">Sign out</button>
+        <button class="button button--lg" id="m-delete">Delete everything</button>
       </div>
+      <p class="hint" id="m-status" style="margin-top:.9em${FLASH_BAD?";color:var(--orange)":""}" role="status" aria-live="polite">${esc(FLASH)}</p>
       <p class="note">Hiding keeps your record so you can come back in a future year. Deleting removes it for good.</p>
     </div>
   </section>`;
@@ -806,7 +903,12 @@ function render(){
     case "team": html = viewTeam(arg); break;
     case "join": html = viewJoin(); break;
     case "newteam": html = viewNewTeam(); break;
-    case "mycard": html = viewMyCard(); break;
+    case "mycard":
+      if(!DEMO && ME_STATE === "unknown"){ ME_STATE = "loading"; FLASH = ""; FLASH_BAD = false; loadMe(); }
+      html = viewMyCard();
+      break;
+    case "signin": html = viewSignIn(h.includes("expired")); view = "mycard"; break;
+    case "done": html = viewOutcome(); view = "join"; break;
     default: html = viewBoard(); view="board"; state.tab="board";
   }
   document.body.dataset.view = view;
@@ -861,6 +963,143 @@ document.addEventListener("change",e=>{
   if(e.target.id==="availOnly"){ state.availableOnly=e.target.checked; render(); }
 });
 
+/* ===================== FORMS =====================
+   Every write goes through these. The server validates everything again, so
+   what happens here is about telling someone what went wrong, not about
+   deciding whether it did. */
+
+function say(id, message, bad){
+  if(id === "m-status"){ FLASH = message || ""; FLASH_BAD = Boolean(bad); }
+  const n = document.getElementById(id);
+  if(!n) return;
+  n.textContent = message || "";
+  n.style.color = bad ? "var(--orange)" : "";
+}
+
+function busy(id, on, label){
+  const n = document.getElementById(id);
+  if(!n) return;
+  n.disabled = on;
+  if(label) n.textContent = label;
+}
+
+async function submitJoin(){
+  const val = id => (document.getElementById(id)||{}).value || "";
+  const payload = {
+    name: val("f-name").trim(),
+    email: val("f-email").trim(),
+    discipline_group: val("f-group"),
+    role: val("f-role").trim(),
+    region: val("f-region"),
+    published: (document.getElementById("f-pub")||{}).checked !== false,
+    consent_marketing: Boolean((document.getElementById("f-marketing")||{}).checked)
+  };
+  if(!payload.name || !payload.email || !payload.discipline_group){
+    say("f-status", "Name, email and discipline are the three we cannot do without.", true);
+    return;
+  }
+  busy("f-submit", true, "Sending\u2026");
+  say("f-status", "");
+  const r = await api("/api/signup", { method:"POST", body: JSON.stringify(payload) });
+  busy("f-submit", false, "Join the board and download the brief");
+
+  if(r.status === 503){
+    say("f-status", "Signups are not switched on yet. Try again shortly.", true);
+    return;
+  }
+  if(!r.ok){
+    const e = r.body && r.body.error;
+    const first = e && e.errors ? Object.values(e.errors)[0] : null;
+    say("f-status", first || (e && e.message) || "That did not go through. Try again.", true);
+    return;
+  }
+  OUTCOME = { kind:"joined", email: payload.email };
+  location.hash = "#/done";
+  render();
+  loadBoard();
+}
+
+async function submitSignIn(){
+  const email = ((document.getElementById("s-email")||{}).value || "").trim();
+  if(!email){ say("s-status", "Enter your email address.", true); return; }
+  busy("s-submit", true, "Sending\u2026");
+  const r = await api("/api/login", { method:"POST", body: JSON.stringify({ email }) });
+  busy("s-submit", false, "Send me a link");
+  if(r.status === 503){ say("s-status", "Sign-in is not switched on yet. Try again shortly.", true); return; }
+  if(!r.ok){ say("s-status", (r.body && r.body.error && r.body.error.message) || "That did not work. Try again.", true); return; }
+  // Always the same answer, whether or not the address is on the board.
+  say("s-status", "If that address is on the board, a link is on its way. It works once and lasts 30 minutes.");
+}
+
+async function saveCard(){
+  const val = id => (document.getElementById(id)||{}).value || "";
+  const links = [0,1,2].map(i => ({
+    label: (document.querySelector(`[data-link-label="${i}"]`)||{}).value || "",
+    url:   (document.querySelector(`[data-link-url="${i}"]`)||{}).value || ""
+  })).filter(l => l.url.trim());
+
+  const payload = {
+    name: val("m-name").trim(),
+    role: val("m-role").trim(),
+    bio: val("m-bio"),
+    hours: val("m-hours"),
+    tags: val("m-tags").split(",").map(t=>t.trim()).filter(Boolean),
+    links,
+    published: Boolean((document.getElementById("m-pub")||{}).checked),
+    consent_marketing: Boolean((document.getElementById("m-marketing")||{}).checked)
+  };
+  busy("m-save", true, "Saving\u2026");
+  const r = await api("/api/me", { method:"PATCH", body: JSON.stringify(payload) });
+  busy("m-save", false, "Save");
+  if(!r.ok){
+    const e = r.body && r.body.error;
+    const first = e && e.errors ? Object.values(e.errors)[0] : null;
+    say("m-status", first || (e && e.message) || "That did not save.", true);
+    return;
+  }
+  ME = r.body.person;
+  const dropped = links.length - (ME.links||[]).length;
+  say("m-status", dropped > 0
+    ? `Saved. ${dropped} link${dropped>1?"s were":" was"} left out: they need to start https://`
+    : "Saved.");
+  loadBoard();
+}
+
+async function deleteCard(){
+  if(!window.confirm("Delete your card and everything on it? This cannot be undone.")) return;
+  busy("m-delete", true, "Deleting\u2026");
+  const r = await api("/api/me", { method:"DELETE" });
+  if(!r.ok){ busy("m-delete", false, "Delete everything"); say("m-status", "That did not work. Try again.", true); return; }
+  ME = null; ME_STATE = "out";
+  OUTCOME = { kind:"deleted" };
+  location.hash = "#/done";
+  render();
+  loadBoard();
+}
+
+document.addEventListener("click", e => {
+  const t = e.target;
+  if(t.closest("#f-submit")){ e.preventDefault(); submitJoin(); return; }
+  if(t.closest("#s-submit")){ e.preventDefault(); submitSignIn(); return; }
+  if(t.closest("#m-save")){ e.preventDefault(); saveCard(); return; }
+  if(t.closest("#m-delete")){ e.preventDefault(); deleteCard(); return; }
+  if(t.closest("#m-signout")){
+    e.preventDefault();
+    api("/api/logout", { method:"POST" }).then(() => { ME = null; ME_STATE = "out"; location.hash = "#/board"; render(); });
+  }
+});
+
+/* The preview bar has to say which mode the page is in, because the two look
+   identical and one of them holds real people. Remove the bar, its CSS rule,
+   robots.txt and the X-Robots-Tag line in _headers at launch. */
+(function(){
+  const bar = document.getElementById("preview-bar");
+  if(!bar) return;
+  bar.innerHTML = DEMO
+    ? `<span>Demo. Every person and team shown is invented sample data.</span><span>Nothing submitted here is stored</span>`
+    : `<span>Preview. Collaborators are live records; teams are still sample data.</span><span><a href="?demo=1#/board" style="color:inherit;border-bottom:1px solid">See the sample set</a></span>`;
+})();
+
 /* deadline countdown against the 2027 registration close */
 (function(){
   const close = new Date("2027-01-28T18:00:00Z");
@@ -870,6 +1109,7 @@ document.addEventListener("change",e=>{
 
 window.addEventListener("hashchange",render);
 render();
+loadBoard();
 </script>
 </body>
 </html>
