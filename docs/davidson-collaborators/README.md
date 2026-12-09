@@ -95,11 +95,23 @@ Page colours: board and teams mint, signup purple, team registration green,
 detail pages white, my card amber, the deadline bar orange, footer black with
 the logotype reversed.
 
-**Logos.** The Prize wordmark is FK Grotesk set uppercase and stacked, so it is
-live type rather than an image, which means it scales and needs no asset. The
-footer reverses it out of a black `skewY` slant, matching the Prize's angled
-logo lockup. The Alan Davidson Foundation roundel uses a different, rounded
-typeface and does need its SVG; the footer carries a marked slot for it.
+**Logos.** All four supplied SVGs are in `prototype/logos/`. They are inlined in
+the page with `fill="currentColor"` and their hard-coded fills stripped, so each
+one reverses by inheriting its parent's colour rather than needing a second
+white file.
+
+| Asset | Used for |
+|---|---|
+| `logotype-the-davidson-prize.svg` | Header lockup, and reversed white in the footer |
+| `logomark-the-davidson-prize.svg` | Favicon, as an inline data URI |
+| `logomark-alan-davidson-foundation.svg` | Reversed white beside the charity line |
+| `logotype-alan-davidson-foundation.svg` | Held in `logos/`, not yet placed |
+
+The header pairs the stacked logotype with a rule and "Collaborators Board". The
+angled logomark was tried there first and its knocked-out type is illegible at
+header size, so it moved to the favicon. The footer sits behind a black `skewY`
+slant, which is the same device the main site uses between sections and which
+echoes the angled logomark.
 
 ## Stack
 
