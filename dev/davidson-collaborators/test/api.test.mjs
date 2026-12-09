@@ -473,6 +473,44 @@ console.log('\n== teams ==');
   const orphaned = sql(`SELECT COUNT(*) AS n FROM auth_tokens WHERE team_member_id = '${pending.id}'`);
   check('their outstanding links are destroyed', Number(orphaned[0].n) === 0, orphaned);
 
+  // ---- who the viewer is -------------------------------------------------
+  const anonView = await api(`/api/team/${team.id}`);
+  check('a signed-out reader gets a cached team', /s-maxage=/.test(anonView.headers.get('cache-control') || ''), anonView.headers.get('cache-control'));
+  check('and is told nothing about who they are', anonView.body.you === undefined, anonView.body.you);
+
+  const leadView = await asLead(`/api/team/${team.id}`);
+  check('the lead is told the team is theirs', leadView.body.you && leadView.body.you.lead === true, leadView.body.you);
+  check("a signed-in reader's team is not cached", !/s-maxage=/.test(leadView.headers.get('cache-control') || ''), leadView.headers.get('cache-control'));
+  const otherView = await asOther(`/api/team/${team.id}`);
+  check('somebody else is not', otherView.body.you && otherView.body.you.lead === false, otherView.body.you);
+
+  // ---- asking to join ----------------------------------------------------
+  const thinMsg = await api(`/api/team/${team.id}/apply`, { method: 'POST', body: JSON.stringify({ message: 'hi' }) });
+  check('an application needs more than a word', thinMsg.status === 400, thinMsg.body);
+
+  const noWho = await api(`/api/team/${team.id}/apply`, {
+    method: 'POST',
+    body: JSON.stringify({ message: 'I shoot documentary and would like to join this team.' }),
+  });
+  check('a signed-out applicant must say who they are', noWho.status === 400, noWho.body);
+
+  const ghost = await api('/api/team/t-nope/apply', {
+    method: 'POST',
+    body: JSON.stringify({ message: 'I shoot documentary and would like to join this team.', from_name: 'A', from_email: 'a@example.com' }),
+  });
+  check('applying to a team that does not exist is a 404', ghost.status === 404, ghost.body);
+
+  const applied = await asOther(`/api/team/${team.id}/apply`, {
+    method: 'POST',
+    body: JSON.stringify({ message: 'I shoot documentary and would like to join this team.' }),
+  });
+  // Email cannot leave the sandbox, so the send fails at the transport and
+  // the endpoint says so rather than claiming it went.
+  check('an application is accepted and reports the send honestly', applied.status === 502 && applied.body.error.code === 'not_sent', applied.body);
+  const logged = sql(`SELECT kind, team_id, state FROM intros WHERE team_id = '${team.id}'`);
+  check('the application is recorded against the team', logged.length === 1 && logged[0].kind === 'application', logged);
+  check('and its state says it did not send', logged[0].state === 'failed', logged);
+
   // Two teams is the cap.
   const second = await asLead('/api/teams', {
     method: 'POST',

@@ -194,6 +194,13 @@ body[data-view="newteam"] .header{background:var(--green)}
 .card__initials{font-size:clamp(30px,3.2vw,52px);line-height:.8;padding:.1em .18em .06em;background:var(--paper);border-top:1px solid var(--ink);border-right:1px solid var(--ink);letter-spacing:-.02em}
 /* Stands in for a portrait, so the photo treatment can be shown without any
    photographs existing. Fills the frame exactly as an uploaded image would. */
+/* The small remove button on a member chip or an open role. Not a danger
+   colour: removing someone from a team is ordinary editing, not an alarm. */
+.mem__x,.role__x{
+  appearance:none;background:none;border:0;cursor:pointer;font:inherit;
+  margin-left:.45em;padding:0 .1em;line-height:1;opacity:.5;color:inherit;
+}
+.mem__x:hover,.role__x:hover,.mem__x:focus-visible,.role__x:focus-visible{opacity:1}
 .card__portrait{position:absolute;inset:0;width:100%;height:100%;display:block}
 .card__portrait .pf{fill:var(--paper)}
 .card__portrait .pi{fill:var(--ink)}
@@ -378,6 +385,10 @@ const GROUPS = {
   product: {label:"Product, housing & delivery",      colour:"#FFFFFF", light:true}
 };
 const lightCls = (k,base) => GROUPS[k] && GROUPS[k].light ? " "+base+"--light" : "";
+/* A member's discipline can be blank: the lead left it out and the person has
+   no card to inherit one from. Never let that throw on a colour lookup. */
+const UNKNOWN_GROUP = { label:"Not given", colour:"#d9d9d9", light:true };
+const grp = k => GROUPS[k] || UNKNOWN_GROUP;
 
 const SAMPLE_PEOPLE = [
   {id:"p01",portrait:true,name:"Marguerite Oyelaran",role:"Documentary director",group:"film",region:"London",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Short-form documentary and vertical film. Two years making housing films for a London council, so I know how to film people in their own homes without it feeling extractive.",tags:["9:16","Interviews","Editing","Colour"],links:[{"label":"Showreel","url":"https://vimeo.com/p01"},{"label":"Recent work","url":"https://example.com/p01-work"}]},
@@ -458,7 +469,16 @@ const state = {groups:new Set(), region:"all", q:"", availableOnly:false, tab:"b
 const DEMO = new URLSearchParams(location.search).has("demo");
 
 let PEOPLE = DEMO ? SAMPLE_PEOPLE.slice() : [];
-let TEAMS  = SAMPLE_TEAMS.slice();   // teams are still sample data; the backend lands next
+let TEAMS  = DEMO ? SAMPLE_TEAMS.slice() : [];
+let TEAMS_LOAD = DEMO ? "ready" : "loading";   // loading | ready | empty | error | nodb
+let CYCLE = 2027;                              // the open cycle, per the server
+let TEAM_VIEW = null;                          // {id, team, you, state} for one team
+let CLAIM = null;                              // {token, state, data, outcome}
+let NEW_ROLES = [];                            // open roles typed on the registration form
+/* Everything typed into the registration form. Adding an open role re-renders
+   the view, which would otherwise empty every field the person had filled in.
+   The draft is read back when the form is rebuilt. */
+let NEW_TEAM = { name:"", angle:"", arch_name:"", arch_reg:"", join_by:"", members:[] };   // teams are still sample data; the backend lands next
 let LOAD   = DEMO ? "ready" : "loading";   // loading | ready | empty | error | nodb
 let ME = null;
 let ME_STATE = "unknown";                  // unknown | loading | out | in
@@ -541,6 +561,44 @@ async function loadBoard(){
   if(!r.ok || !r.body || !r.body.ok){ LOAD = "error"; render(); return; }
   PEOPLE = r.body.people || [];
   LOAD = PEOPLE.length ? "ready" : "empty";
+  render();
+}
+
+async function loadTeams(){
+  if(DEMO) return;
+  const r = await api("/api/teams");
+  const code = r.body && r.body.error && r.body.error.code;
+  if(r.status === 503 && (code === "no_database" || code === "no_schema")){ TEAMS_LOAD = "nodb"; render(); return; }
+  if(!r.ok || !r.body || !r.body.ok){ TEAMS_LOAD = "error"; render(); return; }
+  TEAMS = r.body.teams || [];
+  if(r.body.cycle) CYCLE = r.body.cycle;
+  TEAMS_LOAD = TEAMS.length ? "ready" : "empty";
+  render();
+}
+
+/* One team, fetched on its own so a signed-in lead learns the card is theirs.
+   The list response cannot say that: it is cached for everyone at once. */
+async function loadTeam(id){
+  if(DEMO){
+    const t = SAMPLE_TEAMS.find(x=>x.id===id);
+    TEAM_VIEW = { id, team: t || null, you: { lead:false, member:false }, state: t ? "ready" : "missing" };
+    render();
+    return;
+  }
+  const r = await api(`/api/team/${encodeURIComponent(id)}`);
+  if(r.status === 404){ TEAM_VIEW = { id, team:null, you:{}, state:"missing" }; render(); return; }
+  if(!r.ok || !r.body || !r.body.ok){ TEAM_VIEW = { id, team:null, you:{}, state:"error" }; render(); return; }
+  TEAM_VIEW = { id, team: r.body.team, you: r.body.you || { lead:false, member:false }, state:"ready" };
+  render();
+}
+
+async function loadClaim(token){
+  const r = await api(`/api/claim/${encodeURIComponent(token)}`);
+  if(!r.ok || !r.body || !r.body.ok){
+    CLAIM = { token, state:"invalid" };
+  } else {
+    CLAIM = { token, state:"ready", data: r.body, outcome:null };
+  }
   render();
 }
 
@@ -638,9 +696,9 @@ function teamCard(t){
       <span class="tcard__yr">${t.year}</span>
     </div>
     <div class="tcard__body">
-      <p class="tcard__angle">${esc(t.angle)}</p>
-      <div class="members">${t.members.map(m=>`<span class="mem ${m.confirmed?"":"mem--pending"}${lightCls(m.group,"mem")}" style="--dot:${GROUPS[m.group].colour}"><i></i>${esc(firstName(m.name))} ${m.confirmed?"":"(pending)"}</span>`).join("")}</div>
-      ${t.open.length?`<div><p class="txt-micro" style="margin-bottom:.4em">Looking for</p><div class="roles">${t.open.map(r=>`<span class="role${lightCls(r.group,"role")}" style="--accent:${GROUPS[r.group].colour}">${esc(r.label)}</span>`).join("")}</div></div>`:""}
+      <p class="tcard__angle">${t.angle?esc(t.angle):"<span style='opacity:.55'>No angle written yet.</span>"}</p>
+      <div class="members">${t.members.map(m=>`<span class="mem ${m.confirmed?"":"mem--pending"}${lightCls(m.group,"mem")}" style="--dot:${grp(m.group).colour}"><i></i>${esc(firstName(m.name))} ${m.confirmed?"":"(pending)"}</span>`).join("")}</div>
+      ${(t.open||[]).length?`<div><p class="txt-micro" style="margin-bottom:.4em">Looking for</p><div class="roles">${t.open.map(r=>`<span class="role${lightCls(r.group,"role")}" style="--accent:${grp(r.group).colour}">${esc(r.label)}</span>`).join("")}</div></div>`:""}
     </div>
     <div class="tcard__foot">
       <span>${t.status==="complete"?"Team complete":t.status==="registered"?"Registered":"Forming"}</span>
@@ -685,17 +743,28 @@ function viewBoard(){
   ${pending ? pending : `<div class="grid">${list.length?list.map(personCard).join(""):`<p class="txt-med" style="padding:2em 0">Nobody matches that yet. Clear a filter, or <a href="#/join" style="border-bottom:1px solid">add yourself</a>.</p>`}</div>`}`;
 }
 
+function teamsState(){
+  if(TEAMS_LOAD === "loading") return `<p class="txt-med" style="padding:2em 0">Loading the teams&hellip;</p>`;
+  if(TEAMS_LOAD === "nodb")    return `<p class="txt-med" style="padding:2em 0">Teams open shortly, with the rest of the board.</p>`;
+  if(TEAMS_LOAD === "error")   return `<p class="txt-med" style="padding:2em 0">The teams could not be loaded. Reload the page, and tell us if it keeps happening.</p>`;
+  if(TEAMS_LOAD === "empty")   return `<p class="txt-med" style="padding:2em 0">No teams registered yet. <a href="#/newteam" style="border-bottom:1px solid">Register the first one.</a></p>`;
+  return null;
+}
+
 function viewTeams(){
-  const y27 = TEAMS.filter(t=>t.year===2027), past = TEAMS.filter(t=>t.year!==2027);
+  const state = teamsState();
+  const thisYear = CYCLE;
+  const now = TEAMS.filter(t=>t.year===thisYear), past = TEAMS.filter(t=>t.year!==thisYear);
   return `
   <section class="hero">
-    <h1 class="txt-large">Teams forming<br>for 2027.</h1>
+    <h1 class="txt-large">Teams forming<br>for ${thisYear}.</h1>
     <p class="hero__lede txt-med">Teams stay on the board after they complete, so you can see who went in together, every year.</p>
   </section>
   ${controls("teams")}
-  <div class="grid">${y27.map(teamCard).join("")}</div>
-  <div class="wrap" style="padding-top:1vw"><hr class="rule"><p class="txt-micro" style="padding:1.2em 0 0">Previous years</p></div>
-  <div class="grid">${past.map(teamCard).join("")}</div>`;
+  ${state ? `<div class="wrap">${state}</div>` : `
+    <div class="grid">${now.map(teamCard).join("")}</div>
+    ${past.length?`<div class="wrap" style="padding-top:1vw"><hr class="rule"><p class="txt-micro" style="padding:1.2em 0 0">Previous years</p></div>
+    <div class="grid">${past.map(teamCard).join("")}</div>`:""}`}`;
 }
 
 function viewPerson(id){
@@ -737,36 +806,165 @@ function viewPerson(id){
 }
 
 function viewTeam(id){
-  const t = team(id); if(!t) return viewTeams();
+  if(!TEAM_VIEW || TEAM_VIEW.id !== id){
+    TEAM_VIEW = { id, team:null, you:{}, state:"loading" };
+    loadTeam(id);
+  }
+  const v = TEAM_VIEW;
+  if(v.state === "loading") return `<div class="wrap" style="padding:3vw 0"><p class="txt-med">Loading the team&hellip;</p></div>`;
+  if(v.state === "missing") return `
+    <div class="wrap" style="padding:3vw 0">
+      <p class="txt-med">No such team. It may have been withdrawn.</p>
+      <p style="margin-top:1.4em"><a class="button" href="#/teams">All teams</a></p>
+    </div>`;
+  if(v.state === "error") return `<div class="wrap" style="padding:3vw 0"><p class="txt-med">That team could not be loaded. Reload the page.</p></div>`;
+
+  const t = v.team;
+  const lead = Boolean(v.you && v.you.lead);
+  const open = t.open || [];
+  const statusLabel = t.status==="complete" ? "Team complete" : "Forming";
+
   return `
   <div class="wrap" style="padding-top:2vw"><a class="detail__back" href="#/teams">&larr; All teams</a></div>
   <section class="detail">
     <div>
-      <span class="pill">${t.year} &nbsp;&middot;&nbsp; ${t.status==="complete"?"Team complete":t.status==="registered"?"Registered":"Forming"}</span>
+      <span class="pill">${t.year} &nbsp;&middot;&nbsp; ${statusLabel}</span>
       <h1 class="txt-large" style="margin-top:.5em">${esc(t.name)}</h1>
-      <p class="txt-med" style="margin-top:.4em;max-width:40ch">${esc(t.angle)}</p>
+      <p class="txt-med" style="margin-top:.4em;max-width:40ch">${t.angle?esc(t.angle):"<span style='opacity:.55'>No angle written yet.</span>"}</p>
+      ${lead?`<p class="flag"><b>This is your team.</b> You are the only person who can change this card.</p>`:""}
+
       <h3 class="txt-micro" style="margin-top:2vw">The team</h3>
-      <div class="members" style="margin-top:.6em">${t.members.map(m=>`<span class="mem ${m.confirmed?"":"mem--pending"}${lightCls(m.group,"mem")}" style="--dot:${GROUPS[m.group].colour};font-size:var(--t-small);padding:.35em .6em"><i></i>${esc(m.name)}, ${esc(m.role)}${m.confirmed?"":" (pending confirmation)"}</span>`).join("")}</div>
+      <div class="members" style="margin-top:.6em">${t.members.map(m=>`
+        <span class="mem ${m.confirmed?"":"mem--pending"}${lightCls(m.group,"mem")}" style="--dot:${grp(m.group).colour};font-size:var(--t-small);padding:.35em .6em">
+          <i></i>${esc(m.name)}${m.role?", "+esc(m.role):""}${m.confirmed?"":" (pending confirmation)"}
+          ${lead?`<button class="mem__x" data-drop-member="${esc(m.id)}" title="Remove ${esc(m.name)} from the team" aria-label="Remove ${esc(m.name)} from the team">&times;</button>`:""}
+        </span>`).join("")}</div>
       <p class="note">The lead listed the full team at registration. Anyone listed by a lead gets one email and can confirm or remove themselves in a click.</p>
-      ${t.open.length?`<h3 class="txt-micro" style="margin-top:2vw">Still looking for</h3><div class="roles" style="margin-top:.6em">${t.open.map(r=>`<span class="role${lightCls(r.group,"role")}" style="--accent:${GROUPS[r.group].colour};font-size:var(--t-small);padding:.35em .7em">${esc(r.label)}</span>`).join("")}</div>`:`<p class="flag" style="margin-top:2vw"><b>This team is complete.</b> It stays on the board as a record of who went in together.</p>`}
+
+      ${lead?`
+      <div class="panel" style="margin-top:1.6vw">
+        <h3>Add someone to the team</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin-top:.7em">
+          <input class="input" id="am-name" placeholder="Name">
+          <input class="input" id="am-email" type="email" placeholder="Email (optional)">
+          <select class="input" id="am-group"><option value="">Discipline</option>${Object.entries(GROUPS).map(([k,g])=>`<option value="${k}">${esc(g.label)}</option>`).join("")}</select>
+          <input class="input" id="am-role" placeholder="Role on the team">
+        </div>
+        <button class="button button--solid" id="am-submit" style="margin-top:.7em">Add to team</button>
+        <p class="hint" id="am-status" role="status" aria-live="polite"></p>
+        <p class="hint">An email address gets them one message asking them to confirm or remove themselves. Without one they appear as pending and stay that way.</p>
+      </div>`:""}
+
+      ${open.length?`
+        <h3 class="txt-micro" style="margin-top:2vw">Still looking for</h3>
+        <div class="roles" style="margin-top:.6em">${open.map(r=>`<span class="role${lightCls(r.group,"role")}" style="--accent:${grp(r.group).colour};font-size:var(--t-small);padding:.35em .7em">${esc(r.label)}${lead?` <button class="role__x" data-drop-role="${esc(r.label)}|${esc(r.group)}" aria-label="Remove ${esc(r.label)}">&times;</button>`:""}</span>`).join("")}</div>`
+       :`<p class="flag" style="margin-top:2vw">${t.status==="complete"?"<b>This team is complete.</b> It stays on the board as a record of who went in together.":"<b>No open roles listed.</b> Nobody can see what this team still needs."}</p>`}
+
+      ${lead?`
+      <div class="panel" style="margin-top:1.6vw">
+        <h3>What you are looking for</h3>
+        <div style="display:flex;gap:.5em;flex-wrap:wrap;margin-top:.7em">
+          <select class="input" id="or-group" style="width:auto"><option value="">Discipline</option>${Object.entries(GROUPS).map(([k,g])=>`<option value="${k}">${esc(g.label)}</option>`).join("")}</select>
+          <input class="input" id="or-label" style="width:auto" placeholder="e.g. Filmmaker">
+          <button class="button" id="or-add">Add role</button>
+        </div>
+        <p class="hint" id="or-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="panel" style="margin-top:1.2vw">
+        <h3>The card</h3>
+        <div class="field" style="margin-top:.7em"><label for="te-name">Team name</label><input class="input" id="te-name" value="${esc(t.name)}"></div>
+        <div class="field"><label for="te-angle">Your angle, in one line</label><textarea class="input" id="te-angle">${esc(t.angle||"")}</textarea></div>
+        <div class="field"><label for="te-by">Join by</label><input class="input" id="te-by" style="width:auto" value="${esc(t.joinBy||"")}" placeholder="e.g. 20 January"></div>
+        <label class="consent"><input type="checkbox" id="te-complete" ${t.status==="complete"?"checked":""}><span>The team is complete. Stop showing it as forming and take the open roles down.</span></label>
+        <button class="button button--solid" id="te-save" style="margin-top:.9em">Save the card</button>
+        <p class="hint" id="te-status" role="status" aria-live="polite"></p>
+      </div>`:""}
     </div>
+
     <aside>
       <div class="panel">
         <h3>Registration</h3>
         <dl class="deflist">
-          <dt>Lead</dt><dd>${esc(t.lead)}</dd>
-          <dt>Architect</dt><dd>${esc(t.arch.name)}</dd>
-          <dt>Registration</dt><dd>${esc(t.arch.reg)} ${t.arch.confirmed?"&check;":""}</dd>
+          <dt>Lead</dt><dd>${esc(t.lead||"Not shown")}</dd>
+          <dt>Architect</dt><dd>${esc(t.arch.name||"Not given")}</dd>
+          <dt>Registration</dt><dd>${esc(t.arch.reg||"Not given")} ${t.arch.confirmed?"&check;":""}</dd>
           <dt>Members</dt><dd>${t.members.length}</dd>
-          <dt>Join by</dt><dd>${t.joinBy?esc(t.joinBy):"Closed"}</dd>
+          <dt>Join by</dt><dd>${t.joinBy?esc(t.joinBy):"Not set"}</dd>
         </dl>
       </div>
-      <div class="actions">
-        <button class="button button--solid button--block" ${t.open.length?"":"disabled"}>Apply to join this team</button>
+      ${lead?`<p class="note">Applications to join arrive in your inbox. The board never shows your address.</p>`:`
+      <div class="panel" style="margin-top:1.2vw">
+        <h3>Ask to join</h3>
+        ${t.status==="complete"
+          ? `<p class="txt-small">This team is complete and is not taking applications.</p>`
+          : `<div class="field" style="margin-top:.6em">
+               <label for="ap-msg">What would you bring?</label>
+               <textarea class="input" id="ap-msg" placeholder="A line or two. What you do, and why this team."></textarea>
+             </div>
+             ${ME_STATE === "in" ? "" : `
+             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6em">
+               <input class="input" id="ap-name" placeholder="Your name">
+               <input class="input" id="ap-email" type="email" placeholder="Your email">
+             </div>
+             <div class="ts-slot" data-turnstile="apply" style="margin-top:.7em"></div>`}
+             <button class="button button--solid button--block" id="ap-submit" style="margin-top:.7em" data-team-apply="${esc(t.id)}">Send to the team lead</button>
+             <p class="hint" id="ap-status" role="status" aria-live="polite"></p>`}
+      </div>
+      <p class="note">Your message goes to the lead with your address as the reply-to. Neither side sees the other's address until they answer.</p>`}
+      <div class="actions" style="margin-top:1.2vw">
         <a class="button button--block" href="#/board">Browse collaborators</a>
       </div>
-      <p class="note">Only the lead sees applications. Nothing is published without the lead accepting and the member confirming.</p>
     </aside>
+  </section>`;
+}
+
+function viewClaim(token){
+  if(!CLAIM || CLAIM.token !== token){
+    CLAIM = { token, state:"loading" };
+    loadClaim(token);
+  }
+  const c = CLAIM;
+  if(c.state === "loading") return `<div class="wrap" style="padding:3vw 0"><p class="txt-med">Checking that link&hellip;</p></div>`;
+  if(c.state === "invalid") return `
+    <section class="form">
+      <h1 class="txt-large">That link has expired.</h1>
+      <p class="txt-med" style="margin-top:1em;max-width:40ch">Confirm-or-remove links last 60 days and work once. Ask the team lead to add you again and a fresh one goes out.</p>
+      <p style="margin-top:1.6em"><a class="button button--lg" href="#/teams">See the teams</a></p>
+    </section>`;
+  if(c.outcome) return `
+    <section class="form">
+      <h1 class="txt-large">${c.outcome === "confirm" ? "Confirmed." : "Removed."}</h1>
+      <p class="txt-med" style="margin-top:1em;max-width:42ch">${c.outcome === "confirm"
+        ? `You are on ${esc(c.data.team.name)} for ${c.data.team.year}. Your name shows on their card as confirmed.`
+        : `You are off ${esc(c.data.team.name)}. Your name has gone from their card and nobody is told why.`}</p>
+      <p style="margin-top:1.6em"><a class="button button--lg" href="#/team/${esc(c.data.team.id)}">See the team</a> <a class="button button--lg" href="#/board">The board</a></p>
+    </section>`;
+
+  const t = c.data.team, m = c.data.member;
+  if(c.data.settled) return `
+    <section class="form">
+      <h1 class="txt-large">Already answered.</h1>
+      <p class="txt-med" style="margin-top:1em;max-width:42ch">You have already ${m.state === "confirmed" ? "confirmed your place on" : "removed yourself from"} ${esc(t.name)}. To change that, ask the lead.</p>
+      <p style="margin-top:1.6em"><a class="button button--lg" href="#/team/${esc(t.id)}">See the team</a></p>
+    </section>`;
+
+  return `
+  <section class="form">
+    <h1 class="txt-large">${esc(t.lead||"A team lead")} has put you<br>on a team.</h1>
+    <p class="txt-med" style="margin-top:1em;max-width:42ch">You are listed on <b>${esc(t.name)}</b> for ${t.year}${m.role?`, as ${esc(m.role)}`:""}. Nothing is final until you say so.</p>
+
+    <div style="background:#fff;border:1px solid var(--ink);padding:1.6vw 1.7vw;margin-top:2vw;max-width:46em">
+      ${t.angle?`<p class="txt-small" style="line-height:1.45">${esc(t.angle)}</p>`:""}
+      <h3 class="txt-micro" style="margin-top:1.2em">Who else is on it</h3>
+      <div class="members" style="margin-top:.6em">${t.members.map(x=>`<span class="mem ${x.confirmed?"":"mem--pending"}${lightCls(x.group,"mem")}" style="--dot:${grp(x.group).colour}"><i></i>${esc(x.name)}${x.confirmed?"":" (pending)"}</span>`).join("")}</div>
+      <div style="display:flex;gap:.6em;flex-wrap:wrap;margin-top:1.6em">
+        <button class="button button--solid button--lg" id="cl-confirm">Yes, I am on this team</button>
+        <button class="button button--lg" id="cl-remove">Take me off it</button>
+      </div>
+      <p class="hint" id="cl-status" role="status" aria-live="polite"></p>
+      <p class="hint">Either answer works once, and the link stops after it. Removing yourself tells the lead nothing beyond the fact you are off the list.</p>
+    </div>
   </section>`;
 }
 
@@ -841,61 +1039,96 @@ function viewJoin(){
   </section>`;
 }
 
+/* Reads the form into the draft before anything re-renders it. */
+function captureNewTeam(){
+  if(!document.getElementById("t-name")) return;
+  const v = id => ((document.getElementById(id)||{}).value || "");
+  NEW_TEAM = {
+    name: v("t-name"), angle: v("t-angle"),
+    arch_name: v("t-arch-name"), arch_reg: v("t-arch-reg"), join_by: v("t-by"),
+    members: [...document.querySelectorAll("#bulkrows tr")].map(tr => {
+      const c = tr.querySelectorAll("input,select");
+      return { name:c[0].value||"", group:c[1].value||"", role:c[2].value||"", email:c[3].value||"" };
+    })
+  };
+}
+
+function addNewRole(){
+  captureNewTeam();
+  const group = ((document.getElementById("nt-role-group")||{}).value || "").trim();
+  const label = ((document.getElementById("nt-role-label")||{}).value || "").trim();
+  if(!group){ say("nt-role-status", "Pick a discipline.", true); return; }
+  if(NEW_ROLES.length >= 8){ say("nt-role-status", "Eight open roles is the limit.", true); return; }
+  NEW_ROLES.push({ group, label: label || GROUPS[group].label });
+  render();
+}
+
 function viewNewTeam(){
   const opts = Object.entries(GROUPS).map(([k,g])=>`<option value="${k}">${esc(g.label)}</option>`).join("");
-  const row = i => `<tr>
-    <td><input placeholder="Name" ${i<2?`value="${i===0?"Sophie Marchetti":"Beatrix Oduya"}"`:""}></td>
-    <td><select>${opts}</select></td>
-    <td><input placeholder="Role on the team"></td>
-    <td><input placeholder="Email (optional)"></td></tr>`;
+  if(!DEMO && ME_STATE === "unknown"){ ME_STATE = "loading"; loadMe(); }
+  if(!DEMO && ME_STATE === "loading") return `<div class="wrap" style="padding:3vw 0"><p class="txt-med">One moment&hellip;</p></div>`;
+  if(!DEMO && ME_STATE === "out") return `
+    <section class="form">
+      <h1 class="txt-large">Sign in first.</h1>
+      <p class="txt-med" style="margin-top:1em;max-width:42ch">Registering a team attaches it to your card, so the board knows who the lead is and where applications go. If you are not on the board yet, join it: it takes four fields.</p>
+      <p style="margin-top:1.6em"><a class="button button--solid button--lg" href="#/signin">Sign in</a> <a class="button button--lg" href="#/join">Join the board</a></p>
+    </section>`;
+
+  const d = NEW_TEAM;
+  const sel = g => Object.entries(GROUPS).map(([k,x])=>`<option value="${k}"${k===g?" selected":""}>${esc(x.label)}</option>`).join("");
+  const row = m => `<tr>
+    <td><input placeholder="Name" value="${esc(m.name||"")}"></td>
+    <td><select><option value="">Discipline</option>${sel(m.group)}</select></td>
+    <td><input placeholder="Role on the team" value="${esc(m.role||"")}"></td>
+    <td><input placeholder="Email (optional)" value="${esc(m.email||"")}"></td></tr>`;
+  const blank = { name:"", group:"", role:"", email:"" };
+  const rows = (d.members.length ? d.members : [blank,blank,blank,blank]);
+
   return `
   <section class="form">
     <h1 class="txt-large">Register a team.</h1>
     <p class="txt-med" style="margin-top:1em;max-width:38ch">List everyone you have, including the people who will never log in. Say what you still need and the board does the asking.</p>
 
     <div style="background:#fff;border:1px solid var(--ink);padding:1.6vw 1.7vw;margin-top:2vw">
-      <div class="field"><label for="t-name">Team name</label><input class="input" id="t-name" placeholder="Working name is fine"></div>
-      <div class="field"><label for="t-angle">Your angle on the 2027 brief, in one line</label><textarea class="input" id="t-angle" placeholder="One sentence. It is what makes someone want to join."></textarea></div>
+      <div class="field"><label for="t-name">Team name</label><input class="input" id="t-name" placeholder="Working name is fine" value="${esc(d.name)}"></div>
+      <div class="field"><label for="t-angle">Your angle on the ${CYCLE} brief, in one line</label><textarea class="input" id="t-angle" placeholder="One sentence. It is what makes someone want to join.">${esc(d.angle)}</textarea></div>
 
       <div class="field">
-        <label>Your registered architect</label>
+        <label for="t-arch-name">Your registered architect</label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6em">
-          <input class="input" placeholder="Architect's name">
-          <input class="input" placeholder="ARB or RIAI number">
+          <input class="input" id="t-arch-name" placeholder="Architect's name" value="${esc(d.arch_name)}">
+          <input class="input" id="t-arch-reg" placeholder="ARB or RIAI number" value="${esc(d.arch_reg)}">
         </div>
-        <p class="hint">Required by the prize. Every team needs one architect registered with ARB (UK) or RIAI (Ireland).</p>
+        <p class="hint">Required by the prize. Every team needs one architect registered with ARB (UK) or RIAI (Ireland). The number is recorded as given and checked by the Foundation at entry, not here.</p>
       </div>
 
       <div class="field">
         <label>The full team</label>
         <table class="bulk">
           <thead><tr><th style="width:28%">Name</th><th style="width:26%">Discipline</th><th style="width:26%">Role</th><th style="width:20%">Email</th></tr></thead>
-          <tbody id="bulkrows">${row(0)}${row(1)}${row(2)}${row(3)}</tbody>
+          <tbody id="bulkrows">${rows.map(row).join("")}</tbody>
         </table>
         <div style="display:flex;gap:.5em;margin-top:.6em">
           <button class="button" id="addrow">Add a row</button>
-          <button class="button">Paste a list</button>
         </div>
-        <p class="hint">Everyone you list appears on your team card straight away. Anyone with an email gets one message asking them to confirm their details or remove themselves. Unconfirmed members show as pending.</p>
+        <p class="hint">You are the lead and are counted automatically, so you do not need a row. Everyone you list appears on the card straight away. Anyone with an email gets one message asking them to confirm or remove themselves; the rest stay pending until you sort it out between you.</p>
       </div>
 
       <div class="field">
-        <label>What you are still looking for</label>
+        <label for="nt-role-group">What you are still looking for</label>
         <div style="display:flex;gap:.5em;flex-wrap:wrap">
-          <select class="input" style="width:auto">${opts}</select>
-          <input class="input" style="width:auto" placeholder="e.g. Filmmaker">
-          <button class="button">Add role</button>
+          <select class="input" id="nt-role-group" style="width:auto"><option value="">Discipline</option>${opts}</select>
+          <input class="input" id="nt-role-label" style="width:auto" placeholder="e.g. Filmmaker">
+          <button class="button" id="nt-role-add">Add role</button>
         </div>
-        <div class="roles" style="margin-top:.8em">
-          <span class="role" style="--accent:${GROUPS.film.colour}">Filmmaker &times;</span>
-          <span class="role" style="--accent:${GROUPS.comms.colour}">Art director &times;</span>
-        </div>
-        <p class="hint">Up to three open roles. These are what show on the board and in the weekly digest.</p>
+        ${NEW_ROLES.length?`<div class="roles" style="margin-top:.8em">${NEW_ROLES.map((r,i)=>`<span class="role${lightCls(r.group,"role")}" style="--accent:${grp(r.group).colour}">${esc(r.label)} <button class="role__x" data-drop-newrole="${i}" aria-label="Remove ${esc(r.label)}">&times;</button></span>`).join("")}</div>`:""}
+        <p class="hint" id="nt-role-status" role="status" aria-live="polite">These are what show on the board and in the weekly digest.</p>
       </div>
 
-      <div class="field"><label for="t-by">Join by</label><input class="input" id="t-by" type="date" style="width:auto"></div>
+      <div class="field"><label for="t-by">Join by</label><input class="input" id="t-by" style="width:auto" placeholder="e.g. 20 January" value="${esc(d.join_by)}"></div>
 
-      <button class="button button--solid button--lg button--block">Register team and publish card</button>
+      <button class="button button--solid button--lg button--block" id="nt-submit">Register team and publish card</button>
+      <p class="hint" id="nt-status" role="status" aria-live="polite" style="margin-top:.9em"></p>
     </div>
   </section>`;
 }
@@ -996,7 +1229,8 @@ function render(){
   switch(view){
     case "teams": html = viewTeams(); state.tab="teams"; break;
     case "person": html = viewPerson(arg); break;
-    case "team": html = viewTeam(arg); break;
+    case "team": html = viewTeam(arg); view = "teams"; break;
+    case "claim": html = viewClaim(arg); view = "teams"; break;
     case "join": html = viewJoin(); break;
     case "newteam": html = viewNewTeam(); break;
     case "mycard":
@@ -1036,9 +1270,33 @@ document.addEventListener("click",e=>{
   if(e.target.id==="addrow"){
     const tb=document.getElementById("bulkrows");
     const tr=tb.rows[tb.rows.length-1].cloneNode(true);
-    tr.querySelectorAll("input").forEach(i=>i.value="");
+    tr.querySelectorAll("input,select").forEach(i=>{ i.value=""; });
     tb.appendChild(tr); return;
   }
+
+  const dropM = e.target.closest("[data-drop-member]");
+  if(dropM){
+    e.stopPropagation();
+    const label = (dropM.closest(".mem")||{}).textContent || "this member";
+    dropTeamMember(dropM.dataset.dropMember, label.replace(/\s*\u00d7\s*$/,"").trim());
+    return;
+  }
+  const dropR = e.target.closest("[data-drop-role]");
+  if(dropR){ e.stopPropagation(); dropOpenRole(dropR.dataset.dropRole); return; }
+  const applyBtn = e.target.closest("[data-team-apply]");
+  if(applyBtn){ applyToTeam(applyBtn.dataset.teamApply); return; }
+
+  switch(e.target.id){
+    case "am-submit":  addTeamMember(); return;
+    case "te-save":    saveTeamCard(); return;
+    case "or-add":     addOpenRole(); return;
+    case "cl-confirm": decideClaim("confirm"); return;
+    case "cl-remove":  decideClaim("remove"); return;
+    case "nt-submit":  submitNewTeam(); return;
+    case "nt-role-add":addNewRole(); return;
+  }
+  const dropNew = e.target.closest("[data-drop-newrole]");
+  if(dropNew){ captureNewTeam(); NEW_ROLES.splice(Number(dropNew.dataset.dropNewrole), 1); render(); return; }
 });
 
 function refreshPreview(){
@@ -1139,6 +1397,158 @@ async function submitSignIn(){
   say("s-status", "If that address is on the board, a link is on its way. It works once and lasts 30 minutes.");
 }
 
+/* ------------------------------- teams ---------------------------------- */
+
+function refreshTeam(){
+  const id = TEAM_VIEW && TEAM_VIEW.id;
+  if(!id) return;
+  TEAM_VIEW = null;
+  loadTeam(id);
+}
+
+function teamApiFail(r, fallback){
+  const e = r.body && r.body.error;
+  const first = e && e.errors ? Object.values(e.errors)[0] : null;
+  return first || (e && e.message) || fallback;
+}
+
+async function addTeamMember(){
+  if(DEMO){ say("am-status", "Demo mode. Nobody is added and no email is sent."); return; }
+  const v = id => ((document.getElementById(id)||{}).value || "").trim();
+  const name = v("am-name");
+  if(!name){ say("am-status", "A name, at least.", true); return; }
+  const member = { name, email: v("am-email"), group: v("am-group"), role: v("am-role") };
+  busy("am-submit", true, "Adding…");
+  const r = await api(`/api/team/${encodeURIComponent(TEAM_VIEW.id)}/members`, {
+    method:"POST", body: JSON.stringify({ members:[member] })
+  });
+  busy("am-submit", false, "Add to team");
+  if(!r.ok){ say("am-status", teamApiFail(r, "That did not go through."), true); return; }
+  const invited = (r.body.invites || []).some(i => i.invited);
+  FLASH = invited
+    ? `${name} is on the card as pending, and has been emailed to confirm.`
+    : `${name} is on the card as pending. No email was sent${member.email ? "" : ", because no address was given"}.`;
+  refreshTeam();
+}
+
+async function dropTeamMember(memberId, label){
+  if(DEMO){ say("te-status", "Demo mode. Nothing is changed."); return; }
+  if(!confirm(`Remove ${label} from the team? They are told nothing, and their link stops working.`)) return;
+  const r = await api(`/api/team/${encodeURIComponent(TEAM_VIEW.id)}/members?member=${encodeURIComponent(memberId)}`, { method:"DELETE" });
+  if(!r.ok){ FLASH = teamApiFail(r, "That member could not be removed."); FLASH_BAD = true; render(); return; }
+  FLASH = `${label} is off the team.`;
+  refreshTeam();
+}
+
+async function patchTeam(payload, statusId, label){
+  if(DEMO){ say(statusId, "Demo mode. Nothing is saved."); return false; }
+  const r = await api(`/api/team/${encodeURIComponent(TEAM_VIEW.id)}`, { method:"PATCH", body: JSON.stringify(payload) });
+  if(!r.ok){ say(statusId, teamApiFail(r, "That did not save."), true); return false; }
+  FLASH = label;
+  refreshTeam();
+  return true;
+}
+
+function saveTeamCard(){
+  const v = id => ((document.getElementById(id)||{}).value || "");
+  const complete = Boolean((document.getElementById("te-complete")||{}).checked);
+  const payload = {
+    name: v("te-name").trim(),
+    angle: v("te-angle"),
+    join_by: v("te-by").trim(),
+    status: complete ? "complete" : "forming"
+  };
+  // A complete team is not looking for anyone, so the open roles go with it
+  // rather than sitting on the card contradicting its own status.
+  if(complete) payload.open_roles = [];
+  return patchTeam(payload, "te-status", "Team card saved.");
+}
+
+function addOpenRole(){
+  const group = ((document.getElementById("or-group")||{}).value || "").trim();
+  const label = ((document.getElementById("or-label")||{}).value || "").trim();
+  if(!group){ say("or-status", "Pick a discipline.", true); return; }
+  const open = (TEAM_VIEW.team.open || []).concat([{ group, label: label || GROUPS[group].label }]);
+  return patchTeam({ open_roles: open }, "or-status", "Open roles updated.");
+}
+
+function dropOpenRole(key){
+  const [label, group] = key.split("|");
+  const open = (TEAM_VIEW.team.open || []).filter(r => !(r.label === label && r.group === group));
+  return patchTeam({ open_roles: open }, "te-status", "Open role removed.");
+}
+
+async function applyToTeam(teamId){
+  if(DEMO){ say("ap-status", "Demo mode. No message is sent."); return; }
+  const v = id => ((document.getElementById(id)||{}).value || "").trim();
+  const message = v("ap-msg");
+  if(message.length < 20){ say("ap-status", "Write a line or two. Twenty characters at least.", true); return; }
+  const payload = { message };
+  if(ME_STATE !== "in"){
+    payload.from_name = v("ap-name");
+    payload.from_email = v("ap-email");
+    payload.turnstile = spamToken("apply");
+    if(!payload.from_name || !payload.from_email){ say("ap-status", "Your name and email, so they can reply.", true); return; }
+  }
+  busy("ap-submit", true, "Sending…");
+  const r = await api(`/api/team/${encodeURIComponent(teamId)}/apply`, { method:"POST", body: JSON.stringify(payload) });
+  busy("ap-submit", false, "Send to the team lead");
+  if(!r.ok){ resetToken("apply"); say("ap-status", teamApiFail(r, "That could not be sent."), true); return; }
+  say("ap-status", "Sent. The lead has it, with your address as the reply-to.");
+}
+
+async function decideClaim(decision){
+  if(DEMO){ say("cl-status", "Demo mode. Nothing is recorded."); return; }
+  busy(decision === "confirm" ? "cl-confirm" : "cl-remove", true, "Saving…");
+  const r = await api(`/api/claim/${encodeURIComponent(CLAIM.token)}`, { method:"POST", body: JSON.stringify({ decision }) });
+  if(!r.ok){
+    busy("cl-confirm", false, "Yes, I am on this team");
+    busy("cl-remove", false, "Take me off it");
+    say("cl-status", teamApiFail(r, "That did not go through."), true);
+    return;
+  }
+  CLAIM = { ...CLAIM, outcome: decision, data: { ...CLAIM.data, team: r.body.team } };
+  render();
+}
+
+async function submitNewTeam(){
+  if(DEMO){ say("nt-status", "Demo mode. No team is registered."); return; }
+  const v = id => ((document.getElementById(id)||{}).value || "");
+  const members = [...document.querySelectorAll("#bulkrows tr")].map(tr => {
+    const c = tr.querySelectorAll("input,select");
+    return { name:(c[0].value||"").trim(), group:c[1].value, role:(c[2].value||"").trim(), email:(c[3].value||"").trim() };
+  }).filter(m => m.name);
+
+  const payload = {
+    name: v("t-name").trim(),
+    angle: v("t-angle"),
+    arch_name: v("t-arch-name").trim(),
+    arch_reg: v("t-arch-reg").trim(),
+    join_by: v("t-by").trim(),
+    open_roles: NEW_ROLES.slice(),
+    members
+  };
+  if(!payload.name || !payload.arch_name || !payload.arch_reg){
+    say("nt-status", "A team name, the registered architect and their number are the three we cannot do without.", true);
+    return;
+  }
+  busy("nt-submit", true, "Registering…");
+  const r = await api("/api/teams", { method:"POST", body: JSON.stringify(payload) });
+  busy("nt-submit", false, "Register team and publish card");
+  if(r.status === 401){ say("nt-status", "Sign in first. Registering a team needs your card.", true); return; }
+  if(!r.ok){ say("nt-status", teamApiFail(r, "That did not go through."), true); return; }
+  const invited = (r.body.invites || []).filter(i => i.invited).length;
+  FLASH = invited
+    ? `${r.body.team.name} is registered, and ${invited} ${invited === 1 ? "person has" : "people have"} been emailed to confirm.`
+    : `${r.body.team.name} is registered.`;
+  NEW_ROLES = [];
+  NEW_TEAM = { name:"", angle:"", arch_name:"", arch_reg:"", join_by:"", members:[] };
+  TEAM_VIEW = null;
+  TEAMS_LOAD = "loading";
+  loadTeams();
+  location.hash = "#/team/" + r.body.team.id;
+}
+
 async function saveCard(){
   if(DEMO){ say("m-status", "Demo mode. Nothing is saved."); return; }
   const val = id => (document.getElementById(id)||{}).value || "";
@@ -1210,7 +1620,7 @@ document.addEventListener("click", e => {
   bar.innerHTML = `
     <span>${DEMO
       ? "Sample data. Every person and team shown is invented, and nothing you type is stored."
-      : "Live data. Real collaborator records; teams are still sample data."}</span>
+      : "Live data. Real collaborator cards and real teams."}</span>
     <span class="demo-switch">
       <a href="${target}" class="demo-switch__btn${DEMO ? " is-on" : ""}" id="demo-toggle">
         <i></i>Sample data ${DEMO ? "on" : "off"}
@@ -1228,6 +1638,7 @@ document.addEventListener("click", e => {
 window.addEventListener("hashchange",render);
 render();
 loadBoard();
+loadTeams();
 loadConfig();
 </script>
 </body>

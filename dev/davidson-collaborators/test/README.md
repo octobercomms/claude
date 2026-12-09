@@ -1,6 +1,6 @@
 # Tests
 
-All four suites run against `wrangler pages dev --local` and a real local D1,
+All five suites run against `wrangler pages dev --local` and a real local D1,
 so a pass means the SQL, the bindings, the handlers and the page agree with
 each other. Nothing is mocked.
 
@@ -16,6 +16,7 @@ npm run test:all          # in another
 | `api.test.mjs` | Schema, board reads, signup, magic links, sessions, editing, admin, erasure |
 | `ui-public.cjs` | The board, demo mode, the signup form, the sign-in form |
 | `ui-mycard.cjs` | The signed-in editor: prefill, saving, link validation, hiding, sign out |
+| `ui-teams.cjs` | Registering a team, the lead's controls, the confirm-or-remove link, what a visitor sees, demo mode |
 | `ui-turnstile.cjs` | That the spam-check widget mounts and its token is sent. Skips itself unless a site key is set |
 
 `api.test.mjs` also covers teams end to end: registration, the two-team cap,
