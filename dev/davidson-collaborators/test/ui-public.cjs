@@ -23,11 +23,14 @@ t('board renders live cards', await p.locator('.card').count() > 0, await p.loca
 // Assert on the toggle's state, not its prose: the copy keeps changing.
 t('preview bar switch reads off on live data', (await p.locator('#demo-toggle').innerText()).toLowerCase().includes('sample data off'), await p.locator('#preview-bar').innerText());
 t('turnstile slot is empty while the spam check is off', await p.locator('.ts-slot *').count() === 0, await p.locator('.ts-slot').count());
+// Portraits are a property of the sample set only; no real card has one.
+t('live data shows no placeholder portraits', await p.locator('.card__portrait').count() === 0, await p.locator('.card__portrait').count());
 
 // demo mode still works
 await p.goto(`${B}/?demo=1#/board`, { waitUntil: 'networkidle' });
 await p.waitForTimeout(400);
 t('demo mode shows the sample set', await p.locator('.card').count() >= 28, await p.locator('.card').count());
+t('demo mode shows placeholder portraits', await p.locator('.card__portrait').count() === 9, await p.locator('.card__portrait').count());
 t('preview bar switch reads on in demo', (await p.locator('#demo-toggle').innerText()).toLowerCase().includes('sample data on'), await p.locator('#preview-bar').innerText());
 
 // signup, for real
