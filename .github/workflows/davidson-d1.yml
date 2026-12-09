@@ -1,0 +1,90 @@
+# One-off database jobs for the Collaborators Board, run by hand.
+#
+# The deploy token lives in GitHub, not in a cloud session, and Cloudflare's
+# Pages upload API cannot be reached from a session's credential proxy, so
+# anything that talks to the D1 API happens here.
+name: Davidson D1
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        required: true
+        default: list
+        options:
+          - list
+          - create
+          - migrate
+          - query
+      sql:
+        description: SQL to run, for the query action only
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: davidson-d1
+  cancel-in-progress: false
+
+jobs:
+  d1:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dev/davidson-collaborators
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.DAVIDSON_CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.DAVIDSON_CLOUDFLARE_ACCOUNT_ID }}
+      DB_NAME: davidson-collaborators
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the secrets are present
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::DAVIDSON_CLOUDFLARE_API_TOKEN and DAVIDSON_CLOUDFLARE_ACCOUNT_ID must both be set."
+            exit 1
+          fi
+          # The same trap that cost four deploy runs: length is a hint, the
+          # API's verdict is the test.
+          TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          echo "token length: ${#TOKEN}"
+          curl -sS -H "Authorization: Bearer $TOKEN" \
+            https://api.cloudflare.com/client/v4/user/tokens/verify \
+            | python3 -c 'import sys,json; d=json.load(sys.stdin); print("token verify:", d["result"]["status"] if d.get("success") else d.get("errors"))'
+
+      - name: List databases
+        if: inputs.action == 'list'
+        run: npx --yes wrangler@4 d1 list
+
+      # Prints the database_id. That id is an identifier, not a credential, and
+      # it has to go into wrangler.toml for the binding to resolve.
+      - name: Create the database
+        if: inputs.action == 'create'
+        run: |
+          npx --yes wrangler@4 d1 create "$DB_NAME" || {
+            echo "::notice::Create failed. If it already exists, run the list action and take the id from there."
+            exit 1
+          }
+
+      - name: Apply the schema
+        if: inputs.action == 'migrate'
+        run: npx --yes wrangler@4 d1 execute "$DB_NAME" --remote --yes --file=schema/0001_init.sql
+
+      # The SQL goes through the environment, not through ${{ }} inside the
+      # script. Interpolating it into the shell would let a dispatcher run
+      # arbitrary commands on the runner, which holds the deploy token.
+      - name: Run a query
+        if: inputs.action == 'query'
+        env:
+          SQL: ${{ inputs.sql }}
+        run: |
+          if [ -z "$SQL" ]; then
+            echo "::error::Give the query action some SQL."
+            exit 1
+          fi
+          npx --yes wrangler@4 d1 execute "$DB_NAME" --remote --yes --command "$SQL"
