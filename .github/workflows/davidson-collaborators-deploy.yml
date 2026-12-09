@@ -1,0 +1,132 @@
+# Auto-deploys The Davidson Prize Collaborators Board to Cloudflare Pages on
+# every merge to `main`. No build step — it is one self-contained HTML file
+# plus fonts and logos, so we just publish the folder.
+#
+# WHY A GITHUB ACTION AND NOT CLOUDFLARE'S OWN GIT INTEGRATION
+#
+# The board lives on a Cloudflare account belonging to The Davidson Prize,
+# separate from October's. Cloudflare only lets a repository be connected to
+# one account's Pages projects, and `octobercomms/claude` is already connected
+# to October's account for `october-platform`. Asking the Prize account to
+# connect the same repo is refused with 8000093. Disconnecting october-platform
+# to free it would break a live deployment, so the board is a Direct Upload
+# project published from here instead.
+#
+# It has to be Pages rather than Workers: teams.thedavidsonprize.com needs to
+# resolve by a CNAME from the Prize's existing DNS, with the Craft CMS site
+# untouched. Pages accepts that. A Workers custom domain requires the whole
+# zone to be on Cloudflare.
+#
+# One-time setup:
+#   1. The Pages project `davidson-collaborators` exists on account
+#      3b96edcc791f88d14aec39b92f9c842a (created 9 December 2026).
+#   2. Add repo secrets DAVIDSON_CLOUDFLARE_API_TOKEN (Pages:Edit on that
+#      account) and DAVIDSON_CLOUDFLARE_ACCOUNT_ID. They are deliberately NOT
+#      the CLOUDFLARE_* secrets, which point at October's account.
+#   3. At launch, add teams.thedavidsonprize.com in the project's Custom
+#      domains tab BEFORE creating the CNAME at the registrar, or it 522s.
+#
+# The marker-tag gate below is copied from october-platform-deploy.yml for the
+# same reason: Auto-merge Claude PRs merges with GITHUB_TOKEN, and GitHub does
+# not fire `push` workflows for GITHUB_TOKEN pushes, so `workflow_run` is the
+# trigger that actually catches auto-merged work. workflow_run ignores `paths`,
+# so the gate does that filtering itself.
+name: Davidson Collaborators — Deploy
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      # Keep this list and DEPLOY_PATHS below in step.
+      - 'dev/davidson-collaborators/prototype/**'
+      - '.github/workflows/davidson-collaborators-deploy.yml'
+  workflow_run:
+    workflows: ["Auto-merge Claude PRs"]
+    types: [completed]
+  workflow_dispatch:
+
+# write is for the deployed/davidson-collaborators marker tag, nothing else.
+permissions:
+  contents: write
+
+concurrency:
+  group: davidson-collaborators-deploy
+  cancel-in-progress: false
+
+env:
+  MARKER_TAG: deployed/davidson-collaborators
+  DEPLOY_PATHS: dev/davidson-collaborators/prototype .github/workflows/davidson-collaborators-deploy.yml
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Decide whether this deploy is needed
+        id: gate
+        run: |
+          TIP="$(git rev-parse HEAD)"
+          echo "main tip: $TIP"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Manual dispatch — publishing main's tip regardless of what changed."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          MARKER="$(git rev-parse -q --verify "refs/tags/$MARKER_TAG^{commit}" || true)"
+          if [ -z "$MARKER" ]; then
+            echo "No $MARKER_TAG tag yet — publishing once to establish it."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "last published: $MARKER"
+          if [ "$MARKER" = "$TIP" ]; then
+            echo "main's tip is already published — nothing to do."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git diff --quiet "$MARKER" HEAD -- $DEPLOY_PATHS; then
+            echo "main moved but nothing under the deployed paths changed."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Changed since the last deploy:"
+            git diff --name-only "$MARKER" HEAD -- $DEPLOY_PATHS | sed 's/^/  /'
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to Cloudflare Pages
+        id: publish
+        if: steps.gate.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.DAVIDSON_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.DAVIDSON_CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Davidson Cloudflare secrets not set — skipping deploy. Add DAVIDSON_CLOUDFLARE_API_TOKEN + DAVIDSON_CLOUDFLARE_ACCOUNT_ID."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          npx --yes wrangler@4 pages deploy dev/davidson-collaborators/prototype \
+            --project-name=davidson-collaborators \
+            --branch=main \
+            --commit-dirty=true
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+      # Move the marker when something was actually published, and on a clean
+      # skip. NOT when the publish was skipped for missing secrets — marking
+      # those as published would mean they are never retried once set.
+      - name: Record what is published
+        if: >-
+          steps.gate.outputs.deploy == 'false'
+          || steps.publish.outputs.published == 'true'
+        run: |
+          git push -f origin "HEAD:refs/tags/$MARKER_TAG"
+          echo "$MARKER_TAG -> $(git rev-parse HEAD)"

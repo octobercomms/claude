@@ -215,7 +215,55 @@ else touched.
 An apex domain would need the zone on Cloudflare either way, but the board is a
 subdomain, so Pages avoids the question entirely.
 
-R2 needs enabling once in the dashboard before the API will touch it.
+### R2 needs a card, so the plan should avoid it
+
+R2's free tier covers far more than this board would ever use, but activating
+it at all demands a card number, expiry, security code and billing address
+before it will switch on. Checked in the dashboard on 9 December 2026: the
+subscription reads £0.00 due today and still blocks on payment details.
+
+Work samples were the only thing R2 was for. The better answer is to drop
+hosted uploads and take up to three **links** instead: a portfolio site, a
+Vimeo page, an Instagram account. That removes the card, the storage cost, the
+image resizing, the moderation of uploaded images, and the takedown obligation
+that comes with hosting other people's work. It also matches how these
+disciplines actually present themselves. Reconsider R2 only if links prove not
+to be enough.
+
+### Deploys run from a GitHub Action, not Cloudflare's Git integration
+
+Cloudflare lets a repository be connected to only one account's Pages
+projects, and `octobercomms/claude` is already connected to October's account
+for `october-platform`. The Prize account is refused with `8000093`. Freeing
+the repository would mean disconnecting a live deployment, so it is not an
+option.
+
+So the board is a **Direct Upload** Pages project, `davidson-collaborators`,
+published by `.github/workflows/davidson-collaborators-deploy.yml`. GitHub's
+runners are not behind the credential proxy described above, so the upload
+works there. The workflow is modelled on `october-platform-deploy.yml`,
+including its marker-tag gate, which exists because Auto-merge Claude PRs
+merges with `GITHUB_TOKEN` and GitHub will not fire `push` workflows for those.
+
+It needs two repository secrets, deliberately **not** the `CLOUDFLARE_*` ones,
+which point at October's account:
+
+| Secret | Value |
+|---|---|
+| `DAVIDSON_CLOUDFLARE_API_TOKEN` | Pages:Edit on the Prize account |
+| `DAVIDSON_CLOUDFLARE_ACCOUNT_ID` | `3b96edcc791f88d14aec39b92f9c842a` |
+
+Until both are set the workflow logs a warning, skips the publish, and leaves
+the marker tag alone so the commit is retried once they exist.
+
+### The Worker, for now
+
+A Worker named `claude` serves the same files at
+`claude.davidson-collaborators.workers.dev`, git-connected through Workers
+Builds and deploying on merge. Workers Builds has no equivalent of the Pages
+one-account restriction, which is why that route worked. Keep it as the
+preview link until Pages is publishing, then retire it: it cannot take the
+CNAME.
 
 ## Stack
 
