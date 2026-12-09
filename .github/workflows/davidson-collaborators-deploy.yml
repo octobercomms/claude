@@ -122,13 +122,15 @@ jobs:
           RAW_LEN=${#CLOUDFLARE_API_TOKEN}
           TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
           LEN=${#TOKEN}
-          echo "token length: $LEN (Cloudflare tokens are 40 characters)"
+          echo "token length: $LEN (most Cloudflare API tokens are 40 characters)"
           if [ "$RAW_LEN" -ne "$LEN" ]; then
             echo "::warning::The token secret contains whitespace, probably a trailing newline from the paste. Stripped for this run, but fix the secret."
           fi
+          # Length is a hint, not a verdict: Cloudflare has issued tokens
+          # longer than 40 characters, so let the API decide and only use the
+          # length to explain a rejection.
           if [ "$LEN" -ne 40 ]; then
-            echo "::error::Token is $LEN characters, expected 40. A 32-character value is the token ID from the tokens list, not the token itself. The real value is shown once, on the screen straight after you create or roll it."
-            exit 1
+            echo "note: length is not 40, carrying on to let Cloudflare judge it"
           fi
 
           VERDICT="$(curl -sS -H "Authorization: Bearer $TOKEN" \
@@ -137,7 +139,7 @@ jobs:
           echo "token verify: $VERDICT"
           case "$VERDICT" in
             active) ;;
-            *) echo "::error::Cloudflare rejected the token. Create a fresh one (Custom token, Account / Cloudflare Pages / Edit, scoped to the Prize account) and copy it from the screen shown immediately after creation."
+            *) echo "::error::Cloudflare rejected the token ($LEN characters). 32 hex is a token ID, 64 hex is an R2 secret access key, 37 hex is a global API key: none of those work here. Create a Custom token with Account / Cloudflare Pages / Edit on the Prize account and copy the value from the screen shown immediately after creation."
                exit 1 ;;
           esac
 
