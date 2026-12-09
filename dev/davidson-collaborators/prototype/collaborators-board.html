@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collaborators Board | The Davidson Prize</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===========================================================
+   THE DAVIDSON PRIZE - COLLABORATORS BOARD (prototype)
+   Brand system read from thedavidsonprize.com:
+   - FK Grotesk Regular, single weight. Space Grotesk stands in
+     here (same designer, free licence). Drop the licensed
+     FKGrotesk-Regular.woff2 into /fonts for production.
+   - Flat colour fields, black text, zero border radius.
+   - Buttons: 1px black border, uppercase, tight padding.
+   - Spacing on a 1/16 viewport grid (6.25vw).
+   - skewY section dividers.
+   =========================================================== */
+
+:root{
+  --ink:#1D1D1B;
+  --off:#0A0B09;
+  --paper:#FFFFFF;
+  --mint:#78E6D0;
+  --purple:#685BC7;
+  --amber:#F2A900;
+  --green:#00BF6F;
+  --orange:#FE5000;
+  --yellow:#FDC843;
+  --grey:#D9D9D9;
+  --grey2:#B2B2B2;
+
+  --u:6.25vw;          /* 1/16 of viewport, the site's base unit */
+  --gut:2.5vw;
+  --t-large:clamp(30px,4.5vw,84px);
+  --t-med:clamp(19px,2vw,32px);
+  --t-small:clamp(14px,1.4166vw,19px);
+  --t-micro:clamp(11px,1vw,13px);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:"FK Grotesk","FKGrotesk-Regular","Space Grotesk",Helvetica,Arial,sans-serif;
+  font-weight:400;
+  font-size:18px;
+  color:var(--ink);
+  background:var(--grey);
+  line-height:1.25;
+  -webkit-font-smoothing:antialiased;
+  transition:background-color .4s ease;
+}
+body[data-view="join"]{background:var(--purple)}
+body[data-view="person"],body[data-view="team"],body[data-view="mycard"]{background:var(--mint)}
+body[data-view="newteam"]{background:var(--green)}
+
+a{color:inherit;text-decoration:none}
+img,svg{display:block;max-width:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+
+.txt-large{font-size:var(--t-large);line-height:.95;letter-spacing:-.02em}
+.txt-med{font-size:var(--t-med);line-height:1.1}
+.txt-small{font-size:var(--t-small)}
+.txt-micro{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.09em}
+.caption{display:flex;gap:.5em;align-items:flex-start;font-size:var(--t-small)}
+.caption::before{content:"\2022";line-height:1}
+
+.wrap{padding:0 var(--gut)}
+.rule{border:0;border-top:1px solid var(--ink)}
+
+/* ---------- buttons ---------- */
+.button{
+  display:inline-block;border:1px solid var(--ink);background:transparent;
+  padding:.5em .9em;text-transform:uppercase;letter-spacing:.06em;
+  font-size:var(--t-small);cursor:pointer;transition:all .25s ease;
+}
+.button:hover{background:var(--ink);color:var(--paper)}
+.button--solid{background:var(--ink);color:var(--paper)}
+.button--solid:hover{background:transparent;color:var(--ink)}
+.button--block{display:block;width:100%;text-align:center}
+.button--lg{font-size:var(--t-med);padding:.55em 1.1em}
+.button[disabled]{opacity:.35;cursor:not-allowed}
+
+/* ---------- header ---------- */
+.header{
+  position:sticky;top:0;z-index:50;background:inherit;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:var(--gut);padding:1.1vw var(--gut);
+  border-bottom:1px solid var(--ink);
+  background:var(--grey);
+}
+body[data-view="join"] .header{background:var(--purple)}
+body[data-view="person"] .header,body[data-view="team"] .header,body[data-view="mycard"] .header{background:var(--mint)}
+body[data-view="newteam"] .header{background:var(--green)}
+.header__logo{font-size:var(--t-small);text-transform:uppercase;letter-spacing:.08em;line-height:1.15}
+.header__logo b{display:block;font-weight:400;letter-spacing:.02em;text-transform:none;font-size:1.25em}
+.header__nav{display:flex;gap:1.4vw;align-items:center;flex-wrap:wrap}
+.header__nav a{font-size:var(--t-small);border-bottom:1px solid transparent}
+.header__nav a:hover,.header__nav a[aria-current="page"]{border-bottom-color:var(--ink)}
+
+/* ---------- notice ---------- */
+.notice{background:var(--orange);color:var(--ink);border-bottom:1px solid var(--ink)}
+.notice__in{padding:.9vw var(--gut);display:flex;gap:1.5vw;justify-content:space-between;align-items:center;flex-wrap:wrap}
+
+/* ---------- hero ---------- */
+.hero{padding:4vw var(--gut) 2.5vw}
+.hero__lede{max-width:34ch;margin-top:1.4vw}
+.counts{display:flex;gap:2.5vw;flex-wrap:wrap;margin-top:2.6vw;border-top:1px solid var(--ink);padding-top:1.2vw}
+.counts div span{display:block;font-size:var(--t-large);line-height:1}
+
+/* ---------- controls ---------- */
+.controls{position:sticky;top:0;z-index:40;background:var(--grey);border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+.tabs{display:flex;border-bottom:1px solid var(--ink)}
+.tab{flex:0 0 auto;padding:.85em 1.4em;border:0;border-right:1px solid var(--ink);background:transparent;text-transform:uppercase;letter-spacing:.07em;font-size:var(--t-small);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+.filters{display:flex;gap:.6vw;align-items:center;flex-wrap:wrap;padding:1vw var(--gut)}
+.chip{border:1px solid var(--ink);background:transparent;padding:.35em .7em;font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;cursor:pointer;display:inline-flex;align-items:center;gap:.45em}
+.chip i{width:.65em;height:.65em;background:var(--dot,var(--ink));display:block}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.chip[aria-pressed="true"] i{outline:1px solid var(--paper)}
+.search{border:1px solid var(--ink);background:transparent;padding:.4em .6em;font-size:var(--t-micro);min-width:16ch}
+.search::placeholder{color:var(--ink);opacity:.55;text-transform:uppercase;letter-spacing:.08em}
+.toggle{display:inline-flex;align-items:center;gap:.5em;font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;cursor:pointer;user-select:none}
+.toggle input{appearance:none;width:2.4em;height:1.2em;border:1px solid var(--ink);background:transparent;position:relative;cursor:pointer}
+.toggle input::after{content:"";position:absolute;top:1px;left:1px;width:calc(1.2em - 4px);height:calc(1.2em - 4px);background:var(--ink);transition:transform .2s ease}
+.toggle input:checked::after{transform:translateX(1.2em)}
+.filters__right{margin-left:auto;display:flex;gap:1vw;align-items:center;flex-wrap:wrap}
+
+/* ---------- grid + cards ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:1.1vw;padding:1.6vw var(--gut) 5vw}
+.card{
+  background:var(--paper);border:1px solid var(--ink);
+  display:flex;flex-direction:column;cursor:pointer;position:relative;
+  transition:transform .18s ease,box-shadow .18s ease;
+}
+.card:hover{transform:translateY(-3px);box-shadow:6px 6px 0 var(--ink)}
+.card__bar{height:10px;background:var(--accent,var(--ink));border-bottom:1px solid var(--ink)}
+.card__media{
+  aspect-ratio:4/3;border-bottom:1px solid var(--ink);position:relative;overflow:hidden;
+  background:repeating-linear-gradient(135deg,var(--accent,var(--ink)) 0 10px,transparent 10px 20px),var(--paper);
+  display:flex;align-items:flex-end;justify-content:flex-start;
+}
+.card__initials{font-size:clamp(30px,3.2vw,52px);line-height:.8;padding:.1em .18em .06em;background:var(--paper);border-top:1px solid var(--ink);border-right:1px solid var(--ink);letter-spacing:-.02em}
+.card__body{padding:.75em .8em 0.9em;display:flex;flex-direction:column;gap:.3em;flex:1}
+.card__name{font-size:var(--t-med);line-height:1.05}
+.card__role{font-size:var(--t-small);line-height:1.2}
+.card__meta{margin-top:auto;padding-top:.7em;display:flex;justify-content:space-between;gap:.6em;align-items:flex-end}
+.card__where{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;opacity:.7}
+.card__status{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;border:1px solid var(--ink);padding:.2em .45em;white-space:nowrap}
+.card--progress .card__role{opacity:.6;font-style:italic}
+
+/* greyed: on a team this cycle, still visible */
+.card--taken{filter:grayscale(1);opacity:.42}
+.card--taken:hover{transform:none;box-shadow:none;opacity:.62}
+.stamp{
+  position:absolute;top:28%;left:50%;transform:translate(-50%,-50%) rotate(-9deg);
+  border:2px solid var(--ink);padding:.3em .55em;background:var(--paper);
+  font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.1em;text-align:center;
+  pointer-events:none;z-index:2;max-width:86%;
+}
+
+/* team cards */
+.tcard{background:var(--paper);border:1px solid var(--ink);display:flex;flex-direction:column;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease;position:relative}
+.tcard:hover{transform:translateY(-3px);box-shadow:6px 6px 0 var(--ink)}
+.tcard__head{padding:.8em .85em;border-bottom:1px solid var(--ink);display:flex;justify-content:space-between;gap:.6em;align-items:flex-start}
+.tcard__yr{font-size:var(--t-micro);letter-spacing:.1em;border:1px solid var(--ink);padding:.15em .4em}
+.tcard__body{padding:.8em .85em;display:flex;flex-direction:column;gap:.7em;flex:1}
+.tcard__angle{font-size:var(--t-small);line-height:1.25}
+.members{display:flex;flex-wrap:wrap;gap:.3em}
+.mem{display:inline-flex;align-items:center;gap:.35em;border:1px solid var(--ink);padding:.18em .42em;font-size:var(--t-micro)}
+.mem i{width:.6em;height:.6em;background:var(--dot,var(--ink));display:block}
+.mem--pending{border-style:dashed;opacity:.7}
+.roles{display:flex;flex-wrap:wrap;gap:.3em}
+.role{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.07em;padding:.22em .5em;border:1px solid var(--ink);background:var(--accent,var(--yellow))}
+.tcard__foot{margin-top:auto;padding:.7em .85em;border-top:1px solid var(--ink);display:flex;justify-content:space-between;gap:.5em;align-items:center;font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em}
+.tcard--complete{filter:grayscale(1);opacity:.5}
+.tcard--complete:hover{transform:none;box-shadow:none;opacity:.7}
+
+/* ---------- detail pages ---------- */
+.detail{padding:3vw var(--gut) 6vw;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:3vw;align-items:start}
+.detail__back{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--ink);display:inline-block;margin-bottom:1.6vw}
+.panel{background:var(--paper);border:1px solid var(--ink);padding:1.4vw 1.5vw}
+.panel h3{font-size:var(--t-small);text-transform:uppercase;letter-spacing:.09em;font-weight:400;margin-bottom:.7em}
+.deflist{display:grid;grid-template-columns:auto 1fr;gap:.4em 1em;font-size:var(--t-small)}
+.deflist dt{text-transform:uppercase;letter-spacing:.07em;font-size:var(--t-micro);padding-top:.25em;opacity:.65}
+.work{display:grid;grid-template-columns:repeat(3,1fr);gap:.6vw;margin-top:1.2vw}
+.work div{aspect-ratio:1;border:1px solid var(--ink);background:repeating-linear-gradient(135deg,var(--accent,var(--ink)) 0 8px,transparent 8px 16px),var(--paper)}
+.tags{display:flex;flex-wrap:wrap;gap:.35em;margin-top:.9em}
+.tag{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.07em;border:1px solid var(--ink);padding:.22em .5em}
+.actions{display:flex;flex-direction:column;gap:.6em;margin-top:1.2vw}
+.note{font-size:var(--t-micro);line-height:1.5;opacity:.75;margin-top:.8em}
+
+/* ---------- forms ---------- */
+.form{max-width:760px;padding:3vw var(--gut) 6vw}
+.form--split{max-width:none;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:3vw;align-items:start}
+.preview{position:sticky;top:7vw}
+.preview .card{cursor:default}
+.preview .card:hover{transform:none;box-shadow:none}
+@media (max-width:860px){.form--split{grid-template-columns:1fr}.preview{position:static}}
+.field{margin-bottom:1.4vw}
+.field > label{display:block;font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.09em;margin-bottom:.4em}
+.input,select.input,textarea.input{
+  width:100%;border:1px solid var(--ink);background:var(--paper);padding:.6em .7em;font-size:var(--t-small);
+}
+textarea.input{min-height:5.5em;resize:vertical}
+.hint{font-size:var(--t-micro);line-height:1.5;margin-top:.4em;opacity:.8}
+.consent{display:flex;gap:.7em;align-items:flex-start;border:1px solid var(--ink);background:var(--paper);padding:.8em .9em;margin-bottom:.6em}
+.consent input[type=checkbox]{appearance:none;width:1.15em;height:1.15em;border:1px solid var(--ink);flex:0 0 auto;margin-top:.1em;cursor:pointer;position:relative;background:var(--paper)}
+.consent input[type=checkbox]:checked::after{content:"";position:absolute;inset:2px;background:var(--ink)}
+.consent p{font-size:var(--t-small);line-height:1.35}
+.consent .hint{margin-top:.25em}
+.consent--primary{background:var(--yellow)}
+.bulk{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--ink);margin-top:.5em}
+.bulk th,.bulk td{border:1px solid var(--ink);padding:0}
+.bulk th{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;font-weight:400;padding:.5em .6em;text-align:left;background:var(--grey)}
+.bulk input,.bulk select{width:100%;border:0;background:transparent;padding:.55em .6em;font-size:var(--t-small)}
+.bulk input:focus,.bulk select:focus,.input:focus{outline:2px solid var(--ink);outline-offset:-2px}
+
+/* ---------- slant + footer ---------- */
+.slant{position:relative;z-index:1;padding-top:var(--u);padding-bottom:calc(var(--u)*1.4)}
+.slant::before{content:"";position:absolute;inset:0;background:inherit;z-index:-1;transform:skewY(-9deg);transform-origin:0}
+.foot{background:var(--mint);border-top:1px solid var(--ink);padding:3vw var(--gut) 2vw;margin-top:4vw}
+.foot__grid{display:flex;gap:3vw;justify-content:space-between;flex-wrap:wrap;align-items:flex-start}
+.foot a{border-bottom:1px solid var(--ink)}
+.foot .txt-micro{opacity:.8;line-height:1.7}
+
+.banner{background:var(--yellow);border:1px solid var(--ink);padding:1em 1.1em;margin:0 var(--gut) 1.5vw;display:flex;gap:1.5vw;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.pill{display:inline-block;border:1px solid var(--ink);padding:.2em .5em;font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em}
+.flag{background:var(--mint);border:1px dashed var(--ink);padding:.9em 1em;font-size:var(--t-small);line-height:1.45;margin-top:1.2vw}
+
+@media (max-width:860px){
+  :root{--gut:5vw;--t-large:clamp(32px,11vw,64px);--t-med:clamp(19px,5vw,28px);--t-small:clamp(14px,4vw,17px);--t-micro:11px}
+  .detail{grid-template-columns:1fr;gap:1.6em}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:3vw}
+  .header{flex-wrap:wrap;gap:.8em}
+  .header__nav{gap:1em}
+  .counts{gap:1.6em}
+  .work{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body data-view="board">
+
+<header class="header">
+  <a class="header__logo" href="#/board">The&nbsp;Davidson&nbsp;Prize <b>Collaborators Board</b></a>
+  <nav class="header__nav">
+    <a href="#/board" data-nav="board">Board</a>
+    <a href="#/teams" data-nav="teams">Teams</a>
+    <a href="#/join" data-nav="join">Join the board</a>
+    <a href="#/newteam" data-nav="newteam">Register a team</a>
+    <a href="#/mycard" data-nav="mycard">My card</a>
+  </nav>
+</header>
+
+<div class="notice" id="notice">
+  <div class="notice__in">
+    <span class="txt-small"><b>2027 theme: The Responsive Home.</b> Team registration closes 18:00 GMT, Thursday 28 January 2027.</span>
+    <span class="txt-micro" id="countdown">50 days left</span>
+  </div>
+</div>
+
+<main id="view"></main>
+
+<footer class="foot">
+  <div class="foot__grid">
+    <div style="max-width:30ch">
+      <p class="txt-small">The Collaborators Board is where teams for The Davidson Prize find the people they are missing.</p>
+      <p class="txt-micro" style="margin-top:1em">The Davidson Prize is organised by The Alan Davidson Foundation, Charity No 1160259.</p>
+    </div>
+    <div class="txt-micro">
+      <a href="#/board">Board</a><br>
+      <a href="#/join">Join the board</a><br>
+      <a href="#/newteam">Register a team</a>
+    </div>
+    <div class="txt-micro">
+      <a href="#">Privacy notice</a><br>
+      <a href="#">Code of conduct</a><br>
+      <a href="#">hello@thedavidsonprize.com</a>
+    </div>
+    <div class="txt-micro" style="max-width:24ch;opacity:.7">
+      Prototype. Type is Space Grotesk standing in for FK Grotesk.
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ===================== MOCK DATA ===================== */
+const GROUPS = {
+  arch:    {label:"Architecture (ARB/RIAI)",         colour:"#1D1D1B"},
+  film:    {label:"Film & motion",                   colour:"#685BC7"},
+  comms:   {label:"Communication craft",             colour:"#F2A900"},
+  climate: {label:"Climate & engineering",           colour:"#00BF6F"},
+  land:    {label:"Landscape & urban",               colour:"#78E6D0"},
+  people:  {label:"Health, people & lived experience",colour:"#FE5000"},
+  product: {label:"Product, housing & delivery",     colour:"#FDC843"}
+};
+
+const PEOPLE = [
+  {id:"p01",name:"Marguerite Oyelaran",role:"Documentary director",group:"film",region:"London",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Short-form documentary and vertical film. Two years making housing films for a London council, so I know how to film people in their own homes without it feeling extractive.",tags:["9:16","Interviews","Editing","Colour"]},
+  {id:"p02",name:"Tobias Renwick",role:"Art director",group:"comms",region:"Manchester",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Fifteen years in advertising, mostly outdoor. If the billboard has to stop someone at 40mph, that is the bit I do.",tags:["Billboard","Campaign idea","Typography","OOH"]},
+  {id:"p03",name:"Dr Ayesha Kandiah",role:"Building physics engineer",group:"climate",region:"Bristol",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Overheating risk in existing stock. I model what actually happens to a top-floor flat in a 2050 summer, and what the cheapest fix is.",tags:["Overheating","TM59","Retrofit","Passive cooling"]},
+  {id:"p04",name:"Jonah Pryce-Fellowes",role:"Copywriter",group:"comms",region:"Glasgow",hrs:"4-8 hrs/wk",status:"team",teamId:"t02",complete:true,bio:"Words for things that have to be understood by people who did not ask to read them.",tags:["Headlines","Scripts","Editing"]},
+  {id:"p05",name:"Sunniva Holt",role:"Landscape architect",group:"land",region:"Cardiff",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"SuDS and urban cooling at street scale. Interested in what happens between the front door and the pavement.",tags:["SuDS","Urban cooling","Planting","Water"]},
+  {id:"p06",name:"Eddie Nwachukwu",role:"3D visualiser & animator",group:"film",region:"London",hrs:"12+ hrs/wk",status:"available",complete:true,bio:"Realtime and offline. Blender, Unreal. I can take a sketch section and make it look like somewhere you have lived.",tags:["Unreal","Blender","Animation","VR"]},
+  {id:"p07",name:"Priya Raghunathan",role:"Flood risk engineer",group:"climate",region:"Hull",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Coastal and fluvial flood risk. Worked on two schemes on flood plains that got built.",tags:["Flood risk","Coastal","Drainage","Resilience"]},
+  {id:"p08",name:"Callum Ferreira",role:"Registered architect (ARB)",group:"arch",region:"Edinburgh",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Small practice, mostly retrofit of tenement stock. Looking to lead a team and happy to carry the registration.",tags:["Team lead","Retrofit","Housing","ARB 0984xx"]},
+  {id:"p09",name:"Nadia Berkoukeche",role:"Public health specialist",group:"people",region:"Birmingham",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Housing and health. I can evidence the wellbeing claim rather than assert it, which the brief asks for twice.",tags:["Health evidence","Damp & mould","Fuel poverty"]},
+  {id:"p10",name:"Ruaridh Maconie",role:"Sound designer",group:"film",region:"Remote, UK",hrs:"2-4 hrs/wk",status:"available",complete:false,role_hint:true,bio:"",tags:[]},
+  {id:"p11",name:"Beatrix Oduya",role:"Industrial designer",group:"product",region:"Sheffield",hrs:"8-12 hrs/wk",status:"team",teamId:"t01",complete:true,bio:"Product and systems. I have taken two things from sketch to tooling, so I know what a manufacturer will actually say.",tags:["Manufacture","Tooling","Systems","Product"]},
+  {id:"p12",name:"Hester Lindqvist",role:"Graphic designer",group:"comms",region:"London",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Editorial and identity. Clear information design under a strong image.",tags:["Layout","Information design","Identity"]},
+  {id:"p13",name:"Femi Adeyinka-Clarke",role:"Community engagement lead",group:"people",region:"Leeds",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"I run resident workshops for housing associations. If your proposal needs residents in it, I can get them there and keep it honest.",tags:["Co-design","Workshops","Residents"]},
+  {id:"p14",name:"Sophie Marchetti",role:"Registered architect (ARB)",group:"arch",region:"London",hrs:"4-8 hrs/wk",status:"team",teamId:"t01",complete:true,bio:"",tags:["Team lead","Adaptive reuse"]},
+  {id:"p15",name:"Dev Chatterjee",role:"Structural engineer",group:"climate",region:"Nottingham",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Subsidence and ground movement in clay soils, which is about to be everybody's problem.",tags:["Subsidence","Structures","Clay soils"]},
+  {id:"p16",name:"Lowri Penhaligon",role:"Tenant & expert by experience",group:"people",region:"Swansea",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Flooded twice in four years. I will tell your team what the insurance, the drying out and the second winter are actually like.",tags:["Lived experience","Flooding","Insurance"]},
+  {id:"p17",name:"Anders Whitlock",role:"Editor & motion designer",group:"film",region:"Remote, UK",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Fast turnaround vertical cuts. Three 40-second films is a weekend if the material is there.",tags:["Editing","After Effects","9:16","Subtitles"]},
+  {id:"p18",name:"Chidera Mbanefo",role:"Housing development manager",group:"product",region:"London",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Client side at a housing association. I can tell you in one meeting whether a developer would touch it.",tags:["Viability","Development","Procurement"]},
+  {id:"p19",name:"Iris Vandermolen",role:"Architectural designer (Part 2)",group:"arch",region:"Liverpool",hrs:"12+ hrs/wk",status:"available",complete:true,bio:"Part 2, drawing fast, looking for a team to join rather than lead.",tags:["Drawing","Modelmaking","Part 2"]},
+  {id:"p20",name:"Gideon Asprey",role:"Materials scientist",group:"climate",region:"Loughborough",hrs:"2-4 hrs/wk",status:"available",complete:false,bio:"",tags:[]},
+  {id:"p21",name:"Noor Bakhshi",role:"Urban designer",group:"land",region:"London",hrs:"4-8 hrs/wk",status:"team",teamId:"t03",complete:true,bio:"",tags:["Masterplanning","Streets"]},
+  {id:"p22",name:"Tam Oyelowo-Reid",role:"Photographer",group:"comms",region:"Newcastle",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Interiors and people at home. Natural light, no styling.",tags:["Stills","Interiors","Portrait"]},
+  {id:"p23",name:"Elspeth Carrick",role:"Occupational therapist",group:"people",region:"Dundee",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Adaptations for older people and disabled people. Heat and damp hit my clients first and hardest.",tags:["Adaptations","Accessibility","Ageing"]},
+  {id:"p24",name:"Marcus Deng",role:"Service designer",group:"product",region:"Remote, UK",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"If the proposal is a service rather than a building, I can map it so it looks deliverable.",tags:["Service design","Journey mapping","Systems"]},
+  {id:"p25",name:"Rhiannon Teague",role:"Arboriculturist",group:"land",region:"Exeter",hrs:"2-4 hrs/wk",status:"available",complete:false,bio:"",tags:[]},
+  {id:"p26",name:"Yusuf Demirkol",role:"Registered architect (ARB)",group:"arch",region:"Leicester",hrs:"8-12 hrs/wk",status:"team",teamId:"t02",complete:true,bio:"",tags:["Team lead"]},
+  {id:"p27",name:"Saoirse Mulvaney",role:"Registered architect (RIAI)",group:"arch",region:"Dublin",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"RIAI registered, practice in Dublin. Interested in coastal erosion and relocation, happy to lead.",tags:["Team lead","RIAI","Coastal"]},
+  {id:"p28",name:"Benedict Oyinlola",role:"Animator",group:"film",region:"Brighton",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"2D animation and explainer work. Good at making a technical idea legible in 30 seconds.",tags:["2D animation","Explainer","Illustration"]}
+];
+
+const TEAMS = [
+  {id:"t01",name:"Studio Marchetti + Oduya",year:2027,lead:"Sophie Marchetti",arch:{name:"Sophie Marchetti",reg:"ARB 0771xx",confirmed:true},status:"forming",joinBy:"20 January",
+   angle:"Retrofitting 1960s deck-access blocks with a shading and ventilation kit that residents fit themselves.",
+   members:[{name:"Sophie Marchetti",group:"arch",role:"Architect, lead",confirmed:true},{name:"Beatrix Oduya",group:"product",role:"Industrial designer",confirmed:true},{name:"Rafe Attenborough",group:"climate",role:"Building physics",confirmed:false}],
+   open:[{label:"Filmmaker",group:"film"},{label:"Art director",group:"comms"}]},
+  {id:"t02",name:"Hot Floor Collective",year:2027,lead:"Yusuf Demirkol",arch:{name:"Yusuf Demirkol",reg:"ARB 1142xx",confirmed:true},status:"forming",joinBy:"24 January",
+   angle:"Top-floor flats as the front line of overheating. A product, a planning route and a campaign.",
+   members:[{name:"Yusuf Demirkol",group:"arch",role:"Architect, lead",confirmed:true},{name:"Jonah Pryce-Fellowes",group:"comms",role:"Copywriter",confirmed:true},{name:"Ines Ferreira-Blom",group:"people",role:"Public health",confirmed:false},{name:"Casper Ngatai",group:"film",role:"Editor",confirmed:false}],
+   open:[{label:"Landscape architect",group:"land"}]},
+  {id:"t03",name:"Tidelines",year:2027,lead:"Noor Bakhshi",arch:{name:"Gwendoline Achebe",reg:"ARB 0902xx",confirmed:true},status:"complete",joinBy:null,
+   angle:"Managed retreat as a design problem rather than a failure. Coastal Suffolk.",
+   members:[{name:"Gwendoline Achebe",group:"arch",role:"Architect",confirmed:true},{name:"Noor Bakhshi",group:"land",role:"Urban designer, lead",confirmed:true},{name:"Hal Brideoake",group:"film",role:"Director",confirmed:true},{name:"Dr Vikram Salter",group:"climate",role:"Coastal engineer",confirmed:true},{name:"Maeve Lonsdale",group:"comms",role:"Art director",confirmed:true}],
+   open:[]},
+  {id:"t04",name:"The Dry Season",year:2027,lead:"Aurelia Stankovic",arch:{name:"Aurelia Stankovic",reg:"ARB 1298xx",confirmed:true},status:"forming",joinBy:"22 January",
+   angle:"Household water security. Greywater, storage and what a drought summer does to a terrace.",
+   members:[{name:"Aurelia Stankovic",group:"arch",role:"Architect, lead",confirmed:true},{name:"Ottilie Mwangi",group:"climate",role:"Water engineer",confirmed:true}],
+   open:[{label:"Filmmaker",group:"film"},{label:"Copywriter",group:"comms"},{label:"Expert by experience",group:"people"}]},
+  {id:"t05",name:"Mould Index",year:2027,lead:"Fabian Olushola",arch:{name:"Fabian Olushola",reg:"ARB 0655xx",confirmed:true},status:"forming",joinBy:"26 January",
+   angle:"A diagnostic kit and a public campaign about damp in rented homes.",
+   members:[{name:"Fabian Olushola",group:"arch",role:"Architect, lead",confirmed:true},{name:"Siân Treharne",group:"people",role:"Tenant advocate",confirmed:true},{name:"Marco Villeneuve",group:"product",role:"Product designer",confirmed:false}],
+   open:[{label:"Animator",group:"film"},{label:"Graphic designer",group:"comms"}]},
+  {id:"t06",name:"Cool Street",year:2027,lead:"Jemima Oyelaran-Hart",arch:{name:"Jemima Oyelaran-Hart",reg:"RIAI 4411",confirmed:true},status:"complete",joinBy:null,
+   angle:"Shade as public infrastructure, tested on one Dublin street.",
+   members:[{name:"Jemima Oyelaran-Hart",group:"arch",role:"Architect, lead",confirmed:true},{name:"Pascal Nkemdirim",group:"land",role:"Landscape",confirmed:true},{name:"Lotte Vanstone",group:"film",role:"Director",confirmed:true},{name:"Abel Karimi",group:"comms",role:"Designer",confirmed:true}],
+   open:[]},
+  {id:"t07",name:"Anchor & Float",year:2027,lead:"Bruno Sandoval-Keys",arch:{name:"Bruno Sandoval-Keys",reg:"ARB 1033xx",confirmed:true},status:"forming",joinBy:"27 January",
+   angle:"Amphibious ground floors for flood-plain housing that the insurance industry would accept.",
+   members:[{name:"Bruno Sandoval-Keys",group:"arch",role:"Architect, lead",confirmed:true},{name:"Delphine Achterberg",group:"climate",role:"Flood engineer",confirmed:true},{name:"Ozzy Rutherford",group:"product",role:"Development",confirmed:false}],
+   open:[{label:"3D visualiser",group:"film"},{label:"Copywriter",group:"comms"}]},
+  {id:"t08",name:"Warm Bank Futures",year:2027,lead:"Constance Ekwueme",arch:{name:"Constance Ekwueme",reg:"ARB 0847xx",confirmed:true},status:"registered",joinBy:"19 January",
+   angle:"Community cooling and warming rooms, designed as permanent civic rooms rather than emergency provision.",
+   members:[{name:"Constance Ekwueme",group:"arch",role:"Architect, lead",confirmed:true},{name:"Idris Haverford",group:"people",role:"Community lead",confirmed:true},{name:"Juno Pashley",group:"comms",role:"Art director",confirmed:true}],
+   open:[{label:"Sound designer",group:"film"}]},
+  {id:"t09",name:"Ground Truth",year:2026,lead:"Hamish Oyekan",arch:{name:"Hamish Oyekan",reg:"ARB 0512xx",confirmed:true},status:"complete",joinBy:null,
+   angle:"2026 longlist. Play on subsiding ground in the clay belt.",
+   members:[{name:"Hamish Oyekan",group:"arch",role:"Architect, lead",confirmed:true},{name:"Petra Lindvall",group:"land",role:"Landscape",confirmed:true},{name:"Zeb Carmichael",group:"film",role:"Animator",confirmed:true}],
+   open:[]}
+];
+
+/* ===================== STATE ===================== */
+const state = {groups:new Set(), region:"all", q:"", availableOnly:false, tab:"board"};
+const el = document.getElementById("view");
+const esc = s => (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const initials = n => n.split(/\s+/).slice(0,2).map(w=>w[0]).join("");
+const regions = ["all",...new Set(PEOPLE.map(p=>p.region))].sort((a,b)=>a==="all"?-1:b==="all"?1:a.localeCompare(b));
+const person = id => PEOPLE.find(p=>p.id===id);
+const firstName = n => n.replace(/^(Dr|Prof|Professor|Mr|Ms|Mrs)\.?\s+/i,"").split(" ")[0];
+const team = id => TEAMS.find(t=>t.id===id);
+
+function filtered(){
+  return PEOPLE.filter(p=>{
+    if(state.groups.size && !state.groups.has(p.group)) return false;
+    if(state.region!=="all" && p.region!==state.region) return false;
+    if(state.availableOnly && p.status!=="available") return false;
+    if(state.q){
+      const hay = (p.name+" "+p.role+" "+p.region+" "+(p.tags||[]).join(" ")+" "+(p.bio||"")).toLowerCase();
+      if(!hay.includes(state.q.toLowerCase())) return false;
+    }
+    return true;
+  }).sort((a,b)=>{
+    if(a.status!==b.status) return a.status==="available"?-1:1;
+    if(a.complete!==b.complete) return a.complete?-1:1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+/* ===================== PARTS ===================== */
+function controls(tab){
+  const chips = Object.entries(GROUPS).map(([k,g])=>
+    `<button class="chip" data-group="${k}" style="--dot:${g.colour}" aria-pressed="${state.groups.has(k)}"><i></i>${esc(g.label)}</button>`).join("");
+  return `
+  <div class="controls">
+    <div class="tabs">
+      <button class="tab" data-tab="board" aria-selected="${tab==="board"}">Collaborators <span style="opacity:.6">${PEOPLE.length}</span></button>
+      <button class="tab" data-tab="teams" aria-selected="${tab==="teams"}">Teams <span style="opacity:.6">${TEAMS.length}</span></button>
+    </div>
+    ${tab==="board"?`<div class="filters">
+      ${chips}
+      <div class="filters__right">
+        <input class="search" id="q" placeholder="Search" value="${esc(state.q)}">
+        <select class="search" id="region">${regions.map(r=>`<option value="${esc(r)}" ${state.region===r?"selected":""}>${r==="all"?"All regions":esc(r)}</option>`).join("")}</select>
+        <label class="toggle"><input type="checkbox" id="availOnly" ${state.availableOnly?"checked":""}> Available only</label>
+      </div>
+    </div>`:""}
+  </div>`;
+}
+
+function personCard(p){
+  const g = GROUPS[p.group];
+  const taken = p.status==="team";
+  const t = taken && p.teamId ? team(p.teamId) : null;
+  return `
+  <article class="card ${taken?"card--taken":""} ${p.complete?"":"card--progress"}" data-person="${p.id}" style="--accent:${g.colour}">
+    ${taken?`<div class="stamp">On a team<br>for 2027</div>`:""}
+    <div class="card__bar"></div>
+    <div class="card__media"><div class="card__initials">${esc(initials(p.name))}</div></div>
+    <div class="card__body">
+      <h3 class="card__name">${esc(p.name)}</h3>
+      <p class="card__role">${p.complete?esc(p.role):"Profile in progress"}</p>
+      <div class="card__meta">
+        <span class="card__where">${esc(p.region)}</span>
+        <span class="card__status">${taken?"In a team":esc(p.hrs||"Available")}</span>
+      </div>
+    </div>
+  </article>`;
+}
+
+function teamCard(t){
+  const done = t.status==="complete";
+  return `
+  <article class="tcard ${done?"tcard--complete":""}" data-team="${t.id}">
+    <div class="tcard__head">
+      <h3 class="card__name">${esc(t.name)}</h3>
+      <span class="tcard__yr">${t.year}</span>
+    </div>
+    <div class="tcard__body">
+      <p class="tcard__angle">${esc(t.angle)}</p>
+      <div class="members">${t.members.map(m=>`<span class="mem ${m.confirmed?"":"mem--pending"}" style="--dot:${GROUPS[m.group].colour}"><i></i>${esc(firstName(m.name))} ${m.confirmed?"":"(pending)"}</span>`).join("")}</div>
+      ${t.open.length?`<div><p class="txt-micro" style="margin-bottom:.4em">Looking for</p><div class="roles">${t.open.map(r=>`<span class="role" style="--accent:${GROUPS[r.group].colour}">${esc(r.label)}</span>`).join("")}</div></div>`:""}
+    </div>
+    <div class="tcard__foot">
+      <span>${t.status==="complete"?"Team complete":t.status==="registered"?"Registered":"Forming"}</span>
+      <span>${t.joinBy?"Join by "+esc(t.joinBy):t.members.length+" members"}</span>
+    </div>
+  </article>`;
+}
+
+/* ===================== VIEWS ===================== */
+function viewBoard(){
+  const list = filtered();
+  const avail = PEOPLE.filter(p=>p.status==="available").length;
+  const forming = TEAMS.filter(t=>t.status!=="complete"&&t.year===2027).length;
+  const complete = TEAMS.filter(t=>t.status==="complete"&&t.year===2027).length;
+  const gaps = TEAMS.flatMap(t=>t.open).length;
+  return `
+  <section class="hero">
+    <h1 class="txt-large">Find the people<br>your team is missing.</h1>
+    <p class="hero__lede txt-med">Every Davidson Prize team needs an architect and at least one other discipline. This is where the other disciplines are.</p>
+    <div style="margin-top:1.8vw;display:flex;gap:.6em;flex-wrap:wrap">
+      <a class="button button--solid button--lg" href="#/join">Join the board</a>
+      <a class="button button--lg" href="#/newteam">Register a team</a>
+    </div>
+    <div class="counts txt-micro">
+      <div><span>${PEOPLE.length}</span>collaborators listed</div>
+      <div><span>${avail}</span>available now</div>
+      <div><span>${forming}</span>teams forming</div>
+      <div><span>${complete}</span>teams complete</div>
+      <div><span>${gaps}</span>open roles</div>
+    </div>
+  </section>
+  ${controls("board")}
+  <div class="grid">${list.length?list.map(personCard).join(""):`<p class="txt-med" style="padding:2em 0">Nobody matches that yet. Clear a filter, or <a href="#/join" style="border-bottom:1px solid">add yourself</a>.</p>`}</div>`;
+}
+
+function viewTeams(){
+  const y27 = TEAMS.filter(t=>t.year===2027), past = TEAMS.filter(t=>t.year!==2027);
+  return `
+  <section class="hero">
+    <h1 class="txt-large">Teams forming<br>for 2027.</h1>
+    <p class="hero__lede txt-med">Teams stay on the board after they complete, so you can see who went in together, every year.</p>
+  </section>
+  ${controls("teams")}
+  <div class="grid">${y27.map(teamCard).join("")}</div>
+  <div class="wrap" style="padding-top:1vw"><hr class="rule"><p class="txt-micro" style="padding:1.2em 0 0">Previous years</p></div>
+  <div class="grid">${past.map(teamCard).join("")}</div>`;
+}
+
+function viewPerson(id){
+  const p = person(id); if(!p) return viewBoard();
+  const g = GROUPS[p.group]; const taken = p.status==="team"; const t = taken&&p.teamId?team(p.teamId):null;
+  return `
+  <div class="wrap" style="padding-top:2vw"><a class="detail__back" href="#/board">&larr; All collaborators</a></div>
+  <section class="detail">
+    <div>
+      <span class="pill" style="background:${g.colour};${p.group==="arch"?"color:#fff":""}">${esc(g.label)}</span>
+      <h1 class="txt-large" style="margin-top:.5em">${esc(p.name)}</h1>
+      <p class="txt-med" style="margin-top:.3em">${esc(p.role)}</p>
+      ${taken?`<p class="flag"><b>On a team for 2027.</b> ${t?esc(p.name.split(" ")[0])+" joined "+esc(t.name)+".":""} Their card stays listed and comes back as available when the 2028 cycle opens.</p>`:""}
+      ${p.bio?`<p class="txt-small" style="margin-top:1.2em;max-width:52ch;line-height:1.45">${esc(p.bio)}</p>`:`<p class="flag">This card is still in progress. ${esc(p.name.split(" ")[0])} signed up to get the brief and has not filled it in yet.</p>`}
+      ${p.tags&&p.tags.length?`<div class="tags">${p.tags.map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>`:""}
+      <div class="work"><div style="--accent:${g.colour}"></div><div style="--accent:${g.colour}"></div><div style="--accent:${g.colour}"></div></div>
+      <p class="note">Work samples. Up to three, resized on upload. No portrait is required and none is shown by default.</p>
+    </div>
+    <aside>
+      <div class="panel">
+        <h3>Details</h3>
+        <dl class="deflist">
+          <dt>Region</dt><dd>${esc(p.region)}</dd>
+          <dt>Available</dt><dd>${esc(p.hrs||"-")}</dd>
+          <dt>Status</dt><dd>${taken?"On a team for 2027":"Available for 2027"}</dd>
+          <dt>Listed since</dt><dd>Not shown, by design</dd>
+        </dl>
+      </div>
+      <div class="actions">
+        <button class="button button--solid button--block" ${taken?"disabled":""}>Invite to my team</button>
+        <button class="button button--block" ${taken?"disabled":""}>Request an introduction</button>
+      </div>
+      <p class="note">Invitations go through the board. Email addresses stay hidden on both sides until an invitation is accepted.</p>
+      <div class="panel" style="margin-top:1.2vw"><h3>Report</h3><p class="txt-small">Something wrong with this card? <a href="#" style="border-bottom:1px solid">Report it</a>.</p></div>
+    </aside>
+  </section>`;
+}
+
+function viewTeam(id){
+  const t = team(id); if(!t) return viewTeams();
+  return `
+  <div class="wrap" style="padding-top:2vw"><a class="detail__back" href="#/teams">&larr; All teams</a></div>
+  <section class="detail">
+    <div>
+      <span class="pill">${t.year} &nbsp;&middot;&nbsp; ${t.status==="complete"?"Team complete":t.status==="registered"?"Registered":"Forming"}</span>
+      <h1 class="txt-large" style="margin-top:.5em">${esc(t.name)}</h1>
+      <p class="txt-med" style="margin-top:.4em;max-width:40ch">${esc(t.angle)}</p>
+      <h3 class="txt-micro" style="margin-top:2vw">The team</h3>
+      <div class="members" style="margin-top:.6em">${t.members.map(m=>`<span class="mem ${m.confirmed?"":"mem--pending"}" style="--dot:${GROUPS[m.group].colour};font-size:var(--t-small);padding:.35em .6em"><i></i>${esc(m.name)}, ${esc(m.role)}${m.confirmed?"":" (pending confirmation)"}</span>`).join("")}</div>
+      <p class="note">The lead listed the full team at registration. Anyone listed by a lead gets one email and can confirm or remove themselves in a click.</p>
+      ${t.open.length?`<h3 class="txt-micro" style="margin-top:2vw">Still looking for</h3><div class="roles" style="margin-top:.6em">${t.open.map(r=>`<span class="role" style="--accent:${GROUPS[r.group].colour};font-size:var(--t-small);padding:.35em .7em">${esc(r.label)}</span>`).join("")}</div>`:`<p class="flag" style="margin-top:2vw"><b>This team is complete.</b> It stays on the board as a record of who went in together.</p>`}
+    </div>
+    <aside>
+      <div class="panel">
+        <h3>Registration</h3>
+        <dl class="deflist">
+          <dt>Lead</dt><dd>${esc(t.lead)}</dd>
+          <dt>Architect</dt><dd>${esc(t.arch.name)}</dd>
+          <dt>Registration</dt><dd>${esc(t.arch.reg)} ${t.arch.confirmed?"&check;":""}</dd>
+          <dt>Members</dt><dd>${t.members.length}</dd>
+          <dt>Join by</dt><dd>${t.joinBy?esc(t.joinBy):"Closed"}</dd>
+        </dl>
+      </div>
+      <div class="actions">
+        <button class="button button--solid button--block" ${t.open.length?"":"disabled"}>Apply to join this team</button>
+        <a class="button button--block" href="#/board">Browse collaborators</a>
+      </div>
+      <p class="note">Only the lead sees applications. Nothing is published without the lead accepting and the member confirming.</p>
+    </aside>
+  </section>`;
+}
+
+function viewJoin(){
+  const opts = Object.entries(GROUPS).map(([k,g])=>`<option value="${k}">${esc(g.label)}</option>`).join("");
+  return `
+  <section class="form form--split">
+    <div>
+      <h1 class="txt-large">Join the board.<br>Get the brief.</h1>
+      <p class="txt-med" style="margin-top:1em;max-width:36ch">Four fields. Your card goes live straight away and you fill in the rest whenever you like.</p>
+
+      <div style="background:#fff;border:1px solid var(--ink);padding:1.6vw 1.7vw;margin-top:2vw">
+        <div class="field">
+          <label for="f-name">Your name</label>
+          <input class="input" id="f-name" placeholder="First and last name">
+        </div>
+        <div class="field">
+          <label for="f-email">Email</label>
+          <input class="input" id="f-email" type="email" placeholder="you@example.com">
+          <p class="hint">Never shown on the board. Used to send you the brief and your card link.</p>
+        </div>
+        <div class="field">
+          <label for="f-group">What you do</label>
+          <select class="input" id="f-group"><option value="">Choose a discipline</option>${opts}</select>
+          <p class="hint">The one field that makes your card findable, so it is worth the five seconds.</p>
+        </div>
+        <div class="field">
+          <label for="f-role">Your job title</label>
+          <input class="input" id="f-role" placeholder="e.g. Documentary director">
+          <p class="hint">Optional now. Leave it and your card reads &ldquo;profile in progress&rdquo; until you come back.</p>
+        </div>
+        <div class="field">
+          <label for="f-region">Where you are</label>
+          <select class="input" id="f-region"><option>London</option><option>South East</option><option>South West</option><option>Midlands</option><option>North West</option><option>North East</option><option>Yorkshire</option><option>Scotland</option><option>Wales</option><option>Northern Ireland</option><option>Republic of Ireland</option><option>Remote, UK</option></select>
+        </div>
+
+        <hr class="rule" style="margin:1.5vw 0">
+
+        <label class="consent consent--primary">
+          <input type="checkbox" id="f-pub" checked>
+          <p><b>Show my card on the board now.</b>
+          <span class="hint">Your name, discipline and region go live as soon as you submit. Switch this off and your card is held private until you are ready. Either way the brief is emailed to you.</span></p>
+        </label>
+
+        <label class="consent">
+          <input type="checkbox">
+          <p>Email me about The Davidson Prize, the deadlines and future editions.
+          <span class="hint">Separate from the above, and you can stop it at any time.</span></p>
+        </label>
+
+        <p class="hint" style="margin:1em 0 1.4em">You need to be 18 or over. Hide or delete your card at any time from your card link. The Alan Davidson Foundation is the data controller. <a href="#" style="border-bottom:1px solid">Privacy notice</a>.</p>
+
+        <button class="button button--solid button--lg button--block">Join the board and download the brief</button>
+      </div>
+
+      <div class="flag" style="margin-top:1.6vw">
+        <b>Why it is built this way.</b> The brief downloads for everybody, whether or not the card is published, so being listed is never the price of reading the brief. That is what keeps the consent clean and the signup fast.
+      </div>
+    </div>
+
+    <aside class="preview">
+      <p class="txt-micro" style="margin-bottom:.7em">Your card, live</p>
+      <div id="previewCard">${personCard({id:"preview",name:"Your Name",role:"",group:"arch",region:"London",hrs:"Available",status:"available",complete:false,tags:[]})}</div>
+      <p class="note">This is what goes on the board the moment you submit. Nobody sees your email.</p>
+      <div class="panel" style="margin-top:1.2vw">
+        <h3>After you join</h3>
+        <p class="txt-small" style="line-height:1.4">The brief lands in your inbox with a private link to your card. Add work samples, skills and a couple of sentences whenever you have ten minutes. Teams looking for your discipline see you either way.</p>
+      </div>
+    </aside>
+  </section>`;
+}
+
+function viewNewTeam(){
+  const opts = Object.entries(GROUPS).map(([k,g])=>`<option value="${k}">${esc(g.label)}</option>`).join("");
+  const row = i => `<tr>
+    <td><input placeholder="Name" ${i<2?`value="${i===0?"Sophie Marchetti":"Beatrix Oduya"}"`:""}></td>
+    <td><select>${opts}</select></td>
+    <td><input placeholder="Role on the team"></td>
+    <td><input placeholder="Email (optional)"></td></tr>`;
+  return `
+  <section class="form">
+    <h1 class="txt-large">Register a team.</h1>
+    <p class="txt-med" style="margin-top:1em;max-width:38ch">List everyone you have, including the people who will never log in. Say what you still need and the board does the asking.</p>
+
+    <div style="background:#fff;border:1px solid var(--ink);padding:1.6vw 1.7vw;margin-top:2vw">
+      <div class="field"><label for="t-name">Team name</label><input class="input" id="t-name" placeholder="Working name is fine"></div>
+      <div class="field"><label for="t-angle">Your angle on the 2027 brief, in one line</label><textarea class="input" id="t-angle" placeholder="One sentence. It is what makes someone want to join."></textarea></div>
+
+      <div class="field">
+        <label>Your registered architect</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6em">
+          <input class="input" placeholder="Architect's name">
+          <input class="input" placeholder="ARB or RIAI number">
+        </div>
+        <p class="hint">Required by the prize. Every team needs one architect registered with ARB (UK) or RIAI (Ireland).</p>
+      </div>
+
+      <div class="field">
+        <label>The full team</label>
+        <table class="bulk">
+          <thead><tr><th style="width:28%">Name</th><th style="width:26%">Discipline</th><th style="width:26%">Role</th><th style="width:20%">Email</th></tr></thead>
+          <tbody id="bulkrows">${row(0)}${row(1)}${row(2)}${row(3)}</tbody>
+        </table>
+        <div style="display:flex;gap:.5em;margin-top:.6em">
+          <button class="button" id="addrow">Add a row</button>
+          <button class="button">Paste a list</button>
+        </div>
+        <p class="hint">Everyone you list appears on your team card straight away. Anyone with an email gets one message asking them to confirm their details or remove themselves. Unconfirmed members show as pending.</p>
+      </div>
+
+      <div class="field">
+        <label>What you are still looking for</label>
+        <div style="display:flex;gap:.5em;flex-wrap:wrap">
+          <select class="input" style="width:auto">${opts}</select>
+          <input class="input" style="width:auto" placeholder="e.g. Filmmaker">
+          <button class="button">Add role</button>
+        </div>
+        <div class="roles" style="margin-top:.8em">
+          <span class="role" style="--accent:${GROUPS.film.colour}">Filmmaker &times;</span>
+          <span class="role" style="--accent:${GROUPS.comms.colour}">Art director &times;</span>
+        </div>
+        <p class="hint">Up to three open roles. These are what show on the board and in the weekly digest.</p>
+      </div>
+
+      <div class="field"><label for="t-by">Join by</label><input class="input" id="t-by" type="date" style="width:auto"></div>
+
+      <button class="button button--solid button--lg button--block">Register team and publish card</button>
+    </div>
+  </section>`;
+}
+
+function viewMyCard(){
+  const p = person("p01");
+  return `
+  <section class="form">
+    <div class="banner" style="margin:0 0 1.6vw">
+      <span class="txt-small"><b>The 2027 brief is out.</b> Confirm you still want to be listed and your card goes live again.</span>
+      <span style="display:flex;gap:.5em"><button class="button button--solid">Yes, keep me listed</button><button class="button">Not this year</button></span>
+    </div>
+
+    <h1 class="txt-large">Your card.</h1>
+    <p class="txt-med" style="margin-top:.8em;max-width:38ch">Everything here is yours to change or remove, without asking anyone.</p>
+
+    <div style="background:#fff;border:1px solid var(--ink);padding:1.6vw 1.7vw;margin-top:2vw">
+      <div class="field"><label>Name</label><input class="input" value="${esc(p.name)}"></div>
+      <div class="field"><label>What you do</label><input class="input" value="${esc(p.role)}"></div>
+      <div class="field"><label>About you</label><textarea class="input">${esc(p.bio)}</textarea>
+        <p class="hint">Two or three sentences. What you would bring to a team working on this brief.</p></div>
+      <div class="field"><label>Skills</label><div class="tags" style="margin-top:0">${p.tags.map(t=>`<span class="tag">${esc(t)} &times;</span>`).join("")}<span class="tag" style="border-style:dashed">+ Add</span></div></div>
+      <div class="field"><label>Work samples</label>
+        <div class="work" style="margin-top:.5em;grid-template-columns:repeat(4,1fr)">
+          <div style="--accent:${GROUPS[p.group].colour}"></div><div style="--accent:${GROUPS[p.group].colour}"></div><div style="--accent:${GROUPS[p.group].colour}"></div>
+          <div style="display:flex;align-items:center;justify-content:center;background:#fff;border-style:dashed" class="txt-micro">+ Upload</div>
+        </div>
+        <p class="hint">Three maximum, resized on upload. A portrait is optional and off by default.</p></div>
+      <div class="field"><label>Hours a week</label><select class="input" style="width:auto"><option>2-4 hrs/wk</option><option selected>4-8 hrs/wk</option><option>8-12 hrs/wk</option><option>12+ hrs/wk</option></select></div>
+
+      <hr class="rule" style="margin:1.4vw 0">
+      <h3 class="txt-micro" style="margin-bottom:.8em">Status</h3>
+      <label class="consent"><input type="checkbox" checked><p>Show my card on the board</p></label>
+      <label class="consent"><input type="checkbox"><p>I have joined a team for 2027
+        <span class="hint">Your card greys out for this cycle and comes back automatically when 2028 opens.</span></p></label>
+      <label class="consent"><input type="checkbox"><p>Open to a second team<span class="hint">Two teams maximum.</span></p></label>
+      <label class="consent"><input type="checkbox"><p>Email me about the prize and future editions</p></label>
+
+      <div style="display:flex;gap:.6em;margin-top:1.4vw;flex-wrap:wrap">
+        <button class="button button--solid button--lg">Save</button>
+        <button class="button button--lg">Hide my card</button>
+        <button class="button button--lg">Delete everything</button>
+      </div>
+      <p class="note">Hiding keeps your record so you can come back in a future year. Deleting removes it for good.</p>
+    </div>
+  </section>`;
+}
+
+/* ===================== ROUTER ===================== */
+function render(){
+  const h = (location.hash||"#/board").replace(/^#\//,"");
+  const [route,arg] = h.split("/");
+  let html, view = route||"board";
+  switch(view){
+    case "teams": html = viewTeams(); state.tab="teams"; break;
+    case "person": html = viewPerson(arg); break;
+    case "team": html = viewTeam(arg); break;
+    case "join": html = viewJoin(); break;
+    case "newteam": html = viewNewTeam(); break;
+    case "mycard": html = viewMyCard(); break;
+    default: html = viewBoard(); view="board"; state.tab="board";
+  }
+  document.body.dataset.view = view;
+  document.getElementById("notice").style.display = (view==="board"||view==="teams") ? "" : "none";
+  el.innerHTML = html;
+  document.querySelectorAll("[data-nav]").forEach(a=>{
+    a.toggleAttribute("aria-current", a.dataset.nav===view);
+    if(a.dataset.nav===view) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
+  });
+  window.scrollTo({top:0});
+}
+
+document.addEventListener("click",e=>{
+  const chip = e.target.closest(".chip[data-group]");
+  if(chip){ const k=chip.dataset.group; state.groups.has(k)?state.groups.delete(k):state.groups.add(k); render(); return; }
+  const tab = e.target.closest(".tab[data-tab]");
+  if(tab){ location.hash = "#/"+(tab.dataset.tab==="teams"?"teams":"board"); return; }
+  const pc = e.target.closest("[data-person]");
+  if(pc){ location.hash = "#/person/"+pc.dataset.person; return; }
+  const tc = e.target.closest("[data-team]");
+  if(tc){ location.hash = "#/team/"+tc.dataset.team; return; }
+  if(e.target.id==="addrow"){
+    const tb=document.getElementById("bulkrows");
+    const tr=tb.rows[tb.rows.length-1].cloneNode(true);
+    tr.querySelectorAll("input").forEach(i=>i.value="");
+    tb.appendChild(tr); return;
+  }
+});
+
+function refreshPreview(){
+  const host = document.getElementById("previewCard"); if(!host) return;
+  const g = (document.getElementById("f-group")||{}).value || "arch";
+  const nameRaw = ((document.getElementById("f-name")||{}).value || "").trim();
+  const role = ((document.getElementById("f-role")||{}).value || "").trim();
+  const region = (document.getElementById("f-region")||{}).value || "London";
+  const pub = (document.getElementById("f-pub")||{checked:true}).checked;
+  host.innerHTML = personCard({id:"preview",name:nameRaw||"Your Name",role:role,group:g,region:region,hrs:"Available",status:"available",complete:!!role,tags:[]});
+  host.style.opacity = pub ? "1" : ".35";
+  const n = host.nextElementSibling;
+  if(n) n.textContent = pub
+    ? "This is what goes on the board the moment you submit. Nobody sees your email."
+    : "Held private. Your card exists but nobody sees it until you switch it on.";
+}
+
+document.addEventListener("input",e=>{
+  if(["f-name","f-role"].includes(e.target.id)) refreshPreview();
+  if(e.target.id==="q"){ state.q=e.target.value; const pos=e.target.selectionStart; render(); const n=document.getElementById("q"); if(n){n.focus();n.setSelectionRange(pos,pos);} }
+});
+document.addEventListener("change",e=>{
+  if(["f-group","f-region","f-pub"].includes(e.target.id)) refreshPreview();
+  if(e.target.id==="region"){ state.region=e.target.value; render(); }
+  if(e.target.id==="availOnly"){ state.availableOnly=e.target.checked; render(); }
+});
+
+/* deadline countdown against the 2027 registration close */
+(function(){
+  const close = new Date("2027-01-28T18:00:00Z");
+  const days = Math.max(0, Math.ceil((close - new Date())/864e5));
+  document.getElementById("countdown").textContent = days + " days left to register";
+})();
+
+window.addEventListener("hashchange",render);
+render();
+</script>
+</body>
+</html>
