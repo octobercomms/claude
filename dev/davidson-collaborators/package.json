@@ -7,7 +7,7 @@
     "migrate:local": "wrangler d1 execute davidson-collaborators --local --file=schema/0001_init.sql",
     "migrate:remote": "wrangler d1 execute davidson-collaborators --remote --file=schema/0001_init.sql",
     "test": "node test/api.test.mjs",
-    "test:ui": "node test/ui-public.cjs && node test/ui-mycard.cjs && node test/ui-teams.cjs",
+    "test:ui": "node test/ui-public.cjs && node test/ui-mycard.cjs && node test/ui-teams.cjs && node test/ui-admin.cjs",
     "test:all": "npm run test && npm run test:ui",
     "build:schema": "node scripts/build-schema.mjs",
     "test:turnstile": "node test/ui-turnstile.cjs",

@@ -118,3 +118,47 @@ export function isAdmin(request, env) {
   for (let i = 0; i < expected.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
   return diff === 0;
 }
+
+// ---------------------------------------------------------- admin sessions
+// The admin screen trades the shared token for a cookie once, so the token
+// itself never sits anywhere a script on the page can read it. The cookie is
+// a fresh random secret, stored only as a hash, in the same table as every
+// other one-shot link.
+export const ADMIN_COOKIE = 'dpc_admin';
+const ADMIN_HOURS = 12;
+
+export async function startAdminSession(db) {
+  const secret = await issueToken(db, { kind: 'admin', seconds: ADMIN_HOURS * 3600 });
+  return secret;
+}
+
+export function adminCookie(secret) {
+  return `${ADMIN_COOKIE}=${secret}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${ADMIN_HOURS * 3600}`;
+}
+
+export function clearedAdminCookie() {
+  return `${ADMIN_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
+export async function endAdminSession(db, request) {
+  const secret = readCookie(request, ADMIN_COOKIE);
+  if (!secret) return;
+  await db
+    .prepare(`DELETE FROM auth_tokens WHERE token_hash = ? AND kind = 'admin'`)
+    .bind(await hashSecret(secret))
+    .run();
+}
+
+// True for the bearer token or a live admin cookie. Every admin endpoint goes
+// through this, so a cookie is exactly as good as the token and no better:
+// both expire, and the cookie can be revoked by signing out.
+export async function adminOk(request, env) {
+  if (isAdmin(request, env)) return true;
+  const secret = readCookie(request, ADMIN_COOKIE);
+  if (!secret || secret.length < 20) return false;
+  const row = await env.DB
+    .prepare(`SELECT token_hash FROM auth_tokens WHERE token_hash = ? AND kind = 'admin' AND expires_at > ?`)
+    .bind(await hashSecret(secret), nowIso())
+    .first();
+  return Boolean(row);
+}

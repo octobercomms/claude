@@ -382,6 +382,9 @@ landed; the name was a lie once it started serving real people.
 | `DELETE /api/team/:id/members?member=` | team lead | Removes a member. |
 | `GET /api/claim/:token` | link holder | Shows the team without spending the link. |
 | `POST /api/claim/:token` | link holder | Confirms or declines. Spends the link. |
+| `GET /api/admin/session` | anyone | Whether this browser is signed in as admin, and whether a token is configured. |
+| `POST /api/admin/session` | anyone | Trades the admin token for an HttpOnly cookie. Rate limited. |
+| `DELETE /api/admin/session` | admin | Signs out and clears the cookie. |
 | `GET /api/admin/status` | admin | What is configured and what is not. |
 | `POST /api/admin/migrate` | admin | Applies a migration. Empty body applies the bundled schema. Off unless `ALLOW_MIGRATIONS=1`. |
 | `GET /api/admin/people` | admin | Moderation queue. |
@@ -392,6 +395,23 @@ Admin endpoints take `Authorization: Bearer <ADMIN_TOKEN>`, compared in
 constant time. There is no admin user table: two or three people administer
 this, from two organisations, and a shared secret they can rotate is the
 honest shape for that.
+
+### The admin screen
+
+At `/#/admin`, not linked from anywhere. Paste the shared token once and it is
+traded for an HttpOnly cookie that lasts twelve hours, so the token itself is
+never held anywhere a script on the page can read it. The screen shows what is
+configured, the moderation queue with the four actions, and both CSV exports.
+Signing out revokes the cookie server-side rather than just forgetting it.
+
+The bearer token still works on every endpoint, because the migration path and
+anything scripted uses it. Sign-in attempts are counted and ten failures an
+hour from one address stops them: a shared secret posted from a public page is
+guessable in principle, and nothing else about it is rate limited.
+
+Rotating the token invalidates nothing already signed in. If a token leaks,
+change `ADMIN_TOKEN`, redeploy, and clear the live cookies with
+`DELETE FROM auth_tokens WHERE kind = 'admin'`.
 
 ### Decisions worth knowing before changing anything
 
@@ -506,7 +526,7 @@ rather than an error. The static site is unaffected.
 
 ### Tests
 
-184 checks across five suites, all against a real local D1 and the real HTTP
+219 checks across six suites, all against a real local D1 and the real HTTP
 surface. See `dev/davidson-collaborators/test/README.md`. Run them before
 touching the auth, teams or erasure paths.
 

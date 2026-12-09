@@ -1,5 +1,5 @@
 import { forbidden, guard } from '../../../lib/http.js';
-import { isAdmin } from '../../../lib/auth.js';
+import { adminOk } from '../../../lib/auth.js';
 import { logEvent, parseJson } from '../../../lib/db.js';
 
 // CSV of the live records. Caro runs the entries, so this is the handover
@@ -12,7 +12,7 @@ function csvCell(value) {
 }
 
 export const onRequestGet = guard(async ({ request, env }) => {
-  if (!isAdmin(request, env)) return forbidden();
+  if (!(await adminOk(request, env))) return forbidden();
 
   const url = new URL(request.url);
   const marketingOnly = url.searchParams.get('consent') === 'marketing';

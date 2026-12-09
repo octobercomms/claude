@@ -1,5 +1,5 @@
 import { json, forbidden, guard } from '../../../lib/http.js';
-import { isAdmin } from '../../../lib/auth.js';
+import { adminOk } from '../../../lib/auth.js';
 import { mailConfigured } from '../../../lib/email.js';
 import { turnstileConfigured } from '../../../lib/turnstile.js';
 
@@ -7,7 +7,7 @@ import { turnstileConfigured } from '../../../lib/turnstile.js';
 // half-configured deployment announces itself instead of failing quietly on
 // somebody's signup.
 export const onRequestGet = guard(async ({ request, env }) => {
-  if (!isAdmin(request, env)) return forbidden();
+  if (!(await adminOk(request, env))) return forbidden();
 
   let tables = [];
   let people = null;
