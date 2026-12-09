@@ -24,11 +24,6 @@
   src:url("fonts/FKGrotesk-Regular.woff2") format("woff2"),
       url("fonts/FKGrotesk-Regular.woff") format("woff");
 }
-@font-face{
-  font-family:"FK Grotesk";font-style:normal;font-weight:700;font-display:swap;
-  src:url("fonts/FKGrotesk-Bold.woff2") format("woff2"),
-      url("fonts/FKGrotesk-Bold.woff") format("woff");
-}
 
 :root{
   --ink:#000000;          /* all type, and the primary logotype */
@@ -68,8 +63,9 @@ a{color:inherit;text-decoration:none}
 img,svg{display:block;max-width:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 
-b,strong{font-weight:700}
-.txt-large{font-size:var(--t-large);line-height:.95;letter-spacing:-.02em}
+/* one weight throughout, as on the main site: emphasis is caps, not bold */
+b,strong{font-weight:400;text-transform:uppercase;letter-spacing:.04em}
+.txt-large{font-size:var(--t-large);line-height:.98;letter-spacing:-.005em;text-transform:uppercase}
 .txt-med{font-size:var(--t-med);line-height:1.1}
 .txt-small{font-size:var(--t-small)}
 .txt-micro{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.09em}
@@ -82,14 +78,15 @@ b,strong{font-weight:700}
 /* ---------- buttons ---------- */
 .button{
   display:inline-block;border:1px solid var(--ink);background:transparent;
-  padding:.5em .9em;text-transform:uppercase;letter-spacing:.06em;
-  font-size:var(--t-small);cursor:pointer;transition:all .25s ease;
+  padding:.3em .55em;text-transform:uppercase;letter-spacing:.02em;
+  font-size:var(--t-small);cursor:pointer;
+  transition:background-color .2s ease,color .2s ease;
 }
-.button:hover{background:var(--ink);color:var(--paper)}
+.button:hover{background:var(--paper);color:var(--ink)}
 .button--solid{background:var(--ink);color:var(--paper)}
-.button--solid:hover{background:transparent;color:var(--ink)}
+.button--solid:hover{background:var(--paper);color:var(--ink)}
 .button--block{display:block;width:100%;text-align:center}
-.button--lg{font-size:var(--t-med);padding:.55em 1.1em}
+.button--lg{font-size:var(--t-med);padding:.26em .5em}
 .button[disabled]{opacity:.35;cursor:not-allowed}
 
 /* ---------- header ---------- */
@@ -105,7 +102,7 @@ body[data-view="person"] .header,body[data-view="team"] .header{background:var(-
 body[data-view="mycard"] .header{background:var(--amber)}
 body[data-view="newteam"] .header{background:var(--green)}
 .header__logo{display:flex;align-items:center;gap:.7em;line-height:1}
-.header__logo .sub{display:block;font-size:var(--t-small);letter-spacing:.01em;line-height:1.15}
+.header__logo .sub{display:block;font-size:var(--t-small);text-transform:uppercase;letter-spacing:.02em;line-height:1.15}
 .svg-mark{width:clamp(38px,3.1vw,52px);height:auto;display:block;flex:0 0 auto}
 .svg-type{width:clamp(110px,10vw,190px);height:auto;display:block}
 .svg-type--head{width:clamp(74px,6.2vw,104px)}
@@ -163,12 +160,12 @@ body[data-view="newteam"] .header{background:var(--green)}
 }
 .card__initials{font-size:clamp(30px,3.2vw,52px);line-height:.8;padding:.1em .18em .06em;background:var(--paper);border-top:1px solid var(--ink);border-right:1px solid var(--ink);letter-spacing:-.02em}
 .card__body{padding:.75em .8em 0.9em;display:flex;flex-direction:column;gap:.3em;flex:1}
-.card__name{font-size:var(--t-med);line-height:1.05}
+.card__name{font-size:var(--t-med);line-height:1.08;text-transform:uppercase;letter-spacing:-.005em}
 .card__role{font-size:var(--t-small);line-height:1.2}
 .card__meta{margin-top:auto;padding-top:.7em;display:flex;justify-content:space-between;gap:.6em;align-items:flex-end}
 .card__where{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;opacity:.7}
 .card__status{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;border:1px solid var(--ink);padding:.2em .45em;white-space:nowrap}
-.card--progress .card__role{opacity:.6;font-style:italic}
+.card--progress .card__role{opacity:.65;text-transform:uppercase;letter-spacing:.08em;font-size:var(--t-micro)}
 
 /* greyed: on a team this cycle, still visible */
 .card--taken{filter:grayscale(1)}
@@ -243,9 +240,12 @@ textarea.input{min-height:5.5em;resize:vertical}
 
 /* ---------- slant + footer ---------- */
 .slant{position:relative;z-index:1;padding-top:var(--u);padding-bottom:calc(var(--u)*1.4)}
-.slant::before{content:"";position:absolute;inset:0;background:inherit;z-index:-1;transform:skewY(-9deg);transform-origin:0}
-.foot{background:var(--ink);color:var(--paper);padding:3vw var(--gut) 2.4vw;margin-top:5vw;position:relative}
-.foot::before{content:"";position:absolute;left:0;right:0;top:0;height:5vw;background:var(--ink);transform:skewY(-3.5deg);transform-origin:0;z-index:-1}
+/* the slant is cut out of the footer itself, so the angle can never leave a wedge */
+.foot{
+  background:var(--ink);color:var(--paper);
+  padding:calc(3vw + 6vw) var(--gut) 2.4vw;margin-top:2vw;position:relative;
+  clip-path:polygon(0 6vw,100% 0,100% 100%,0 100%);
+}
 .foot__mark{display:block;margin-bottom:1.8vw;color:var(--paper)}
 .foot__adf{display:flex;align-items:flex-start;gap:.9em;color:var(--paper)}
 .foot__grid{display:flex;gap:3vw;justify-content:space-between;flex-wrap:wrap;align-items:flex-start}
