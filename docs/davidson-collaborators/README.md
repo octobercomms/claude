@@ -13,13 +13,18 @@ Prize account.
 
 Collaborator cards are **real records** backed by D1: signup, magic-link
 sign-in, card editing, hiding, erasure, moderation and CSV export all work.
-Teams are still sample data. Adding `?demo=1` to the URL swaps the whole board
-for the invented sample set, which is how the design gets reviewed without
-touching anyone's record. The preview bar says which mode the page is in.
+The teams API is complete and tested; the teams screens are not built yet, so
+the Teams tab still shows sample data.
+
+Adding `?demo=1` to the URL swaps the whole board for the invented sample set,
+which is how the design gets shown without touching anyone's record. The
+preview bar carries a switch between the two and says which mode the page is
+in. Nothing typed in demo mode is sent anywhere, and a browser test watches
+for any write escaping it.
 
 **Not yet switched on**, and the board cannot take real signups until they
-are: the D1 database itself, the transactional email key, and Turnstile.
-`GET /api/admin/status` reports exactly which of those are missing.
+are: the schema (the database exists, empty), the transactional email key, and
+Turnstile. `GET /api/admin/status` reports exactly which of those are missing.
 
 ## The problem it solves
 
@@ -351,8 +356,17 @@ landed; the name was a lie once it started serving real people.
 | `PATCH /api/me` | signed in | Edits any subset of fields. |
 | `DELETE /api/me` | signed in | Erasure. |
 | `POST /api/intro` | anyone | Relayed invite or introduction. |
+| `GET /api/config` | anyone | What the page needs to know: whether the spam check is on, and its site key. Cached 5m. |
+| `GET /api/teams` | anyone | Every cycle's teams with their members. `?cycle=` to narrow. Cached 60s. |
+| `POST /api/teams` | signed in | Registers a team. The creator becomes the lead. |
+| `GET /api/team/:id` | anyone | One team. |
+| `PATCH /api/team/:id` | team lead | Edits any subset of fields. |
+| `POST /api/team/:id/members` | team lead | Adds members and sends each a claim link. |
+| `DELETE /api/team/:id/members?member=` | team lead | Removes a member. |
+| `GET /api/claim/:token` | link holder | Shows the team without spending the link. |
+| `POST /api/claim/:token` | link holder | Confirms or declines. Spends the link. |
 | `GET /api/admin/status` | admin | What is configured and what is not. |
-| `POST /api/admin/migrate` | admin | Applies a posted migration. Off unless `ALLOW_MIGRATIONS=1`. |
+| `POST /api/admin/migrate` | admin | Applies a migration. Empty body applies the bundled schema. Off unless `ALLOW_MIGRATIONS=1`. |
 | `GET /api/admin/people` | admin | Moderation queue. |
 | `POST /api/admin/people` | admin | `ok`, `hold`, `block` or `delete` one card. |
 | `GET /api/admin/export` | admin | CSV. `?consent=marketing` for the mailing list only. |
@@ -385,6 +399,27 @@ honest shape for that.
   the request is refused. A human retries; a script does not get a free pass.
   With no secret configured, verification is skipped entirely, which is right
   for a preview and wrong for production, so `/api/admin/status` reports it.
+- **Two teams per person, counted in confirmed memberships only.** Somebody
+  else's bulk add cannot quietly push a person onto a third team: the cap is
+  checked when they confirm, not when they are listed, and the refusal says
+  why.
+- **A lead types in members; the members decide.** Added people are `pending`
+  until they act on a confirm-or-remove link, which lasts 60 days. The reply
+  never reveals whether an address was already on the board. A member without
+  an email address is still a row, reported back as `no_email` so the lead
+  knows nobody was written to.
+- **A claim link answers once.** `GET` may read a spent link, so somebody who
+  has already decided still sees the team; `POST` refuses it. The link is
+  spent in a single conditional statement before anything is written, so two
+  clicks cannot both record a decision. Without that, a forwarded email let
+  anyone flip a member in and out indefinitely.
+- **An invited member inherits the discipline on their own card** when the
+  lead leaves it blank, so a team card does not read as unknown for someone
+  who has already told us what they do.
+- **The spam check is all or nothing.** The page asks `/api/config` whether it
+  is on, so the two halves cannot disagree: no site key, no widget, and the
+  server is not asking for a token either. Set one key without the other and
+  every submission fails, so `/api/admin/status` reports `half_configured`.
 - **CSV export guards against formula injection**: a cell starting `=`, `+`,
   `-` or `@` is prefixed with an apostrophe.
 
@@ -398,8 +433,13 @@ Pages project secrets, none of them in the repository:
 | `BREVO_API_KEY` | transactional email |
 | `MAIL_FROM` | verified sender address |
 | `MAIL_FROM_NAME` | sender display name, a plain variable is fine |
-| `TURNSTILE_SECRET_KEY` | the spam check |
+| `TURNSTILE_SECRET_KEY` | the spam check, server side |
 | `ALLOW_MIGRATIONS` | set to `1` only while applying a migration, then clear it |
+
+`TURNSTILE_SITE_KEY` goes in as a plain variable, not a secret: it is meant to
+be in the page's HTML. Set it and the secret together or neither. Cloudflare's
+always-passes test pair, for local work, is site `1x00000000000000000000AA` and
+secret `1x0000000000000000000000000000000AA`.
 
 ### The database
 
@@ -414,15 +454,37 @@ nothing for a `d1` search on this account. So either the database is created
 in the dashboard, or D1 permission is added to the token. Once it exists, put
 its `database_id` in `wrangler.toml` and run the workflow's `migrate` action.
 
+The database exists in the Caro account as `davidson-collaborators`, and its
+id is in `wrangler.toml`. The schema goes in without wrangler and without a
+file to upload: the deployment carries its own copy (`lib/schema.js`,
+generated from `schema/0001_init.sql` by `npm run build:schema`, with a test
+that fails if the two drift), so an empty POST applies it.
+
+```
+ALLOW_MIGRATIONS=1 in the Pages project, then:
+curl -X POST -H "authorization: Bearer $ADMIN_TOKEN" \
+  https://davidson-collaborators.pages.dev/api/admin/migrate
+then clear ALLOW_MIGRATIONS.
+```
+
+It answers `already_applied` on a second run, so it is safe to repeat.
+
 Until the binding resolves, `functions/_middleware.js` answers every `/api/`
 request with `503 no_database` and the board shows "The board opens shortly"
 rather than an error. The static site is unaffected.
 
 ### Tests
 
-94 checks across three suites, all against a real local D1 and the real HTTP
+146 checks across four suites, all against a real local D1 and the real HTTP
 surface. See `dev/davidson-collaborators/test/README.md`. Run them before
-touching the auth or erasure paths.
+touching the auth, teams or erasure paths.
+
+`test/ui-turnstile.cjs` skips itself unless a site key is configured; run it
+with `npm run dev:turnstile` in one terminal and `npm run test:turnstile` in
+another. It checks the page's half only. The server's `siteverify` call cannot
+be exercised locally, because workerd in the cloud sandbox has no DNS for
+`challenges.cloudflare.com` and the check fails closed; that is the sandbox,
+not the code.
 
 ## Data protection
 

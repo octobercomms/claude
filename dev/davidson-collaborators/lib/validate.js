@@ -133,3 +133,79 @@ export function cardFields(input, { partial = false } = {}) {
 
   return { ok: Object.keys(errors).length === 0, value, errors };
 }
+
+// ------------------------------------------------------------------- teams --
+
+export const MAX_TEAMS_PER_PERSON = 2;
+
+export function openRoleList(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const group = clean(raw.group, 20);
+    if (!isGroup(group)) continue;
+    const label = clean(raw.label, LIMITS.role) || GROUPS[group];
+    out.push({ label, group });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+// Members a lead types in. Some will have cards already, some will never log
+// in at all; both are rows, and the email is what decides who gets a link.
+export function memberList(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const name = clean(raw.name, LIMITS.name);
+    if (!name) continue;
+    const key = emailKey(raw.email);
+    // One row per address. A lead listing the same person twice is a slip,
+    // not an instruction to send two claim links.
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    const group = clean(raw.group, 20);
+    out.push({
+      name,
+      email_key: key || null,
+      role: clean(raw.role, LIMITS.role),
+      group_key: isGroup(group) ? group : '',
+    });
+    if (out.length >= LIMITS.members) break;
+  }
+  return out;
+}
+
+export function teamFields(input, { partial = false } = {}) {
+  const errors = {};
+  const value = {};
+  const has = (k) => Object.prototype.hasOwnProperty.call(input, k);
+
+  if (!partial || has('name')) {
+    value.name = clean(input.name, LIMITS.teamName);
+    if (!value.name) errors.name = 'Give the team a name.';
+  }
+  // Every Davidson Prize team must include an architect registered with ARB
+  // or RIAI. The registration is recorded as given and never verified here:
+  // checking it is the Foundation's job at entry, not a form's.
+  if (!partial || has('arch_name')) {
+    value.arch_name = clean(input.arch_name, LIMITS.name);
+    if (!value.arch_name) errors.arch_name = 'Name the registered architect.';
+  }
+  if (!partial || has('arch_reg')) {
+    value.arch_reg = clean(input.arch_reg, 40);
+    if (!value.arch_reg) errors.arch_reg = 'Give their ARB or RIAI number.';
+  }
+  if (has('angle')) value.angle = cleanMultiline(input.angle, LIMITS.angle);
+  if (has('join_by')) value.join_by = clean(input.join_by, 40);
+  if (has('status')) {
+    const st = clean(input.status, 20);
+    value.status = st === 'complete' ? 'complete' : 'forming';
+  }
+  if (has('open_roles')) value.open_roles = openRoleList(input.open_roles);
+
+  return { ok: Object.keys(errors).length === 0, value, errors };
+}

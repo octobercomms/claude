@@ -1,6 +1,6 @@
 # Tests
 
-All three suites run against `wrangler pages dev --local` and a real local D1,
+All four suites run against `wrangler pages dev --local` and a real local D1,
 so a pass means the SQL, the bindings, the handlers and the page agree with
 each other. Nothing is mocked.
 
@@ -16,6 +16,24 @@ npm run test:all          # in another
 | `api.test.mjs` | Schema, board reads, signup, magic links, sessions, editing, admin, erasure |
 | `ui-public.cjs` | The board, demo mode, the signup form, the sign-in form |
 | `ui-mycard.cjs` | The signed-in editor: prefill, saving, link validation, hiding, sign out |
+| `ui-turnstile.cjs` | That the spam-check widget mounts and its token is sent. Skips itself unless a site key is set |
+
+`api.test.mjs` also covers teams end to end: registration, the two-team cap,
+bulk-added members, confirm-or-remove links and member removal.
+
+The spam check needs its own server, because it changes how every form
+behaves:
+
+```bash
+npm run dev:turnstile     # Cloudflare's always-passes test keys
+npm run test:turnstile    # in another terminal
+```
+
+That suite checks the page only. `verifyTurnstile` calls
+`challenges.cloudflare.com`, which workerd cannot resolve inside the cloud
+sandbox, so the check fails closed and every submission is refused there
+however good the token is. The page's half is what this proves; the server's
+half runs on Cloudflare.
 
 Two things the suites do deliberately:
 

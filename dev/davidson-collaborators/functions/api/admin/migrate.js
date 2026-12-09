@@ -1,8 +1,11 @@
 import { json, badRequest, forbidden, guard } from '../../../lib/http.js';
 import { nowIso } from '../../../lib/ids.js';
 import { isAdmin } from '../../../lib/auth.js';
+import { SCHEMA_NAME, SCHEMA_SQL } from '../../../lib/schema.js';
 
-// Applies a migration posted as plain SQL. It exists because creating the
+// Applies a migration. With no body it applies the schema bundled with this
+// deployment, so the first run is one curl and nothing has to be uploaded;
+// post SQL as the body to run anything else. It exists because creating the
 // database and running wrangler against it need Cloudflare API permissions
 // this project's deploy token may not carry, while the Worker already holds a
 // D1 binding and needs nothing extra.
@@ -16,10 +19,11 @@ export const onRequestPost = guard(async ({ request, env }) => {
   }
 
   const url = new URL(request.url);
-  const name = (url.searchParams.get('name') || '').trim().slice(0, 80);
-  if (!name) return badRequest('Name the migration, e.g. ?name=0001_init.');
+  const posted = (await request.text()).trim();
+  const sql = posted || SCHEMA_SQL;
+  const name = (url.searchParams.get('name') || (posted ? '' : SCHEMA_NAME)).trim().slice(0, 80);
 
-  const sql = await request.text();
+  if (!name) return badRequest('Name the migration, e.g. ?name=0001_init.');
   if (!sql || sql.length > 256 * 1024) return badRequest('Send the SQL as the request body.');
 
   await env.DB
@@ -61,5 +65,11 @@ export const onRequestPost = guard(async ({ request, env }) => {
     .bind(name, nowIso())
     .run();
 
-  return json({ ok: true, outcome: 'applied', name, statements: applied.length });
+  return json({
+    ok: true,
+    outcome: 'applied',
+    name,
+    source: posted ? 'request_body' : 'bundled',
+    statements: applied.length,
+  });
 });

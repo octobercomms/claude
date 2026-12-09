@@ -20,13 +20,15 @@ await p.goto(`${B}/#/board`, { waitUntil: 'networkidle' });
 await p.waitForTimeout(800);
 t('board renders live cards', await p.locator('.card').count() > 0, await p.locator('.grid').innerText().catch(()=>''));
 // The bar is uppercased by CSS, so compare case-insensitively.
-t('preview bar says live mode', (await p.locator('#preview-bar').innerText()).toLowerCase().includes('live records'), await p.locator('#preview-bar').innerText());
+// Assert on the toggle's state, not its prose: the copy keeps changing.
+t('preview bar switch reads off on live data', (await p.locator('#demo-toggle').innerText()).toLowerCase().includes('sample data off'), await p.locator('#preview-bar').innerText());
+t('turnstile slot is empty while the spam check is off', await p.locator('.ts-slot *').count() === 0, await p.locator('.ts-slot').count());
 
 // demo mode still works
 await p.goto(`${B}/?demo=1#/board`, { waitUntil: 'networkidle' });
 await p.waitForTimeout(400);
 t('demo mode shows the sample set', await p.locator('.card').count() >= 28, await p.locator('.card').count());
-t('preview bar says demo', (await p.locator('#preview-bar').innerText()).toLowerCase().includes('invented sample data'), await p.locator('#preview-bar').innerText());
+t('preview bar switch reads on in demo', (await p.locator('#demo-toggle').innerText()).toLowerCase().includes('sample data on'), await p.locator('#preview-bar').innerText());
 
 // signup, for real
 const email = `ui-${Date.now()}@example.com`;
