@@ -103,6 +103,24 @@ b,strong{font-weight:400;text-transform:uppercase;letter-spacing:.04em}
   font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.09em;
 }
 .preview-bar span:last-child{opacity:.7}
+.demo-switch{opacity:1 !important}
+.demo-switch__btn{
+  display:inline-flex;align-items:center;gap:.55em;
+  border:1px solid var(--paper);color:var(--paper);
+  padding:.2em .6em;text-decoration:none;
+  text-transform:uppercase;letter-spacing:.09em;
+  transition:background-color .2s ease,color .2s ease;
+}
+.demo-switch__btn:hover{background:var(--paper);color:var(--ink)}
+.demo-switch__btn i{
+  display:inline-block;width:1.9em;height:.95em;
+  border:1px solid currentColor;position:relative;
+}
+.demo-switch__btn i::after{
+  content:"";position:absolute;top:0;bottom:0;left:0;width:50%;
+  background:currentColor;transition:left .15s ease;
+}
+.demo-switch__btn.is-on i::after{left:50%}
 
 /* ---------- header ---------- */
 .header{
@@ -241,6 +259,9 @@ body[data-view="newteam"] .header{background:var(--green)}
 }
 textarea.input{min-height:5.5em;resize:vertical}
 .hint{font-size:var(--t-micro);line-height:1.5;margin-top:.4em;opacity:.8}
+/* Turnstile puts its own iframe in this slot. Empty and weightless until
+   the widget arrives, so the form does not jump as the page loads. */
+.ts-slot:not(:empty){margin:0 0 1.1em}
 .consent{display:flex;gap:.7em;align-items:flex-start;border:1px solid var(--ink);background:var(--paper);padding:.8em .9em;margin-bottom:.6em}
 .consent input[type=checkbox]{appearance:none;width:1.15em;height:1.15em;border:1px solid var(--ink);flex:0 0 auto;margin-top:.1em;cursor:pointer;position:relative;background:var(--paper)}
 .consent input[type=checkbox]:checked::after{content:"";position:absolute;inset:2px;background:var(--ink)}
@@ -353,34 +374,34 @@ const GROUPS = {
 const lightCls = (k,base) => GROUPS[k] && GROUPS[k].light ? " "+base+"--light" : "";
 
 const SAMPLE_PEOPLE = [
-  {id:"p01",name:"Marguerite Oyelaran",role:"Documentary director",group:"film",region:"London",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Short-form documentary and vertical film. Two years making housing films for a London council, so I know how to film people in their own homes without it feeling extractive.",tags:["9:16","Interviews","Editing","Colour"]},
-  {id:"p02",name:"Tobias Renwick",role:"Art director",group:"comms",region:"Manchester",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Fifteen years in advertising, mostly outdoor. If the billboard has to stop someone at 40mph, that is the bit I do.",tags:["Billboard","Campaign idea","Typography","OOH"]},
-  {id:"p03",name:"Dr Ayesha Kandiah",role:"Building physics engineer",group:"climate",region:"Bristol",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Overheating risk in existing stock. I model what actually happens to a top-floor flat in a 2050 summer, and what the cheapest fix is.",tags:["Overheating","TM59","Retrofit","Passive cooling"]},
-  {id:"p04",name:"Jonah Pryce-Fellowes",role:"Copywriter",group:"comms",region:"Glasgow",hrs:"4-8 hrs/wk",status:"team",teamId:"t02",complete:true,bio:"Words for things that have to be understood by people who did not ask to read them.",tags:["Headlines","Scripts","Editing"]},
-  {id:"p05",name:"Sunniva Holt",role:"Landscape architect",group:"land",region:"Cardiff",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"SuDS and urban cooling at street scale. Interested in what happens between the front door and the pavement.",tags:["SuDS","Urban cooling","Planting","Water"]},
-  {id:"p06",name:"Eddie Nwachukwu",role:"3D visualiser & animator",group:"film",region:"London",hrs:"12+ hrs/wk",status:"available",complete:true,bio:"Realtime and offline. Blender, Unreal. I can take a sketch section and make it look like somewhere you have lived.",tags:["Unreal","Blender","Animation","VR"]},
-  {id:"p07",name:"Priya Raghunathan",role:"Flood risk engineer",group:"climate",region:"Hull",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Coastal and fluvial flood risk. Worked on two schemes on flood plains that got built.",tags:["Flood risk","Coastal","Drainage","Resilience"]},
-  {id:"p08",name:"Callum Ferreira",role:"Registered architect (ARB)",group:"arch",region:"Edinburgh",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Small practice, mostly retrofit of tenement stock. Looking to lead a team and happy to carry the registration.",tags:["Team lead","Retrofit","Housing","ARB 0984xx"]},
-  {id:"p09",name:"Nadia Berkoukeche",role:"Public health specialist",group:"people",region:"Birmingham",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Housing and health. I can evidence the wellbeing claim rather than assert it, which the brief asks for twice.",tags:["Health evidence","Damp & mould","Fuel poverty"]},
+  {id:"p01",name:"Marguerite Oyelaran",role:"Documentary director",group:"film",region:"London",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Short-form documentary and vertical film. Two years making housing films for a London council, so I know how to film people in their own homes without it feeling extractive.",tags:["9:16","Interviews","Editing","Colour"],links:[{"label":"Showreel","url":"https://vimeo.com/p01"},{"label":"Recent work","url":"https://example.com/p01-work"}]},
+  {id:"p02",name:"Tobias Renwick",role:"Art director",group:"comms",region:"Manchester",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Fifteen years in advertising, mostly outdoor. If the billboard has to stop someone at 40mph, that is the bit I do.",tags:["Billboard","Campaign idea","Typography","OOH"],links:[{"label":"Portfolio","url":"https://example.com/p02"},{"label":"Instagram","url":"https://www.instagram.com/p02-work"}]},
+  {id:"p03",name:"Dr Ayesha Kandiah",role:"Building physics engineer",group:"climate",region:"Bristol",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Overheating risk in existing stock. I model what actually happens to a top-floor flat in a 2050 summer, and what the cheapest fix is.",tags:["Overheating","TM59","Retrofit","Passive cooling"],links:[{"label":"Publications","url":"https://example.com/p03"},{"label":"Practice","url":"https://example.com/p03-work"}]},
+  {id:"p04",name:"Jonah Pryce-Fellowes",role:"Copywriter",group:"comms",region:"Glasgow",hrs:"4-8 hrs/wk",status:"team",teamId:"t02",complete:true,bio:"Words for things that have to be understood by people who did not ask to read them.",tags:["Headlines","Scripts","Editing"],links:[{"label":"Portfolio","url":"https://example.com/p04"},{"label":"Instagram","url":"https://www.instagram.com/p04-work"}]},
+  {id:"p05",name:"Sunniva Holt",role:"Landscape architect",group:"land",region:"Cardiff",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"SuDS and urban cooling at street scale. Interested in what happens between the front door and the pavement.",tags:["SuDS","Urban cooling","Planting","Water"],links:[{"label":"Portfolio","url":"https://example.com/p05"},{"label":"Instagram","url":"https://www.instagram.com/p05-work"}]},
+  {id:"p06",name:"Eddie Nwachukwu",role:"3D visualiser & animator",group:"film",region:"London",hrs:"12+ hrs/wk",status:"available",complete:true,bio:"Realtime and offline. Blender, Unreal. I can take a sketch section and make it look like somewhere you have lived.",tags:["Unreal","Blender","Animation","VR"],links:[{"label":"Showreel","url":"https://vimeo.com/p06"},{"label":"Recent work","url":"https://example.com/p06-work"}]},
+  {id:"p07",name:"Priya Raghunathan",role:"Flood risk engineer",group:"climate",region:"Hull",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Coastal and fluvial flood risk. Worked on two schemes on flood plains that got built.",tags:["Flood risk","Coastal","Drainage","Resilience"],links:[{"label":"Publications","url":"https://example.com/p07"},{"label":"Practice","url":"https://example.com/p07-work"}]},
+  {id:"p08",name:"Callum Ferreira",role:"Registered architect (ARB)",group:"arch",region:"Edinburgh",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Small practice, mostly retrofit of tenement stock. Looking to lead a team and happy to carry the registration.",tags:["Team lead","Retrofit","Housing","ARB 0984xx"],links:[{"label":"Practice","url":"https://example.com/p08"},{"label":"Selected projects","url":"https://example.com/p08-work"}]},
+  {id:"p09",name:"Nadia Berkoukeche",role:"Public health specialist",group:"people",region:"Birmingham",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Housing and health. I can evidence the wellbeing claim rather than assert it, which the brief asks for twice.",tags:["Health evidence","Damp & mould","Fuel poverty"],links:[{"label":"Profile","url":"https://example.com/p09"},{"label":"Writing","url":"https://example.com/p09-work"}]},
   {id:"p10",name:"Ruaridh Maconie",role:"Sound designer",group:"film",region:"Remote, UK",hrs:"2-4 hrs/wk",status:"available",complete:false,role_hint:true,bio:"",tags:[]},
-  {id:"p11",name:"Beatrix Oduya",role:"Industrial designer",group:"product",region:"Sheffield",hrs:"8-12 hrs/wk",status:"team",teamId:"t01",complete:true,bio:"Product and systems. I have taken two things from sketch to tooling, so I know what a manufacturer will actually say.",tags:["Manufacture","Tooling","Systems","Product"]},
-  {id:"p12",name:"Hester Lindqvist",role:"Graphic designer",group:"comms",region:"London",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Editorial and identity. Clear information design under a strong image.",tags:["Layout","Information design","Identity"]},
-  {id:"p13",name:"Femi Adeyinka-Clarke",role:"Community engagement lead",group:"people",region:"Leeds",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"I run resident workshops for housing associations. If your proposal needs residents in it, I can get them there and keep it honest.",tags:["Co-design","Workshops","Residents"]},
-  {id:"p14",name:"Sophie Marchetti",role:"Registered architect (ARB)",group:"arch",region:"London",hrs:"4-8 hrs/wk",status:"team",teamId:"t01",complete:true,bio:"",tags:["Team lead","Adaptive reuse"]},
-  {id:"p15",name:"Dev Chatterjee",role:"Structural engineer",group:"climate",region:"Nottingham",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Subsidence and ground movement in clay soils, which is about to be everybody's problem.",tags:["Subsidence","Structures","Clay soils"]},
-  {id:"p16",name:"Lowri Penhaligon",role:"Tenant & expert by experience",group:"people",region:"Swansea",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Flooded twice in four years. I will tell your team what the insurance, the drying out and the second winter are actually like.",tags:["Lived experience","Flooding","Insurance"]},
-  {id:"p17",name:"Anders Whitlock",role:"Editor & motion designer",group:"film",region:"Remote, UK",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Fast turnaround vertical cuts. Three 40-second films is a weekend if the material is there.",tags:["Editing","After Effects","9:16","Subtitles"]},
-  {id:"p18",name:"Chidera Mbanefo",role:"Housing development manager",group:"product",region:"London",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Client side at a housing association. I can tell you in one meeting whether a developer would touch it.",tags:["Viability","Development","Procurement"]},
-  {id:"p19",name:"Iris Vandermolen",role:"Architectural designer (Part 2)",group:"arch",region:"Liverpool",hrs:"12+ hrs/wk",status:"available",complete:true,bio:"Part 2, drawing fast, looking for a team to join rather than lead.",tags:["Drawing","Modelmaking","Part 2"]},
+  {id:"p11",name:"Beatrix Oduya",role:"Industrial designer",group:"product",region:"Sheffield",hrs:"8-12 hrs/wk",status:"team",teamId:"t01",complete:true,bio:"Product and systems. I have taken two things from sketch to tooling, so I know what a manufacturer will actually say.",tags:["Manufacture","Tooling","Systems","Product"],links:[{"label":"Portfolio","url":"https://example.com/p11"},{"label":"Behance","url":"https://www.behance.net/p11-work"}]},
+  {id:"p12",name:"Hester Lindqvist",role:"Graphic designer",group:"comms",region:"London",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Editorial and identity. Clear information design under a strong image.",tags:["Layout","Information design","Identity"],links:[{"label":"Portfolio","url":"https://example.com/p12"},{"label":"Instagram","url":"https://www.instagram.com/p12-work"}]},
+  {id:"p13",name:"Femi Adeyinka-Clarke",role:"Community engagement lead",group:"people",region:"Leeds",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"I run resident workshops for housing associations. If your proposal needs residents in it, I can get them there and keep it honest.",tags:["Co-design","Workshops","Residents"],links:[{"label":"Profile","url":"https://example.com/p13"},{"label":"Writing","url":"https://example.com/p13-work"}]},
+  {id:"p14",name:"Sophie Marchetti",role:"Registered architect (ARB)",group:"arch",region:"London",hrs:"4-8 hrs/wk",status:"team",teamId:"t01",complete:true,bio:"",tags:["Team lead","Adaptive reuse"],links:[{"label":"Practice","url":"https://example.com/p14"},{"label":"Selected projects","url":"https://example.com/p14-work"}]},
+  {id:"p15",name:"Dev Chatterjee",role:"Structural engineer",group:"climate",region:"Nottingham",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Subsidence and ground movement in clay soils, which is about to be everybody's problem.",tags:["Subsidence","Structures","Clay soils"],links:[{"label":"Publications","url":"https://example.com/p15"},{"label":"Practice","url":"https://example.com/p15-work"}]},
+  {id:"p16",name:"Lowri Penhaligon",role:"Tenant & expert by experience",group:"people",region:"Swansea",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Flooded twice in four years. I will tell your team what the insurance, the drying out and the second winter are actually like.",tags:["Lived experience","Flooding","Insurance"],links:[{"label":"Profile","url":"https://example.com/p16"},{"label":"Writing","url":"https://example.com/p16-work"}]},
+  {id:"p17",name:"Anders Whitlock",role:"Editor & motion designer",group:"film",region:"Remote, UK",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"Fast turnaround vertical cuts. Three 40-second films is a weekend if the material is there.",tags:["Editing","After Effects","9:16","Subtitles"],links:[{"label":"Showreel","url":"https://vimeo.com/p17"},{"label":"Recent work","url":"https://example.com/p17-work"}]},
+  {id:"p18",name:"Chidera Mbanefo",role:"Housing development manager",group:"product",region:"London",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Client side at a housing association. I can tell you in one meeting whether a developer would touch it.",tags:["Viability","Development","Procurement"],links:[{"label":"Portfolio","url":"https://example.com/p18"},{"label":"Behance","url":"https://www.behance.net/p18-work"}]},
+  {id:"p19",name:"Iris Vandermolen",role:"Architectural designer (Part 2)",group:"arch",region:"Liverpool",hrs:"12+ hrs/wk",status:"available",complete:true,bio:"Part 2, drawing fast, looking for a team to join rather than lead.",tags:["Drawing","Modelmaking","Part 2"],links:[{"label":"Practice","url":"https://example.com/p19"},{"label":"Selected projects","url":"https://example.com/p19-work"}]},
   {id:"p20",name:"Gideon Asprey",role:"Materials scientist",group:"climate",region:"Loughborough",hrs:"2-4 hrs/wk",status:"available",complete:false,bio:"",tags:[]},
-  {id:"p21",name:"Noor Bakhshi",role:"Urban designer",group:"land",region:"London",hrs:"4-8 hrs/wk",status:"team",teamId:"t03",complete:true,bio:"",tags:["Masterplanning","Streets"]},
-  {id:"p22",name:"Tam Oyelowo-Reid",role:"Photographer",group:"comms",region:"Newcastle",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Interiors and people at home. Natural light, no styling.",tags:["Stills","Interiors","Portrait"]},
-  {id:"p23",name:"Elspeth Carrick",role:"Occupational therapist",group:"people",region:"Dundee",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Adaptations for older people and disabled people. Heat and damp hit my clients first and hardest.",tags:["Adaptations","Accessibility","Ageing"]},
-  {id:"p24",name:"Marcus Deng",role:"Service designer",group:"product",region:"Remote, UK",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"If the proposal is a service rather than a building, I can map it so it looks deliverable.",tags:["Service design","Journey mapping","Systems"]},
+  {id:"p21",name:"Noor Bakhshi",role:"Urban designer",group:"land",region:"London",hrs:"4-8 hrs/wk",status:"team",teamId:"t03",complete:true,bio:"",tags:["Masterplanning","Streets"],links:[{"label":"Portfolio","url":"https://example.com/p21"},{"label":"Instagram","url":"https://www.instagram.com/p21-work"}]},
+  {id:"p22",name:"Tam Oyelowo-Reid",role:"Photographer",group:"comms",region:"Newcastle",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"Interiors and people at home. Natural light, no styling.",tags:["Stills","Interiors","Portrait"],links:[{"label":"Portfolio","url":"https://example.com/p22"},{"label":"Instagram","url":"https://www.instagram.com/p22-work"}]},
+  {id:"p23",name:"Elspeth Carrick",role:"Occupational therapist",group:"people",region:"Dundee",hrs:"2-4 hrs/wk",status:"available",complete:true,bio:"Adaptations for older people and disabled people. Heat and damp hit my clients first and hardest.",tags:["Adaptations","Accessibility","Ageing"],links:[{"label":"Profile","url":"https://example.com/p23"},{"label":"Writing","url":"https://example.com/p23-work"}]},
+  {id:"p24",name:"Marcus Deng",role:"Service designer",group:"product",region:"Remote, UK",hrs:"8-12 hrs/wk",status:"available",complete:true,bio:"If the proposal is a service rather than a building, I can map it so it looks deliverable.",tags:["Service design","Journey mapping","Systems"],links:[{"label":"Portfolio","url":"https://example.com/p24"},{"label":"Behance","url":"https://www.behance.net/p24-work"}]},
   {id:"p25",name:"Rhiannon Teague",role:"Arboriculturist",group:"land",region:"Exeter",hrs:"2-4 hrs/wk",status:"available",complete:false,bio:"",tags:[]},
-  {id:"p26",name:"Yusuf Demirkol",role:"Registered architect (ARB)",group:"arch",region:"Leicester",hrs:"8-12 hrs/wk",status:"team",teamId:"t02",complete:true,bio:"",tags:["Team lead"]},
-  {id:"p27",name:"Saoirse Mulvaney",role:"Registered architect (RIAI)",group:"arch",region:"Dublin",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"RIAI registered, practice in Dublin. Interested in coastal erosion and relocation, happy to lead.",tags:["Team lead","RIAI","Coastal"]},
-  {id:"p28",name:"Benedict Oyinlola",role:"Animator",group:"film",region:"Brighton",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"2D animation and explainer work. Good at making a technical idea legible in 30 seconds.",tags:["2D animation","Explainer","Illustration"]}
+  {id:"p26",name:"Yusuf Demirkol",role:"Registered architect (ARB)",group:"arch",region:"Leicester",hrs:"8-12 hrs/wk",status:"team",teamId:"t02",complete:true,bio:"",tags:["Team lead"],links:[{"label":"Practice","url":"https://example.com/p26"},{"label":"Selected projects","url":"https://example.com/p26-work"}]},
+  {id:"p27",name:"Saoirse Mulvaney",role:"Registered architect (RIAI)",group:"arch",region:"Dublin",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"RIAI registered, practice in Dublin. Interested in coastal erosion and relocation, happy to lead.",tags:["Team lead","RIAI","Coastal"],links:[{"label":"Practice","url":"https://example.com/p27"},{"label":"Selected projects","url":"https://example.com/p27-work"}]},
+  {id:"p28",name:"Benedict Oyinlola",role:"Animator",group:"film",region:"Brighton",hrs:"4-8 hrs/wk",status:"available",complete:true,bio:"2D animation and explainer work. Good at making a technical idea legible in 30 seconds.",tags:["2D animation","Explainer","Illustration"],links:[{"label":"Showreel","url":"https://vimeo.com/p28"},{"label":"Recent work","url":"https://example.com/p28-work"}]}
 ];
 
 const SAMPLE_TEAMS = [
@@ -448,6 +469,62 @@ async function api(path, options){
   let body = null;
   try { body = await res.json(); } catch { body = null; }
   return { status: res.status, ok: res.ok, body };
+}
+
+/* ---- spam check ----------------------------------------------------------
+   The server verifies a Turnstile token on signup, sign-in and introductions
+   whenever TURNSTILE_SECRET_KEY is set. The page learns from /api/config
+   whether the check is on, so the two halves can never disagree: no site
+   key, no widget, and the server is not asking for one either. */
+let CONFIG = { turnstile_site_key: null };
+let TS_READY = false;
+const TS_MOUNTED = new Map();              // slot name -> widget id
+
+async function loadConfig(){
+  const r = await api("/api/config");
+  if(r.ok && r.body && r.body.ok) CONFIG = r.body;
+  if(!CONFIG.turnstile_site_key) return;
+  const s = document.createElement("script");
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=turnstileReady";
+  s.async = true; s.defer = true;
+  document.head.appendChild(s);
+}
+window.turnstileReady = function(){ TS_READY = true; mountTurnstile(); };
+
+function mountTurnstile(){
+  if(!TS_READY || !CONFIG.turnstile_site_key || !window.turnstile) return;
+  document.querySelectorAll("[data-turnstile]").forEach(node => {
+    const slot = node.getAttribute("data-turnstile");
+    if(TS_MOUNTED.has(slot)) return;
+    try {
+      TS_MOUNTED.set(slot, window.turnstile.render(node, {
+        sitekey: CONFIG.turnstile_site_key, action: slot, theme: "light"
+      }));
+    } catch { /* already rendered into this node */ }
+  });
+}
+
+/* The whole view is replaced on every route change, so widgets have to be
+   handed back before their container disappears or Turnstile keeps them. */
+function unmountTurnstile(){
+  if(!window.turnstile) { TS_MOUNTED.clear(); return; }
+  TS_MOUNTED.forEach(id => { try { window.turnstile.remove(id); } catch {} });
+  TS_MOUNTED.clear();
+}
+
+/* undefined when the check is off, so the field is left out of the body
+   altogether; "" when it is on but unsolved, which the server rejects. */
+function spamToken(slot){
+  if(!CONFIG.turnstile_site_key) return undefined;
+  const id = TS_MOUNTED.get(slot);
+  if(!id || !window.turnstile) return "";
+  return window.turnstile.getResponse(id) || "";
+}
+
+/* A token is spent once it is checked, so a retry needs a fresh one. */
+function resetToken(slot){
+  const id = TS_MOUNTED.get(slot);
+  if(id && window.turnstile){ try { window.turnstile.reset(id); } catch {} }
 }
 
 async function loadBoard(){
@@ -725,6 +802,7 @@ function viewJoin(){
 
         <p class="hint" style="margin:1em 0 1.4em">You need to be 18 or over. Hide or delete your card at any time from your card link. The Alan Davidson Foundation is the data controller. <a href="#" style="border-bottom:1px solid">Privacy notice</a>.</p>
 
+        <div class="ts-slot" data-turnstile="signup"></div>
         <button class="button button--solid button--lg button--block" id="f-submit">Join the board and download the brief</button>
         <p class="hint" id="f-status" style="margin-top:.9em" role="status" aria-live="polite"></p>
       </div>
@@ -832,6 +910,7 @@ function viewSignIn(expired){
         <label for="s-email">Email</label>
         <input class="input" id="s-email" type="email" placeholder="you@example.com" autocomplete="email">
       </div>
+      <div class="ts-slot" data-turnstile="login"></div>
       <button class="button button--solid button--lg button--block" id="s-submit">Send me a link</button>
       <p class="hint" id="s-status" style="margin-top:.9em" role="status" aria-live="polite"></p>
     </div>
@@ -918,7 +997,9 @@ function render(){
   }
   document.body.dataset.view = view;
   document.getElementById("notice").style.display = (view==="board"||view==="teams") ? "" : "none";
+  unmountTurnstile();
   el.innerHTML = html;
+  mountTurnstile();
   document.querySelectorAll("[data-nav]").forEach(a=>{
     a.toggleAttribute("aria-current", a.dataset.nav===view);
     if(a.dataset.nav===view) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
@@ -998,7 +1079,8 @@ async function submitJoin(){
     role: val("f-role").trim(),
     region: val("f-region"),
     published: (document.getElementById("f-pub")||{}).checked !== false,
-    consent_marketing: Boolean((document.getElementById("f-marketing")||{}).checked)
+    consent_marketing: Boolean((document.getElementById("f-marketing")||{}).checked),
+    turnstile: spamToken("signup")
   };
   if(!payload.name || !payload.email || !payload.discipline_group){
     say("f-status", "Name, email and discipline are the three we cannot do without.", true);
@@ -1008,6 +1090,7 @@ async function submitJoin(){
   say("f-status", "");
   const r = await api("/api/signup", { method:"POST", body: JSON.stringify(payload) });
   busy("f-submit", false, "Join the board and download the brief");
+  if(!r.ok) resetToken("signup");
 
   if(r.status === 503){
     say("f-status", "Signups are not switched on yet. Try again shortly.", true);
@@ -1030,8 +1113,9 @@ async function submitSignIn(){
   const email = ((document.getElementById("s-email")||{}).value || "").trim();
   if(!email){ say("s-status", "Enter your email address.", true); return; }
   busy("s-submit", true, "Sending\u2026");
-  const r = await api("/api/login", { method:"POST", body: JSON.stringify({ email }) });
+  const r = await api("/api/login", { method:"POST", body: JSON.stringify({ email, turnstile: spamToken("login") }) });
   busy("s-submit", false, "Send me a link");
+  if(!r.ok) resetToken("login");
   if(r.status === 503){ say("s-status", "Sign-in is not switched on yet. Try again shortly.", true); return; }
   if(!r.ok){ say("s-status", (r.body && r.body.error && r.body.error.message) || "That did not work. Try again.", true); return; }
   // Always the same answer, whether or not the address is on the board.
@@ -1105,9 +1189,16 @@ document.addEventListener("click", e => {
 (function(){
   const bar = document.getElementById("preview-bar");
   if(!bar) return;
-  bar.innerHTML = DEMO
-    ? `<span>Demo. Every person and team shown is invented sample data.</span><span>Nothing submitted here is stored</span>`
-    : `<span>Preview. Collaborators are live records; teams are still sample data.</span><span><a href="?demo=1#/board" style="color:inherit;border-bottom:1px solid">See the sample set</a></span>`;
+  const target = DEMO ? location.pathname + location.hash : location.pathname + "?demo=1" + location.hash;
+  bar.innerHTML = `
+    <span>${DEMO
+      ? "Sample data. Every person and team shown is invented, and nothing you type is stored."
+      : "Live data. Real collaborator records; teams are still sample data."}</span>
+    <span class="demo-switch">
+      <a href="${target}" class="demo-switch__btn${DEMO ? " is-on" : ""}" id="demo-toggle">
+        <i></i>Sample data ${DEMO ? "on" : "off"}
+      </a>
+    </span>`;
 })();
 
 /* deadline countdown against the 2027 registration close */
@@ -1120,6 +1211,7 @@ document.addEventListener("click", e => {
 window.addEventListener("hashchange",render);
 render();
 loadBoard();
+loadConfig();
 </script>
 </body>
 </html>

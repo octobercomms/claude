@@ -28,7 +28,13 @@ export const onRequestGet = guard(async ({ request, env }) => {
     ok: true,
     database: { bound: Boolean(env.DB), tables, people },
     email: { configured: mailConfigured(env), from: env.MAIL_FROM || null },
-    turnstile: { configured: turnstileConfigured(env) },
+    turnstile: {
+      configured: turnstileConfigured(env),
+      site_key_set: Boolean(env.TURNSTILE_SITE_KEY),
+      // A secret without a site key means the page sends no token and the
+      // server rejects every submission. Worth shouting about.
+      half_configured: Boolean(env.TURNSTILE_SECRET_KEY) !== Boolean(env.TURNSTILE_SITE_KEY),
+    },
     migrations_enabled: env.ALLOW_MIGRATIONS === '1',
     ready_for_launch:
       mailConfigured(env) && turnstileConfigured(env) && tables.includes('people') && env.ALLOW_MIGRATIONS !== '1',

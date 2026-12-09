@@ -318,6 +318,158 @@ console.log('\n== erasure ==');
   check('the address can be used again after erasure', reuse.status === 201, reuse.body);
 }
 
+console.log('\n== configuration ==');
+{
+  const cfg = await api('/api/config');
+  check('config is readable without a session', cfg.status === 200 && cfg.body.ok === true, cfg.body);
+  check('no site key locally, so the page renders no widget', cfg.body.turnstile_site_key === null, cfg.body);
+  check('config is cached at the edge', /s-maxage=/.test(cfg.headers.get('cache-control') || ''), cfg.headers.get('cache-control'));
+
+  const st = await admin('/api/admin/status');
+  check('status reports a half-configured spam check', st.body.turnstile.half_configured === false, st.body.turnstile);
+}
+
+console.log('\n== bundled schema ==');
+{
+  const { readFileSync } = await import('node:fs');
+  const onDisk = readFileSync(new URL('../schema/0001_init.sql', import.meta.url), 'utf8');
+  const { SCHEMA_SQL, SCHEMA_NAME } = await import('../lib/schema.js');
+  check(
+    'lib/schema.js is in step with schema/0001_init.sql',
+    SCHEMA_SQL === onDisk,
+    { generated: SCHEMA_SQL.length, file: onDisk.length, hint: 'run npm run build:schema' }
+  );
+  check('the bundled migration carries its name', SCHEMA_NAME === '0001_init', SCHEMA_NAME);
+}
+
+console.log('\n== teams ==');
+{
+  const stamp = Date.now();
+  const join = async (name, email, group = 'film') => {
+    const r = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, discipline_group: group, region: 'London' }),
+    });
+    if (r.status !== 201) throw new Error(`signup for ${email} failed: ${JSON.stringify(r.body)}`);
+    return { ...r.body.person, email };
+  };
+
+  const lead = await join('Tess Lead', `lead-${stamp}@example.com`);
+  const other = await join('Otto Other', `other-${stamp}@example.com`, 'comms');
+  const cookie = mintSession(lead.id);
+  const otherCookie = mintSession(other.id);
+  const asLead = (path, options = {}) =>
+    api(path, { ...options, headers: { ...(options.headers || {}), cookie } });
+  const asOther = (path, options = {}) =>
+    api(path, { ...options, headers: { ...(options.headers || {}), cookie: otherCookie } });
+
+  const anon = await api('/api/teams', { method: 'POST', body: JSON.stringify({ name: 'Nope' }) });
+  check('registering a team needs a session', anon.status === 401, anon.body);
+
+  const thin = await asLead('/api/teams', { method: 'POST', body: JSON.stringify({ name: 'No architect' }) });
+  check('a team without a registered architect is refused', thin.status === 400 && thin.body.error.errors.arch_name, thin.body);
+
+  const made = await asLead('/api/teams', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'Team Alpha',
+      arch_name: 'A. Architect',
+      arch_reg: 'ARB 123456',
+      angle: 'A long-term plan for the site.',
+      open_roles: [{ group: 'comms', label: 'Sound designer' }, { group: 'nonsense', label: 'Ignored' }],
+      members: [
+        { name: 'Otto Other', email: other.email, role: 'Sound' },
+        { name: 'Otto Other', email: other.email.toUpperCase(), role: 'Duplicate' },
+        { name: 'No Address', role: 'Model maker' },
+      ],
+    }),
+  });
+  check('a team is created', made.status === 201 && made.body.ok, made.body);
+  const team = made.body.team;
+  check('the creator becomes the lead', team && team.lead === 'Tess Lead', team && team.lead);
+  check('the lead id is not published', !JSON.stringify(team).includes(lead.id), 'a person id leaked into the public team');
+  check('the lead is confirmed without a link', team.members.some(m => m.confirmed && m.name === 'Tess Lead'), team.members);
+  check('an unknown discipline is dropped from open roles', team.open.length === 1, team.open);
+  check('a duplicate address is one member, not two', team.members.filter(m => m.name === 'Otto Other').length === 1, team.members);
+  check('a member without an address is still a row', team.members.some(m => m.name === 'No Address'), team.members);
+  check('an invited member starts unconfirmed', team.members.find(m => m.name === 'Otto Other').confirmed === false, team.members);
+  check("an invited member inherits their card's discipline", team.members.find(m => m.name === 'Otto Other').group === 'comms', team.members);
+  check('no email configured locally, so nothing is claimed sent', made.body.invites.every(i => i.invited === false), made.body.invites);
+  check("an addressless member is reported as such", made.body.invites.some(i => i.reason === 'no_email'), made.body.invites);
+
+  const listed = await api('/api/teams');
+  check('the team is on the public list', listed.body.teams.some(t => t.id === team.id), listed.body.teams.map(t => t.id));
+  check('the team list is cached', /s-maxage=/.test(listed.headers.get('cache-control') || ''), listed.headers.get('cache-control'));
+
+  const single = await api(`/api/team/${team.id}`);
+  check('a team reads on its own', single.status === 200 && single.body.team.id === team.id, single.body);
+  check('member addresses are not published', JSON.stringify(single.body).indexOf(other.email.toLowerCase()) === -1, 'email leaked into the public team');
+
+  const notLead = await asOther(`/api/team/${team.id}`, { method: 'PATCH', body: JSON.stringify({ name: 'Hijacked' }) });
+  check('only the lead can edit a team', notLead.status === 403, notLead.body);
+
+  const edited = await asLead(`/api/team/${team.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'complete' }) });
+  check('the lead can close the team', edited.status === 200 && edited.body.team.status === 'complete', edited.body);
+  check('a partial edit leaves the rest alone', edited.body.team.arch.reg === 'ARB 123456', edited.body.team);
+
+  // The claim link cannot be read from an email here, so it is minted the
+  // same way a session is: the plaintext never reaches the database.
+  const pending = team.members.find(m => m.name === 'Otto Other');
+  const claimSecret = randomBytes(32).toString('base64url');
+  sql(
+    `INSERT INTO auth_tokens (token_hash, kind, team_member_id, email_key, expires_at, created_at) VALUES ('${createHash('sha256').update(claimSecret).digest('hex')}', 'claim', '${pending.id}', '${other.email.toLowerCase()}', '${new Date(Date.now() + 86400000).toISOString()}', '${new Date().toISOString()}')`
+  );
+
+  const looked = await api(`/api/claim/${claimSecret}`);
+  check('a claim link resolves without a session', looked.status === 200 && looked.body.member.id === pending.id, looked.body);
+  check('looking does not settle it', looked.body.settled === false, looked.body);
+  const again = await api(`/api/claim/${claimSecret}`);
+  check('looking twice still works', again.status === 200, again.body);
+
+  const bad = await api(`/api/claim/${claimSecret}`, { method: 'POST', body: JSON.stringify({ decision: 'maybe' }) });
+  check('a claim needs confirm or remove', bad.status === 400, bad.body);
+
+  const confirmed = await api(`/api/claim/${claimSecret}`, { method: 'POST', body: JSON.stringify({ decision: 'confirm' }) });
+  check('confirming joins the team', confirmed.status === 200 && confirmed.body.team.members.find(m => m.id === pending.id).confirmed === true, confirmed.body);
+  const spent = await api(`/api/claim/${claimSecret}`, { method: 'POST', body: JSON.stringify({ decision: 'remove' }) });
+  check('the claim link is spent once used', spent.status === 404, spent.body);
+
+  const onTeam = sql(`SELECT status, team_id FROM people WHERE id = '${other.id}'`);
+  check("confirming moves the member's card onto the team", onTeam[0].status === 'team' && onTeam[0].team_id === team.id, onTeam);
+
+  const added = await asLead(`/api/team/${team.id}/members`, {
+    method: 'POST',
+    body: JSON.stringify({ members: [{ name: 'Late Arrival', email: `late-${stamp}@example.com`, role: 'Writer' }] }),
+  });
+  check('the lead can add a member after registering', added.status === 200 && added.body.team.members.some(m => m.name === 'Late Arrival'), added.body);
+
+  const removedByOther = await asOther(`/api/team/${team.id}/members?member=${pending.id}`, { method: 'DELETE' });
+  check('only the lead can remove a member', removedByOther.status === 403, removedByOther.body);
+
+  const leadMember = (await api(`/api/team/${team.id}`)).body.team.members.find(m => m.name === 'Tess Lead');
+  const selfRemove = await asLead(`/api/team/${team.id}/members?member=${leadMember.id}`, { method: 'DELETE' });
+  check('the lead cannot remove themselves', selfRemove.status === 400, selfRemove.body);
+
+  const removed = await asLead(`/api/team/${team.id}/members?member=${pending.id}`, { method: 'DELETE' });
+  check('a removed member drops off the team', removed.status === 200 && !removed.body.team.members.some(m => m.id === pending.id), removed.body.team.members);
+  const freed = sql(`SELECT status, team_id FROM people WHERE id = '${other.id}'`);
+  check('a removed member is available again', freed[0].status === 'available' && !freed[0].team_id, freed);
+  const orphaned = sql(`SELECT COUNT(*) AS n FROM auth_tokens WHERE team_member_id = '${pending.id}'`);
+  check('their outstanding links are destroyed', Number(orphaned[0].n) === 0, orphaned);
+
+  // Two teams is the cap.
+  const second = await asLead('/api/teams', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Team Beta', arch_name: 'B. Architect', arch_reg: 'RIAI 99' }),
+  });
+  check('a second team is allowed', second.status === 201, second.body);
+  const third = await asLead('/api/teams', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Team Gamma', arch_name: 'C. Architect', arch_reg: 'ARB 1' }),
+  });
+  check('a third team is refused', third.status === 409 && third.body.error.code === 'team_limit', third.body);
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed\n`);
 if (failures.length) {
   for (const f of failures) console.log(`FAILED: ${f.name}`);

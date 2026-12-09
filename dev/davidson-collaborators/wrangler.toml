@@ -12,7 +12,7 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "davidson-collaborators"
-database_id = "PLACEHOLDER_SET_AFTER_CREATE"
+database_id = "52ea48f0-47ac-4ae0-bb3f-8e8d6f1c0d19"
 
 # Secrets are NOT here. These go in the Pages project as encrypted secrets:
 #   ADMIN_TOKEN           bearer token for /api/admin/*

@@ -8,7 +8,10 @@
     "migrate:remote": "wrangler d1 execute davidson-collaborators --remote --file=schema/0001_init.sql",
     "test": "node test/api.test.mjs",
     "test:ui": "node test/ui-public.cjs && node test/ui-mycard.cjs",
-    "test:all": "npm run test && npm run test:ui"
+    "test:all": "npm run test && npm run test:ui",
+    "build:schema": "node scripts/build-schema.mjs",
+    "test:turnstile": "node test/ui-turnstile.cjs",
+    "dev:turnstile": "wrangler pages dev --local --port 8788 --ip 127.0.0.1 --binding TURNSTILE_SITE_KEY=1x00000000000000000000AA --binding TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA"
   },
   "devDependencies": {
     "wrangler": "^4.42.0"
