@@ -154,9 +154,44 @@ Setting it up, once an account exists:
 3. Deploy. The board is live on a `*.pages.dev` address straight away.
 4. The CNAME for `teams.thedavidsonprize.com` goes on last, in Custom domains.
 
-An API token with Account / Cloudflare Pages / Edit, and later D1 / Edit and
-Workers R2 Storage / Edit, lets the deploy, the database and the storage be
-driven from here instead of the dashboard.
+### Cloudflare account
+
+A dedicated account was created for the Prize on 9 December 2026, separate from
+October's own. Account ID `3b96edcc791f88d14aec39b92f9c842a`. It is registered
+to a Caro Communications address, not to the Foundation. That is a live
+question rather than a settled one: the Foundation is the controller and the
+board accumulates people over years, so an account the Foundation owns, with
+Caro and October as members, is what survives a change of agency.
+
+An API token for that account is held as a network secret on October's cloud
+environment, so Claude Code sessions reach `api.cloudflare.com` without the
+token being pasted anywhere.
+
+**What a session can and cannot do with it:**
+
+| Works from a session | Blocked |
+|---|---|
+| Create and delete Pages projects | Uploading files to Pages |
+| Create and query D1 databases | |
+| Account-level reads | |
+
+Deploying files is blocked for a reason that will not change: Pages direct
+upload asks `/pages/projects/{p}/upload-token` for a short-lived JWT and sends
+it on `/pages/assets/*`. The environment's credential proxy rewrites the
+`Authorization` header on every request to that host, so the JWT is replaced by
+the account token and the upload is rejected with `8000013 Authorization
+failed`. This was confirmed directly: a valid JWT was obtained and then refused
+on the next call. `wrangler pages deploy` fails the same way for the same
+reason. Do not spend time on token permissions, it is not a permissions
+problem.
+
+So the Pages project must be connected to Git, which also means every merge to
+`main` deploys itself with nobody involved. The connection is OAuth and can
+only be made in the dashboard; the API cannot do it. A direct-upload project
+cannot be converted to a git-connected one later, so do not create one as a
+stopgap.
+
+R2 needs enabling once in the dashboard before the API will touch it.
 
 ## Stack
 
