@@ -75,17 +75,23 @@ stripes, which keeps it distinct from architecture's solid black.
 
 Read from the live site's stylesheet (`thedavidsonprize.com/assets/styles/build/style.css`).
 
-- **Type**: FK Grotesk, self-hosted in `prototype/fonts/`. Regular 400 carries
-  everything, as the live site does. Bold 700 is loaded and used only for
-  inline emphasis. The Regular woff2 was generated from the supplied OTF
-  because only the woff was provided.
+- **Type**: FK Grotesk Regular 400, self-hosted in `prototype/fonts/`, and
+  nothing else. The main site runs on a single weight, so the bold face is not
+  loaded at all and no italic is synthesised. Hierarchy comes from size and
+  case: headings, card names and the header lockup are uppercase, and inline
+  emphasis that would have been bold is set in caps at the same weight. The
+  Regular woff2 was generated from the supplied OTF because only the woff was
+  provided. `FKGrotesk-Bold.*` stays in `fonts/` unused, in case a later
+  requirement needs it.
 - **Fluid scale**: large 12.5vw mobile / 4.5vw desktop; medium 5vw / 2vw;
   small 4.375vw / 1.4166vw.
 - **Colour**, from the brand sheet: purple `#685BC7` primary, mint `#78E6D0`
   the background the Prize is known by, green `#00BF6F` / amber `#F2A900` /
   orange `#FE5000` accents, black `#000000` for all type and the primary
   logotype, white `#FFFFFF` for the reversed logotype on black.
-- **Buttons**: 1px solid black, uppercase, tight padding, invert on hover.
+- **Buttons**: 1px solid black, uppercase, padding `.3em .55em`, and a white
+  fill on hover, matching the site's READ MORE. Solid black buttons go white
+  on hover too, so every button lands in the same place.
 - **Zero border radius** anywhere.
 - **Spacing**: 1/16 viewport grid. 6.25vw base unit, 2.5vw gutter.
 - **Section dividers**: `skewY` slants, around -9 to -18 degrees.
@@ -111,7 +117,11 @@ The header pairs the stacked logotype with a rule and "Collaborators Board". The
 angled logomark was tried there first and its knocked-out type is illegible at
 header size, so it moved to the favicon. The footer sits behind a black `skewY`
 slant, which is the same device the main site uses between sections and which
-echoes the angled logomark.
+echoes the angled logomark. The slant is cut with `clip-path` on the footer
+itself rather than a skewed pseudo-element: a skewed box pivoted at its left
+edge lifts its right corner by `width x tan(angle)`, which outruns any fixed
+height and opens a wedge of page colour at wide viewports. A clip of the panel
+cannot gap at any width.
 
 ## Stack
 
