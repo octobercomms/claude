@@ -9,7 +9,9 @@ Prototype: `dev/davidson-collaborators/prototype/collaborators-board.html` (open
 
 ## Status
 
-Clickable front-end prototype complete. No backend yet.
+Clickable front-end prototype complete and deployed to Cloudflare Pages on the
+Prize account: <https://davidson-collaborators.pages.dev>. Every person and
+team on it is invented sample data and a preview bar says so. No backend yet.
 
 ## The problem it solves
 
@@ -146,14 +148,15 @@ October added as members survives a change of PR agency; an account owned by
 the agency does not. Whichever is chosen, record it here, because it determines
 who can recover the database if the relationship with the agency ends.
 
-Setting it up, once an account exists:
+**It is live.** Pages project `davidson-collaborators` on the Prize account,
+published by GitHub Actions on every merge to `main`, serving at
+<https://davidson-collaborators.pages.dev>. Verified on 9 December 2026: 28
+cards, FK Grotesk loading, nothing above weight 400, `_headers` honoured,
+`robots.txt` serving, no console errors and no failed requests.
 
-1. Workers & Pages, Create, **Pages**, Connect to Git, pick
-   `octobercomms/claude`. Not the Workers flow, see below.
-2. Production branch `main`. Build command: leave empty. Build output
-   directory: `dev/davidson-collaborators/prototype`.
-3. Deploy. The board is live on a `*.pages.dev` address straight away.
-4. The CNAME for `teams.thedavidsonprize.com` goes on last, in Custom domains.
+The CNAME for `teams.thedavidsonprize.com` goes on last. Add the hostname in
+the project's Custom domains tab **first**, then create the CNAME at the
+registrar.
 
 ### Cloudflare account
 
@@ -186,11 +189,9 @@ on the next call. `wrangler pages deploy` fails the same way for the same
 reason. Do not spend time on token permissions, it is not a permissions
 problem.
 
-So the project must be connected to Git, which also means every merge to
-`main` deploys itself with nobody involved. The connection is OAuth and can
-only be made in the dashboard; the API cannot do it. A direct-upload project
-cannot be converted to a git-connected one later, so do not create one as a
-stopgap.
+So the files are pushed by a GitHub Action instead, which is covered below.
+Cloudflare's own Git integration was the first choice and is not available
+here either, for a separate reason, also below.
 
 ### It has to be Pages, not Workers
 
@@ -256,14 +257,41 @@ which point at October's account:
 Until both are set the workflow logs a warning, skips the publish, and leaves
 the marker tag alone so the commit is retried once they exist.
 
+**Two traps cost four failed runs on 9 December 2026, both about what gets
+pasted into `DAVIDSON_CLOUDFLARE_API_TOKEN`:**
+
+| Length | What it actually is |
+|---|---|
+| 32 hex | The token **ID** from the tokens list, not the token |
+| 37 hex | A global API key |
+| 64 hex | An R2 **secret access key** |
+| 40 or 53 | An API token |
+
+The token value appears once, on the screen immediately after you create or
+roll it. Rolling a token in Cloudflare does nothing to the GitHub secret; that
+has to be edited separately.
+
+Do **not** gate on length. Cloudflare issues tokens longer than the documented
+40 characters; the one in use is 53. The workflow calls
+`/user/tokens/verify` and takes the API's verdict, using the length only to
+explain a rejection. An earlier version hard-failed anything that was not 40
+and rejected a perfectly good token.
+
+**D1 is not offered as a token permission** on this account. The search box in
+the permission picker returns nothing for `d1`. Workers Scripts Write is what
+the token carries instead.
+
 ### The Worker, for now
 
 A Worker named `claude` serves the same files at
 `claude.davidson-collaborators.workers.dev`, git-connected through Workers
 Builds and deploying on merge. Workers Builds has no equivalent of the Pages
-one-account restriction, which is why that route worked. Keep it as the
-preview link until Pages is publishing, then retire it: it cannot take the
-CNAME.
+one-account restriction, which is why that route worked when Pages git-connect
+would not.
+
+Pages is now publishing, so the Worker is redundant and should be deleted. It
+cannot take the CNAME. A second Worker, `davidson-collaborators-preview`, is
+left over from a failed `wrangler pages project create` and should go too.
 
 ## Stack
 
