@@ -43,10 +43,12 @@ const PAGES = {
   // it is a daily-use screen and that chunk is already the largest in
   // the build.
   time:      { file: 'TimePage.jsx',         v: 'screen' },
+  // Open calls likewise: a daily-use triage screen, not configuration.
+  opencalls: { file: 'OpenCallsPage.jsx',    v: 'screen' },
 };
 
 // The sections that live at the top level rather than under /clients/:id.
-const GLOBAL = new Set(['settings', 'database', 'bizdev', 'accounts', 'time']);
+const GLOBAL = new Set(['settings', 'database', 'bizdev', 'accounts', 'time', 'opencalls']);
 
 test('every section is covered by this file, so nothing is silently skipped', () => {
   assert.deepEqual(Object.keys(PAGES).sort(), Object.keys(SECTIONS).sort());

@@ -294,7 +294,7 @@ ok(alerts.alertHtml({ ...sample, title: '<img src=x onerror=1>' }).includes('&lt
 
 // An alert that asks for a decision has to offer somewhere to record it.
 const linked = alerts.alertHtml({ ...sample, opportunity_id: 'abc-123' });
-ok(linked.includes('/open-calls/radar/abc-123'),
+ok(linked.includes('/open-calls/radar?call=abc-123'),
   'the alert links to the item in OMI, not only to the issuing body');
 ok(linked.includes("OMI's read"),
   "and the model's reasoning is labelled as OMI's read rather than set in the same table as the extracted facts");

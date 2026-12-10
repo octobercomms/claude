@@ -304,6 +304,26 @@ router.patch('/settings/current', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// The Monday read, as data.
+//
+// POST /digest?preview=1 returns the email's own HTML, which is the wrong thing
+// for a screen twice over: its inline styles are built for Outlook, and a page
+// built from it could not carry the decision controls that are the point of
+// looking. One query set, two renderers.
+router.get('/digest/data', async (_req, res) => {
+  try {
+    const settings = await match.settings();
+    const threshold = Number(settings.match_threshold) || 0.6;
+    const [open, missed, trouble, gaps] = await Promise.all([
+      digest.openItems(threshold),
+      digest.missedSince(7),
+      digest.sourceTrouble(),
+      match.coverageGaps(),
+    ]);
+    res.json({ open, missed, trouble, gaps, threshold, digest_day: settings.digest_day });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 router.get('/report/quarterly', async (req, res) => {
   try { res.json({ rows: await digest.quarterlyReview({ months: parseInt(req.query.months, 10) || 3 }) }); }
   catch (e) { res.status(500).json({ error: e.message }); }

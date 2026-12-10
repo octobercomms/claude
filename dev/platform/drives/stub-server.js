@@ -882,6 +882,239 @@ const PIXEL_PNG = Buffer.from(
 // this, a single missing file took the process down and left every later
 // drive reporting a connection refusal — the failure looked like it belonged
 // to the drives rather than to the stub.
+// ---------------------------------------------------------------------------
+// Opportunity Radar / Open calls.
+//
+// Three shapes the screen has to survive, so they are all in the fixture
+// rather than one happy row:
+//
+//   OPP-1  read, matched, one client above the threshold and one below it;
+//   OPP-2  extracted but with no readable deadline, so needs_manual_check is
+//          set — the state the engine guarantees to miss unless a person can
+//          set the date, which is what the detail pane is for;
+//   OPP-3  never extracted, so its title came off a listing card and nothing
+//          downstream should trust it.
+//
+// Deliberately mutable: the drive declines a match and reads the row back, and
+// a frozen fixture would pass that assertion against a screen that sent
+// nothing. /__opp/reset puts it back, same convention as /__time/reset.
+const OPP_SEED = () => ({
+  opportunities: [
+    {
+      id: 'o1', title: 'Architecture in India showcase', type: 'open_call',
+      issuing_body: 'RIBA', url: 'https://example.org/riba/india',
+      deadline: '2027-01-08', opened_at: '2026-11-20',
+      entry_fee: '0.00', currency: 'GBP',
+      eligibility_text: 'Open to RIBA chartered practices with built work in India.',
+      opportunity_status: 'new', needs_manual_check: false,
+      first_seen: '2026-12-01T07:10:00Z', extracted_at: '2026-12-01T07:40:00Z',
+      source_name: 'RIBA — awards',
+      raw_content: 'RIBA invites submissions for an Architecture in India showcase…',
+      matches: [
+        { id: 'm1', client_id: 'c1', client_name: 'Studio Saar', match_score: '0.88',
+          match_reason: 'Built work in Rajasthan and RIBA chartered, so the eligibility is met outright.',
+          status: 'new', outcome: null, owner_name: 'Carolyn', owner_email: 'carolyn@example.org' },
+        { id: 'm2', client_id: 'c2', client_name: 'Atlas Interiors', match_score: '0.41',
+          match_reason: 'Interiors only and no India work, so the showcase does not apply.',
+          status: 'new', outcome: null, owner_name: null, owner_email: null },
+      ],
+    },
+    {
+      id: 'o2', title: 'Civic Trust Awards 2027', type: 'award_entry',
+      issuing_body: 'Civic Trust', url: 'https://example.org/civic',
+      deadline: null, opened_at: '2026-12-02',
+      entry_fee: '495.00', currency: 'GBP',
+      eligibility_text: 'Completed schemes in the UK.',
+      opportunity_status: 'new', needs_manual_check: true,
+      first_seen: '2026-12-02T07:10:00Z', extracted_at: '2026-12-02T07:40:00Z',
+      source_name: 'Civic Trust Awards',
+      raw_content: 'Entries open for the 2027 awards. Closing date to be confirmed.',
+      matches: [
+        { id: 'm3', client_id: 'c1', client_name: 'Studio Saar', match_score: '0.72',
+          match_reason: 'Two completed UK civic schemes in the last three years.',
+          status: 'entering', outcome: null, owner_name: 'Carolyn', owner_email: 'carolyn@example.org' },
+      ],
+    },
+    {
+      id: 'o3', title: 'What is on at the Design Museum this winter plus book now',
+      type: null, issuing_body: 'Design Museum', url: 'https://example.org/dm',
+      deadline: null, opened_at: null, entry_fee: null, currency: null,
+      eligibility_text: null, opportunity_status: 'new', needs_manual_check: false,
+      first_seen: '2026-12-09T07:10:00Z', extracted_at: null,
+      source_name: 'Design Museum', raw_content: null, matches: [],
+    },
+  ],
+});
+let OPP = OPP_SEED();
+
+// The list endpoint returns one row per (opportunity, client) pair, which is
+// what the page groups. A fixture that pre-grouped them would let a broken
+// grouping pass.
+const oppRows = () => OPP.opportunities.flatMap((o) => {
+  const { matches, raw_content, ...rest } = o;
+  if (!matches.length) return [{ ...rest, match_id: null, client_id: null, client_name: null,
+    match_score: null, match_reason: null, match_status: null, outcome: null }];
+  return matches.map(m => ({
+    ...rest, match_id: m.id, client_id: m.client_id, client_name: m.client_name,
+    match_score: m.match_score, match_reason: m.match_reason, match_status: m.status, outcome: m.outcome,
+  }));
+});
+
+const oppFind = id => OPP.opportunities.find(o => o.id === id);
+const oppMatch = (mid) => {
+  for (const o of OPP.opportunities) {
+    const m = o.matches.find(x => x.id === mid);
+    if (m) return { o, m };
+  }
+  return null;
+};
+
+const OPP_SOURCES = [
+  { id: 's1', name: 'RIBA — awards', issuing_body: 'RIBA', url: 'https://example.org/riba/awards',
+    parser_type: 'page', parser_config: { selector: 'main' }, check_frequency: 'daily',
+    active: true, inactive_reason: null, last_checked: '2026-12-10T07:12:00Z', last_status: 'ok: 14 items, 2 new',
+    robots_allowed: true, robots_crawl_delay: null, content_signal: 'search=yes, ai-train=no', allow_ai_extract: true, stored: 14 },
+  { id: 's2', name: 'RIBA Journal', issuing_body: 'RIBA', url: 'https://example.org/ribaj',
+    parser_type: 'rss', parser_config: {}, check_frequency: 'daily',
+    active: false, inactive_reason: 'blocks our user agent, so we do not fetch it',
+    last_checked: '2026-12-01T07:12:00Z', last_status: 'blocked: 403',
+    robots_allowed: false, robots_crawl_delay: null, content_signal: null, allow_ai_extract: true, stored: 0 },
+  { id: 's3', name: 'Dezeen Awards', issuing_body: 'Dezeen', url: 'https://example.org/dezeen',
+    parser_type: 'rss', parser_config: {}, check_frequency: 'daily',
+    active: true, inactive_reason: null, last_checked: '2026-12-10T07:12:00Z', last_status: 'ok: 30 items, 0 new',
+    robots_allowed: true, robots_crawl_delay: 10, content_signal: null, allow_ai_extract: true, stored: 30 },
+];
+
+function oppRoute(req, res, url) {
+  const send = (code, body) => {
+    res.writeHead(code, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
+    return true;
+  };
+  const read = () => new Promise((resolve) => {
+    let raw = '';
+    req.on('data', c => { raw += c; });
+    req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve({}); } });
+  });
+
+  if (url === '/__opp/reset') { OPP = OPP_SEED(); return send(200, { ok: true }); }
+  if (!url.startsWith('/api/opportunities')) return false;
+
+  if (url === '/api/opportunities' && req.method === 'GET') {
+    const rows = oppRows();
+    return send(200, { opportunities: rows, has_more: false, limit: 800 });
+  }
+  if (url === '/api/opportunities/sources' && req.method === 'GET') return send(200, { sources: OPP_SOURCES });
+  if (url === '/api/opportunities/settings/current') {
+    return send(200, { settings: { match_threshold: '0.60', shared_recipients: ['team@example.org'], digest_day: 'monday' } });
+  }
+  if (url === '/api/opportunities/status/summary') {
+    return send(200, {
+      counts: { actionable: 2, noise: 0, unextracted: 1, needs_check: 1, closing_soon: 1, missed: 1, awaiting_outcome: 0 },
+      pending_extraction: 1,
+      uncovered_clients: [{ id: 'c3', name: 'Falcon Lighting', no_profile: true, no_owner: false }],
+      sources: { total: 3, active: 2, unhappy: 1, last_checked: new Date().toISOString() },
+    });
+  }
+  if (url === '/api/opportunities/digest/data') {
+    const open = oppRows().filter(r => r.match_id && Number(r.match_score) >= 0.6).map(r => ({
+      id: r.id, title: r.title, issuing_body: r.issuing_body, url: r.url, type: r.type,
+      deadline: r.deadline, entry_fee: r.entry_fee, currency: r.currency,
+      needs_manual_check: r.needs_manual_check, client_name: r.client_name,
+      status: r.match_status, match_score: r.match_score, match_reason: r.match_reason,
+      owner_name: 'Carolyn', owner_email: 'carolyn@example.org',
+    }));
+    return send(200, {
+      open,
+      missed: [{ title: 'Architecture Today reader awards', issuing_body: 'Architecture Today',
+        deadline: '2026-12-05', client_name: 'Atlas Interiors' }],
+      trouble: [{ name: 'RIBA Journal', last_status: 'blocked: 403', last_checked: '2026-12-01T07:12:00Z',
+        active: false, inactive_reason: 'blocks our user agent, so we do not fetch it' }],
+      gaps: [{ id: 'c3', name: 'Falcon Lighting', no_profile: true, no_owner: false }],
+      threshold: 0.6, digest_day: 'monday',
+    });
+  }
+  if (url === '/api/opportunities/profiles/all') {
+    return send(200, {
+      profiles: [
+        { client_id: 'c1', client_name: 'Studio Saar', sectors: ['civic', 'housing'], project_types: ['new build'],
+          regions: ['UK', 'India'], memberships: ['RIBA'], practice_size: '12', eligible_awards: ['RIBA regional'],
+          notes: 'Built work in India.', owner_email: 'carolyn@example.org', owner_name: 'Carolyn',
+          owner_user_id: null, active: true, updated_at: '2026-12-01T09:00:00Z', missing: false },
+        { client_id: 'c2', client_name: 'Atlas Interiors', sectors: ['interiors'], project_types: [], regions: ['UK'],
+          memberships: [], practice_size: null, eligible_awards: [], notes: null,
+          owner_email: null, owner_name: null, owner_user_id: null, active: true,
+          updated_at: '2026-11-20T09:00:00Z', missing: false },
+        { client_id: 'c3', client_name: 'Falcon Lighting', sectors: null, project_types: null, regions: null,
+          memberships: null, practice_size: null, eligible_awards: null, notes: null,
+          owner_email: null, owner_name: null, owner_user_id: null, active: null, updated_at: null, missing: true },
+      ],
+      gaps: [{ id: 'c3', name: 'Falcon Lighting', no_profile: true, no_owner: false }],
+    });
+  }
+  if (url === '/api/opportunities/report/quarterly') {
+    return send(200, { rows: [
+      { client_name: 'Studio Saar', entered: 3, won: 1, shortlisted: 1, declined: 2, missed: 0, awaiting_outcome: 1, fees: 990, currencies: 'GBP' },
+      { client_name: 'Atlas Interiors', entered: 0, won: 0, shortlisted: 0, declined: 1, missed: 2, awaiting_outcome: 0, fees: 0, currencies: null },
+    ] });
+  }
+
+  const one = /^\/api\/opportunities\/(o\d+)$/.exec(url);
+  if (one && req.method === 'GET') {
+    const o = oppFind(one[1]);
+    if (!o) return send(404, { error: 'opportunity not found' });
+    const { matches, ...rest } = o;
+    return send(200, {
+      opportunity: { ...rest, status: o.opportunity_status, source_url: 'https://example.org/src', content_signal: null },
+      matches,
+      alerts: o.id === 'o2'
+        ? [{ reminder_stage: 'new', recipient: 'carolyn@example.org', sent_at: '2026-12-02T08:00:00Z' }]
+        : [],
+    });
+  }
+
+  const mp = /^\/api\/opportunities\/matches\/(m\d+)$/.exec(url);
+  if (mp && req.method === 'PATCH') {
+    const found = oppMatch(mp[1]);
+    if (!found) return send(404, { error: 'match not found' });
+    read().then((body) => {
+      if (body.status) found.m.status = body.status;
+      if (body.outcome) found.m.outcome = body.outcome;
+      send(200, { match: { ...found.m } });
+    });
+    return true;
+  }
+
+  const dl = /^\/api\/opportunities\/(o\d+)\/deadline$/.exec(url);
+  if (dl && req.method === 'PATCH') {
+    const o = oppFind(dl[1]);
+    if (!o) return send(404, { error: 'opportunity not found' });
+    read().then((body) => {
+      const shape = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+      if (body.deadline !== null && !shape.test(String(body.deadline || ''))) {
+        return send(400, { error: 'deadline must be YYYY-MM-DD, or null to clear it' });
+      }
+      o.deadline = body.deadline;
+      o.needs_manual_check = body.deadline === null;
+      send(200, { opportunity: { id: o.id, deadline: o.deadline, needs_manual_check: o.needs_manual_check, status: o.opportunity_status } });
+    });
+    return true;
+  }
+
+  // The engine's own runs. The drive presses these, so they answer rather than
+  // 404, but they change nothing: a stub that pretended to poll would make the
+  // button's result untestable against the real one.
+  if (url === '/api/opportunities/poll' && req.method === 'POST') {
+    return send(200, { report: { polled: 2, inserted: 0 }, log: ['[opp] nothing new'] });
+  }
+  if (/^\/api\/opportunities\/sources\/s\d+\/poll$/.test(url) && req.method === 'POST') {
+    return send(200, { report: { items: 14, inserted: 0, skipped: 14 }, log: [] });
+  }
+  if (url === '/api/opportunities/digest' && req.method === 'POST') return send(200, { sent: 1, open: 2, missed: 1 });
+
+  return false;
+}
+
 const handler = (req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/api/edit/clients/c1/edit' && req.method === 'GET') {
@@ -909,6 +1142,8 @@ const handler = (req, res) => {
       return res.end(JSON.stringify({ ok: true }));
     }
   }
+  if (oppRoute(req, res, url)) return;
+
   if (url === '/__time/reset') {
     TIMER = null;
     TIME_ENTRIES = freshTimeEntries();

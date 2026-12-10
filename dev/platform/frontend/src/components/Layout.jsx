@@ -354,6 +354,16 @@ export default function Layout() {
               <NavLink to="/biz-dev" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="bizdev" />Biz dev</NavLink>
             </li>
           )}
+          {/* Admin-only, like Database, Biz dev and Accounts. The API admits
+              any non-client role, and the account leads who receive these
+              alerts may be viewers, so letting them in is a deliberate
+              decision rather than a default: the routes do not scope by
+              user_clients, so a viewer would see every client's matches. */}
+          {user?.role === 'admin' && (
+            <li>
+              <NavLink to="/open-calls" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="opencalls" />Open calls</NavLink>
+            </li>
+          )}
           <li>
             <NavLink to="/time" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="time" />Time</NavLink>
           </li>
