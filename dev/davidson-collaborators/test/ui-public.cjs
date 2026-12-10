@@ -98,7 +98,7 @@ t('it names the controller', prose.includes('Alan Davidson Foundation'), prose.s
 // `b` is uppercased by the design system, so innerText gives BREVO, not Brevo.
 const spoken = prose.toLowerCase();
 t('it names both processors', spoken.includes('cloudflare') && spoken.includes('brevo'), 'a processor is missing');
-t('it says where the data sits', spoken.includes('western europe'), 'no data location');
+t('it says where the data sits', spoken.includes('european union'), 'no data location');
 t('it says the board is public and indexable', /search engines can index it/i.test(prose), 'the public-by-default warning is missing');
 t('it gives a route to the ICO', prose.includes('ico.org.uk'), 'no complaint route');
 // Anything still to be confirmed is written in brackets. Every one of them has
