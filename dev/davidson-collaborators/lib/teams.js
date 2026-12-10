@@ -1,5 +1,5 @@
 import { newId, nowIso } from './ids.js';
-import { logEvent, parseJson } from './db.js';
+import { logEvent, parseJson, subjectKey } from './db.js';
 import { issueClaimToken } from './auth.js';
 import { sendMail, claimEmail, mailConfigured } from './email.js';
 import { MAX_TEAMS_PER_PERSON } from './validate.js';
@@ -101,7 +101,7 @@ export async function addMembers(env, teamId, teamName, members, { origin }) {
     const url = `${origin}/#/claim/${secret}`;
     const mail = claimEmail({ name: m.name, teamName, url });
     const sent = await sendMail(env, { to: m.email_key, toName: m.name, ...mail });
-    await logEvent(env.DB, 'claim_link_sent', m.email_key, {
+    await logEvent(env.DB, 'claim_link_sent', await subjectKey(m.email_key), {
       team: teamId,
       outcome: sent.ok ? 'sent' : sent.reason,
     });

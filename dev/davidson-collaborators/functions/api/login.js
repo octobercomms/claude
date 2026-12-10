@@ -1,5 +1,5 @@
 import { json, badRequest, tooMany, readJson, guard, notConfigured } from '../../lib/http.js';
-import { logEvent, recentCount } from '../../lib/db.js';
+import { logEvent, recentCount, subjectKey } from '../../lib/db.js';
 import { emailKey } from '../../lib/validate.js';
 import { verifyTurnstile } from '../../lib/turnstile.js';
 import { sendMail, loginEmail, mailConfigured } from '../../lib/email.js';
@@ -19,7 +19,8 @@ export const onRequestPost = guard(async ({ request, env }) => {
   if (!check.ok) return badRequest('That did not pass the spam check. Reload and try again.');
 
   if (!mailConfigured(env)) return notConfigured('Email');
-  if ((await recentCount(env.DB, 'login_link_sent', email, 3600)) >= 5) return tooMany();
+  const mailKey = await subjectKey(email);
+  if ((await recentCount(env.DB, 'login_link_sent', mailKey, 3600)) >= 5) return tooMany();
 
   const person = await env.DB
     .prepare(`SELECT id, name, email FROM people WHERE email_key = ? AND deleted_at IS NULL`)
@@ -31,9 +32,9 @@ export const onRequestPost = guard(async ({ request, env }) => {
     const url = `${new URL(request.url).origin}/api/auth/${secret}`;
     const message = loginEmail({ name: person.name, url, isNew: false });
     const sent = await sendMail(env, { to: person.email, toName: person.name, ...message });
-    await logEvent(env.DB, 'login_link_sent', email, { outcome: sent.ok ? 'sent' : sent.reason });
+    await logEvent(env.DB, 'login_link_sent', mailKey, { outcome: sent.ok ? 'sent' : sent.reason });
   } else {
-    await logEvent(env.DB, 'login_link_sent', email, { outcome: 'no_account' });
+    await logEvent(env.DB, 'login_link_sent', mailKey, { outcome: 'no_account' });
   }
 
   return json({ ok: true, outcome: 'check_email' });

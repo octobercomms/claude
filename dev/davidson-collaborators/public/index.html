@@ -297,6 +297,21 @@ textarea.input{min-height:5.5em;resize:vertical}
 .bulk input,.bulk select{width:100%;border:0;background:transparent;padding:.55em .6em;font-size:var(--t-small)}
 .bulk input:focus,.bulk select:focus,.input:focus{outline:2px solid var(--ink);outline-offset:-2px}
 
+/* ---------- long-form prose: the privacy notice and anything like it ---------- */
+.prose{max-width:62ch;font-size:var(--t-small);line-height:1.55}
+.prose h2{font-size:var(--t-med);line-height:1.1;margin:2.2em 0 .6em}
+.prose h2:first-of-type{margin-top:1.4em}
+.prose h3{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.09em;margin:1.8em 0 .5em;opacity:.65}
+.prose p,.prose ul,.prose table{margin-bottom:.9em}
+.prose ul{padding-left:1.1em}
+.prose li{margin-bottom:.3em}
+.prose a{border-bottom:1px solid}
+.prose table{width:100%;border-collapse:collapse}
+.prose th,.prose td{border-top:1px solid var(--ink);padding:.5em .7em .5em 0;text-align:left;vertical-align:top}
+.prose th{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.08em;font-weight:400;opacity:.65}
+.prose code{font-family:inherit;background:var(--amber);padding:0 .25em}
+.prose .confirm{background:var(--amber);padding:0 .25em}
+
 /* ---------- slant + footer ---------- */
 .slant{position:relative;z-index:1;padding-top:var(--u);padding-bottom:calc(var(--u)*1.4)}
 /* the slant is cut out of the footer itself, so the angle can never leave a wedge */
@@ -371,7 +386,7 @@ textarea.input{min-height:5.5em;resize:vertical}
       <a href="#/newteam">Register a team</a>
     </div>
     <div class="txt-micro">
-      <a href="#">Privacy notice</a><br>
+      <a href="#/privacy">Privacy notice</a><br>
       <a href="#">Code of conduct</a><br>
       <a href="#">hello@thedavidsonprize.com</a>
     </div>
@@ -1028,7 +1043,7 @@ function viewJoin(){
           <span class="hint">Separate from the above, and you can stop it at any time.</span></p>
         </label>
 
-        <p class="hint" style="margin:1em 0 1.4em">You need to be 18 or over. Hide or delete your card at any time from your card link. The Alan Davidson Foundation is the data controller. <a href="#" style="border-bottom:1px solid">Privacy notice</a>.</p>
+        <p class="hint" style="margin:1em 0 1.4em">You need to be 18 or over. Hide or delete your card at any time from your card link. The Alan Davidson Foundation is the data controller. <a href="#/privacy" style="border-bottom:1px solid">Privacy notice</a>.</p>
 
         <div class="ts-slot" data-turnstile="signup"></div>
         <button class="button button--solid button--lg button--block" id="f-submit">Join the board and download the brief</button>
@@ -1307,6 +1322,135 @@ function viewAdmin(){
   </section>`;
 }
 
+function viewPrivacy(){
+  // Kept in step with docs/davidson-collaborators/privacy-notice.md, which is
+  // the source of truth and carries the notes on what still needs confirming.
+  // A test compares the headings in the two, so one cannot quietly drift from
+  // the other. Everything wrapped in .confirm is a fact about the Foundation
+  // that has to be filled in before the board opens.
+  return `
+  <section class="wrap" style="padding-top:2vw;padding-bottom:4vw">
+    <h1 class="txt-large">Privacy<br>notice.</h1>
+    <div class="prose" style="margin-top:2vw">
+      <p class="txt-micro" style="opacity:.6;letter-spacing:.09em">Last updated <span class="confirm">[date to confirm]</span></p>
+
+      <h2>Who is responsible for your information</h2>
+      <p>The Alan Davidson Foundation is the data controller for the Collaborators Board. It decides what the board is for and what happens to the information on it.</p>
+      <p><span class="confirm">[the Foundation's registered address, and its charity or company number]</span></p>
+      <p>Caro Communications runs the Prize's communications and administers the board on the Foundation's instructions.</p>
+      <p>To ask us anything about your information, or to use any of the rights below, email <a href="mailto:hello@thedavidsonprize.com">hello@thedavidsonprize.com</a>.</p>
+
+      <h2>What the board is</h2>
+      <p>The Collaborators Board is a public list of people who want to be part of a team for The Davidson Prize. You write your own entry, we publish it, and other entrants can find you. You are in control of it: you can hide it or delete it yourself at any time.</p>
+
+      <h2>What we collect, and why</h2>
+
+      <h3>When you add yourself to the board</h3>
+      <p>Your name, your email address, your discipline, your role in your own words, the region you work in, roughly how many hours a week you have, a short description of yourself, up to three tags and up to three links. There is no photo upload.</p>
+      <p>We use this to publish your entry and to email you the brief.</p>
+
+      <h3>When you register a team</h3>
+      <p>The team name, the angle you are taking, the lead practice name and its ARB or RIAI number as you give it to us, and the roles you are still looking for. We do not check registration numbers. We publish them as given.</p>
+      <p>If you add people to your team, we collect their name and email address so we can email them a link to confirm or remove themselves.</p>
+
+      <h3>When someone else adds you to a team</h3>
+      <p>We email you once, to tell you who has listed you and to give you a link to confirm your place or remove yourself. Until you confirm, your name appears on that team's page as an unconfirmed member. Your email address does not. The link works for 60 days.</p>
+
+      <h3>When you ask for an introduction, or apply to a team</h3>
+      <p>Your name, your email address and your message. We send the message on by email. The person receiving it sees your name, your message and your email address, so they can reply to you directly. You never see theirs. We keep a record of who contacted whom, when, and what was said, so we can deal with complaints about misuse of the board.</p>
+
+      <h3>When you sign in</h3>
+      <p>There are no passwords. We email you a single-use link that works for 30 minutes. We store only a one-way hash of it, so a copy of our database does not contain a working link to anybody's account. When you use it, we set a cookie that keeps you signed in for 30 days.</p>
+
+      <h3>The spam check</h3>
+      <p>Forms on the board are protected by Cloudflare Turnstile. Your IP address is sent to Cloudflare to run that check. The board does not store it.</p>
+
+      <h3>Our records</h3>
+      <p>We keep a log of what happened to your entry: created, edited, published, hidden, deleted, consent given, consent withdrawn. We keep it so we can show what you agreed to and when, and so we can answer you accurately if you ask us what we hold. The log records the action and the date against your entry's reference. Where it needs to count things against an email address or an IP address, for example to stop somebody firing sign-in emails at an address they do not own, it stores a one-way hash of that address rather than the address itself.</p>
+
+      <h3>Marketing</h3>
+      <p>If you tick the separate box, we will email you about the Prize, its deadlines and future editions. That box is never ticked for you, and ticking it is not a condition of being on the board or of getting the brief.</p>
+
+      <h2>What is public, and what is not</h2>
+      <p>Public, to anyone who visits the board:</p>
+      <ul>
+        <li>Your name, discipline, role, region, hours, description, tags and links</li>
+        <li>Your status: available, on a team, or dormant</li>
+        <li>The teams you have confirmed you are part of</li>
+      </ul>
+      <p>Never public:</p>
+      <ul>
+        <li>Your email address</li>
+        <li>Anything you write in an introduction, other than to the person you sent it to</li>
+        <li>Any field you leave blank</li>
+      </ul>
+      <p>When the board opens, it is open to the public and search engines can index it. Write your entry on the basis that anybody can read it and that it may appear in search results. If you would rather not be listed yet, switch off <b>show my card on the board</b> and your entry stays private until you turn it on.</p>
+      <p>Administrators at the Foundation and at Caro Communications can see your email address, can hide or block an entry that breaks the code of conduct, and can export the board, including email addresses, as a spreadsheet.</p>
+
+      <h2>Our lawful bases</h2>
+      <table>
+        <tr><th>What we do</th><th>Basis</th></tr>
+        <tr><td>Publish the entry you wrote and let others find you</td><td>Your consent</td></tr>
+        <tr><td>Email you the brief</td><td>Your consent</td></tr>
+        <tr><td>Pass on an introduction you asked us to send</td><td>Your consent, and our legitimate interest in running a board that works</td></tr>
+        <tr><td>Email you once because somebody listed you on their team</td><td>Our legitimate interest in telling you that your name has been used, and giving you a way to remove it</td></tr>
+        <tr><td>Email you about the Prize</td><td>Your consent, which you can withdraw at any time</td></tr>
+        <tr><td>Spam checks, moderation, our records</td><td>Our legitimate interest in keeping the board usable and in being able to account for what we did</td></tr>
+      </table>
+      <p>Where we rely on consent, you can withdraw it at any time, and withdrawing it does not affect anything we did before you withdrew it. Where we rely on legitimate interests, you can object, and we will stop unless we have a reason we can show you.</p>
+
+      <h2>Who else handles it</h2>
+      <ul>
+        <li><b>Cloudflare:</b> hosts the board, holds the database and runs the spam check.</li>
+        <li><b>Brevo:</b> sends our emails.</li>
+      </ul>
+      <p>Both act on our instructions under contract. We do not sell your information and we do not share it with anyone else, except where the law requires it.</p>
+      <p><span class="confirm">[the transfer terms relied on with Cloudflare and Brevo, and whether information leaves the UK]</span></p>
+
+      <h2>How long we keep it</h2>
+      <ul>
+        <li><b>Your entry:</b> until you delete it. We will ask you once a cycle whether you still want to be listed. If you do not confirm for three cycles in a row, we delete it.</li>
+        <li><b>After you delete it:</b> a reference, the discipline, the cycle and the fact that a deletion happened on that date. Nothing that names you, nothing you wrote, no address. Your sign-in links and sessions are destroyed in the same moment, your name comes off any team roster, and the introductions you sent stop carrying your name or your words.</li>
+        <li><b>Introductions:</b> kept for the cycle they were sent in and for twelve months afterwards, then deleted.</li>
+        <li><b>Unconfirmed team invitations:</b> the link stops working after 60 days, the lead can remove you, and the invitation is deleted at the end of the cycle.</li>
+        <li><b>Our log of what happened:</b> for as long as the board runs. It holds references, dates and hashes, not addresses.</li>
+        <li><b>The marketing list:</b> until you unsubscribe.</li>
+      </ul>
+
+      <h2>Your rights</h2>
+      <p>You can ask us to:</p>
+      <ul>
+        <li>give you a copy of what we hold about you</li>
+        <li>correct anything that is wrong</li>
+        <li>delete your entry</li>
+        <li>stop using your information, or restrict how we use it</li>
+        <li>hand over what you gave us in a portable form</li>
+        <li>stop relying on your consent</li>
+      </ul>
+      <p>You can do most of this yourself, straight away, from the link in your sign-in email: edit any field, hide your entry, or delete it outright. For anything else, email <a href="mailto:hello@thedavidsonprize.com">hello@thedavidsonprize.com</a> and we will reply within one month.</p>
+      <p>If you are not happy with how we have handled your information, you can complain to the Information Commissioner's Office at <a href="https://ico.org.uk" target="_blank" rel="noopener">ico.org.uk</a>, or on 0303 123 1113. We would rather you came to us first so we can put it right.</p>
+
+      <h2>Cookies</h2>
+      <p>The board sets two cookies, and only when they are needed:</p>
+      <table>
+        <tr><th>Cookie</th><th>What it does</th><th>How long</th></tr>
+        <tr><td><code>dpc_session</code></td><td>Keeps you signed in after you use an email link</td><td>30 days</td></tr>
+        <tr><td><code>dpc_admin</code></td><td>Keeps an administrator signed in</td><td>12 hours</td></tr>
+      </table>
+      <p>Both are HttpOnly, so no script on the page can read them, and neither can be sent from another site. Cloudflare's spam check may set a short-lived cookie of its own to remember that you have already passed it.</p>
+      <p>There are no analytics, no advertising and no third-party tracking on the board. Nothing loads from another company's servers, the fonts included. That is why you are not being asked to accept cookies: the two we set are the ones needed to let you sign in, which the rules exempt.</p>
+
+      <h2>Age</h2>
+      <p>You need to be 18 or over to add yourself to the board.</p>
+
+      <h2>Changes</h2>
+      <p>If we change how the board handles your information, we will update this notice and change the date at the top. If the change is significant and you are on the board, we will email you.</p>
+
+      <p style="margin-top:2.4em"><a class="button button--lg" href="#/board">Back to the board</a></p>
+    </div>
+  </section>`;
+}
+
 function viewOutcome(){
   if(OUTCOME && OUTCOME.kind === "joined") return `
   <section class="form">
@@ -1407,6 +1551,7 @@ function render(){
     case "claim": html = viewClaim(arg); view = "teams"; break;
     case "admin": html = viewAdmin(); view = "admin"; break;
     case "join": html = viewJoin(); break;
+    case "privacy": html = viewPrivacy(); view = "privacy"; break;
     case "newteam": html = viewNewTeam(); break;
     case "mycard":
       if(DEMO && ME_STATE === "unknown"){

@@ -23,9 +23,18 @@ preview bar carries a switch between the two and says which mode the page is
 in. Nothing typed in demo mode is sent anywhere, and a browser test watches
 for any write escaping it.
 
+The schema is in, applied on 10 December 2026 through `POST
+/api/admin/migrate`, and `ALLOW_MIGRATIONS` has been cleared again.
+`ADMIN_TOKEN` is set, so the admin screen signs in.
+
 **Not yet switched on**, and the board cannot take real signups until they
-are: the schema (the database exists, empty), the transactional email key, and
-Turnstile. `GET /api/admin/status` reports exactly which of those are missing.
+are: the Brevo key and `MAIL_FROM`, so no sign-in link or introduction can be
+sent, and Turnstile, so there is no spam check. `GET /api/admin/status` and the
+public `GET /api/config` both report which of those are missing.
+
+A secret added in the Cloudflare dashboard reaches only deployments made after
+it was added, so adding one needs a redeploy before it takes effect:
+`gh api -X POST repos/octobercomms/claude/actions/workflows/446996634/dispatches -f ref=main`.
 
 ## The problem it solves
 
@@ -330,11 +339,11 @@ All free tier, no monthly cost.
 | Layer | Service |
 |---|---|
 | App | Cloudflare Pages (Pages Functions) |
-| Database | Cloudflare D1, primary in Western Europe |
+| Database | Cloudflare D1. Primary region is set when the database is created and has not been checked on the live one: confirm it before the privacy notice is approved |
 | Work samples | Up to three links. No image hosting, so no R2 |
 | Spam | Cloudflare Turnstile |
-| Campaigns | Mailchimp (already in use): brief delivery, weekly digest, annual reconfirmation |
-| Transactional | Separate sender for magic links, invites and claim links |
+| Campaigns | Brevo: brief delivery, weekly digest, annual reconfirmation |
+| Transactional | Brevo, same key: sign-in links, invites and claim links |
 
 Pages rather than Workers because Pages custom domains accept a CNAME while the
 DNS zone stays elsewhere. Craft CMS on the apex is untouched.
@@ -539,45 +548,84 @@ not the code.
 
 ## Data protection
 
+The notice itself is at [`privacy-notice.md`](privacy-notice.md). It is the
+source of truth, it is published at `#/privacy`, and a test fails if the page
+and the document stop covering the same ground. It also carries the list of
+facts the Foundation still has to confirm and the three jobs the code still has
+to do before the notice is true.
+
 - **Controller**: The Alan Davidson Foundation
-- **Processor**: Caro Communications (PR, handles entries and data)
+- **Processor**: Caro Communications (PR, administers entries and data)
 - **Processor**: October Communications (build and hosting)
-- **Sub-processors**: Cloudflare, Mailchimp, transactional sender
+- **Sub-processors**: Cloudflare (hosting, the D1 database, the Turnstile spam
+  check) and Brevo (transactional and marketing email)
 
 Two direct Article 28 agreements from the Foundation, rather than a chain
 through Caro.
 
 | Purpose | Basis |
 |---|---|
-| Publishing a card on a directory someone asked to join | Legitimate interests, with clear notice at the point of signup |
-| Sending the brief, administering registration | Legitimate interests |
+| Publishing the card somebody wrote about themselves | Consent |
+| Emailing the brief | Consent |
+| Relaying an introduction somebody asked us to send | Consent, plus legitimate interests in running a board that works |
+| One email to somebody a team lead listed, so they can confirm or remove themselves | Legitimate interests |
 | Prize and future-edition emails | Consent (PECR), separate tick |
+| Spam checks, moderation, the audit log | Legitimate interests |
 | Equality monitoring, if adopted | Explicit consent, separate form, stored apart, aggregate reporting only, never public, never used for matching |
 
-Still to produce: board-specific privacy notice, short DPIA, ROPA entry, code of
-conduct, the confirm-or-remove email wording for bulk-added members.
+**The basis for publishing a card changed, and this is why.** An earlier draft
+of this README said legitimate interests with clear notice. Consent is the
+better fit and it is what the product already does: the person writes the card,
+ticks "show my card on the board now", and can hide or delete it in two clicks.
+`people.consent_source` stores what they were shown, as evidence. Claiming
+legitimate interests for putting somebody's name and biography on the open web,
+when the form is already asking them and recording the answer, would be
+choosing the weaker argument for no gain.
 
-## Prototype
+**Erasure reaches the copies.** A person's details end up in three places, not
+one: their card, the roster of any team they are on, and the introductions they
+sent. `erasePerson()` in `lib/db.js` clears all three in one batch, and both
+delete paths, the member's own and the administrator's, go through it. Before
+that it only cleared the card, so a deleted member's name stayed on a public
+team page. There is a test for each copy.
 
-Single self-contained HTML file, no build step. Seven views via hash routing:
+**The audit log holds no addresses.** Rate limiting needs a stable counting key
+for an email address or an IP, not a readable one. `subjectKey()` hashes it, so
+`events.subject_id` carries `k:<sha256>` rather than the address. Five call
+sites needed it: signup, sign-in, introductions, team applications, team
+invitations and admin sign-in. A test asserts that no event written during a run
+contains an `@`.
+
+Still to produce: short DPIA, ROPA entry, code of conduct, the confirm-or-remove
+email wording for bulk-added members.
+
+## The page
+
+Single self-contained HTML file, no build step, hash routing.
 
 | Route | View |
 |---|---|
 | `#/board` | Collaborator grid, filters, counters, card states |
-| `#/teams` | Team cards for 2027 plus previous years |
+| `#/teams` | Team cards for the current cycle |
 | `#/person/:id` | Collaborator detail, invite and introduction actions |
-| `#/team/:id` | Team detail, members, pending members, open roles |
-| `#/join` | Four-field signup with live card preview |
+| `#/team/:id` | Team detail, members, pending members, open roles, lead controls |
+| `#/join` | Signup with live card preview |
 | `#/newteam` | Team registration with bulk member add |
-| `#/mycard` | Self-service edit, status, annual reconfirmation banner |
+| `#/mycard` | Self-service edit, status, hide, delete |
+| `#/signin` | Request a sign-in link |
+| `#/claim/:token` | Confirm or remove yourself from a team you were added to |
+| `#/admin` | Moderation queue, exports, sign in and out |
+| `#/privacy` | The privacy notice |
 
-Data is mock, held in `PEOPLE` and `TEAMS` at the top of the script block. All
-names are invented.
+The board runs on live data from the API. Adding `?demo=1` to the URL switches
+the whole page to the sample set in `SAMPLE_PEOPLE` and `SAMPLE_TEAMS`, where
+every form refuses to write and says so. That is the mode to present in. The
+preview bar at the top toggles between the two.
 
 ## Open questions
 
 1. Exact 2027 registration and Stage 1 deadlines
-2. Whether Cloudflare and Mailchimp accounts sit with the Foundation or Caro
+2. Whether the Cloudflare and Brevo accounts sit with the Foundation or Caro
 3. Who owns the weekly brokerage and digest
 4. DNS: CNAME only, or the whole zone moving to Cloudflare
 

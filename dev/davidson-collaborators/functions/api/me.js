@@ -1,6 +1,6 @@
 import { json, badRequest, unauthorised, readJson, guard } from '../../lib/http.js';
 import { nowIso } from '../../lib/ids.js';
-import { privatePerson, logEvent } from '../../lib/db.js';
+import { privatePerson, logEvent, erasePerson } from '../../lib/db.js';
 import { cardFields } from '../../lib/validate.js';
 import { currentPerson } from '../../lib/auth.js';
 
@@ -70,29 +70,13 @@ export const onRequestPatch = guard(async ({ request, env }) => {
   return json({ ok: true, person: privatePerson(row) });
 });
 
-// Erasure. Soft-delete so the audit trail survives, but every field a person
-// would recognise as theirs is overwritten in the same statement. The row that
-// remains is an id, a cycle and the fact that a deletion happened.
+// Erasure. The work is in erasePerson, because an administrator doing this on
+// somebody's behalf has to erase exactly the same things.
 export const onRequestDelete = guard(async ({ request, env }) => {
   const person = await currentPerson(request, env.DB);
   if (!person) return unauthorised();
 
-  const at = nowIso();
-  await env.DB.batch([
-    env.DB
-      .prepare(
-        `UPDATE people SET
-            name = 'Removed', email = '', email_key = ?, role = '', region = '', hours = '',
-            bio = '', tags = '[]', links = '[]', published = 0, status = 'dormant',
-            consent_marketing = 0, consent_source = '', deleted_at = ?, updated_at = ?
-          WHERE id = ?`
-      )
-      // Keeps the unique index happy without holding the address.
-      .bind(`deleted:${person.id}`, at, at, person.id),
-    env.DB.prepare(`DELETE FROM sessions WHERE person_id = ?`).bind(person.id),
-    env.DB.prepare(`DELETE FROM auth_tokens WHERE person_id = ?`).bind(person.id),
-    env.DB.prepare(`UPDATE team_members SET person_id = NULL, email_key = NULL WHERE person_id = ?`).bind(person.id),
-  ]);
+  await erasePerson(env.DB, person.id);
 
   await logEvent(env.DB, 'card_deleted', person.id, { by: 'owner' });
 

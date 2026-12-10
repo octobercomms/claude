@@ -1,6 +1,6 @@
 import { json, badRequest, notFound, tooMany, readJson, guard, notConfigured } from '../../../../lib/http.js';
 import { newId, nowIso } from '../../../../lib/ids.js';
-import { logEvent, recentCount } from '../../../../lib/db.js';
+import { logEvent, recentCount, subjectKey } from '../../../../lib/db.js';
 import { clean, cleanMultiline, emailKey, LIMITS } from '../../../../lib/validate.js';
 import { verifyTurnstile } from '../../../../lib/turnstile.js';
 import { sendMail, introEmail, mailConfigured } from '../../../../lib/email.js';
@@ -29,7 +29,8 @@ export const onRequestPost = guard(async ({ params, request, env }) => {
     if (!check.ok) return badRequest('That did not pass the spam check. Reload and try again.');
   }
 
-  if ((await recentCount(env.DB, 'intro_sent', fromKey, 86400)) >= 10) return tooMany();
+  const senderKey = await subjectKey(fromKey);
+  if ((await recentCount(env.DB, 'intro_sent', senderKey, 86400)) >= 10) return tooMany();
   if (!mailConfigured(env)) return notConfigured('Email');
 
   const loaded = await loadTeam(env.DB, clean(params.id, 40));
@@ -63,7 +64,7 @@ export const onRequestPost = guard(async ({ params, request, env }) => {
     )
     .run();
 
-  await logEvent(env.DB, 'intro_sent', fromKey, { team: loaded.team.id, outcome: sent.ok ? 'sent' : sent.reason });
+  await logEvent(env.DB, 'intro_sent', senderKey, { team: loaded.team.id, outcome: sent.ok ? 'sent' : sent.reason });
 
   if (!sent.ok) return json({ ok: false, error: { code: 'not_sent', message: 'That could not be sent. Try again shortly.' } }, { status: 502 });
   return json({ ok: true, sent: true });

@@ -1,7 +1,7 @@
 import { json, forbidden, badRequest, readJson, guard } from '../../../lib/http.js';
 import { nowIso } from '../../../lib/ids.js';
 import { adminOk } from '../../../lib/auth.js';
-import { logEvent, parseJson } from '../../../lib/db.js';
+import { logEvent, parseJson, erasePerson } from '../../../lib/db.js';
 import { clean } from '../../../lib/validate.js';
 
 // The moderation queue. Shows everything, held and hidden cards included,
@@ -59,18 +59,7 @@ export const onRequestPost = guard(async ({ request, env }) => {
 
   const allowed = { ok: 'ok', hold: 'held', block: 'blocked' };
   if (action === 'delete') {
-    const at = nowIso();
-    await env.DB.batch([
-      env.DB
-        .prepare(
-          `UPDATE people SET name = 'Removed', email = '', email_key = ?, role = '', region = '',
-                             bio = '', tags = '[]', links = '[]', published = 0, status = 'dormant',
-                             consent_marketing = 0, deleted_at = ?, updated_at = ? WHERE id = ?`
-        )
-        .bind(`deleted:${id}`, at, at, id),
-      env.DB.prepare(`DELETE FROM sessions WHERE person_id = ?`).bind(id),
-      env.DB.prepare(`DELETE FROM auth_tokens WHERE person_id = ?`).bind(id),
-    ]);
+    await erasePerson(env.DB, id);
     await logEvent(env.DB, 'card_deleted', id, { by: 'admin', reason });
     return json({ ok: true, outcome: 'deleted' });
   }
