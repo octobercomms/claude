@@ -81,6 +81,13 @@ async function claim(matchId, stage, recipient) {
 // Email bodies
 // ---------------------------------------------------------------------------
 
+// Where OMI lives, so the alert can be acted on. Without this the email asks
+// for a decision and gives no way to record one, which is how an alert becomes
+// another unread message.
+function appUrl() {
+  return (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/+$/, '');
+}
+
 function row(label, value) {
   return `<tr><td style="padding:4px 10px 4px 0;font-size:12px;color:#666;vertical-align:top;white-space:nowrap;">${escapeHtml(label)}</td><td style="padding:4px 0;font-size:13px;color:#1a1a1a;">${value}</td></tr>`;
 }
@@ -103,13 +110,16 @@ function alertHtml(m, { stage = 'new' } = {}) {
     ${row('Deadline', when)}
     ${row('Type', escapeHtml(String(m.type || '').replace(/_/g, ' ')))}
     ${row('Entry fee', escapeHtml(money(m.entry_fee, m.currency)))}
-    ${row('Why ' + escapeHtml(m.client_name), escapeHtml(m.match_reason || 'no reason recorded'))}
-    ${row('Match score', m.match_score != null ? escapeHtml(String(m.match_score)) : 'not scored')}
   </table>
+  <div style="margin:0 0 16px;padding:11px 13px;background:#f3f6fb;border-radius:3px;">
+    <p style="font-size:11px;color:#667;margin:0 0 4px;text-transform:uppercase;letter-spacing:0.4px;">OMI's read${m.match_score != null ? ` · ${escapeHtml(String(m.match_score))}` : ''}</p>
+    <p style="font-size:13px;color:#1a1a1a;margin:0;">${escapeHtml(m.match_reason || 'no reason recorded')}</p>
+  </div>
   ${m.eligibility_text ? `<p style="font-size:12px;color:#444;margin:0 0 16px;padding:10px 12px;background:#f7f7f7;border-left:3px solid #ddd;"><strong>Eligibility as published:</strong> ${escapeHtml(m.eligibility_text)}</p>` : ''}
   ${m.url ? `<p style="margin:0 0 18px;"><a href="${escapeHtml(m.url)}" style="font-size:13px;color:#0b5cad;">${escapeHtml(m.url)}</a></p>` : ''}
   ${m.needs_manual_check ? '<p style="font-size:12px;color:#8a5300;margin:0 0 14px;">OMI could not read a deadline from this page with confidence. Check it before relying on the date above.</p>' : ''}
-  <p style="font-size:11px;color:#999;margin:18px 0 0;">Opportunity Radar, October Marketing Intelligence. Mark this entering, entered or declined in OMI to control the reminders.</p>
+  <p style="margin:0 0 6px;"><a href="${escapeHtml(appUrl())}/open-calls${m.opportunity_id ? `/radar/${escapeHtml(String(m.opportunity_id))}` : ''}" style="font-size:13px;color:#0b5cad;">Decide this in OMI</a></p>
+  <p style="font-size:11px;color:#999;margin:14px 0 0;">Opportunity Radar, October Marketing Intelligence. Mark it entering, entered or declined there to control the reminders.</p>
 </div>`;
 }
 
@@ -215,19 +225,36 @@ async function runChase({ log = () => {}, now = new Date() } = {}) {
   return { sent, entering: rows.length };
 }
 
-// Mark what has closed, and keep the two cases apart.
+// Mark what has closed, and keep the three cases apart.
 //
 // A deadline that passed while we were sitting on it is a miss, and the point
 // of the module is to be able to put a number on those. A deadline that had
 // already passed when the item first appeared is not a miss by anyone; counting
 // it as one would inflate the number that is supposed to justify the work.
+//
+// And a deadline that passed on something marked "entering" is not a miss at
+// all: somebody committed to it and most likely entered it. Sweeping those into
+// "missed" would report a successful quarter as a catalogue of failures, which
+// poisons the one number this module is judged on. They are held at
+// `awaiting_outcome` instead, which is a question for a person ("did we enter
+// it, and what happened?") rather than a verdict.
 async function runMissedSweep({ log = () => {} } = {}) {
   const missed = await pool.query(
     `UPDATE opportunities SET status = 'missed', updated_at = NOW()
       WHERE deadline IS NOT NULL AND deadline < CURRENT_DATE
         AND type IS NOT NULL AND type <> 'noise'
-        AND status IN ('new', 'reviewed', 'entering')
+        AND status IN ('new', 'reviewed')
         AND first_seen::date <= deadline
+      RETURNING id, title, deadline`
+  );
+
+  // Anything a person committed to. Opportunity-level first, so the matches
+  // below can follow it.
+  const committed = await pool.query(
+    `UPDATE opportunities SET status = 'awaiting_outcome', updated_at = NOW()
+      WHERE deadline IS NOT NULL AND deadline < CURRENT_DATE
+        AND type IS NOT NULL AND type <> 'noise'
+        AND status = 'entering'
       RETURNING id, title, deadline`
   );
 
@@ -240,21 +267,40 @@ async function runMissedSweep({ log = () => {} } = {}) {
       RETURNING id`
   );
 
-  // Per-client matches follow the opportunity, except where a person already
-  // recorded a decision: a declined or entered match keeps what it says.
+  // Per-client matches are judged on their own deadline, not on the
+  // opportunity's status. One client can be entered while another was never
+  // decided, and the undecided one is the miss. Keying this off the
+  // opportunity's own word instead left exactly that case stranded at 'new'
+  // forever, where nothing counts it and nobody sees it.
+  //
+  // A decision a person recorded always stands: declined and entered keep what
+  // they say.
   const matchesMissed = await pool.query(
     `UPDATE opp_matches m SET status = 'missed', updated_at = NOW()
        FROM opportunities o
       WHERE o.id = m.opportunity_id
-        AND o.status = 'missed'
-        AND m.status IN ('new', 'reviewed', 'entering')
+        AND o.deadline IS NOT NULL AND o.deadline < CURRENT_DATE
+        AND o.type IS NOT NULL AND o.type <> 'noise'
+        AND o.first_seen::date <= o.deadline
+        AND m.status IN ('new', 'reviewed')
       RETURNING m.id`
   );
 
-  log(`[opp] missed sweep: ${missed.rowCount} opportunities missed, ${matchesMissed.rowCount} client matches missed, ${closedBefore.rowCount} were already closed when first seen`);
+  const matchesAwaiting = await pool.query(
+    `UPDATE opp_matches SET status = 'awaiting_outcome', updated_at = NOW()
+      WHERE status = 'entering'
+        AND opportunity_id IN (
+          SELECT id FROM opportunities WHERE deadline IS NOT NULL AND deadline < CURRENT_DATE
+        )
+      RETURNING id`
+  );
+
+  log(`[opp] missed sweep: ${missed.rowCount} opportunities missed, ${matchesMissed.rowCount} client matches missed, ${matchesAwaiting.rowCount} entered and awaiting an outcome, ${closedBefore.rowCount} were already closed when first seen`);
   return {
     missed: missed.rowCount,
     matchesMissed: matchesMissed.rowCount,
+    awaitingOutcome: committed.rowCount,
+    matchesAwaitingOutcome: matchesAwaiting.rowCount,
     closedBeforeSeen: closedBefore.rowCount,
     items: missed.rows,
   };

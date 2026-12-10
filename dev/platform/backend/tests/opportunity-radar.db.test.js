@@ -20,11 +20,31 @@
  * is safe to re-run. No Claude call and no email leaves this file: the model
  * seam is stubbed and the alert jobs are not the ones exercised.
  */
+// Auth is covered by its own suites; here it is a signed-in staff member, so
+// the routes themselves are what is under test. Intercepted at _load, which
+// sees the request as written (the pattern design-routes.db.test.js uses).
+const Module = require('module');
+const authStub = {
+  authenticate: (req, _res, next) => { req.user = { id: null, role: 'admin' }; next(); },
+  agencyOnly: (_req, _res, next) => next(),
+};
+const load = Module._load;
+Module._load = function (req, ...rest) {
+  if (req.endsWith('middleware/auth')) return authStub;
+  return load.call(this, req, ...rest);
+};
+
+const express = require('express');
+const request = require('supertest');
 const pool = require('../src/db');
 const ingest = require('../src/services/opencalls/ingest');
 const alerts = require('../src/services/opencalls/alerts');
 const claude = require('../src/services/claude');
 const match = require('../src/services/opencalls/match');
+
+const app = express();
+app.use(express.json());
+app.use('/api/opportunities', require('../src/routes/opportunities'));
 
 const TAG = 'oppdbtest-';
 let failures = 0;
@@ -157,10 +177,55 @@ const item = (ref, title) => ({ external_ref: ref, title, url: `https://example.
     'one that had already closed the first time OMI saw the page is not counted against anybody');
   ok(await statusOf(declined) === 'declined', 'a deliberate decline is not rewritten as a miss');
   ok(await statusOf(noise) === 'new', 'and noise is not swept at all');
-  ok(await matchStatusOf(enteringMatch.id) === 'missed',
-    'the client match follows the opportunity, so the miss is attributable');
+  ok(await matchStatusOf(enteringMatch.id) === 'awaiting_outcome',
+    'a match marked entering is held for its result, not filed as a miss — otherwise every award the agency entered is reported as a failure the day after the deadline');
   ok(await matchStatusOf(declinedMatch.id) === 'declined',
     'except where a person already recorded a decision on it');
+
+  // An opportunity somebody committed to at the opportunity level.
+  const committed = await mk('/committed', { status: 'entering', type: 'award_entry', deadlineDays: -1, seenDaysAgo: 20 });
+  const { rows: [undecided] } = await pool.query(
+    `INSERT INTO opp_matches (opportunity_id, client_id, match_score, status) VALUES ($1,$2,0.8,'new') RETURNING id`,
+    [committed, client.id]);
+  await alerts.runMissedSweep();
+  ok(await statusOf(committed) === 'awaiting_outcome',
+    'and so is the opportunity itself');
+  ok(await matchStatusOf(undecided.id) === 'missed',
+    'while a client nobody decided on that same opportunity is a miss — judged on its own deadline, not on the word the opportunity ended up with, which is where this case used to strand at "new" forever');
+
+  // -------------------------------------------------------------------------
+  section('the decisions a person can record');
+  // -------------------------------------------------------------------------
+
+  const flagged = await mk('/flagged', { status: 'new', type: 'open_call', deadlineDays: 20, seenDaysAgo: 1 });
+  await pool.query('UPDATE opportunities SET deadline = NULL, needs_manual_check = true WHERE id = $1', [flagged]);
+
+  const setDate = await request(app).patch(`/api/opportunities/${flagged}/deadline`).send({ deadline: '2027-03-31' });
+  ok(setDate.status === 200, 'a deadline read off the page by a person is accepted', String(setDate.status));
+  ok(String(setDate.body.opportunity.deadline).slice(0, 10) === '2027-03-31', 'and stored');
+  ok(setDate.body.opportunity.needs_manual_check === false,
+    'and the flag is cleared, because a person has now read the page — until this existed, a flagged item could never be chased');
+
+  const badDate = await request(app).patch(`/api/opportunities/${flagged}/deadline`).send({ deadline: '31/03/2027' });
+  ok(badDate.status === 400, 'a date in the wrong shape is refused rather than stored as null');
+
+  const cleared = await request(app).patch(`/api/opportunities/${flagged}/deadline`).send({ deadline: null });
+  ok(cleared.status === 200 && cleared.body.opportunity.deadline === null
+    && cleared.body.opportunity.needs_manual_check === true,
+    'clearing a deadline puts the flag back, rather than leaving the item looking read');
+
+  const commitWhole = await request(app).patch(`/api/opportunities/${flagged}/status`).send({ status: 'entering' });
+  ok(commitWhole.status === 400,
+    'a commitment cannot be recorded against a whole opportunity: nothing would chase it and nobody would be named');
+  ok(/matches\/:id/.test(commitWhole.body.error || ''), 'and the refusal says where it belongs');
+
+  const dismiss = await request(app).patch(`/api/opportunities/${flagged}/status`).send({ status: 'declined' });
+  ok(dismiss.status === 200 && dismiss.body.opportunity.status === 'declined',
+    'but "not for anybody" can be recorded there, because that is a fact about the opportunity');
+
+  const listed = await request(app).get('/api/opportunities?limit=1');
+  ok(listed.status === 200 && listed.body.has_more === true,
+    'the list says when it was cut, because a truncated list reads as "that is everything"', JSON.stringify(listed.body.has_more));
 
   // -------------------------------------------------------------------------
   section('a human decision outranks a fresh opinion from the model');
@@ -224,6 +289,7 @@ const item = (ref, title) => ({ external_ref: ref, title, url: `https://example.
   ok(left === 0, 'and the test leaves nothing behind');
 
   console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — opportunity radar (database)`);
+  Module._load = load;
   await pool.end();
   process.exit(failures === 0 ? 0 : 1);
 })().catch(async (e) => {

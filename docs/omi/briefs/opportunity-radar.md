@@ -213,15 +213,29 @@ too generic for a database with 269 migrations and no schema namespacing. Built 
 | Table | Carries |
 |---|---|
 | `opp_sources` | name, issuing body, url, `parser_type` (`rss` or `page`), `parser_config` JSONB, `check_frequency`, `active`, `last_checked`, `last_status`, `last_hash`, and the robots state: `robots_allowed`, `robots_crawl_delay`, `content_signal`, `allow_ai_extract` |
-| `opportunities` | source, `external_ref`, title, type, issuing body, url, `opened_at`, `deadline`, eligibility text, `entry_fee`, currency, `first_seen`, `status`, `raw_content`, `content_hash`, `needs_manual_check` |
+| `opportunities` | source, `external_ref`, title, type, issuing body, url, `opened_at`, `deadline`, eligibility text, `entry_fee`, currency, `first_seen`, `status`, `raw_content`, `content_hash`, `needs_manual_check`, `extracted_at` |
 | `opp_client_profiles` | keyed on `clients(id)`: sectors, project types, regions, memberships, practice size, eligible awards, notes, `owner_email`, `owner_user_id` |
-| `opp_matches` | opportunity, client, `match_score`, `match_reason`, `owner_user_id`, `status`, `decided_at` |
+| `opp_matches` | opportunity, client, `match_score`, `match_reason`, `scored_hash`, `owner_user_id`, `status`, `outcome`, `decided_at` |
 | `opp_alerts` | match, channel, `sent_at`, recipient, `reminder_stage`, unique on (match, stage, recipient) |
 | `opp_settings` | `match_threshold` default 0.6, `shared_recipients`, `digest_day` |
 
 A source is a URL plus a parsing rule plus a frequency, in a row, so a new body is
 config and not a deploy. `parser_type` is the only thing that needs code, and
 there are two of them.
+
+**The status vocabulary carries two words the brief did not name, and both exist
+to keep one number honest.** The missed count is what this module is judged on,
+so anything that is not a miss must not be filed as one:
+
+- `closed_before_seen`: the deadline had already passed the first time OMI saw
+  the page. The agency never had a chance at it.
+- `awaiting_outcome`: the deadline passed while it was marked `entering`.
+  Somebody committed to it and most likely entered it. Sweeping those into
+  `missed` would report a good quarter as a catalogue of failures, so they are
+  held as a question for a person instead: did we enter, and what happened.
+
+`entered`, `declined` and the outcomes (`won`, `shortlisted`, `lost`) are only
+ever set by a person. Nothing automatic writes them.
 
 ---
 
@@ -248,9 +262,40 @@ These are the ones a later session would otherwise undo.
    recipient), so a restart mid-run re-reads rather than re-sends.
 7. **A client with no owner gets no alerts, and the digest says so.** Silence is
    never the answer to a missing owner.
-8. **Every missed deadline is logged.** The point is to be able to put a number on
-   what the gaps cost, which needs the misses recorded as data rather than noticed
-   in conversation.
+8. **Every missed deadline is logged, and nothing else is.** The point is to put
+   a number on what the gaps cost, which needs the misses recorded as data rather
+   than noticed in conversation. It also needs the number to mean what it says:
+   an entry the agency made is not a miss, and neither is a call that had closed
+   before OMI saw it.
+9. **A flagged item must still be chaseable.** The extractor returns null rather
+   than guessing, and the chase needs a deadline, so there has to be a way for a
+   person to record the date they read off the page:
+   `PATCH /api/opportunities/:id/deadline`. Without it the items OMI was least
+   sure about are the ones it would mechanically guarantee to miss.
+10. **A commitment is per client, never per opportunity.** Marking a whole
+    opportunity "entering" would switch on no chase and name nobody, so the API
+    refuses it. `PATCH /api/opportunities/:id/status` takes `new`, `reviewed` or
+    `declined` ("not for anybody"); everything else is
+    `PATCH /api/opportunities/matches/:id`.
+11. **Every email links back into OMI.** An alert that asks for a decision and
+    offers no way to record one becomes another unread message, which is the
+    failure this module exists to end.
+
+---
+
+## Open with Daniel after the design pass
+
+`ux-critic` reviewed the screens before they were built and found four things in
+the engine that were wrong; those are fixed and the fixes are in the hard rules
+above. What is left is his to call, not an agent's:
+
+| Question | Where it stands |
+|---|---|
+| One name, or two? The rail will read **Open calls** because "Opportunity Radar" is 154px against a 150px lane, while the emails say Opportunity Radar. Rename the emails to match? | Measured, not guessed. Two names for one thing on day one is the cost of leaving it. |
+| One-click decisions from the alert email, so the easy cases never need the app | Wanted, but it mutates state from a link, so it needs a single-use signed token and a confirmation page that posts. Not slipped in quietly. |
+| Cut `reviewed` from the UI? | Two decisions read better than three: a status meaning "seen it, did nothing" is how an item leaves triage without a decision. The column stays either way, because the sweep reads it. |
+| Who gets the door? The API admits any non-client role; every other global section is admin-only, and the account leads who receive the alerts may be viewers. | Also worth a look at per-client scoping before non-admins are let in: the routes do not filter by `user_clients`, so a viewer assigned to one client can read every client's matches. |
+| Is there a sketch for the screens? | There is no mockup in the repo for this module, so the design pass is taste plus the brief. A sketch would outrank it. |
 
 ---
 

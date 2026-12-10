@@ -292,6 +292,16 @@ ok(alerts.escapeHtml('<script>x</script>') === '&lt;script&gt;x&lt;/script&gt;',
 ok(alerts.alertHtml({ ...sample, title: '<img src=x onerror=1>' }).includes('&lt;img'),
   'including a title scraped off a page');
 
+// An alert that asks for a decision has to offer somewhere to record it.
+const linked = alerts.alertHtml({ ...sample, opportunity_id: 'abc-123' });
+ok(linked.includes('/open-calls/radar/abc-123'),
+  'the alert links to the item in OMI, not only to the issuing body');
+ok(linked.includes("OMI's read"),
+  "and the model's reasoning is labelled as OMI's read rather than set in the same table as the extracted facts");
+const unlinkedItem = alerts.alertHtml(sample);
+ok(unlinkedItem.includes('/open-calls'),
+  'and an alert with no opportunity id still gets somebody to the section');
+
 // ---------------------------------------------------------------------------
 section('the weekly digest: the artefact that goes to account meetings');
 // ---------------------------------------------------------------------------
@@ -314,6 +324,22 @@ ok(d.includes('not covering') && d.includes('Caro'),
 ok(d.includes('profile has no owner'), 'and so is a profile with nobody to alert');
 ok(d.includes('RIBA Journal') && d.includes('blocks bot user agents'),
   'a source that is off says why in the digest rather than just going quiet');
+
+ok(d.includes('/open-calls'), 'and the digest links into OMI, so the Monday read is actionable');
+
+// One urgency vocabulary. The chase fires at 30, 14 and 3; a digest that
+// reddens at 7 tells a different story about the same deadline.
+const inDays = (n) => {
+  const t = new Date();
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
+const urgency = (n) => digest.digestHtml({
+  open: [{ title: 'X', issuing_body: 'Y', deadline: inDays(n), client_name: 'Z', status: 'new', entry_fee: null }],
+  missed: [], gaps: [], trouble: [], threshold: 0.6, dateLabel: 'today',
+});
+ok(urgency(10).includes('#9b1c1c'), 'a deadline 10 days out reads as urgent in the digest');
+ok(!urgency(40).includes('#9b1c1c'), 'and one 40 days out does not');
 
 const quiet = digest.digestHtml({ open: [], missed: [], gaps: [], trouble: [], threshold: 0.6, dateLabel: '10 December 2026' });
 ok(quiet.includes('Nothing open above the threshold'),
@@ -352,6 +378,23 @@ ok(/match_reason/.test(matchSrc) && /reason/.test(matchSrc),
 const alertsSrc = read('src/services/opencalls/alerts.js');
 ok(/first_seen::date <= deadline/.test(alertsSrc),
   'a missed deadline is one we saw in time and let pass');
+ok(/awaiting_outcome/.test(alertsSrc),
+  'and an entry we committed to is held for its result, not filed as a failure');
+// The sweep must not reach into 'entering'. If it does, every award the agency
+// actually entered is reported as a miss, and the missed count is the number
+// this module is judged on.
+const sweepSrc = alertsSrc.slice(alertsSrc.indexOf('async function runMissedSweep'));
+const missedUpdate = sweepSrc.slice(0, sweepSrc.indexOf('awaiting_outcome'));
+ok(!/'entering'/.test(missedUpdate),
+  'nothing marked entering is swept into missed');
+
+const routesSrc = read('src/routes/opportunities.js');
+ok(/OPPORTUNITY_STATUSES = \['new', 'reviewed', 'declined'\]/.test(routesSrc),
+  'a commitment cannot be recorded against a whole opportunity, where nothing would chase it and nobody is named');
+ok(/patch\('\/:id\/deadline'/.test(routesSrc),
+  'a deadline a person read off the page can be recorded, or the flagged items are the ones we are sure to miss');
+ok(/NULLS FIRST/.test(routesSrc),
+  'and an item with no readable deadline sorts to the top, not into a truncated tail');
 
 const scheduler = read('src/services/scheduler.js');
 ok(/opencalls/.test(scheduler), 'the daily run is on the scheduler');

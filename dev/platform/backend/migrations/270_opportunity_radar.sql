@@ -67,10 +67,13 @@ CREATE TABLE IF NOT EXISTS opportunities (
   -- Whatever the body quotes. Never converted.
   currency           TEXT,
   first_seen         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  -- new | reviewed | entering | entered | declined | missed, plus
-  -- closed_before_seen for something whose deadline had already passed when we
-  -- first found it. That is not a miss by the agency and must not be counted as
-  -- one, which is why it needs a word of its own.
+  -- new | reviewed | entering | entered | declined | missed, plus two words
+  -- that exist so the missed count stays honest:
+  --   closed_before_seen, whose deadline had already passed when we first found
+  --   it. That is not a miss by the agency and must not be counted as one.
+  --   awaiting_outcome, which closed while marked entering. Somebody committed
+  --   to it, so it is not a miss either; it is a question for a person, and the
+  --   quarterly review needs it apart from both.
   status             TEXT NOT NULL DEFAULT 'new',
   raw_content        TEXT,
   content_hash       TEXT,
@@ -128,7 +131,9 @@ CREATE TABLE IF NOT EXISTS opp_matches (
   -- gets re-scored: a human decision outranks a fresh model opinion.
   scored_hash    TEXT,
   owner_user_id  UUID REFERENCES users(id) ON DELETE SET NULL,
-  -- new | reviewed | entering | entered | declined | missed (per client).
+  -- new | reviewed | entering | entered | declined | missed | awaiting_outcome
+  -- (per client). awaiting_outcome is set by the sweep when a match marked
+  -- entering passes its deadline: entered or not, it is not a miss.
   status         TEXT NOT NULL DEFAULT 'new',
   -- What happened after entering: won | shortlisted | lost. Separate from
   -- status because "entered" is a fact about us and "won" is a fact about the

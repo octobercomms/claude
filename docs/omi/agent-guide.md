@@ -4908,6 +4908,20 @@ without the logic moving.
 - `first_seen::date <= deadline` separates a real miss from
   `closed_before_seen`. Counting the second as a miss makes the missed log
   useless in its first week, which is the week anyone looks at it.
+- **The sweep does not touch `entering`.** A match or opportunity marked
+  entering whose deadline passes becomes `awaiting_outcome`, not `missed`.
+  Somebody committed to it, so it is a question ("did we enter, and what
+  happened?") rather than a verdict. The first version of this swept `entering`
+  into `missed` and would have reported every award the agency actually entered
+  as a failure the day after the deadline. `ux-critic` caught it before the UI
+  was built; the test that pins it is in `tests/opportunity-radar.db.test.js`.
+- **A flagged item has to be chaseable.** `runChase` needs a deadline and the
+  extractor returns null rather than guessing, so `PATCH /:id/deadline` exists
+  for the date a person reads off the page; it clears `needs_manual_check`.
+  Without it the least certain items are the ones the module guarantees to miss.
+- **`PATCH /:id/status` takes `new`, `reviewed` or `declined` only.** A
+  commitment is per client, on `PATCH /matches/:id`, because that is what the
+  chase hangs off and what names who is doing the work.
 
 ### Running and testing it
 
@@ -4925,3 +4939,11 @@ jobs respectively.
 
 **The ten source domains are on the environment allowlist.** A fresh cloud
 session will get 403 from the proxy on all of them until they are added again.
+
+**`overrides: { "css-what": "^8.1.0" }`** in `backend/package.json` is this
+module's doing, indirectly. Three advisories landed on `css-what < 8.1.0`,
+reached through cheerio, and `audit-check.js` fails on any production finding.
+npm's own suggestion was cheerio 0.22.0, three majors back. The override holds
+the whole cheerio tree (19 services use it) on the patched parser instead, and
+it was exercised, not assumed: every selector shape in the repo, including
+`:contains()`, `[class*="x" i]` and `:nth-child`, against the saved fixtures.

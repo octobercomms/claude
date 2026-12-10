@@ -22,7 +22,13 @@ const router = express.Router();
 router.use(authenticate);
 router.use(agencyOnly);
 
-const STATUSES = ['new', 'reviewed', 'entering', 'entered', 'declined', 'missed', 'closed_before_seen'];
+const STATUSES = ['new', 'reviewed', 'entering', 'entered', 'declined', 'missed', 'awaiting_outcome', 'closed_before_seen'];
+// What a person may set on an opportunity as a whole. Deliberately short: a
+// commitment is per client, because that is what the chase hangs off and what
+// names who is doing the work. Marking a whole opportunity "entering" would
+// switch on nothing and record nobody, which is this module's own failure mode
+// reproduced inside its UI.
+const OPPORTUNITY_STATUSES = ['new', 'reviewed', 'declined'];
 const OUTCOMES = ['won', 'shortlisted', 'lost'];
 
 // ---------------------------------------------------------------------------
@@ -87,6 +93,7 @@ router.get('/', async (req, res) => {
   const { client_id, status, type, within_days, include_noise, min_score } = req.query || {};
   const vals = [];
   const where = ['1=1'];
+  const cap = Math.min(Math.max(parseInt(req.query.limit, 10) || 400, 1), 2000);
 
   if (!include_noise) where.push("(o.type IS NULL OR o.type <> 'noise')");
   if (client_id) { vals.push(client_id); where.push(`m.client_id = $${vals.length}`); }
@@ -108,11 +115,17 @@ router.get('/', async (req, res) => {
          LEFT JOIN opp_matches m ON m.opportunity_id = o.id
          LEFT JOIN clients c ON c.id = m.client_id
         WHERE ${where.join(' AND ')}
-        ORDER BY o.deadline NULLS LAST, m.match_score DESC NULLS LAST, o.first_seen DESC
-        LIMIT 400`,
-      vals
+        ORDER BY o.deadline ASC NULLS FIRST, m.match_score DESC NULLS LAST, o.first_seen DESC
+        LIMIT $${vals.length + 1}`,
+      [...vals, cap + 1]
     );
-    res.json({ opportunities: rows });
+    // An item with no readable deadline sorts first, not last. Those are the
+    // ones most likely to be lost, which is the whole reason the flag exists,
+    // and burying them at the bottom of a truncated list is how they get lost
+    // again. The caller is also told when the list was cut, because a silently
+    // truncated list reads as "that is everything".
+    const hasMore = rows.length > cap;
+    res.json({ opportunities: hasMore ? rows.slice(0, cap) : rows, has_more: hasMore, limit: cap });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -165,9 +178,40 @@ router.patch('/matches/:id', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// A deadline somebody read off the page themselves.
+//
+// The extractor returns null rather than guessing, which is right, and it flags
+// the item. But runChase requires a deadline, so without this endpoint the
+// items OMI was least sure about are the ones it mechanically guarantees to
+// miss: flagged, unchaseable and silent. Setting a date by hand clears the
+// flag, because a person has now read the page.
+router.patch('/:id/deadline', async (req, res) => {
+  const { deadline } = req.body || {};
+  const shape = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+  if (deadline !== null && !shape.test(String(deadline || ''))) {
+    return res.status(400).json({ error: 'deadline must be YYYY-MM-DD, or null to clear it' });
+  }
+  try {
+    const { rows } = await pool.query(
+      `UPDATE opportunities SET deadline = $2::date,
+         needs_manual_check = CASE WHEN $2::date IS NULL THEN true ELSE false END,
+         updated_at = NOW()
+       WHERE id = $1
+       RETURNING id, deadline, needs_manual_check, status`,
+      [req.params.id, deadline]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'opportunity not found' });
+    res.json({ opportunity: rows[0] });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 router.patch('/:id/status', async (req, res) => {
   const { status } = req.body || {};
-  if (!STATUSES.includes(status)) return res.status(400).json({ error: `status must be one of ${STATUSES.join(', ')}` });
+  if (!OPPORTUNITY_STATUSES.includes(status)) {
+    return res.status(400).json({
+      error: `status must be one of ${OPPORTUNITY_STATUSES.join(', ')}; entering, entered and the outcomes are per client, on PATCH /matches/:id`,
+    });
+  }
   try {
     const { rows } = await pool.query(
       'UPDATE opportunities SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING id, status',
@@ -318,7 +362,8 @@ router.get('/status/summary', async (_req, res) => {
            COUNT(*) FILTER (WHERE deadline IS NOT NULL AND deadline >= CURRENT_DATE
                               AND deadline <= CURRENT_DATE + INTERVAL '14 days'
                               AND type <> 'noise')                                                        AS closing_soon,
-           COUNT(*) FILTER (WHERE status = 'missed')                                                      AS missed
+           COUNT(*) FILTER (WHERE status = 'missed')                                                      AS missed,
+           COUNT(*) FILTER (WHERE status = 'awaiting_outcome')                                             AS awaiting_outcome
          FROM opportunities`
       ),
       classify.pendingCount(),

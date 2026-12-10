@@ -21,6 +21,12 @@ const alerts = require('./alerts');
 
 const esc = alerts.escapeHtml;
 
+// Where OMI lives, for the one link that lets somebody act on this email. The
+// same seam as services/tender/digest.js.
+function appUrl() {
+  return (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/+$/, '');
+}
+
 function th(label) {
   return `<th style="text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#666;padding:6px 10px 6px 0;border-bottom:1px solid #ddd;white-space:nowrap;">${esc(label)}</th>`;
 }
@@ -37,6 +43,8 @@ function statusChip(status) {
     entered: ['#e8f6ec', '#1c6b35'],
     declined: ['#f2f2f2', '#777'],
     missed: ['#fdeaea', '#9b1c1c'],
+    awaiting_outcome: ['#fff4e0', '#8a5300'],
+    closed_before_seen: ['#f2f2f2', '#777'],
   };
   const [bg, fg] = colours[status] || ['#f2f2f2', '#444'];
   return `<span style="display:inline-block;font-size:11px;padding:2px 7px;border-radius:3px;background:${bg};color:${fg};">${esc(status)}</span>`;
@@ -47,7 +55,10 @@ function deadlineCell(deadline) {
   const days = alerts.daysUntil(deadline);
   const iso = String(deadline).slice(0, 10);
   if (days == null) return esc(iso);
-  const urgent = days <= 7;
+  // 14 and 3, the same thresholds the chase fires on. Three different numbers
+  // for one idea (7 here, 14 in the status summary, 30/14/3 in the chase) is
+  // how a screen and an email end up disagreeing about what is urgent.
+  const urgent = days <= 14;
   return `${esc(iso)}<br><span style="font-size:11px;color:${urgent ? '#9b1c1c' : '#777'};">${days} day${days === 1 ? '' : 's'}</span>`;
 }
 
@@ -70,7 +81,7 @@ async function openItems(threshold) {
         AND m.status NOT IN ('declined', 'missed')
         AND (o.deadline IS NULL OR o.deadline >= CURRENT_DATE)
         AND o.type <> 'noise'
-      ORDER BY o.deadline NULLS LAST, m.match_score DESC`,
+      ORDER BY o.deadline ASC NULLS FIRST, m.match_score DESC`,
     [threshold]
   );
   return rows;
@@ -151,7 +162,8 @@ function digestHtml({ open, missed, gaps, trouble, threshold, dateLabel }) {
   ${missedBlock}
   ${gapsBlock}
   ${troubleBlock}
-  <p style="font-size:11px;color:#999;margin:26px 0 0;">Opportunity Radar, October Marketing Intelligence. Anything marked "entering" is chased at 30, 14 and 3 days before its deadline.</p>
+  <p style="font-size:12px;margin:24px 0 0;"><a href="${esc(appUrl())}/open-calls" style="color:#0b5cad;">Open calls in OMI</a></p>
+  <p style="font-size:11px;color:#999;margin:8px 0 0;">Opportunity Radar, October Marketing Intelligence. Anything marked "entering" is chased at 30, 14 and 3 days before its deadline.</p>
 </div>`;
 }
 
@@ -208,6 +220,10 @@ async function quarterlyReview({ months = 3 } = {}) {
             COUNT(*) FILTER (WHERE m.outcome = 'shortlisted')                   AS shortlisted,
             COUNT(*) FILTER (WHERE m.status = 'declined')                       AS declined,
             COUNT(*) FILTER (WHERE m.status = 'missed')                         AS missed,
+            -- Committed to, deadline passed, result not recorded. Counting
+            -- these as entered would overstate the work and counting them as
+            -- missed would understate it; they are the prompt to go and ask.
+            COUNT(*) FILTER (WHERE m.status = 'awaiting_outcome')               AS awaiting_outcome,
             COALESCE(SUM(o.entry_fee) FILTER (WHERE m.status = 'entered'), 0)   AS fees,
             -- Fees are only meaningful per currency, so a client entering in
             -- two currencies reports both rather than a summed nonsense.
@@ -224,6 +240,7 @@ async function quarterlyReview({ months = 3 } = {}) {
     client_name: r.client_name,
     entered: Number(r.entered), won: Number(r.won), shortlisted: Number(r.shortlisted),
     declined: Number(r.declined), missed: Number(r.missed),
+    awaiting_outcome: Number(r.awaiting_outcome),
     fees: Number(r.fees), currencies: r.currencies || null,
   }));
 }
