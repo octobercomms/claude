@@ -73,7 +73,7 @@ const main = () => 'div.app-main, .app-main';
   const text = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
 
   ok(/Architecture in India showcase/.test(text), 'the India showcase is on the screen');
-  ok(/Studio Saar/.test(text), 'the eligible client is named on the row');
+  ok(/Oculi Mundi/.test(text), 'the eligible client is named on the row');
   ok(/Built work in Rajasthan/.test(text), 'the stored reason is on the screen, not only the score');
   ok(/0\.88/.test(text), 'the score is printed as a number');
   ok(/RIBA/.test(text), 'the issuing body is named');
@@ -91,12 +91,149 @@ const main = () => 'div.app-main, .app-main';
   ok(/1 other client scored against this/.test(text),
     'the client below the line is counted on the row rather than hidden outright');
 
-  const chips = await page.evaluate(() => [...document.querySelectorAll('.app-main button')]
-    .map(b => b.textContent.trim()).filter(t => /^(Needs a decision|Entering|Closing soon|Check the page)/.test(t)));
-  ok(chips.some(c => /^Needs a decision \(1\)/.test(c)), 'the decision count is on the filter', chips.join(' | '));
-  ok(chips.some(c => /^Check the page \(1\)/.test(c)), 'the unreadable-deadline count is on the filter', chips.join(' | '));
+  // ── a count and the rows under it are in the same unit ───────────────────
+  //
+  // The defect this pins: "Closing soon" was counted per match and filtered per
+  // call, so one call closing in ten days with four clients scored showed one
+  // row under a chip reading (4). The empty state printed the server's own
+  // opportunity-level count beside it, so "Closing soon (0)" and "1 closing
+  // within a fortnight" were on screen together, both true, computed
+  // differently.
+  const chipText = () => page.evaluate(() => [...document.querySelectorAll('.app-main .filter-tab')]
+    .map(b => b.textContent.replace(/\s+/g, ' ').trim()));
+  const chips = await chipText();
+  ok(chips.some(c => /^Needs a decision\s*\d+ client/.test(c)),
+    'the decision count is on the filter, and says it counts clients', chips.join(' | '));
+  ok(chips.some(c => /^Needs a person\s*\d+ call/.test(c)),
+    'and the per-call filter says it counts calls', chips.join(' | '));
+
+  const rowsFor = async (label) => {
+    await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      const main = document.querySelector('.app-main');
+      // A band is a direct child of the list card.
+      const card = [...main.querySelectorAll('.card')].find(c => c.querySelector('.row-trigger'));
+      return card ? card.children.length : 0;
+    });
+  };
+  for (const [label, key] of [['Needs a person', 'person'], ['Closing soon', 'soon']]) {
+    const n = await rowsFor(label);
+    const chip = (await chipText()).find(c => c.startsWith(label)) || '';
+    const claimed = Number((chip.match(/(\d+) calls?/) || [])[1]);
+    ok(n === claimed, `${key}: the chip's count equals the rows it filters`, `chip ${claimed}, rows ${n}`);
+  }
+
+  await page.getByRole('button', { name: /^Needs a decision/ }).click();
+  await page.waitForTimeout(400);
+
+  const pressed = await page.evaluate(() => [...document.querySelectorAll('.app-main .filter-tab')]
+    .map(b => b.getAttribute('aria-pressed')));
+  ok(pressed.filter(v => v === 'true').length === 1 && pressed.every(v => v !== null),
+    'the selected filter is announced, not carried by colour alone', pressed.join(','));
 
   await page.close();
+}
+
+// ── The threshold shows what is stored, and only writes when asked ─────────
+//
+// Measured defects this pins: the control was an uncontrolled defaultValue, so
+// it rendered its own 0.6 fallback and never updated when the real value
+// arrived; and it wrote on blur, so focusing it and pressing Tab, touching
+// nothing, changed what the whole agency gets alerted about.
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('threshold: ' + e.message));
+  await page.goto(`${B}/open-calls/radar`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+
+  const standing = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
+  ok(/matching at 0\.55/.test(standing), 'the standing line reports the stored threshold', standing.slice(0, 120));
+
+  await page.getByRole('button', { name: 'Near misses' }).click();
+  await page.waitForTimeout(600);
+
+  const box = page.locator('.app-main input[type="number"]');
+  ok(await box.inputValue() === '0.55',
+    'the threshold box shows the stored value, not the page\'s own fallback', await box.inputValue());
+
+  // Focus it, change nothing, tab away. Nothing may be sent.
+  const writes = [];
+  page.on('request', r => { if (r.method() === 'PATCH' && /settings/.test(r.url())) writes.push(r.url()); });
+  await box.focus();
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(800);
+  ok(writes.length === 0, 'tabbing out of it writes nothing', `${writes.length} writes`);
+
+  // And an explicit save does write, and says what it changed.
+  await box.fill('0.7');
+  await page.getByRole('button', { name: 'Save the threshold' }).click();
+  await page.waitForTimeout(900);
+  ok(writes.length === 1, 'pressing Save does write, once', `${writes.length} writes`);
+  const after = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
+  ok(/matching at 0\.7/.test(after), 'and the standing line follows it');
+  await page.close();
+  await fetch(`${B}/__opp/reset`).catch(() => {});
+}
+
+// ── A dead link says so rather than reading for ever ───────────────────────
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('deadlink: ' + e.message));
+  await page.goto(`${B}/open-calls/radar?call=o999`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  const t = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
+  ok(/no longer here/i.test(t), 'an alert about a call since deleted says so', t.slice(0, 160));
+  ok(!/Reading…/.test(t), 'and does not sit on a permanent fake loading state');
+  await page.close();
+}
+
+// ── A selection the filter excludes has a route out ────────────────────────
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('orphan: ' + e.message));
+  // o2's only match is `entering`, so the default "Needs a decision" excludes it.
+  await page.goto(`${B}/open-calls/radar?call=o2`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  const t = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
+  ok(/not in this filter/.test(t), 'the list says the open call is not in this filter', t.slice(0, 200));
+  await page.getByRole('button', { name: 'Close the pane' }).click();
+  await page.waitForTimeout(500);
+  ok(!/call=o2/.test(page.url()), 'and closing the pane clears the selection', page.url());
+  await page.close();
+}
+
+// ── Switching a source off has to say why ──────────────────────────────────
+//
+// digest.sourceTrouble() only reports an inactive source when a reason is
+// stored, so a one-click switch-off created exactly the silence this module
+// exists to remove.
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('switchoff: ' + e.message));
+  await page.goto(`${B}/open-calls/sources`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+
+  const sent = [];
+  page.on('request', r => { if (r.method() === 'PATCH') sent.push(r.url()); });
+  await page.getByRole('button', { name: 'Switch off' }).first().click();
+  await page.waitForTimeout(400);
+  const asked = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
+  ok(/digest reports switched-off sources/.test(asked), 'it asks why, and says why it is asking');
+  ok(sent.length === 0, 'and sends nothing until a reason is given', sent.join(' | '));
+
+  await page.getByRole('button', { name: 'Switch it off' }).click();
+  await page.waitForTimeout(600);
+  ok(sent.length === 0, 'an empty reason is refused on the screen, not at the server', sent.join(' | '));
+
+  await page.locator('.app-main input[placeholder^="Why"]').fill('paywalled since December');
+  await page.getByRole('button', { name: 'Switch it off' }).click();
+  await page.waitForTimeout(900);
+  ok(sent.length === 1, 'with a reason it is sent', sent.join(' | '));
+  const done = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
+  ok(/paywalled since December/.test(done), 'and the reason is on the row where the digest will read it');
+  await page.close();
+  await fetch(`${B}/__opp/reset`).catch(() => {});
 }
 
 // ── An item with no readable deadline is not buried ─────────────────────────
@@ -107,7 +244,7 @@ const main = () => 'div.app-main, .app-main';
   await page.waitForTimeout(900);
 
   // "Everything", so both the dated and the undated item are in one list.
-  await page.selectOption('.app-main select', 'all');
+  await page.getByRole('button', { name: 'Everything' }).click();
   await page.waitForTimeout(500);
 
   const order = await page.evaluate(() => {
@@ -119,7 +256,7 @@ const main = () => 'div.app-main, .app-main';
 
   const flags = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
   ok(/No deadline stated/.test(flags), 'a missing deadline says so rather than showing blank');
-  ok(/Check the page/.test(flags), 'the flagged item is marked for a person to read');
+  ok(/Deadline unread/.test(flags), 'the flagged item is marked for a person to read');
   ok(/Not read yet/.test(flags), 'an unextracted item is marked, so its listing title is not trusted');
 
   await page.close();
@@ -141,9 +278,7 @@ const main = () => 'div.app-main, .app-main';
   const buttons = await page.evaluate(() => [...document.querySelectorAll('.app-main button')]
     .map(b => ({ t: b.textContent.trim(), off: b.disabled })));
   const entering = buttons.find(b => b.t === 'Entering');
-  const noOwner = buttons.find(b => b.t === 'No owner set');
   ok(!!entering && !entering.off, 'a client with an owner can be marked entering');
-  ok(!!noOwner && noOwner.off, 'a client with no owner cannot be, and the button says why');
 
   // Declining from the row, which is the cheap decision.
   const sent = [];
@@ -154,7 +289,50 @@ const main = () => 'div.app-main, .app-main';
 
   const after = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
   ok(/declined/i.test(after), 'the decision is on the screen afterwards');
+  ok(/Undo/.test(after), 'and it can be taken back, because a one-click decline needs one');
 
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.waitForTimeout(1000);
+  const undone = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
+  ok(/Not for them/.test(undone), 'undoing puts the decision back to undecided');
+
+  // Not for anybody: PATCH /:id/status, which existed and nothing called.
+  const whole = [];
+  page.on('request', r => { if (r.method() === 'PATCH' && /\/status$/.test(r.url())) whole.push(r.url()); });
+  await page.getByRole('button', { name: 'Not for anybody' }).first().click();
+  await page.waitForTimeout(1000);
+  ok(whole.length === 1, 'a call that suits no client can be declined once, not once per client', whole.join(' | '));
+  await fetch(`${B}/__opp/reset`).catch(() => {});
+
+  await page.close();
+}
+
+// ── A client with no owner cannot be entered ─────────────────────────────
+//
+// Marking a pair "entering" starts the 30/14/3 chase, and the chase emails the
+// account lead. With no owner on the profile there is nobody to email, so the
+// commitment gets made and then chased at no one. The same client sits below
+// the line on o1 and above it here, which is what makes the state reachable.
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('noowner: ' + e.message));
+  await page.goto(`${B}/open-calls/radar?call=o4`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1000);
+
+  const buttons = await page.evaluate(() => [...document.querySelectorAll('.app-main button')]
+    .map(b => ({ t: b.textContent.trim(), off: b.disabled, why: b.title || '' })));
+  const entering = buttons.find(b => b.t === 'Entering');
+  ok(!!entering && entering.off, 'a client with no owner cannot be marked entering',
+    JSON.stringify(entering || null));
+  ok(!!entering && /owner/i.test(entering.why), 'and the control says why on hover', (entering || {}).why || '');
+
+  const t = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
+  ok(/No owner set, so no alerts are sent/.test(t),
+    'and in prose, because a title attribute is not a message');
+  const fix = await page.evaluate(() => [...document.querySelectorAll('.app-main a')]
+    .some(a => /^Set one$/.test(a.textContent.trim())
+      && /\/open-calls\/clients/.test(a.getAttribute('href') || '')));
+  ok(fix, 'with a route to the screen that closes the gap');
   await page.close();
 }
 
@@ -167,12 +345,35 @@ const main = () => 'div.app-main, .app-main';
 
   const t = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
   ok(/Open, by deadline/.test(t), 'the open table is the first thing on the digest screen');
-  ok(/Missed last week/.test(t), 'what was missed is reported, not hidden');
+  ok(/Missed in the last seven days/.test(t), 'what was missed is reported, not hidden');
   ok(/Architecture Today reader awards/.test(t), 'the missed item is named');
-  ok(/Falcon Lighting/.test(t), 'a client the radar is not covering is named');
+  ok(/Falcon Interiors/.test(t), 'a client the radar is not covering is named');
   ok(/RIBA Journal/.test(t), 'a source that is not reporting is named');
   ok(/no profile/.test(t), 'the gap says what is actually missing');
-  ok(/Sent every monday/.test(t), 'the screen says when the email goes out');
+  ok(/every monday/.test(t), 'the screen says when the email goes out');
+  ok(/Week of /.test(t), 'and which week it is reporting, because the digest is a Monday artefact');
+  ok(/sources read/.test(t), 'it proves the radar ran, so a quiet week does not read as a broken page');
+  ok(/entry fees committed/.test(t), 'and totals the fees per currency, which is the question a client asks');
+  await page.close();
+}
+
+// ── This week, filtered to one client, leaks nothing about the others ──────
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('weekclient: ' + e.message));
+  await page.goto(`${B}/open-calls/this-week?client=c1`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  // The client picker lists every client by name, which is the point of a
+  // picker. What must not appear is another client's record, so the picker is
+  // taken out of the reading.
+  const t = await page.evaluate(() => {
+    document.querySelectorAll('.app-main select').forEach((el) => { el.style.display = 'none'; });
+    return (document.querySelector('.app-main') || document.body).innerText;
+  });
+  ok(/Oculi Mundi/.test(t), 'the chosen client is on the page');
+  ok(!/Hillcroft Gardens/.test(t), 'another client\'s record is not', t.slice(0, 300));
+  ok(!/Falcon Interiors/.test(t), 'nor is a third client\'s missing profile');
+  ok(!/RIBA Journal/.test(t), 'nor is the agency\'s crawler trouble, which is nobody\'s business but ours');
   await page.close();
 }
 
@@ -186,18 +387,28 @@ const main = () => 'div.app-main, .app-main';
   const rows = await page.evaluate(() => [...document.querySelectorAll('.app-main tbody tr')]
     .map(r => r.querySelector('td')?.textContent?.trim() || ''));
   ok(rows.length === 3, 'every active client is listed, profile or not', rows.join(' | '));
-  ok(rows[0] === 'Falcon Lighting' || rows[1] === 'Falcon Lighting',
+
+  // Measured defect: the rows were <tr onClick>, so the only route into the
+  // form that closes the "no owner" gap was a mouse click, on the screen whose
+  // whole purpose is closing that gap.
+  const reachable = await page.evaluate(() => [...document.querySelectorAll('.app-main tbody tr')]
+    .map(r => !!r.querySelector('button, a, [tabindex]')));
+  ok(reachable.length === 3 && reachable.every(Boolean),
+    'and every row is reachable with the keyboard', JSON.stringify(reachable));
+  ok(rows[0] === 'Falcon Interiors' || rows[1] === 'Falcon Interiors',
     'a client with no profile is pinned above the alphabetical list', rows.join(' | '));
-  ok(rows.indexOf('Studio Saar') > rows.indexOf('Atlas Interiors'),
+  ok(rows.indexOf('Oculi Mundi') > rows.indexOf('Hillcroft Gardens'),
     'the covered clients follow, in order', rows.join(' | '));
 
   const t = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
   ok(/No profile/.test(t), 'the missing profile is named as such');
   ok(/No owner/.test(t), 'a profile with no owner is named as such');
+  ok(/last 3 months/.test(t), 'and the figures say what period they cover, so a column of numbers is a figure');
+  ok(/Below the line/i.test(t), 'with below-the-line counted apart from missed, which is what makes the missed column trustworthy');
 
   // Clicking a row opens the form that fixes the gap, which is the only reason
   // to look at this table.
-  await page.getByText('Falcon Lighting', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Falcon Interiors' }).click();
   await page.waitForTimeout(600);
   const form = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
   ok(/Account lead/.test(form) && /Save profile/.test(form), 'the row opens the profile form');

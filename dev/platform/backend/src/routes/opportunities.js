@@ -22,7 +22,7 @@ const router = express.Router();
 router.use(authenticate);
 router.use(agencyOnly);
 
-const STATUSES = ['new', 'reviewed', 'entering', 'entered', 'declined', 'missed', 'awaiting_outcome', 'closed_before_seen'];
+const STATUSES = ['new', 'reviewed', 'entering', 'entered', 'declined', 'missed', 'awaiting_outcome', 'closed_before_seen', 'not_pursued'];
 // What a person may set on an opportunity as a whole. Deliberately short: a
 // commitment is per client, because that is what the chase hangs off and what
 // names who is doing the work. Marking a whole opportunity "entering" would
@@ -66,6 +66,19 @@ router.post('/sources', async (req, res) => {
 
 router.patch('/sources/:id', async (req, res) => {
   const allowed = ['name', 'issuing_body', 'url', 'parser_type', 'parser_config', 'check_frequency', 'active', 'inactive_reason', 'allow_ai_extract'];
+
+  // Switching a source off without saying why creates exactly the silence this
+  // module exists to remove. digest.sourceTrouble() reports an inactive source
+  // only when inactive_reason is set, so a null reason means the body goes
+  // quiet and the Monday digest cannot mention it until last_checked ages past
+  // 48 hours. Enforced here and not only in the UI, because the reason is what
+  // makes the gap visible and any caller can create one.
+  const body = req.body || {};
+  if (body.active === false && !String(body.inactive_reason || '').trim()) {
+    return res.status(400).json({
+      error: 'switching a source off needs an inactive_reason, so the weekly digest can report the gap',
+    });
+  }
   const sets = [];
   const vals = [req.params.id];
   for (const key of allowed) {
@@ -383,7 +396,10 @@ router.get('/status/summary', async (_req, res) => {
                               AND deadline <= CURRENT_DATE + INTERVAL '14 days'
                               AND type <> 'noise')                                                        AS closing_soon,
            COUNT(*) FILTER (WHERE status = 'missed')                                                      AS missed,
-           COUNT(*) FILTER (WHERE status = 'awaiting_outcome')                                             AS awaiting_outcome
+           COUNT(*) FILTER (WHERE status = 'awaiting_outcome')                                             AS awaiting_outcome,
+           -- Below the line when the deadline passed, so never a candidate.
+           -- Counted apart from missed on purpose: see migration 271.
+           COUNT(*) FILTER (WHERE status = 'not_pursued')                                                   AS not_pursued
          FROM opportunities`
       ),
       classify.pendingCount(),

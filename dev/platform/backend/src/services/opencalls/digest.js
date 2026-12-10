@@ -78,7 +78,7 @@ async function openItems(threshold) {
        JOIN clients c ON c.id = m.client_id
        LEFT JOIN opp_client_profiles p ON p.client_id = m.client_id
       WHERE m.match_score >= $1
-        AND m.status NOT IN ('declined', 'missed')
+        AND m.status NOT IN ('declined', 'missed', 'not_pursued')
         AND (o.deadline IS NULL OR o.deadline >= CURRENT_DATE)
         AND o.type <> 'noise'
       ORDER BY o.deadline ASC NULLS FIRST, m.match_score DESC`,
@@ -214,7 +214,7 @@ async function runDigest({ log = () => {}, to = null } = {}) {
 
 async function quarterlyReview({ months = 3 } = {}) {
   const { rows } = await pool.query(
-    `SELECT c.name AS client_name,
+    `SELECT c.id AS client_id, c.name AS client_name,
             COUNT(*) FILTER (WHERE m.status = 'entered')                        AS entered,
             COUNT(*) FILTER (WHERE m.outcome = 'won')                           AS won,
             COUNT(*) FILTER (WHERE m.outcome = 'shortlisted')                   AS shortlisted,
@@ -224,6 +224,11 @@ async function quarterlyReview({ months = 3 } = {}) {
             -- these as entered would overstate the work and counting them as
             -- missed would understate it; they are the prompt to go and ask.
             COUNT(*) FILTER (WHERE m.status = 'awaiting_outcome')               AS awaiting_outcome,
+            -- Scored, below the line, never put in front of anybody. Apart
+            -- from missed on purpose: counting these as failures by the agency
+            -- makes the missed column meaningless, which is the one column
+            -- this module is judged on.
+            COUNT(*) FILTER (WHERE m.status = 'not_pursued')                     AS not_pursued,
             COALESCE(SUM(o.entry_fee) FILTER (WHERE m.status = 'entered'), 0)   AS fees,
             -- Fees are only meaningful per currency, so a client entering in
             -- two currencies reports both rather than a summed nonsense.
@@ -232,15 +237,15 @@ async function quarterlyReview({ months = 3 } = {}) {
        JOIN opportunities o ON o.id = m.opportunity_id
        JOIN clients c ON c.id = m.client_id
       WHERE m.updated_at >= NOW() - ($1 || ' months')::interval
-      GROUP BY c.name
+      GROUP BY c.id, c.name
       ORDER BY c.name`,
     [String(months)]
   );
   return rows.map(r => ({
-    client_name: r.client_name,
+    client_id: r.client_id, client_name: r.client_name,
     entered: Number(r.entered), won: Number(r.won), shortlisted: Number(r.shortlisted),
     declined: Number(r.declined), missed: Number(r.missed),
-    awaiting_outcome: Number(r.awaiting_outcome),
+    awaiting_outcome: Number(r.awaiting_outcome), not_pursued: Number(r.not_pursued),
     fees: Number(r.fees), currencies: r.currencies || null,
   }));
 }

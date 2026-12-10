@@ -376,8 +376,40 @@ ok(/match_reason/.test(matchSrc) && /reason/.test(matchSrc),
   'matching stores its reasoning, not only a score');
 
 const alertsSrc = read('src/services/opencalls/alerts.js');
-ok(/first_seen::date <= deadline/.test(alertsSrc),
+ok(/first_seen::date <= o\.deadline/.test(alertsSrc),
   'a missed deadline is one we saw in time and let pass');
+
+// The number this module is judged on.
+//
+// match.js stores every scored pair, below-threshold ones included, and that is
+// right: the model call has happened, the row is nearly free, and keeping it
+// means lowering the threshold later surfaces near-misses already judged.
+// Without a score condition in the sweep, though, a passed deadline turned all
+// of them into `missed` — the client scored at 0.1, never alerted on, never put
+// in front of anybody. Fifteen clients and one RIBA deadline manufactured
+// fourteen fictional failures, printed in red on Clients & owners, listed in
+// the Monday digest, and in that email's subject line.
+//
+// These four guards are the whole defence. A sweep without them compiles,
+// passes every other test here, and quietly makes the missed log useless in its
+// first month.
+ok(/m\.match_score >= \$1/.test(alertsSrc),
+  'the missed sweep only counts a client who actually qualified: below the line was never a candidate');
+ok(/status = 'not_pursued'/.test(alertsSrc),
+  "and below-the-line pairs get their own word rather than staying at 'new' for ever");
+ok(/match_score IS NULL OR m\.match_score < \$1/.test(alertsSrc),
+  'a pair whose scoring call failed is swept as not pursued, not as a failure by the agency: nobody saw it either');
+ok(/NOT EXISTS[\s\S]{0,260}match_score >= \$1[\s\S]{0,120}not_pursued/.test(alertsSrc)
+   || /not_pursued[\s\S]{0,400}NOT EXISTS/.test(alertsSrc),
+  'and an opportunity nobody qualified for is not a missed opportunity either');
+
+const digestSrc = read('src/services/opencalls/digest.js');
+ok(/NOT IN \('declined', 'missed', 'not_pursued'\)/.test(digestSrc),
+  'the Monday digest does not carry rows nobody was ever asked about');
+ok(/'not_pursued'\)\s*AS not_pursued/.test(digestSrc),
+  'the quarterly review counts them apart, so the figure is available without polluting missed');
+ok(/c\.id AS client_id/.test(digestSrc) && /GROUP BY c\.id, c\.name/.test(digestSrc),
+  'and the quarterly figures are keyed by client id, so a rename cannot print one client\'s record against another');
 ok(/awaiting_outcome/.test(alertsSrc),
   'and an entry we committed to is held for its result, not filed as a failure');
 // The sweep must not reach into 'entering'. If it does, every award the agency
