@@ -128,6 +128,25 @@ The Davidson Prize
   };
 }
 
+export function reportAlert({ name, reason, origin }) {
+  return {
+    subject: `A card has been reported: ${name}`,
+    text: `Somebody has reported ${name}'s card on the Collaborators Board.
+
+What they said:
+
+${reason}
+
+Nothing has happened to the card. Reporting it does not hide it, because that
+would let any passer-by take a card down. Read it and decide:
+
+${origin}/#/admin
+
+The Davidson Prize
+`,
+  };
+}
+
 export function newTeamAlert({ teamName, leadName, members, origin }) {
   const invited = Number(members) || 0;
   return {

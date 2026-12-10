@@ -7,7 +7,20 @@ import { currentPerson } from '../../lib/auth.js';
 export const onRequestGet = guard(async ({ request, env }) => {
   const person = await currentPerson(request, env.DB);
   if (!person) return unauthorised();
-  return json({ ok: true, person: privatePerson(person) });
+
+  // The teams this person leads, so the board can offer "invite to my team"
+  // on somebody else's card and know which team it would be. A person can
+  // lead more than one, which is why this is a list and not a single id.
+  const led = await env.DB
+    .prepare(`SELECT id, name FROM teams WHERE lead_person_id = ? AND deleted_at IS NULL ORDER BY created_at`)
+    .bind(person.id)
+    .all();
+
+  return json({
+    ok: true,
+    person: privatePerson(person),
+    leads: (led.results || []).map(r => ({ id: r.id, name: r.name })),
+  });
 });
 
 // Edit the card. Only the fields sent are touched, so the front end can save

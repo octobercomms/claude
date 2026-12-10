@@ -397,6 +397,29 @@ wrong, every send will look like a failure in the log while arriving fine, or
 the reverse. The log to read is `login_link_sent`, whose `outcome` carries
 either `sent` or the reason.
 
+### What the buttons on a card do
+
+The person page offers three actions, and for a while none of them called
+anything: the markup shipped before the endpoints were wired to it.
+
+| Button | Goes to | Notes |
+|---|---|---|
+| Request an introduction | `POST /api/intro`, `kind: introduction` | Signed in or not. Signed out it asks for a name, an address and the spam check. |
+| Invite to my team | `POST /api/intro`, `kind: invite`, with `team_id` | Only shown to somebody who leads a team. With two teams it asks which. |
+| Report it | `POST /api/report` | Closed until asked for, and closes again when you leave the card. |
+
+Both contact buttons are the same request. An invitation is a message, not an
+addition: it does not put the person on the roster. It cannot, because the
+board never shows an address, so the lead has nothing to add them with. They
+join by replying or by applying, and either way it is their decision. The
+roster route with its claim link is still there for a lead who already knows
+somebody's address.
+
+A report hides nothing. Anything else would let a passer-by take a card down
+by clicking a button. It writes a line in the log and sends the alert inbox the
+reporter's words; the words stay out of the log, because they are one person's
+account of another and the log is append-only.
+
 ### Admin alerts
 
 A card and a team are both public the moment they are submitted, so there is no
@@ -461,10 +484,11 @@ landed; the name was a lie once it started serving real people.
 | `POST /api/login` | anyone | Sends a sign-in link. |
 | `GET /api/auth/:token` | link holder | Consumes the link, sets the session, redirects to the card. |
 | `POST /api/logout` | signed in | Ends the session. |
-| `GET /api/me` | signed in | The owner's own record, email included. |
+| `GET /api/me` | signed in | The owner's own record, email included, plus `leads`: the teams they lead, which is what the invite button on somebody else's card needs. |
 | `PATCH /api/me` | signed in | Edits any subset of fields. |
 | `DELETE /api/me` | signed in | Erasure. |
-| `POST /api/intro` | anyone | Relayed invite or introduction. |
+| `POST /api/intro` | anyone | Relayed invite or introduction. Both buttons on a person's card come here; `kind` and `team_id` are the difference. |
+| `POST /api/report` | anyone | Reports a card. Logs it and tells the alert inbox. Hides nothing. |
 | `GET /api/config` | anyone | What the page needs to know: whether the spam check is on, and its site key. Cached 5m. |
 | `GET /api/teams` | anyone | Every cycle's teams with their members. `?cycle=` to narrow. Cached 60s. |
 | `POST /api/teams` | signed in | Registers a team. The creator becomes the lead. |

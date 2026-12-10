@@ -109,6 +109,49 @@ const highlighted = await p.locator('.prose .confirm').count();
 t('every placeholder is highlighted, not silently invented', bracketed > 0 && bracketed === highlighted, { bracketed, highlighted });
 await p.screenshot({ path: 'ui-privacy.png', fullPage: true });
 
+// A card you can act on. Until these were wired, all three of these buttons
+// did nothing at all, which is awkward on a board whose whole purpose is
+// putting people in touch.
+await p.goto('about:blank');
+await p.goto(`${B}/#/board`, { waitUntil: 'domcontentloaded' });
+await p.waitForTimeout(900);
+await p.locator('[data-person]').first().click();
+await p.waitForTimeout(1200);
+t('a card opens', /#\/person\//.test(p.url()), p.url());
+t('it offers a way to get in touch', await p.locator('#ct-msg').count() === 1, (await p.locator('body').innerText()).slice(0, 500));
+t('a visitor is asked who they are', await p.locator('#ct-name').count() === 1 && await p.locator('#ct-email').count() === 1, 'the name and email boxes are missing');
+t('there is a button to send it', await p.locator('[data-contact^="intro|"]').count() === 1, await p.locator('[data-contact]').count());
+t('a visitor is not offered an invitation', await p.locator('[data-contact^="invite|"]').count() === 0, 'invite offered to somebody with no team');
+
+await p.fill('#ct-msg', 'too short');
+await p.click('[data-contact^="intro|"]');
+await p.waitForTimeout(700);
+t('a one-word message is refused in the page', /twenty characters/i.test(await p.locator('#ct-status').innerText()), await p.locator('#ct-status').innerText());
+
+await p.fill('#ct-msg', 'I work on daylight modelling and would like to talk about your entry.');
+await p.click('[data-contact^="intro|"]');
+await p.waitForTimeout(900);
+t('and a real one is refused for the name, not the length', /name and email/i.test(await p.locator('#ct-status').innerText()), await p.locator('#ct-status').innerText());
+
+t('the report box starts closed', await p.locator('#rp-why').count() === 0, 'the report box was already open');
+await p.click('[data-report-open]');
+await p.waitForTimeout(500);
+t('and opens when asked', await p.locator('#rp-why').count() === 1, (await p.locator('body').innerText()).slice(0, 400));
+await p.fill('#rp-why', 'no');
+await p.click('[data-report]');
+await p.waitForTimeout(700);
+t('a report with nothing in it is refused', /what is wrong/i.test(await p.locator('#rp-status').innerText()), await p.locator('#rp-status').innerText());
+await p.fill('#rp-why', 'The work samples link to a different practice entirely.');
+await p.click('[data-report]');
+await p.waitForTimeout(1200);
+t('a real report is accepted', /thank you/i.test(await p.locator('#rp-status').innerText()), await p.locator('#rp-status').innerText());
+
+await p.goto(`${B}/#/board`, { waitUntil: 'domcontentloaded' });
+await p.waitForTimeout(700);
+await p.goBack();
+await p.waitForTimeout(900);
+t('leaving the card closes the report box', await p.locator('#rp-why').count() === 0, 'the report box stayed open');
+
 await p.goto('about:blank');
 await p.goto(`${B}/#/board`, { waitUntil: 'domcontentloaded' });
 await p.waitForTimeout(600);
