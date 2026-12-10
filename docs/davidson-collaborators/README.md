@@ -372,6 +372,31 @@ Every send goes through `sendMail` in `lib/email.js` and the key is named
 there is no budget, changing provider is one endpoint, one payload shape and
 one response check in that file, and nothing else in the codebase moves.
 
+**Not yet verified against Mailchimp's own documentation.** The request shape in
+`lib/email.js` was written from knowledge of the Mandrill API, not read off
+Mailchimp's developer site: that host could not be reached from the session that
+wrote it. Three things in it are the ones to check first if the first real send
+fails:
+
+| Written as | Check |
+|---|---|
+| `POST https://mandrillapp.com/api/1.0/messages/send.json` | the endpoint and the method |
+| `key` in the JSON body, no auth header | whether the key really goes in the body |
+| `from_email`, `from_name`, `to[].email`, `to[].type`, `subject`, `text`, `headers['Reply-To']` | the field names |
+
+The first real send is therefore the test, and it is a cheap one: set the key
+and `MAIL_FROM`, put one card on the board, and see whether the sign-in link
+arrives. Two emails should go out on that one signup, the sign-in link and the
+admin alert, so one test exercises both paths.
+
+The failure to watch for is a 200 that is not a send. Mandrill answers a
+rejected or unsigned-domain recipient with HTTP 200 and the reason in a
+per-recipient `status`, which is why `sendMail` reads the body and treats only
+`sent`, `queued` and `scheduled` as accepted. If that vocabulary turns out to be
+wrong, every send will look like a failure in the log while arriving fine, or
+the reverse. The log to read is `login_link_sent`, whose `outcome` carries
+either `sent` or the reason.
+
 ### Admin alerts
 
 A card and a team are both public the moment they are submitted, so there is no
