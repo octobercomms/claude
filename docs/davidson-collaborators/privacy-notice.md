@@ -164,7 +164,7 @@ we can show you.
 ### Who else handles it
 
 - **Cloudflare:** hosts the board, holds the database and runs the spam check.
-- **Brevo:** sends our emails.
+- **Mailchimp:** sends our emails.
 
 Both act on our instructions under contract. We do not sell your information
 and we do not share it with anyone else, except where the law requires it.
@@ -178,10 +178,10 @@ with us applies the clauses UK law provides for that: the European Commission's
 standard contractual clauses as amended by the Information Commissioner's
 International Data Transfer Addendum.
 
-[CONFIRM: the same sentence for whoever sends the email, once the sender is
-settled. Mailchimp is a United States company and the transfer relies on the UK
-extension to the EU-US Data Privacy Framework, or on the same clauses as a
-fallback. Brevo holds data in the EU and the transfer relies on UK adequacy.]
+[CONFIRM: the same sentence for Mailchimp, once the sending account exists.
+Mailchimp is a United States company, so the sentence has to say which route
+its contract uses: the UK extension to the EU-US Data Privacy Framework, or the
+same clauses as above. Read the current terms rather than assuming.]
 
 ### How long we keep it
 
@@ -258,10 +258,13 @@ jurisdiction the same day.
 
 **[CONFIRM] with the Foundation and Caro, in writing:**
 
-1. Who sends the email. The code calls Brevo. Daniel says the Prize uses
-   Mailchimp. The two have different answers on where data sits, so the notice
-   cannot be finished until this is settled, and if it is Mailchimp then
-   `lib/email.js` has to change.
+1. Mailchimp's transfer route, which the notice still has a placeholder for.
+   Settled on 10 December 2026: the Prize sends its email through Mailchimp and
+   has never used anything else, so `lib/email.js` now calls Mailchimp
+   Transactional. What is still open is commercial, not legal: Mailchimp
+   Transactional needs a Standard or Premium marketing plan and is bought in
+   blocks of 25,000 emails, so somebody has to confirm the Foundation's plan
+   level before a key can exist.
 2. Whether a named data protection contact replaces hello@thedavidsonprize.com.
 3. The approval date for the notice, which is the date the Foundation signs it
    off and not the date it was drafted.

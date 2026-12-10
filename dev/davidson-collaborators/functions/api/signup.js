@@ -3,7 +3,7 @@ import { newId, nowIso } from '../../lib/ids.js';
 import { logEvent, currentCycle, recentCount, privatePerson, subjectKey } from '../../lib/db.js';
 import { cardFields, emailKey } from '../../lib/validate.js';
 import { verifyTurnstile } from '../../lib/turnstile.js';
-import { sendMail, loginEmail, mailConfigured } from '../../lib/email.js';
+import { sendMail, loginEmail, mailConfigured, notifyAdmin, newCardAlert } from '../../lib/email.js';
 import { issueLoginToken } from '../../lib/auth.js';
 
 // Signup is also the register-your-interest step and the route to the brief,
@@ -87,6 +87,16 @@ export const onRequestPost = guard(async ({ request, env }) => {
   const sent = await sendMail(env, { to: String(body.email).trim(), toName: v.name, ...message });
 
   await logEvent(env.DB, 'signup', id, { group: v.discipline_group, region: v.region, published: v.published !== 0 });
+  // The card is live already, so the people who administer the board hear
+  // about it now rather than the next time somebody opens the admin screen.
+  // A failed alert is logged and changes nothing for the person signing up.
+  const alert = await notifyAdmin(
+    env,
+    newCardAlert({ name: v.name, group: v.discipline_group, region: v.region, origin: new URL(request.url).origin })
+  );
+  if (alert.reason !== 'not_configured') {
+    await logEvent(env.DB, 'admin_alerted', id, { about: 'new_card', outcome: alert.ok ? 'sent' : alert.reason });
+  }
   await logEvent(env.DB, 'login_link_sent', mailKey, { outcome: sent.ok ? 'sent' : sent.reason, existing: false });
   if (v.consent_marketing) {
     await logEvent(env.DB, 'consent_given', id, { purpose: 'marketing', source: 'signup form' });

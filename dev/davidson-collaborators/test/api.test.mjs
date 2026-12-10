@@ -742,6 +742,63 @@ console.log('\n== the database name is in one place ==');
   check('and it is the one in the binding', named.every(n => n.name === bound), named.filter(n => n.name !== bound));
 }
 
+console.log('\n== the shared inbox hears about a new card ==');
+{
+  // The board publishes on submit, so the people who administer it are told at
+  // that moment. The alert cannot be read from here: what is checked is that
+  // the send was attempted, and that neither the alert nor the log carries an
+  // address. The local key is a dummy, so the attempt itself fails, and the
+  // outcome is recorded either way.
+  const { newCardAlert, newTeamAlert } = await import('../lib/email.js');
+
+  const card = newCardAlert({ name: 'Ada Lovelace', group: 'comms', region: 'London', origin: 'https://example.test' });
+  check('the card alert names the person', card.subject.includes('Ada Lovelace'), card.subject);
+  check('the card alert carries no address', !card.text.includes('@'), card.text);
+  check('the card alert points at the admin screen', card.text.includes('/#/admin'), card.text);
+
+  const teamAlert = newTeamAlert({ teamName: 'Team Beta', leadName: 'Ada Lovelace', members: 2, origin: 'https://example.test' });
+  check('the team alert names the team', teamAlert.subject.includes('Team Beta'), teamAlert.subject);
+  check('the team alert carries no address', !teamAlert.text.includes('@'), teamAlert.text);
+
+  const made = await api('/api/signup', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Alert Subject', email: `${unique()}@example.com`, discipline_group: 'comms', region: 'Bristol' }),
+  });
+  check('the signup still succeeds', made.status === 201, made.body);
+  const alertedPerson = made.body.person.id;
+
+  const cardEvents = sql(
+    `SELECT detail FROM events WHERE kind = 'admin_alerted' AND subject_id = '${alertedPerson}'`
+  );
+  check('a new card alerts the inbox', cardEvents.length === 1, cardEvents);
+  check('and the log says what it was about', cardEvents.every(r => String(r.detail).includes('new_card')), cardEvents);
+
+  const cookie = mintSession(alertedPerson);
+  const team = await api('/api/teams', {
+    method: 'POST',
+    headers: { cookie },
+    body: JSON.stringify({
+      name: 'Team Alerted',
+      arch_name: 'A. Architect',
+      arch_reg: 'ARB 654321',
+      members: [{ name: 'No Address', role: 'Model maker' }],
+    }),
+  });
+  check('the team still registers', team.status === 201, team.body);
+
+  const teamEvents = sql(
+    `SELECT detail FROM events WHERE kind = 'admin_alerted' AND subject_id = '${team.body.team.id}'`
+  );
+  check('a new team alerts the inbox', teamEvents.length === 1, teamEvents);
+  check('and the log says what it was about', teamEvents.every(r => String(r.detail).includes('new_team')), teamEvents);
+
+  const leaky = sql(
+    `SELECT subject_id, detail FROM events WHERE kind = 'admin_alerted' AND created_at >= '${RUN_START}'
+       AND (detail LIKE '%@%' OR subject_id LIKE '%@%')`
+  );
+  check('no alert log row holds an address', leaky.length === 0, leaky);
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed\n`);
 if (failures.length) {
   for (const f of failures) console.log(`FAILED: ${f.name}`);

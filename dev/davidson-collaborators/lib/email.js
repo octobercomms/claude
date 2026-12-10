@@ -1,42 +1,49 @@
-// Transactional email. One provider behind one function, so swapping Brevo for
-// something else is a change in this file and nowhere else.
+// Transactional email: sign-in links, claim links, introductions.
+//
+// One provider behind one function, so changing provider is a change in this
+// file and nowhere else. The key is named MAIL_API_KEY rather than after a
+// vendor, so swapping provider does not touch config.js, wrangler.toml or the
+// deploy notes.
 //
 // Required Pages secrets:
-//   BREVO_API_KEY     the transactional key
+//   MAIL_API_KEY      the transactional sending key
 //   MAIL_FROM         the sender address, verified with the provider
 //   MAIL_FROM_NAME    optional display name
 //
-// Campaign email (brief delivery, weekly digest, annual reconfirmation) is
-// Mailchimp's job and does not come through here.
-
-const BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
+// Campaign email (brief delivery, weekly digest, annual reconfirmation) is a
+// separate job and does not come through here.
+//
+// Provider: Mailchimp Transactional (Mandrill). Two things about its API that
+// the code below has to respect:
+//   - the key goes in the JSON body, not a header
+//   - a rejected or invalid recipient still returns HTTP 200, with the reason
+//     in a per-recipient status, so the status is what decides, not the code
+const MAIL_ENDPOINT = 'https://mandrillapp.com/api/1.0/messages/send.json';
+const ACCEPTED = new Set(['sent', 'queued', 'scheduled']);
 
 export function mailConfigured(env) {
-  return Boolean(env.BREVO_API_KEY && env.MAIL_FROM);
+  return Boolean(env.MAIL_API_KEY && env.MAIL_FROM);
 }
 
 export async function sendMail(env, { to, toName, subject, text, replyTo }) {
   if (!mailConfigured(env)) {
     return { ok: false, reason: 'not_configured' };
   }
-  const body = {
-    sender: { email: env.MAIL_FROM, name: env.MAIL_FROM_NAME || 'The Davidson Prize' },
-    to: [{ email: to, ...(toName ? { name: toName } : {}) }],
+  const message = {
+    from_email: env.MAIL_FROM,
+    from_name: env.MAIL_FROM_NAME || 'The Davidson Prize',
+    to: [{ email: to, ...(toName ? { name: toName } : {}), type: 'to' }],
     subject,
-    textContent: text,
+    text,
   };
-  if (replyTo) body.replyTo = { email: replyTo };
+  if (replyTo) message.headers = { 'Reply-To': replyTo };
 
   let response;
   try {
-    response = await fetch(BREVO_ENDPOINT, {
+    response = await fetch(MAIL_ENDPOINT, {
       method: 'POST',
-      headers: {
-        'api-key': env.BREVO_API_KEY,
-        'content-type': 'application/json',
-        accept: 'application/json',
-      },
-      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key: env.MAIL_API_KEY, message }),
     });
   } catch (err) {
     console.error('mail transport failed', String(err));
@@ -48,7 +55,81 @@ export async function sendMail(env, { to, toName, subject, text, replyTo }) {
     console.error('mail rejected', response.status);
     return { ok: false, reason: `status_${response.status}` };
   }
+
+  // A 200 is not a send. The body is one entry per recipient and any of them
+  // can carry a refusal, so read it rather than trusting the code.
+  let results;
+  try {
+    results = await response.json();
+  } catch {
+    console.error('mail response unreadable');
+    return { ok: false, reason: 'unreadable' };
+  }
+  if (!Array.isArray(results) || results.length === 0) {
+    console.error('mail response not a recipient list');
+    return { ok: false, reason: 'unexpected_response' };
+  }
+  const refused = results.find((r) => !ACCEPTED.has(String(r && r.status)));
+  if (refused) {
+    // reject_reason is a fixed vocabulary and holds no address.
+    console.error('mail not accepted', String(refused.status), String(refused.reject_reason || ''));
+    return { ok: false, reason: `rejected_${refused.status}` };
+  }
   return { ok: true };
+}
+
+// -------------------------------------------------------------------- alerts
+// The board publishes a card the moment it is made, so whoever administers it
+// has to hear about one without watching the admin screen. ALERT_EMAIL is the
+// shared inbox that gets these. It is a plain variable, not a secret.
+//
+// An alert carries the name and nothing that identifies a person further: no
+// address, no bio, no links. The admin screen holds those, behind the token.
+
+export function alertsConfigured(env) {
+  return Boolean(mailConfigured(env) && env.ALERT_EMAIL);
+}
+
+export async function notifyAdmin(env, message) {
+  if (!alertsConfigured(env)) return { ok: false, reason: 'not_configured' };
+  const sent = await sendMail(env, { to: env.ALERT_EMAIL, ...message });
+  if (!sent.ok) console.error('alert not sent', sent.reason);
+  return sent;
+}
+
+export function newCardAlert({ name, group, region, origin }) {
+  return {
+    subject: `New card on the Collaborators Board: ${name}`,
+    text: `${name} has put a card on the board.
+
+Discipline: ${group || 'not given'}
+Region: ${region || 'not given'}
+
+The card is public now. To read it in full, or to hold it:
+
+${origin}/#/admin
+
+The Davidson Prize
+`,
+  };
+}
+
+export function newTeamAlert({ teamName, leadName, members, origin }) {
+  const invited = Number(members) || 0;
+  return {
+    subject: `New team on the Collaborators Board: ${teamName}`,
+    text: `${leadName} has registered a team.
+
+Team: ${teamName}
+People invited besides the lead: ${invited}
+
+The team is public now. To read it in full, or to hold it:
+
+${origin}/#/admin
+
+The Davidson Prize
+`,
+  };
 }
 
 // ------------------------------------------------------------------ messages
