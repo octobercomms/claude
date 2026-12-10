@@ -78,6 +78,13 @@ const item = (ref, title) => ({ external_ref: ref, title, url: `https://example.
     `INSERT INTO clients (name, slug) VALUES ($1, $2) RETURNING id, name`,
     [`${TAG}Studio`, `${TAG}studio`]
   );
+  // A second client, so the sweep can be checked on one opportunity where one
+  // client qualified and another did not. With a single client that case
+  // cannot be written, which is how the defect survived the first suite.
+  const { rows: [client2] } = await pool.query(
+    `INSERT INTO clients (name, slug) VALUES ($1, $2) RETURNING id, name`,
+    [`${TAG}Atlas`, `${TAG}atlas`]
+  );
 
   // -------------------------------------------------------------------------
   section('one listing, many polls');
@@ -192,6 +199,59 @@ const item = (ref, title) => ({ external_ref: ref, title, url: `https://example.
     'and so is the opportunity itself');
   ok(await matchStatusOf(undecided.id) === 'missed',
     'while a client nobody decided on that same opportunity is a miss — judged on its own deadline, not on the word the opportunity ended up with, which is where this case used to strand at "new" forever');
+
+  // ── and below the line is not a miss at all ────────────────────────────────
+  //
+  // The defect this pins: match.js stores every scored pair, below-threshold
+  // ones included, on purpose. The sweep then marked all of them 'missed' with
+  // no score condition, so one passed deadline with fifteen clients on the
+  // books manufactured fourteen failures nobody had ever been shown. That
+  // number is printed in red on Clients & owners, listed under "Missed last
+  // week" in the digest, and in that email's subject line.
+  const mixed = await mk('/mixed', { status: 'new', type: 'award_entry', deadlineDays: -1, seenDaysAgo: 20 });
+  const { rows: [above] } = await pool.query(
+    `INSERT INTO opp_matches (opportunity_id, client_id, match_score, status) VALUES ($1,$2,0.81,'new') RETURNING id`,
+    [mixed, client.id]);
+  const { rows: [below] } = await pool.query(
+    `INSERT INTO opp_matches (opportunity_id, client_id, match_score, status) VALUES ($1,$2,0.12,'new') RETURNING id`,
+    [mixed, client2.id]);
+
+  // Scored for nobody: every client under the line. The opportunity itself was
+  // never a candidate either.
+  const nobody = await mk('/nobody', { status: 'new', type: 'open_call', deadlineDays: -1, seenDaysAgo: 20 });
+  const { rows: [tiny] } = await pool.query(
+    `INSERT INTO opp_matches (opportunity_id, client_id, match_score, status) VALUES ($1,$2,0.05,'new') RETURNING id`,
+    [nobody, client.id]);
+
+  // The scoring call failed, so there is no score. Nobody saw this pair either.
+  const unscored = await mk('/unscored', { status: 'new', type: 'open_call', deadlineDays: -1, seenDaysAgo: 20 });
+  const { rows: [nullScore] } = await pool.query(
+    `INSERT INTO opp_matches (opportunity_id, client_id, match_score, status) VALUES ($1,$2,NULL,'new') RETURNING id`,
+    [unscored, client.id]);
+
+  await alerts.runMissedSweep();
+
+  ok(await matchStatusOf(above.id) === 'missed',
+    'a client scored above the threshold whose deadline passed undecided is a miss');
+  ok(await matchStatusOf(below.id) === 'not_pursued',
+    'but one scored below it is not: OMI judged it, never surfaced it, never alerted on it, and calling that a failure by the agency makes the missed column meaningless');
+  ok(await statusOf(mixed) === 'missed',
+    'the opportunity is still a miss, because one client did qualify');
+  ok(await matchStatusOf(tiny.id) === 'not_pursued' && await statusOf(nobody) === 'not_pursued',
+    'an opportunity no client qualified for is not a missed opportunity either, at match level or its own');
+  ok(await matchStatusOf(nullScore.id) === 'not_pursued',
+    'and a pair whose scoring call failed is not charged to the agency: nobody saw it');
+
+  const { rows: [tally] } = await pool.query(
+    `SELECT COUNT(*) FILTER (WHERE m.status = 'missed')::int AS missed,
+            COUNT(*) FILTER (WHERE m.status = 'not_pursued')::int AS not_pursued
+       FROM opp_matches m JOIN opportunities o ON o.id = m.opportunity_id
+      WHERE o.title LIKE $1`,
+    [`${TAG}%`]
+  );
+  ok(tally.missed === 2 && tally.not_pursued === 3,
+    'so the two are counted apart, which is the only reason the missed figure can be trusted',
+    JSON.stringify(tally));
 
   // -------------------------------------------------------------------------
   section('the decisions a person can record');

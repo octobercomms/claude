@@ -226,9 +226,9 @@ A source is a URL plus a parsing rule plus a frequency, in a row, so a new body 
 config and not a deploy. `parser_type` is the only thing that needs code, and
 there are two of them.
 
-**The status vocabulary carries two words the brief did not name, and both exist
-to keep one number honest.** The missed count is what this module is judged on,
-so anything that is not a miss must not be filed as one:
+**The status vocabulary carries three words the brief did not name, and all three
+exist to keep one number honest.** The missed count is what this module is judged
+on, so anything that is not a miss must not be filed as one:
 
 - `closed_before_seen`: the deadline had already passed the first time OMI saw
   the page. The agency never had a chance at it.
@@ -236,6 +236,14 @@ so anything that is not a miss must not be filed as one:
   Somebody committed to it and most likely entered it. Sweeping those into
   `missed` would report a good quarter as a catalogue of failures, so they are
   held as a question for a person instead: did we enter, and what happened.
+- `not_pursued`: the deadline passed on a pair that scored below the threshold.
+  Matching stores every scored pair, including the ones it rejected, so a call
+  with four clients scored and one above the line has three rejected rows
+  sitting behind it. The first version of the sweep had no score condition and
+  turned all three into misses on the day the deadline passed, which put the
+  module's headline number out by a factor of the client list. Below the line is
+  a judgement OMI already made and nobody was ever asked about. It is reported
+  in its own column, never in the missed one.
 
 `entered`, `declined` and the outcomes (`won`, `shortlisted`, `lost`) are only
 ever set by a person. Nothing automatic writes them.
@@ -268,8 +276,11 @@ These are the ones a later session would otherwise undo.
 8. **Every missed deadline is logged, and nothing else is.** The point is to put
    a number on what the gaps cost, which needs the misses recorded as data rather
    than noticed in conversation. It also needs the number to mean what it says:
-   an entry the agency made is not a miss, and neither is a call that had closed
-   before OMI saw it.
+   an entry the agency made is not a miss, a call that had closed before OMI saw
+   it is not a miss, and a pair OMI scored below the threshold and never put in
+   front of anybody is not a miss either. The sweep carries the threshold, and
+   the tests pin the score condition in the SQL, because it is the one line that
+   decides whether the number means anything.
 9. **A flagged item must still be chaseable.** The extractor returns null rather
    than guessing, and the chase needs a deadline, so there has to be a way for a
    person to record the date they read off the page:
@@ -283,6 +294,11 @@ These are the ones a later session would otherwise undo.
 11. **Every email links back into OMI.** An alert that asks for a decision and
     offers no way to record one becomes another unread message, which is the
     failure this module exists to end.
+12. **A source cannot be switched off silently.** `PATCH /sources/:id` refuses
+    `active: false` without an `inactive_reason`, and the reason is printed on
+    the Sources screen and in the weekly digest. A dark source is a hole in the
+    coverage the digest claims, and the original failure here was a channel
+    nobody was watching.
 
 ---
 
@@ -296,7 +312,8 @@ above. What is left is his to call, not an agent's:
 |---|---|
 | One name, or two? The rail will read **Open calls** because "Opportunity Radar" is 154px against a 150px lane, while the emails say Opportunity Radar. Rename the emails to match? | Measured, not guessed. Two names for one thing on day one is the cost of leaving it. |
 | One-click decisions from the alert email, so the easy cases never need the app | Wanted, but it mutates state from a link, so it needs a single-use signed token and a confirmation page that posts. Not slipped in quietly. |
-| Cut `reviewed` from the UI? | Two decisions read better than three: a status meaning "seen it, did nothing" is how an item leaves triage without a decision. The column stays either way, because the sweep reads it. |
+| Cut `reviewed` from the UI? | Effectively already answered: nothing in the engine or the screens ever writes `reviewed`. Two decisions read better than three, and a status meaning "seen it, did nothing" is how an item leaves triage without a decision. The column stays either way, because the sweep reads it. |
+| Below the line, when the deadline passes: a miss, or not? | Taken as not a miss, and filed as `not_pursued`, because nobody was asked. It changes the headline figure, which is why it is here: Caro's missed count reads lower under this rule than under the one the sweep shipped with. |
 | Who gets the door? The API admits any non-client role; every other global section is admin-only, and the account leads who receive the alerts may be viewers. | Also worth a look at per-client scoping before non-admins are let in: the routes do not filter by `user_clients`, so a viewer assigned to one client can read every client's matches. |
 | Is there a sketch for the screens? | There is no mockup in the repo for this module, so the design pass is taste plus the brief. A sketch would outrank it. |
 
@@ -312,10 +329,21 @@ above. What is left is his to call, not an agent's:
 | 4 | Weekly digest, 30/14/3 reminders, quarterly reporting | Built |
 | 5 | Add sources, tune the threshold against what the team acts on | Ongoing, and deliberately not a code change: a source is a URL plus a parsing rule, added on the Sources screen, and the threshold is editable beside the near misses |
 
-The Open Calls screen is the one piece of the brief not in this build. It sits
-after the engine on purpose: the brief says ship phase 1 before anything else is
-designed, and an alert that arrives is worth more than a list nobody has opened
-yet.
+The screens came after the engine on purpose: the brief says ship phase 1 before
+anything else is designed, and an alert that arrives is worth more than a list
+nobody has opened yet. They are built now, at `/open-calls`, as four screens:
+**Radar** (the decision queue, with the match reasoning beside each pair),
+**This week** (the Monday digest as a page, which is the artefact that goes to
+client account meetings), **Clients & owners** (the coverage gaps and the
+quarterly figures) and **Sources** (a body added as config).
+
+Two things about them are load-bearing rather than decoration. Every selection
+is in the URL (`?call=<id>`, `?client=<id>`), so a row can be sent to the person
+who has to decide, and a per-client view of This week is a link rather than a
+screenshot. And the queue is drivable from the keyboard: `j`/`k` to move,
+`Enter` to open, `e` to mark entering, `d` to decline, `u` to undo, `?` for the
+list. Triage is a Monday morning job done in a few minutes, not a browsing
+session.
 
 Phase 5 is the one that decides whether this is worth having. The threshold
 starts at 0.6 because a number had to be chosen, not because 0.6 is right. What

@@ -4915,6 +4915,25 @@ without the logic moving.
   into `missed` and would have reported every award the agency actually entered
   as a failure the day after the deadline. `ux-critic` caught it before the UI
   was built; the test that pins it is in `tests/opportunity-radar.db.test.js`.
+- **The sweep carries the match threshold, and the score condition is the whole
+  point of the query.** Matching stores every scored pair, below-threshold ones
+  included (`match.js:16-20` says why: the model call has already happened, and
+  keeping the row means lowering the threshold later surfaces near misses that
+  were already judged). The first version of `runMissedSweep` had no score
+  condition, so the day a deadline passed, every client scored against that call
+  became a `missed` row. A call with four clients scored and one above the line
+  logged four misses. That number is what the module is judged on, and it flowed
+  into the Monday digest's missed list, that email's subject line, the red column
+  on Clients & owners and the quarterly totals. Below the line now sweeps to
+  `not_pursued`: a judgement OMI made that nobody was ever asked about, counted
+  in its own column. `tests/opportunity-radar.test.js` pins the score condition
+  in the SQL text and `tests/opportunity-radar.db.test.js` proves the three-way
+  split against real rows. Do not "simplify" those predicates.
+- **A source cannot be switched off silently.** `PATCH /sources/:id` returns 400
+  on `active: false` with no `inactive_reason`, and the Sources screen asks for
+  one before it enables the button. A dark source is a hole in the coverage the
+  digest claims to have; the failure this module answers was a channel nobody
+  was watching.
 - **A flagged item has to be chaseable.** `runChase` needs a deadline and the
   extractor returns null rather than guessing, so `PATCH /:id/deadline` exists
   for the date a person reads off the page; it clears `needs_manual_check`.
@@ -4931,10 +4950,10 @@ node -e "require('./src/services/opencalls').runDaily({log:console.log}).then(r=
 
 Stub `claude.callClaude` and `emailService.sendOpportunityEmail` before running
 anything that would spend money or send mail. Tests:
-`tests/opportunity-radar.test.js` (146 checks, no database, parses the real
+`tests/opportunity-radar.test.js` (153 checks, no database, parses the real
 saved bodies in `tests/fixtures/opencalls/`) and
-`tests/opportunity-radar.db.test.js` (needs migration 270, cleans up after
-itself). Both are in `platform-checks.yml`, in the `backend` and `migrations`
+`tests/opportunity-radar.db.test.js` (44 checks, needs migrations 270 and 271,
+cleans up after itself). Both are in `platform-checks.yml`, in the `backend` and `migrations`
 jobs respectively.
 
 ### The screens
@@ -4964,14 +4983,32 @@ Four things about the UI that are decisions, not accidents:
   filter on purpose: when those two disagree, the chip counts one thing and the
   rows offer another.
 - **Declining is one click from the row; entering is only in the detail pane**,
-  and is disabled with "No owner set" when the client's profile has no
-  `owner_email`. Entering costs a person a day and switches on three reminder
-  emails; declining costs nothing. Expensive declines are how every item stays
-  at `new` for ever.
+  and the Entering button is disabled when the client's profile has no
+  `owner_email`. The reason is in the pane as prose ("No owner set, so no alerts
+  are sent for X") with a link to the screen that fixes it, not only in a
+  `title`. Entering starts the 30/14/3 chase and the chase emails the account
+  lead, so with no owner the commitment gets made and then chased at nobody.
+  Entering also costs a person a day while declining costs nothing, which is why
+  the cheap decision is the one on the row: expensive declines are how every item
+  stays at `new` for ever.
+- **Selection is addressable both ways.** `?client=<id>` filters Radar and turns
+  This week into a per-client page with the agency's own blind spots (crawler
+  trouble, coverage gaps) hidden, so it can be sent to a client meeting as a
+  link. The client picker still lists every client by name, which is why the
+  drive's leak check hides the `select` before reading the page.
+- **The queue is drivable from the keyboard**: `j`/`k` move, `Enter` opens, `e`
+  marks entering, `d` declines, `u` undoes, `Esc` closes, `?` lists the keys.
+  The handler is a `window` keydown effect, copied from
+  `VideoBatchReviewPage.jsx:166-178`. Triage is a few minutes on a Monday, not a
+  browsing session.
+- **Decisions are applied locally first and then confirmed**, with a six-second
+  undo in the toast. A round trip per click made a queue of twelve feel like
+  work.
 
-`Detail` takes a `version` prop that `Radar` bumps on every decision. Without
-it, declining in the pane refreshed the list but left the pane offering
-Entering and Not for them for a decision already taken.
+`Detail` re-reads on a `stamp` derived from `rows`, so a decision taken in the
+pane updates the pane. The first version fetched only on `id` change: declining
+refreshed the list and left the pane offering Entering and Not for them for a
+decision already taken.
 
 Chip counts come from one generous list fetch (`?limit=800`) and are computed
 client-side. There is deliberately no `/counts` endpoint; the list already says
@@ -4979,18 +5016,36 @@ client-side. There is deliberately no `/counts` endpoint; the list already says
 
 ### The drive is the only thing that opens these screens
 
-`drives/drive-opencalls.mjs`, 51 assertions, in the `drives` job via the glob,
+`drives/drive-opencalls.mjs`, 84 assertions, in the `drives` job via the glob,
 so it runs from the moment it lands. It needs the `/api/opportunities/*`
-fixtures in `drives/stub-server.js` (`OPP_SEED`, `oppRoute`), which carry three
+fixtures in `drives/stub-server.js` (`OPP_SEED`, `oppRoute`), which carry four
 deliberate shapes: one read and matched item with a client above the threshold
 and one below, one extracted item with **no readable deadline** so
-`needs_manual_check` is set, and one never-extracted item whose title came off a
-listing card. A one-happy-row fixture passes assertions a real screen fails.
+`needs_manual_check` is set, one never-extracted item whose title came off a
+listing card, and one where the client that is below the line on the first sits
+above it with no owner on the profile, which is the only way the disabled
+Entering button is reachable at all. A one-happy-row fixture passes assertions a
+real screen fails.
 
-The fixture is mutable and the drive declines a match, so `/__opp/reset` exists
-and the drive calls it first, same convention as `/__time/reset`. Without that
-it passes once and fails on the second run in one stub, which CI would never
-show because CI starts a fresh one.
+**The radar fixture's clients are the stub's own clients**, `c1` Oculi Mundi,
+`c2` Hillcroft Gardens and `c3` Falcon Interiors, because the Radar and This week
+client pickers read `/api/clients` while the profiles come from the radar
+fixture. The first version named three clients of its own, so `?client=c1`
+resolved to a name that appeared nowhere in the opportunities, the per-client
+view filtered everything out, and three "nothing leaked" assertions passed on an
+empty page. If you add a client to the radar fixture, add it to `const C` too.
+
+The fixture is mutable and the drive declines a match and switches a source off,
+so `/__opp/reset` exists, restores `OPP`, `OPP_SOURCES` and the threshold, and
+the drive calls it first, same convention as `/__time/reset`. Without that it
+passes once and fails on the second run in one stub, which CI would never show
+because CI starts a fresh one. **Run it twice in one stub before you believe
+it.**
+
+The stub's threshold is `0.55`, deliberately not the 0.60 default: the control's
+first version hard-coded its own 0.6 fallback into an uncontrolled
+`defaultValue`, so it printed the right number by accident and never showed the
+stored one. A fixture sitting at the default makes that invisible.
 
 **The frontend has no `node_modules` in a fresh cloud session and `eslint.config.js`
 does not exist** (the repo uses `.eslintrc.cjs`). So `npm run lint:hooks` fails

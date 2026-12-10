@@ -239,13 +239,42 @@ async function runChase({ log = () => {}, now = new Date() } = {}) {
 // `awaiting_outcome` instead, which is a question for a person ("did we enter
 // it, and what happened?") rather than a verdict.
 async function runMissedSweep({ log = () => {} } = {}) {
+  // The threshold in force, because what counts as a miss depends on it. See
+  // the long note on the match-level sweep below.
+  const settings = await match.settings();
+  const threshold = Number(settings.match_threshold) || 0.6;
+
+  // An opportunity is a miss only if a client actually qualified for it. A RIBA
+  // call that passed with every client scored under the line was never a
+  // candidate, so it is `not_pursued` and the missed count stays a count of
+  // real failures. Same reasoning as the match-level query; same one condition.
   const missed = await pool.query(
-    `UPDATE opportunities SET status = 'missed', updated_at = NOW()
-      WHERE deadline IS NOT NULL AND deadline < CURRENT_DATE
-        AND type IS NOT NULL AND type <> 'noise'
-        AND status IN ('new', 'reviewed')
-        AND first_seen::date <= deadline
-      RETURNING id, title, deadline`
+    `UPDATE opportunities o SET status = 'missed', updated_at = NOW()
+      WHERE o.deadline IS NOT NULL AND o.deadline < CURRENT_DATE
+        AND o.type IS NOT NULL AND o.type <> 'noise'
+        AND o.status IN ('new', 'reviewed')
+        AND o.first_seen::date <= o.deadline
+        AND EXISTS (
+          SELECT 1 FROM opp_matches m
+           WHERE m.opportunity_id = o.id
+             AND m.match_score IS NOT NULL AND m.match_score >= $1
+        )
+      RETURNING o.id, o.title, o.deadline`,
+    [threshold]
+  );
+
+  const oppNotPursued = await pool.query(
+    `UPDATE opportunities o SET status = 'not_pursued', updated_at = NOW()
+      WHERE o.deadline IS NOT NULL AND o.deadline < CURRENT_DATE
+        AND o.type IS NOT NULL AND o.type <> 'noise'
+        AND o.status IN ('new', 'reviewed')
+        AND NOT EXISTS (
+          SELECT 1 FROM opp_matches m
+           WHERE m.opportunity_id = o.id
+             AND m.match_score IS NOT NULL AND m.match_score >= $1
+        )
+      RETURNING o.id`,
+    [threshold]
   );
 
   // Anything a person committed to. Opportunity-level first, so the matches
@@ -275,6 +304,31 @@ async function runMissedSweep({ log = () => {} } = {}) {
   //
   // A decision a person recorded always stands: declined and entered keep what
   // they say.
+  //
+  // THE SCORE CONDITION IS THE WHOLE POINT OF THIS QUERY.
+  //
+  // match.js stores every scored pair, below-threshold ones included, and says
+  // why: the model call has already happened, so the row is nearly free, and
+  // keeping it means lowering the threshold later surfaces near-misses that
+  // were already judged. Right. But without `m.match_score >= threshold` here,
+  // a passed deadline turned every one of those rows into `missed` — including
+  // the client the engine itself scored at 0.1, never alerted on, and never put
+  // in front of a person. With fifteen clients on the books, one RIBA deadline
+  // manufactured fourteen fictional failures.
+  //
+  // That number is the one this module is judged on. It is printed in red on
+  // Clients & owners, listed under "Missed last week" in the Monday digest, put
+  // in that email's subject line, and totalled in the quarterly review. A
+  // missed-deadline log that cries wolf is worse than no log at all, because it
+  // is the artefact that proves the module's worth and it would be the first
+  // thing anyone learned to skip.
+  //
+  // So below the line gets its own word. `not_pursued` is not a miss and not a
+  // decision: OMI scored it, judged it was not for this client, and said
+  // nothing to anybody. It is visible behind "Near misses" for threshold
+  // tuning, counted apart in the quarterly review, and absent from the digest.
+  // Hard rule 8 is why this exists at all; this is its third case, after
+  // closed_before_seen and awaiting_outcome.
   const matchesMissed = await pool.query(
     `UPDATE opp_matches m SET status = 'missed', updated_at = NOW()
        FROM opportunities o
@@ -283,7 +337,24 @@ async function runMissedSweep({ log = () => {} } = {}) {
         AND o.type IS NOT NULL AND o.type <> 'noise'
         AND o.first_seen::date <= o.deadline
         AND m.status IN ('new', 'reviewed')
-      RETURNING m.id`
+        AND m.match_score IS NOT NULL AND m.match_score >= $1
+      RETURNING m.id`,
+    [threshold]
+  );
+
+  // Scored, below the line, never surfaced. A null score is a pair the model
+  // call failed on, so it is swept here too rather than counted as a failure by
+  // the agency: nobody saw it either.
+  const notPursued = await pool.query(
+    `UPDATE opp_matches m SET status = 'not_pursued', updated_at = NOW()
+       FROM opportunities o
+      WHERE o.id = m.opportunity_id
+        AND o.deadline IS NOT NULL AND o.deadline < CURRENT_DATE
+        AND o.type IS NOT NULL AND o.type <> 'noise'
+        AND m.status IN ('new', 'reviewed')
+        AND (m.match_score IS NULL OR m.match_score < $1)
+      RETURNING m.id`,
+    [threshold]
   );
 
   const matchesAwaiting = await pool.query(
@@ -295,8 +366,10 @@ async function runMissedSweep({ log = () => {} } = {}) {
       RETURNING id`
   );
 
-  log(`[opp] missed sweep: ${missed.rowCount} opportunities missed, ${matchesMissed.rowCount} client matches missed, ${matchesAwaiting.rowCount} entered and awaiting an outcome, ${closedBefore.rowCount} were already closed when first seen`);
+  log(`[opp] missed sweep: ${missed.rowCount} opportunities missed, ${matchesMissed.rowCount} client matches missed, ${oppNotPursued.rowCount} opportunities and ${notPursued.rowCount} client matches were below the line and never surfaced, ${matchesAwaiting.rowCount} entered and awaiting an outcome, ${closedBefore.rowCount} were already closed when first seen`);
   return {
+    not_pursued: notPursued.rowCount,
+    opportunities_not_pursued: oppNotPursued.rowCount,
     missed: missed.rowCount,
     matchesMissed: matchesMissed.rowCount,
     awaitingOutcome: committed.rowCount,

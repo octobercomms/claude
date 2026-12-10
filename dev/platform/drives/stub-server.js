@@ -911,10 +911,10 @@ const OPP_SEED = () => ({
       source_name: 'RIBA — awards',
       raw_content: 'RIBA invites submissions for an Architecture in India showcase…',
       matches: [
-        { id: 'm1', client_id: 'c1', client_name: 'Studio Saar', match_score: '0.88',
+        { id: 'm1', client_id: 'c1', client_name: 'Oculi Mundi', match_score: '0.88',
           match_reason: 'Built work in Rajasthan and RIBA chartered, so the eligibility is met outright.',
           status: 'new', outcome: null, owner_name: 'Carolyn', owner_email: 'carolyn@example.org' },
-        { id: 'm2', client_id: 'c2', client_name: 'Atlas Interiors', match_score: '0.41',
+        { id: 'm2', client_id: 'c2', client_name: 'Hillcroft Gardens', match_score: '0.41',
           match_reason: 'Interiors only and no India work, so the showcase does not apply.',
           status: 'new', outcome: null, owner_name: null, owner_email: null },
       ],
@@ -930,7 +930,7 @@ const OPP_SEED = () => ({
       source_name: 'Civic Trust Awards',
       raw_content: 'Entries open for the 2027 awards. Closing date to be confirmed.',
       matches: [
-        { id: 'm3', client_id: 'c1', client_name: 'Studio Saar', match_score: '0.72',
+        { id: 'm3', client_id: 'c1', client_name: 'Oculi Mundi', match_score: '0.72',
           match_reason: 'Two completed UK civic schemes in the last three years.',
           status: 'entering', outcome: null, owner_name: 'Carolyn', owner_email: 'carolyn@example.org' },
       ],
@@ -943,9 +943,40 @@ const OPP_SEED = () => ({
       first_seen: '2026-12-09T07:10:00Z', extracted_at: null,
       source_name: 'Design Museum', raw_content: null, matches: [],
     },
+    // The same client as o1's below-the-line one, above the line here: a client
+    // scores differently against different calls. Its profile has no owner, so
+    // this is the pair that must not be markable as entering.
+    {
+      id: 'o4', title: 'Garden and landscape awards 2027', type: 'award_entry',
+      issuing_body: 'Architecture Today', url: 'https://example.org/at/gardens',
+      deadline: '2027-03-15', opened_at: '2026-12-04',
+      entry_fee: '180.00', currency: 'EUR',
+      eligibility_text: 'Completed landscape schemes in the UK and Ireland.',
+      opportunity_status: 'new', needs_manual_check: false,
+      first_seen: '2026-12-04T07:10:00Z', extracted_at: '2026-12-04T07:40:00Z',
+      source_name: 'Architecture Today',
+      raw_content: 'Entries invited for the 2027 garden and landscape awards.',
+      matches: [
+        { id: 'm4', client_id: 'c2', client_name: 'Hillcroft Gardens', match_score: '0.79',
+          match_reason: 'Two completed garden schemes in the UK, which is what the award asks for.',
+          status: 'new', outcome: null, owner_name: null, owner_email: null },
+      ],
+    },
   ],
 });
 let OPP = OPP_SEED();
+
+// Deliberately NOT 0.60. The threshold control's first version hard-coded its
+// own 0.6 fallback into an uncontrolled defaultValue, so it rendered the right
+// number by accident and never updated when the real one arrived. A fixture at
+// the default makes that bug invisible.
+const OPP_THRESHOLD_SEED = '0.55';
+let OPP_THRESHOLD = OPP_THRESHOLD_SEED;
+const oppSettings = () => ({
+  match_threshold: OPP_THRESHOLD,
+  shared_recipients: ['team@example.org'],
+  digest_day: 'monday',
+});
 
 // The list endpoint returns one row per (opportunity, client) pair, which is
 // what the page groups. A fixture that pre-grouped them would let a broken
@@ -969,7 +1000,9 @@ const oppMatch = (mid) => {
   return null;
 };
 
-const OPP_SOURCES = [
+// A function, not a constant: the drive switches a source off, and a reset
+// that left that write in place made the drive pass only on a fresh stub.
+const OPP_SOURCES_SEED = () => [
   { id: 's1', name: 'RIBA — awards', issuing_body: 'RIBA', url: 'https://example.org/riba/awards',
     parser_type: 'page', parser_config: { selector: 'main' }, check_frequency: 'daily',
     active: true, inactive_reason: null, last_checked: '2026-12-10T07:12:00Z', last_status: 'ok: 14 items, 2 new',
@@ -984,6 +1017,7 @@ const OPP_SOURCES = [
     active: true, inactive_reason: null, last_checked: '2026-12-10T07:12:00Z', last_status: 'ok: 30 items, 0 new',
     robots_allowed: true, robots_crawl_delay: 10, content_signal: null, allow_ai_extract: true, stored: 30 },
 ];
+let OPP_SOURCES = OPP_SOURCES_SEED();
 
 function oppRoute(req, res, url) {
   const send = (code, body) => {
@@ -997,7 +1031,12 @@ function oppRoute(req, res, url) {
     req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve({}); } });
   });
 
-  if (url === '/__opp/reset') { OPP = OPP_SEED(); return send(200, { ok: true }); }
+  if (url === '/__opp/reset') {
+    OPP = OPP_SEED();
+    OPP_SOURCES = OPP_SOURCES_SEED();
+    OPP_THRESHOLD = OPP_THRESHOLD_SEED;
+    return send(200, { ok: true });
+  }
   if (!url.startsWith('/api/opportunities')) return false;
 
   if (url === '/api/opportunities' && req.method === 'GET') {
@@ -1006,18 +1045,25 @@ function oppRoute(req, res, url) {
   }
   if (url === '/api/opportunities/sources' && req.method === 'GET') return send(200, { sources: OPP_SOURCES });
   if (url === '/api/opportunities/settings/current') {
-    return send(200, { settings: { match_threshold: '0.60', shared_recipients: ['team@example.org'], digest_day: 'monday' } });
+    if (req.method === 'PATCH') {
+      read().then((b) => {
+        if (b.match_threshold != null) OPP_THRESHOLD = String(Number(b.match_threshold).toFixed(2));
+        send(200, { settings: oppSettings() });
+      });
+      return true;
+    }
+    return send(200, { settings: oppSettings() });
   }
   if (url === '/api/opportunities/status/summary') {
     return send(200, {
       counts: { actionable: 2, noise: 0, unextracted: 1, needs_check: 1, closing_soon: 1, missed: 1, awaiting_outcome: 0 },
       pending_extraction: 1,
-      uncovered_clients: [{ id: 'c3', name: 'Falcon Lighting', no_profile: true, no_owner: false }],
+      uncovered_clients: [{ id: 'c3', name: 'Falcon Interiors', no_profile: true, no_owner: false }],
       sources: { total: 3, active: 2, unhappy: 1, last_checked: new Date().toISOString() },
     });
   }
   if (url === '/api/opportunities/digest/data') {
-    const open = oppRows().filter(r => r.match_id && Number(r.match_score) >= 0.6).map(r => ({
+    const open = oppRows().filter(r => r.match_id && Number(r.match_score) >= Number(OPP_THRESHOLD)).map(r => ({
       id: r.id, title: r.title, issuing_body: r.issuing_body, url: r.url, type: r.type,
       deadline: r.deadline, entry_fee: r.entry_fee, currency: r.currency,
       needs_manual_check: r.needs_manual_check, client_name: r.client_name,
@@ -1027,35 +1073,37 @@ function oppRoute(req, res, url) {
     return send(200, {
       open,
       missed: [{ title: 'Architecture Today reader awards', issuing_body: 'Architecture Today',
-        deadline: '2026-12-05', client_name: 'Atlas Interiors' }],
+        deadline: '2026-12-05', client_name: 'Hillcroft Gardens' }],
       trouble: [{ name: 'RIBA Journal', last_status: 'blocked: 403', last_checked: '2026-12-01T07:12:00Z',
         active: false, inactive_reason: 'blocks our user agent, so we do not fetch it' }],
-      gaps: [{ id: 'c3', name: 'Falcon Lighting', no_profile: true, no_owner: false }],
-      threshold: 0.6, digest_day: 'monday',
+      gaps: [{ id: 'c3', name: 'Falcon Interiors', no_profile: true, no_owner: false }],
+      threshold: Number(OPP_THRESHOLD), digest_day: 'monday',
     });
   }
   if (url === '/api/opportunities/profiles/all') {
     return send(200, {
       profiles: [
-        { client_id: 'c1', client_name: 'Studio Saar', sectors: ['civic', 'housing'], project_types: ['new build'],
+        { client_id: 'c1', client_name: 'Oculi Mundi', sectors: ['civic', 'housing'], project_types: ['new build'],
           regions: ['UK', 'India'], memberships: ['RIBA'], practice_size: '12', eligible_awards: ['RIBA regional'],
           notes: 'Built work in India.', owner_email: 'carolyn@example.org', owner_name: 'Carolyn',
           owner_user_id: null, active: true, updated_at: '2026-12-01T09:00:00Z', missing: false },
-        { client_id: 'c2', client_name: 'Atlas Interiors', sectors: ['interiors'], project_types: [], regions: ['UK'],
+        { client_id: 'c2', client_name: 'Hillcroft Gardens', sectors: ['interiors'], project_types: [], regions: ['UK'],
           memberships: [], practice_size: null, eligible_awards: [], notes: null,
           owner_email: null, owner_name: null, owner_user_id: null, active: true,
           updated_at: '2026-11-20T09:00:00Z', missing: false },
-        { client_id: 'c3', client_name: 'Falcon Lighting', sectors: null, project_types: null, regions: null,
+        { client_id: 'c3', client_name: 'Falcon Interiors', sectors: null, project_types: null, regions: null,
           memberships: null, practice_size: null, eligible_awards: null, notes: null,
           owner_email: null, owner_name: null, owner_user_id: null, active: null, updated_at: null, missing: true },
       ],
-      gaps: [{ id: 'c3', name: 'Falcon Lighting', no_profile: true, no_owner: false }],
+      gaps: [{ id: 'c3', name: 'Falcon Interiors', no_profile: true, no_owner: false }],
     });
   }
   if (url === '/api/opportunities/report/quarterly') {
     return send(200, { rows: [
-      { client_name: 'Studio Saar', entered: 3, won: 1, shortlisted: 1, declined: 2, missed: 0, awaiting_outcome: 1, fees: 990, currencies: 'GBP' },
-      { client_name: 'Atlas Interiors', entered: 0, won: 0, shortlisted: 0, declined: 1, missed: 2, awaiting_outcome: 0, fees: 0, currencies: null },
+      { client_id: 'c1', client_name: 'Oculi Mundi', entered: 3, won: 1, shortlisted: 1, declined: 2,
+        missed: 0, not_pursued: 4, awaiting_outcome: 1, fees: 990, currencies: 'GBP' },
+      { client_id: 'c2', client_name: 'Hillcroft Gardens', entered: 0, won: 0, shortlisted: 0, declined: 1,
+        missed: 2, not_pursued: 7, awaiting_outcome: 0, fees: 0, currencies: null },
     ] });
   }
 
@@ -1110,7 +1158,22 @@ function oppRoute(req, res, url) {
   if (/^\/api\/opportunities\/sources\/s\d+\/poll$/.test(url) && req.method === 'POST') {
     return send(200, { report: { items: 14, inserted: 0, skipped: 14 }, log: [] });
   }
-  if (url === '/api/opportunities/digest' && req.method === 'POST') return send(200, { sent: 1, open: 2, missed: 1 });
+  if (url === '/api/opportunities/digest' && req.method === 'POST') return send(200, { sent: 3, open: 2, missed: 1 });
+
+  const sp = /^\/api\/opportunities\/sources\/(s\d+)$/.exec(url);
+  if (sp && req.method === 'PATCH') {
+    const src = OPP_SOURCES.find(x => x.id === sp[1]);
+    if (!src) return send(404, { error: 'source not found' });
+    read().then((b) => {
+      if (b.active === false && !String(b.inactive_reason || '').trim()) {
+        return send(400, { error: 'switching a source off needs an inactive_reason, so the weekly digest can report the gap' });
+      }
+      if ('active' in b) src.active = !!b.active;
+      if ('inactive_reason' in b) src.inactive_reason = b.inactive_reason;
+      send(200, { source: { ...src } });
+    });
+    return true;
+  }
 
   return false;
 }
