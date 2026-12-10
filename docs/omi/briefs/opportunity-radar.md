@@ -11,13 +11,16 @@ Daniel's brief, and where the two disagree the probe is what the code follows.
 **Where an implementation plan or a roadmap item disagrees with this file, this file wins**
 until Daniel says otherwise.
 
-**Status: phases 1 to 4 built, no UI yet, 10 December 2026.** The engine polls
-13 sources, detects change against a region hash, extracts structured fields,
-matches against client profiles with stored reasoning, alerts the account lead,
-chases at 30, 14 and 3 days, sweeps missed deadlines and sends the Monday
-digest. It runs on OMI's own scheduler and is driveable by hand through
-`POST /api/opportunities/poll`. What is not built: the Open Calls screen, so
-until it lands the working surface is the alerts, the digest and the API.
+**Status: phases 1 to 4 built, including the screens, 10 December 2026.** The
+engine polls 13 sources, detects change against a region hash, extracts
+structured fields, matches against client profiles with stored reasoning, alerts
+the account lead, chases at 30, 14 and 3 days, sweeps missed deadlines and sends
+the Monday digest. It runs on OMI's own scheduler and is driveable by hand
+through `POST /api/opportunities/poll`. The working surface is **Open calls** in
+the rail, admin-only: Radar, This week, Clients & owners, Sources. What is not
+built: Slack alerts, one-click decisions from the email, and per-client scoping
+so a non-admin could be let in. Five decisions are still open with Daniel, at
+the end of this brief.
 
 ---
 
@@ -307,7 +310,7 @@ above. What is left is his to call, not an agent's:
 | 2 | Tables, Claude extraction into structured fields, status tracking | Built |
 | 3 | Client profiles, matching with reasoning, targeted alerts | Built |
 | 4 | Weekly digest, 30/14/3 reminders, quarterly reporting | Built |
-| 5 | Add sources, tune the threshold against what the team acts on | Ongoing, and deliberately not a code change |
+| 5 | Add sources, tune the threshold against what the team acts on | Ongoing, and deliberately not a code change: a source is a URL plus a parsing rule, added on the Sources screen, and the threshold is editable beside the near misses |
 
 The Open Calls screen is the one piece of the brief not in this build. It sits
 after the engine on purpose: the brief says ship phase 1 before anything else is
