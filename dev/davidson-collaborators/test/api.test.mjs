@@ -60,7 +60,7 @@ function mintSession(personId) {
   execFileSync(
     'npx',
     [
-      'wrangler', 'd1', 'execute', 'davidson-collaborators', '--local',
+      'wrangler', 'd1', 'execute', 'davidson-collaborators-eu', '--local',
       '--command',
       `INSERT INTO sessions (id, person_id, expires_at, created_at) VALUES ('${id}', '${personId}', '${expires}', '${new Date().toISOString()}')`,
     ],
@@ -72,7 +72,7 @@ function mintSession(personId) {
 function sql(command) {
   const out = execFileSync(
     'npx',
-    ['wrangler', 'd1', 'execute', 'davidson-collaborators', '--local', '--json', '--command', command],
+    ['wrangler', 'd1', 'execute', 'davidson-collaborators-eu', '--local', '--json', '--command', command],
     { stdio: 'pipe' }
   ).toString();
   return JSON.parse(out)[0].results;
@@ -681,6 +681,29 @@ console.log('\n== the notice and its page agree ==');
   );
   check('the footer links to it', /<a href="#\/privacy">Privacy notice<\/a>/.test(page), 'the footer link is still a dead #');
   check('the router has a route for it', /case "privacy": html = viewPrivacy\(\)/.test(page), 'no route, so the links go nowhere');
+}
+
+console.log('\n== the database name is in one place ==');
+{
+  // Six files name the database: the binding, two npm scripts and three test
+  // helpers. They have to agree, because wrangler resolves a local database by
+  // name, so a stale one here points the tests at an empty database that looks
+  // like a broken migration. This is how the name moved to the EU-jurisdiction
+  // database without anybody noticing a straggler.
+  const root = new URL('../', import.meta.url);
+  const toml = readFileSync(new URL('wrangler.toml', root), 'utf8');
+  const bound = (toml.match(/^database_name\s*=\s*"([^"]+)"/m) || [])[1];
+  check('the binding names a database', Boolean(bound), toml.slice(0, 200));
+
+  const named = [];
+  for (const f of ['package.json', 'test/api.test.mjs', 'test/ui-mycard.cjs', 'test/ui-teams.cjs']) {
+    const text = readFileSync(new URL(f, root), 'utf8');
+    for (const m of text.matchAll(/d1['",\s]+execute['",\s]+['"]?([A-Za-z0-9_-]+)/g)) {
+      named.push({ file: f, name: m[1] });
+    }
+  }
+  check('every file that runs wrangler names one', named.length >= 5, named);
+  check('and it is the one in the binding', named.every(n => n.name === bound), named.filter(n => n.name !== bound));
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed\n`);

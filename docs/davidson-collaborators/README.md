@@ -23,9 +23,14 @@ preview bar carries a switch between the two and says which mode the page is
 in. Nothing typed in demo mode is sent anywhere, and a browser test watches
 for any write escaping it.
 
-The schema is in, applied on 10 December 2026 through `POST
-/api/admin/migrate`, and `ALLOW_MIGRATIONS` has been cleared again.
 `ADMIN_TOKEN` is set, so the admin screen signs in.
+
+The database was replaced on 10 December 2026. The first one carried no
+jurisdiction, which is set at creation and cannot be added later, so it was
+recreated as `davidson-collaborators-eu` under the `eu` jurisdiction while it
+still held the schema and no real records. The binding in `wrangler.toml`
+points at it. The schema has to be applied to it through `POST
+/api/admin/migrate` before the board reads anything.
 
 **Not yet switched on**, and the board cannot take real signups until they
 are: the Brevo key and `MAIL_FROM`, so no sign-in link or introduction can be
@@ -339,7 +344,7 @@ All free tier, no monthly cost.
 | Layer | Service |
 |---|---|
 | App | Cloudflare Pages (Pages Functions) |
-| Database | Cloudflare D1. Primary region is set when the database is created and has not been checked on the live one: confirm it before the privacy notice is approved |
+| Database | Cloudflare D1 `davidson-collaborators-eu`, created under the `eu` jurisdiction so it runs and stores data in the European Union |
 | Work samples | Up to three links. No image hosting, so no R2 |
 | Spam | Cloudflare Turnstile |
 | Campaigns | Brevo: brief delivery, weekly digest, annual reconfirmation |
@@ -588,6 +593,19 @@ sent. `erasePerson()` in `lib/db.js` clears all three in one batch, and both
 delete paths, the member's own and the administrator's, go through it. Before
 that it only cleared the card, so a deleted member's name stayed on a public
 team page. There is a test for each copy.
+
+**The database is pinned to the EU.** A D1 jurisdiction constrains where the
+database runs and persists data, and it can only be set when the database is
+created. The first database had none. It was replaced before launch, while it
+held nothing worth migrating. Cloudflare offers `eu` and not a UK equivalent,
+so the notice claims EU residency and not UK residency. Read replication stays
+off: a replica would be confined to the jurisdiction anyway, and it is beta.
+
+**The database name lives in six places**, because wrangler resolves a local
+database by name: the binding, two npm scripts and three test helpers. A test
+reads `database_name` out of `wrangler.toml` and fails if any of the others
+disagrees, which is what stopped a straggler surviving the move to the EU
+database.
 
 **The audit log holds no addresses.** Rate limiting needs a stable counting key
 for an email address or an IP, not a readable one. `subjectKey()` hashes it, so
