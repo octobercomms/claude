@@ -1,21 +1,47 @@
 # Your Architect — Meta Retargeting Brief
 
 _Companion to the agency tracking brief (Meta dataset `1089693123902587`). For the
-Meta ads agent. Written 10 Dec 2026._
+Meta ads agent. Written 10 Dec 2026; parked 10 Dec 2026._
 
 See `meta-pixel-events.md` in this folder for the exact event taxonomy and the
 guarantees/caveats behind each event.
 
 ---
 
+## STATUS: PARKED (Dec 2026) — not viable at the current budget
+
+Decision taken with the ads agent on the real account numbers: **do not build
+retargeting yet.** Meta needs an audience of ~1,000 before it will serve ads to
+it, and at current traffic (£100/mo) the "visited but didn't finish" audience
+reaches only **~850 after six months**. Roughly **£175/mo** would hit 1,000 in
+about three months. Until the budget supports that, retargeting isn't worth
+building — the effort goes to fixing the quote→submit leak instead.
+
+This brief stays as the playbook for **when it's un-parked** (budget rises, or the
+funnel starts converting and the pools fill faster). The event wiring is already
+live, so nothing is lost by waiting.
+
+> **Correction to the first draft of this brief:** it estimated the broad
+> visitor pool at ~2,000–2,500 and called it "big enough to run today." That was
+> wrong. Meta Custom Audiences only include visitors Meta can match to a
+> logged-in Facebook user — roughly half of raw traffic — so the usable audience
+> is far smaller than the visit count. The ads agent's ~850-in-six-months figure
+> (from the real account) supersedes the estimate below.
+
+---
+
 ## 1. Where we are (as of 10 Dec 2026)
 
-- Spend ≈ **£79 / month**, ≈ **395 visits**, **15 chat starts**, **0 completed submissions**.
-- Two funnel leaks: **395 → 15** (3.8% start rate) and **15 → 0** (completion).
-- Email deliverability has been verified clean (SPF + DKIM + DMARC all pass). It is
-  **not** a factor — leads genuinely receive the emails.
-- Caution: some in-funnel "engagement" has been competitors doing recon, not real
-  prospects. At these tiny numbers, don't over-read individual engagement signals.
+- Spend ≈ **£100 / month**, ≈ **222 visits** in the last 4 weeks, static ad at
+  **20p/visit** (beat the carousel at 29p).
+- Funnel: **11–12 of 12** chat-starters reach a quote; **~0 submit**. One £790
+  project converted in October, nothing since.
+- The leak is **quote → submit**, not traffic. Leading hypothesis: the "from
+  £450" ad anchor vs a realistic extension quote of £1,590+ (see
+  `../your-architect-archie` pricing: planning £690 + building-regs £900).
+- Deliverability verified clean (SPF + DKIM + DMARC all pass) — not a factor.
+- Caution: some in-funnel "engagement" was competitors doing recon. At these
+  tiny numbers, don't over-read individual engagement signals.
 
 ## 2. Events available (plugin v0.7.40+, already live)
 
@@ -30,51 +56,43 @@ guarantees/caveats behind each event.
 
 All events are consent-gated (Complianz) and fire once per session. No PII in params.
 
-## 3. Custom Audiences to build (180-day windows)
+## 3. Audiences to build WHEN UN-PARKED (180-day windows)
 
-1. **All visitors** — `PageView`, 180d. _Pool ≈ 2,000–2,500. The only one big enough to run today._
-2. **Started, didn't finish** — `ArchieStart`, EXCLUDE `Lead` + `ArchieComplete`. _Pool ≈ 90. Warmest, but too small to run alone yet._
-3. **Progressed, didn't finish** — `ArchieProgress`, EXCLUDE `Lead`. _Smaller again. Build now, use later._
-4. **Completers** — `Lead` OR `ArchieComplete`. _Use as an EXCLUSION everywhere, and as the future lookalike seed._
-5. **Purchasers** — `Purchase`. _Exclude; future value-based lookalike seed._
+1. **All visitors** — `PageView`, 180d. The broadest pool, but still gated by
+   Meta's match rate (~half of visits), so size it off the account, not the
+   raw visit count.
+2. **Started, didn't finish** — `ArchieStart`, EXCLUDE `Lead` + `ArchieComplete`.
+   Warmest, smallest.
+3. **Progressed, didn't finish** — `ArchieProgress`, EXCLUDE `Lead`.
+4. **Completers** — `Lead` OR `ArchieComplete`. Use as an EXCLUSION everywhere,
+   and as the future lookalike seed.
+5. **Purchasers** — `Purchase`. Exclude; future value-based lookalike seed.
 
-## 4. Audience-size reality (read before building ad sets)
+## 4. Audience-size reality
 
-- Meta needs **~1,000+ people** in an audience to deliver efficiently.
-- **Only audience #1 clears that today.** #2 and #3 are too small to run as standalone
-  ad sets — **create them now so they accumulate**, but don't point budget at them yet.
-- **Lookalikes are not viable yet.** They need ~100 seed conversions; there are ≈ 0
-  `Lead` events so far. Lookalike scaling is phase 2, and it depends on first fixing the
-  completion leak so `Lead` volume exists. (This is the whole reason the `Lead`/submit
-  event was built — but it needs volume behind it.)
+- Meta needs **~1,000+ matchable people** to deliver, and only counts visitors it
+  can tie to a logged-in Facebook user (~half of traffic).
+- At £100/mo none of the pools clear that inside a useful timeframe (~850 even for
+  the broad pool at six months). This is why it's parked.
+- **Lookalikes are not viable yet** either — they need ~100 seed conversions, and
+  there are ≈ 0 `Lead`s. Lookalike scaling is the phase that depends on fixing the
+  completion leak first.
 
-## 5. Campaign structure (at the current budget)
+## 5. Campaign structure (for when it runs)
 
-- **One retargeting campaign, one ad set.** Don't fragment £79.
-- **Audience:** All visitors (#1), EXCLUDE Completers (#4) + Purchasers (#5).
-- **Optimisation: Landing Page Views, _not_ Conversions.** The pixel can't optimise for
-  `Lead` until there's volume (~15–50 `Lead`/week to exit learning); there's ≈ 0 now, so
-  conversion-optimised delivery would stall. LPV keeps CPMs sane and pulls people back
-  into the chat.
-- **Frequency cap:** ~2–3 impressions / 7 days. Small warm pool — don't burn it.
-- **Creative angle:** re-entry, mobile-first (most traffic is mobile).
-  - "You started your fixed price — pick up where you left off."
-  - "See your extension's fixed cost in 2 minutes. No obligation."
-- **Landing:** send back to the page with Archie; deep-link to open/scroll to the chat
-  if the page supports it.
+- One retargeting campaign, one ad set. Don't fragment the budget.
+- Audience: broad visitors, EXCLUDE Completers + Purchasers.
+- Optimise for **Landing Page Views**, not Conversions, until there's `Lead`
+  volume (~15–50/week to exit learning).
+- Frequency cap ~2–3 / 7 days.
+- Creative: re-entry, mobile-first — "pick up where you left off" / "see your
+  fixed cost in 2 minutes".
 
 ## 6. Phase plan
 
-- **Phase 1 (now):** retarget the broad visitor pool → lift starts & completes; fix the
-  two funnel leaks (mobile capture UX + quote→submit). Goal: manufacture `Lead` volume.
-- **Phase 2 (once ≈ 50–100 `Lead`s exist):** build a 1% value-based lookalike from
-  Completers/Purchasers; shift budget to lookalike prospecting to scale cheap, qualified
-  cold traffic.
-
-## 7. Honest note on budget
-
-£79/month at ≈ 395 visits is a very small base. Retargeting improves **efficiency**, it
-can't **manufacture volume** — the warm pools only grow as fast as cold traffic feeds
-them. To get Tiam the results they want, expect to either (a) raise budget once the
-funnel converts, or (b) accept a slow build while conversion is fixed first. **Fix the
-leaks before scaling spend**, or you scale a leaky funnel.
+- **Now:** fix the quote→submit leak (the "from £450" anchor + quote framing).
+  Generate `Lead` volume. Retargeting stays parked.
+- **When budget ≥ ~£175/mo and pools clear 1,000:** un-park retargeting against
+  the broad pool.
+- **Once ~50–100 `Lead`s exist:** build a 1% value-based lookalike from
+  Completers/Purchasers and scale cold prospecting from it.
