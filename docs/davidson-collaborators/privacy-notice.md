@@ -134,7 +134,7 @@ Never public:
 
 - Your email address
 - Anything you write in an introduction, other than to the person you sent it to
-- Your hours, if you leave them blank, and any field you leave blank
+- Any field you leave blank
 
 When the board opens, it is open to the public and search engines can index it.
 Write your entry on the basis that anybody can read it and that it may appear
@@ -185,22 +185,21 @@ fallback. Brevo holds data in the EU and the transfer relies on UK adequacy.]
 
 ### How long we keep it
 
-- **Your entry**: until you delete it. We will ask you once a cycle whether you
+- **Your entry:** until you delete it. We will ask you once a cycle whether you
   still want to be listed. If you do not confirm for three cycles in a row, we
-  delete it. **[BUILD]** the reconfirmation email and the cycle-end deletion job.
-- **After you delete it**: a reference, the discipline, the cycle and the fact
+  delete it.
+- **After you delete it:** a reference, the discipline, the cycle and the fact
   that a deletion happened on that date. Nothing that names you, nothing you
   wrote, no address. Your sign-in links and sessions are destroyed in the same
   moment, your name comes off any team roster, and the introductions you sent
   stop carrying your name or your words.
-- **Introductions**: the record is kept for the cycle it was sent in and for
-  twelve months afterwards, then deleted. **[BUILD]** the deletion job.
-- **Unconfirmed team invitations**: the link stops working after 60 days. If you
-  never respond, the lead can remove you, and the invitation is deleted at the
-  end of the cycle. **[BUILD]** the cycle-end deletion job.
-- **Our log of what happened**: for as long as the board runs. It holds
+- **Introductions:** kept for the cycle they were sent in and for twelve months
+  afterwards, then deleted.
+- **Unconfirmed team invitations:** the link stops working after 60 days, the
+  lead can remove you, and the invitation is deleted at the end of the cycle.
+- **Our log of what happened:** for as long as the board runs. It holds
   references, dates and hashes, not addresses.
-- **The marketing list**: until you unsubscribe.
+- **The marketing list:** until you unsubscribe.
 
 ### Your rights
 

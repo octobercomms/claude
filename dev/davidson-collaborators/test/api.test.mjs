@@ -656,23 +656,59 @@ console.log('\n== erasure reaches the copies ==');
 console.log('\n== the notice and its page agree ==');
 {
   // The privacy notice exists twice: as the document the Foundation approves,
-  // and as the page a visitor reads. They are allowed to differ in wording.
-  // They are not allowed to differ in what they cover, because then one of them
-  // is telling somebody something the other does not.
+  // and as the page a visitor reads. They have to say the same thing, word for
+  // word, because a difference between them is a difference between what was
+  // approved and what people are told. The headings were compared here before
+  // and the bodies were not, which let the page keep saying the data sat in
+  // Cloudflare's Western Europe region for an hour after the document said it
+  // was pinned to the EU. So the bodies are compared too.
+  //
+  // Formatting is allowed to differ, and the bracketed placeholders are worded
+  // for their medium, so both sides are reduced to their words first.
   const doc = readFileSync(new URL('../../../docs/davidson-collaborators/privacy-notice.md', import.meta.url), 'utf8');
   const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
-  const notice = doc.slice(doc.indexOf('## Privacy notice'), doc.indexOf('## Outstanding before launch'));
-  const inDoc = [...notice.matchAll(/^### (.+)$/gm)].map(m => m[1].trim());
+  const asWords = t => (t.replace(/\u2019/g, "'").toLowerCase().match(/[a-z0-9']+/g) || []);
 
-  const view = page.slice(page.indexOf('function viewPrivacy()'), page.indexOf('function viewOutcome()'));
-  const onPage = [...view.matchAll(/<h2>(.+?)<\/h2>/g)].map(m => m[1].trim());
+  let notice = doc.slice(doc.indexOf('## Privacy notice'), doc.indexOf('## Outstanding before launch'));
+  notice = notice
+    .replace(/\[CONFIRM:[\s\S]*?\]/g, ' ')
+    .replace(/\*\*/g, '')
+    .replace(/`/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')   // markdown links keep their text
+    .replace(/^[|\-\s:]+$/gm, ' ')               // table rules
+    .replace(/\|/g, ' ');
+  const inDoc = [...notice.matchAll(/^### (.+?)$([\s\S]*?)(?=^### |$(?![\s\S]))/gm)];
 
-  check('the document has its sections', inDoc.length >= 10, inDoc);
-  check('the page covers exactly the same sections, in the same order', JSON.stringify(inDoc) === JSON.stringify(onPage), {
-    onlyInDoc: inDoc.filter(h => !onPage.includes(h)),
-    onlyOnPage: onPage.filter(h => !inDoc.includes(h)),
+  // Only the template literal, so the function's own comments stay out of it.
+  let view = page.slice(page.indexOf('function viewPrivacy()'), page.indexOf('function viewOutcome()'));
+  view = view.slice(view.indexOf('return `'));
+  view = view.replace(/<span class="confirm">[\s\S]*?<\/span>/g, ' ');
+  const onPage = [...view.matchAll(/<h2>(.+?)<\/h2>([\s\S]*?)(?=<h2>|$(?![\s\S]))/g)];
+
+  const strip = t =>
+    t.replace(/<[^>]+>/g, ' ')
+     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&hellip;/g, '...')
+     .replace(/Back to the board/g, ' ');
+
+  const docHeads = inDoc.map(m => m[1].trim());
+  const pageHeads = onPage.map(m => m[1].trim());
+  check('the document has its sections', docHeads.length >= 10, docHeads);
+  check('the page covers exactly the same sections, in the same order', JSON.stringify(docHeads) === JSON.stringify(pageHeads), {
+    onlyInDoc: docHeads.filter(h => !pageHeads.includes(h)),
+    onlyOnPage: pageHeads.filter(h => !docHeads.includes(h)),
   });
+
+  const differing = [];
+  for (let i = 0; i < inDoc.length && i < onPage.length; i++) {
+    const a = asWords(inDoc[i][2]);
+    const b = asWords(strip(onPage[i][2]));
+    if (a.join(' ') !== b.join(' ')) {
+      const at = a.findIndex((w, n) => w !== b[n]);
+      differing.push({ section: docHeads[i], doc: a.slice(at, at + 8).join(' '), page: b.slice(at, at + 8).join(' ') });
+    }
+  }
+  check('and says the same thing in each of them', differing.length === 0, differing);
 
   check(
     'the signup form links to it, where consent is actually given',
