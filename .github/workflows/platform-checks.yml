@@ -201,6 +201,8 @@ jobs:
         run: node tests/press-audience-routes.test.js
       - name: Contact country
         run: node tests/contact-country.test.js
+      - name: Opportunity Radar — polls, alerts and missed deadlines
+        run: node tests/opportunity-radar.db.test.js
       # This one stands up its own two-column `clients` and fails against a
       # schema that has the product's version of that table, so it gets an empty
       # database of its own rather than the one built above.
@@ -255,6 +257,8 @@ jobs:
       # transactions into October's live books before anyone noticed.
       - name: Guard — OMI is read-only against Xero
         run: node tests/xero-read-only.test.js
+      - name: Guard — the radar reads robots, deadlines and reminders correctly
+        run: node tests/opportunity-radar.test.js
       - name: Guard — every settings field is one the server will store
         run: node tests/settings-keys.test.js
       - name: Guard — a hand-added journalist is a journalist, added once

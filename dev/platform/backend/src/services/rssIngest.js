@@ -41,7 +41,12 @@ function parseFeed(xml) {
     const dateStr = pick(el, $, ['pubdate', 'published', 'updated', 'date']) || null;
     let published_at = null;
     if (dateStr) { const t = new Date(dateStr); if (!isNaN(t)) published_at = t.toISOString(); }
-    if (title || url) items.push({ title: title || null, url: url || null, guid, author_name: author, published_at });
+    // The item body, under whichever of the four names this feed uses:
+    // content:encoded (local name `encoded`) for WordPress, description for
+    // RSS, summary or content for Atom. Opportunity Radar reads this to find a
+    // deadline and an eligibility line; byline matching below ignores it.
+    const description = pick(el, $, ['encoded', 'description', 'summary', 'content']) || null;
+    if (title || url) items.push({ title: title || null, url: url || null, guid, author_name: author, published_at, description });
   });
   return items;
 }
