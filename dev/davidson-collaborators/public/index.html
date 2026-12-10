@@ -509,6 +509,8 @@ let NEW_TEAM = { name:"", angle:"", arch_name:"", arch_reg:"", join_by:"", membe
 let ADMIN = { state:"unknown", status:null, settings:null, people:[], filter:"all", note:"", bad:false };   // teams are still sample data; the backend lands next
 let LOAD   = DEMO ? "ready" : "loading";   // loading | ready | empty | error | nodb
 let ME = null;
+let MY_LEADS = [];                          // teams the signed-in person leads
+let REPORT_OPEN = false;                   // the report box, closed until asked for
 let ME_STATE = "unknown";                  // unknown | loading | out | in
 let OUTCOME = null;                        // {kind:"joined"|"deleted", email}
 let FLASH = "";                            // survives the re-render a save sets off
@@ -634,8 +636,8 @@ async function loadMe(){
   if(DEMO){ ME = SAMPLE_PEOPLE[0]; ME.published = true; ME.consent_marketing = false; ME_STATE = "in"; return; }
   ME_STATE = "loading";
   const r = await api("/api/me");
-  if(r.ok && r.body && r.body.person){ ME = r.body.person; ME_STATE = "in"; }
-  else { ME = null; ME_STATE = "out"; }
+  if(r.ok && r.body && r.body.person){ ME = r.body.person; MY_LEADS = r.body.leads || []; ME_STATE = "in"; }
+  else { ME = null; MY_LEADS = []; ME_STATE = "out"; }
   render();
 }
 
@@ -798,6 +800,14 @@ function viewTeams(){
 function viewPerson(id){
   const p = person(id); if(!p) return viewBoard();
   const g = GROUPS[p.group]; const taken = p.status==="team"; const t = taken&&p.teamId?team(p.teamId):null;
+  // Who is looking decides what this card offers, so the card needs to know.
+  // It does not wait for the answer: the page renders at once and the invite
+  // option appears on the re-render if there is a team to invite to.
+  if(!DEMO && ME_STATE === "unknown"){ ME_STATE = "loading"; loadMe(); }
+  const signedIn = ME_STATE === "in";
+  const mine = signedIn && ME && ME.id === p.id;
+  const leads = signedIn ? MY_LEADS : [];
+  const first = p.name.split(" ")[0];
   return `
   <div class="wrap" style="padding-top:2vw"><a class="detail__back" href="#/board">&larr; All collaborators</a></div>
   <section class="detail">
@@ -823,12 +833,49 @@ function viewPerson(id){
           <dt>Listed since</dt><dd>Not shown, by design</dd>
         </dl>
       </div>
-      <div class="actions">
-        <button class="button button--solid button--block" ${taken?"disabled":""}>Invite to my team</button>
-        <button class="button button--block" ${taken?"disabled":""}>Request an introduction</button>
+      ${mine ? `
+      <p class="note">This is your own card, which is why there is nothing to send here. <a href="#/mycard" style="border-bottom:1px solid">Edit it</a>.</p>` : `
+      <div class="panel" style="margin-top:1.2vw">
+        <h3>Get in touch</h3>
+        ${taken
+          ? `<p class="txt-small">${esc(first)} is on a team for 2027, so the board is not relaying messages to them this cycle. Their card comes back as available when 2028 opens.</p>`
+          : `<div class="field" style="margin-top:.6em">
+               <label for="ct-msg">Your message</label>
+               <textarea class="input" id="ct-msg" placeholder="A line or two. Who you are, and what you have in mind."></textarea>
+             </div>
+             ${signedIn ? "" : `
+             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6em">
+               <input class="input" id="ct-name" placeholder="Your name">
+               <input class="input" id="ct-email" type="email" placeholder="Your email">
+             </div>
+             <div class="ts-slot" data-turnstile="intro" style="margin-top:.7em"></div>`}
+             ${leads.length > 1 ? `
+             <div class="field" style="margin-top:.7em">
+               <label for="ct-team">Which team</label>
+               <select class="input" id="ct-team">${leads.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>
+             </div>` : ""}
+             ${leads.length ? `
+             <button class="button button--solid button--block" style="margin-top:.7em" data-contact="invite|${esc(p.id)}">Invite to ${leads.length>1?"my team":esc(leads[0].name)}</button>
+             <button class="button button--block" style="margin-top:.5em" data-contact="intro|${esc(p.id)}">Request an introduction</button>`
+             : `<button class="button button--solid button--block" style="margin-top:.7em" data-contact="intro|${esc(p.id)}">Request an introduction</button>
+                ${signedIn ? `<p class="note">Register a team and you can invite people to it from here.</p>` : ""}`}
+             <p class="hint" id="ct-status" role="status" aria-live="polite"></p>`}
       </div>
-      <p class="note">Invitations go through the board. Email addresses stay hidden on both sides until an invitation is accepted.</p>
-      <div class="panel" style="margin-top:1.2vw"><h3>Report</h3><p class="txt-small">Something wrong with this card? <a href="#" style="border-bottom:1px solid">Report it</a>.</p></div>
+      <p class="note">Your message goes through the board with your address as the reply-to. Neither side sees the other's address until they answer.</p>
+      <div class="panel" style="margin-top:1.2vw">
+        <h3>Report</h3>
+        ${REPORT_OPEN ? `
+        <div class="field" style="margin-top:.6em">
+          <label for="rp-why">What is wrong with it?</label>
+          <textarea class="input" id="rp-why" placeholder="A line is enough."></textarea>
+        </div>
+        ${signedIn ? "" : `<div class="ts-slot" data-turnstile="report" style="margin-top:.7em"></div>`}
+        <button class="button button--block" style="margin-top:.6em" data-report="${esc(p.id)}">Send the report</button>
+        <p class="hint" id="rp-status" role="status" aria-live="polite"></p>`
+        : `<p class="txt-small">Something wrong with this card?</p>
+           <button class="button" style="margin-top:.6em" data-report-open="1">Report it</button>`}
+      </div>
+      <p class="note">Reporting a card does not hide it. It tells the people who run the board, and they decide.</p>`}
     </aside>
   </section>`;
 }
@@ -1653,6 +1700,12 @@ document.addEventListener("click",e=>{
   const applyBtn = e.target.closest("[data-team-apply]");
   if(applyBtn){ applyToTeam(applyBtn.dataset.teamApply); return; }
 
+  const contact = e.target.closest("[data-contact]");
+  if(contact){ const [kind, who] = contact.dataset.contact.split("|"); sendContact(kind, who); return; }
+  if(e.target.closest("[data-report-open]")){ REPORT_OPEN = true; render(); return; }
+  const report = e.target.closest("[data-report]");
+  if(report){ sendReport(report.dataset.report); return; }
+
   const mod = e.target.closest("[data-mod]");
   if(mod){ const [action,id,name] = mod.dataset.mod.split("|"); adminModerate(id, action, name); return; }
   const exp = e.target.closest("[data-export]");
@@ -1781,6 +1834,55 @@ function refreshTeam(){
   if(!id) return;
   TEAM_VIEW = null;
   loadTeam(id);
+}
+
+/* Relayed contact from somebody's card. Both buttons are the same request
+   with a different kind: an introduction is "I would like to talk to you",
+   an invitation is "would you join this team". Neither hands over an address.
+   The server takes the sender from the session when there is one, so the name
+   and email boxes only appear to a visitor who is not signed in. */
+async function sendContact(kind, toId){
+  if(DEMO){ say("ct-status", "Demo mode. No message is sent."); return; }
+  const message = ((document.getElementById("ct-msg")||{}).value || "").trim();
+  if(message.length < 20){ say("ct-status", "Write a line or two. Twenty characters at least.", true); return; }
+
+  const payload = { kind: kind === "invite" ? "invite" : "introduction", to: toId, message };
+  if(kind === "invite"){
+    const picked = (document.getElementById("ct-team")||{}).value;
+    const teamId = picked || (MY_LEADS[0] && MY_LEADS[0].id);
+    if(!teamId){ say("ct-status", "You are not leading a team to invite anybody to.", true); return; }
+    payload.team_id = teamId;
+  }
+  if(ME_STATE !== "in"){
+    payload.from_name = ((document.getElementById("ct-name")||{}).value || "").trim();
+    payload.from_email = ((document.getElementById("ct-email")||{}).value || "").trim();
+    if(!payload.from_name || !payload.from_email){ say("ct-status", "Your name and email, so they can reply.", true); return; }
+    payload.turnstile = spamToken("intro");
+  }
+
+  say("ct-status", "Sending\u2026");
+  const r = await api("/api/intro", { method:"POST", body: JSON.stringify(payload) });
+  if(!r.ok){ resetToken("intro"); say("ct-status", teamApiFail(r, "That could not be sent."), true); return; }
+  const box = document.getElementById("ct-msg"); if(box) box.value = "";
+  say("ct-status", kind === "invite"
+    ? "Sent. They have your invitation, with your address as the reply-to."
+    : "Sent. They have your message, with your address as the reply-to.");
+}
+
+/* A report tells the people who run the board and does nothing else. It does
+   not hide the card: that would let any passer-by take one down. */
+async function sendReport(toId){
+  if(DEMO){ say("rp-status", "Demo mode. Nothing is reported."); return; }
+  const reason = ((document.getElementById("rp-why")||{}).value || "").trim();
+  if(reason.length < 10){ say("rp-status", "Say in a line what is wrong with it.", true); return; }
+  const payload = { person_id: toId, reason };
+  if(ME_STATE !== "in") payload.turnstile = spamToken("report");
+
+  say("rp-status", "Sending\u2026");
+  const r = await api("/api/report", { method:"POST", body: JSON.stringify(payload) });
+  if(!r.ok){ resetToken("report"); say("rp-status", teamApiFail(r, "That could not be sent."), true); return; }
+  const box = document.getElementById("rp-why"); if(box) box.value = "";
+  say("rp-status", "Thank you. Somebody will look at it.");
 }
 
 function teamApiFail(r, fallback){
@@ -2018,7 +2120,9 @@ document.addEventListener("click", e => {
   document.getElementById("countdown").textContent = days + " days left to register";
 })();
 
-window.addEventListener("hashchange",render);
+/* The report box belongs to the card it was opened on, so leaving the card
+   closes it. Otherwise the next card you open is already accusing somebody. */
+window.addEventListener("hashchange", () => { REPORT_OPEN = false; render(); });
 render();
 loadBoard();
 loadTeams();

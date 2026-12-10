@@ -861,6 +861,76 @@ console.log('\n== the alert inbox changes without a deploy ==');
   check('and the row is gone', sql(`SELECT value FROM settings WHERE key = 'alert_email'`).length === 0, 'row still there');
 }
 
+console.log('\n== the buttons on a card have something behind them ==');
+{
+  // Until now the person page offered "invite to my team", "request an
+  // introduction" and "report it", and none of the three called anything.
+  // Two go through /api/intro, which already existed; the third is new.
+  const leadMail = `${unique()}@example.com`;
+  const leadRes = await api('/api/signup', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Card Lead', email: leadMail, discipline_group: 'arch', region: 'London' }),
+  });
+  const leadId = leadRes.body.person.id;
+  const leadCookie = mintSession(leadId);
+
+  const strangerRes = await api('/api/signup', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Card Stranger', email: `${unique()}@example.com`, discipline_group: 'film', region: 'Leeds' }),
+  });
+  const strangerId = strangerRes.body.person.id;
+
+  // Before they lead anything, the card has nobody to invite to.
+  const before = await api('/api/me', { headers: { cookie: leadCookie } });
+  check('me says which teams you lead', Array.isArray(before.body.leads), before.body);
+  check('and it is empty before you have one', before.body.leads.length === 0, before.body.leads);
+
+  const made = await api('/api/teams', {
+    method: 'POST',
+    headers: { cookie: leadCookie },
+    body: JSON.stringify({ name: 'Team Invitation', arch_name: 'A. Architect', arch_reg: 'ARB 111222' }),
+  });
+  check('the lead has a team', made.status === 201, made.body);
+
+  const after = await api('/api/me', { headers: { cookie: leadCookie } });
+  check('me now names the team', after.body.leads.length === 1 && after.body.leads[0].id === made.body.team.id, after.body.leads);
+  check('with its name, for the button', after.body.leads[0].name === 'Team Invitation', after.body.leads);
+
+  // Invite: the same endpoint as an introduction, with a kind and a team.
+  const invite = await api('/api/intro', {
+    method: 'POST',
+    headers: { cookie: leadCookie },
+    body: JSON.stringify({ kind: 'invite', to: strangerId, team_id: made.body.team.id, message: 'Your work is exactly what this team is missing.' }),
+  });
+  // The local key is a dummy, so the send fails and the route reports it
+  // rather than pretending. What matters here is that it reached that point.
+  check('an invitation reaches the mail step', invite.status === 400 || invite.status === 200, invite.body);
+  const inviteRow = sql(`SELECT kind, team_id FROM intros WHERE to_person_id = '${strangerId}' AND kind = 'invite'`);
+  check('and is recorded as an invitation', inviteRow.length === 1, inviteRow);
+  check('against the right team', inviteRow[0].team_id === made.body.team.id, inviteRow);
+
+  // Report
+  const noCard = await api('/api/report', { method: 'POST', body: JSON.stringify({ person_id: 'p_nope', reason: 'Not a real card at all.' }) });
+  check('reporting a card that does not exist is a 404', noCard.status === 404, noCard.body);
+
+  const thin = await api('/api/report', { method: 'POST', body: JSON.stringify({ person_id: strangerId, reason: 'bad' }) });
+  check('a report needs a reason', thin.status === 400, thin.body);
+
+  const reported = await api('/api/report', {
+    method: 'POST',
+    body: JSON.stringify({ person_id: strangerId, reason: 'The links go somewhere unrelated to the person.' }),
+  });
+  check('a real report is accepted', reported.status === 200 && reported.body.outcome === 'reported', reported.body);
+
+  const reportLog = sql(`SELECT subject_id, detail FROM events WHERE kind = 'card_reported' AND detail LIKE '%${strangerId}%'`);
+  check('the report is logged', reportLog.length === 1, reportLog);
+  check('the log holds no address', reportLog.every(r => !String(r.subject_id).includes('@') && !String(r.detail).includes('@')), reportLog);
+  check('and not the words of the report', reportLog.every(r => !String(r.detail).toLowerCase().includes('unrelated')), reportLog);
+
+  const alerted = sql(`SELECT detail FROM events WHERE kind = 'admin_alerted' AND subject_id = '${strangerId}'`);
+  check('the shared inbox is told', alerted.some(r => String(r.detail).includes('report')), alerted);
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed\n`);
 if (failures.length) {
   for (const f of failures) console.log(`FAILED: ${f.name}`);
