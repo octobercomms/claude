@@ -18,6 +18,8 @@
 //   - the key goes in the JSON body, not a header
 //   - a rejected or invalid recipient still returns HTTP 200, with the reason
 //     in a per-recipient status, so the status is what decides, not the code
+import { getSetting } from './db.js';
+
 const MAIL_ENDPOINT = 'https://mandrillapp.com/api/1.0/messages/send.json';
 const ACCEPTED = new Set(['sent', 'queued', 'scheduled']);
 
@@ -86,13 +88,25 @@ export async function sendMail(env, { to, toName, subject, text, replyTo }) {
 // An alert carries the name and nothing that identifies a person further: no
 // address, no bio, no links. The admin screen holds those, behind the token.
 
-export function alertsConfigured(env) {
-  return Boolean(mailConfigured(env) && env.ALERT_EMAIL);
+// Where the alerts go. The stored setting wins, because it can be changed on
+// the admin screen in a few seconds; ALERT_EMAIL on the Pages project is the
+// fallback, and changing that one needs a redeploy. Either can be absent.
+export async function alertRecipient(db, env) {
+  let stored = '';
+  try {
+    stored = (await getSetting(db, 'alert_email', '')) || '';
+  } catch (err) {
+    // A database that cannot be read must not take a signup down with it.
+    console.error('alert address lookup failed', String(err));
+  }
+  return String(stored || env.ALERT_EMAIL || '').trim();
 }
 
-export async function notifyAdmin(env, message) {
-  if (!alertsConfigured(env)) return { ok: false, reason: 'not_configured' };
-  const sent = await sendMail(env, { to: env.ALERT_EMAIL, ...message });
+export async function notifyAdmin(env, db, message) {
+  if (!mailConfigured(env)) return { ok: false, reason: 'not_configured' };
+  const to = await alertRecipient(db, env);
+  if (!to) return { ok: false, reason: 'not_configured' };
+  const sent = await sendMail(env, { to, ...message });
   if (!sent.ok) console.error('alert not sent', sent.reason);
   return sent;
 }

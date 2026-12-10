@@ -92,6 +92,7 @@ export const onRequestPost = guard(async ({ request, env }) => {
   // A failed alert is logged and changes nothing for the person signing up.
   const alert = await notifyAdmin(
     env,
+    env.DB,
     newCardAlert({ name: v.name, group: v.discipline_group, region: v.region, origin: new URL(request.url).origin })
   );
   if (alert.reason !== 'not_configured') {

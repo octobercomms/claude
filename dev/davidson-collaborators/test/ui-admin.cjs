@@ -71,6 +71,33 @@ const t = (n, c, d) => {
   const back = await (await fetch(`${B}/api/board?all=1`)).json();
   t('clearing it puts the card back', back.people.some(x => x.name.includes(String(stamp))), back.people.length);
 
+  // The alert inbox, which is a setting rather than a Pages secret so that it
+  // can be changed here instead of by redeploying.
+  t('the alerts panel is on the screen', await p.locator('#ad-alert').count() === 1, (await p.locator('body').innerText()).slice(0, 600));
+  t('it says where the address comes from', /ALERT_EMAIL|takes effect on the next alert|no alerts are being sent/i.test(await p.locator('#ad-alert-status').innerText()), await p.locator('#ad-alert-status').innerText());
+
+  await p.fill('#ad-alert', 'not an address');
+  await p.click('#ad-alert-save');
+  await p.waitForTimeout(1200);
+  t('a bad address is refused in the page', /does not look right|check this/i.test(await p.locator('#ad-alert-status').innerText()), await p.locator('#ad-alert-status').innerText());
+
+  const inbox = `tdp-ui-${stamp}@example.com`;
+  await p.fill('#ad-alert', inbox);
+  await p.click('#ad-alert-save');
+  await p.waitForTimeout(1500);
+  t('a good address is accepted', (await p.locator('body').innerText()).toLowerCase().includes(inbox), (await p.locator('body').innerText()).slice(0, 400));
+
+  await p.goto(`${B}/#/admin`, { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(1800);
+  t('and it is still there on a fresh visit', await p.inputValue('#ad-alert') === inbox, await p.inputValue('#ad-alert'));
+  t('the screen says the setting is in force', /takes effect on the next alert/i.test(await p.locator('#ad-alert-status').innerText()), await p.locator('#ad-alert-status').innerText());
+
+  // Put it back, so the suite leaves the local database as it found it.
+  await p.fill('#ad-alert', '');
+  await p.click('#ad-alert-save');
+  await p.waitForTimeout(1500);
+  t('clearing it hands back to the fallback', await p.inputValue('#ad-alert') !== inbox, await p.inputValue('#ad-alert'));
+
   // Signing out
   await p.click('#ad-filter-none, #ad-out');
   await p.waitForTimeout(1500);
