@@ -1785,6 +1785,12 @@ function refreshTeam(){
 
 function teamApiFail(r, fallback){
   const e = r.body && r.body.error;
+  // "Email is not configured on this deployment" is written for whoever
+  // deploys the board, not for somebody trying to use it. Signup and sign-in
+  // already translate it; everything that sends an email needs the same.
+  if(r.status === 503 && e && e.code === "not_configured"){
+    return "That could not be sent: the board's email is not switched on yet.";
+  }
   const first = e && e.errors ? Object.values(e.errors)[0] : null;
   return first || (e && e.message) || fallback;
 }
