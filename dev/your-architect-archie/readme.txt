@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.5
 Requires PHP: 8.3
-Stable tag: 0.7.42
+Stable tag: 0.7.43
 License: GPLv2 or later
 
 Archie â the conversational, fixed-price project builder for Your Architect. A
@@ -38,6 +38,13 @@ Mail should go via Brevo or an SMTP plugin. Rate limits + the daily token cap
 protect your Claude spend. On Nginx, add a deny rule for `uploads/yaa-secure/`.
 
 == Changelog ==
+
+= 0.7.43 =
+* Fix: on iPhone, tapping the email / contact fields no longer makes the page zoom in.
+  The save-bar email, the name + email contact fields and the "email me my quote" box
+  were below the 16px size iOS Safari uses to decide whether to zoom on focus; bumped
+  them to 16px so entering details on mobile stays put - removing friction right at the
+  point visitors hand over their email.
 
 = 0.7.42 =
 * New: Archie → Words & Voice. Edit Archie's wording from the admin without a code
