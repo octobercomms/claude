@@ -506,7 +506,7 @@ let NEW_ROLES = [];                            // open roles typed on the regist
 let NEW_TEAM = { name:"", angle:"", arch_name:"", arch_reg:"", join_by:"", members:[] };
 /* The admin screen. The shared token is posted once and traded for an
    HttpOnly cookie, so it is never held anywhere this script can read it. */
-let ADMIN = { state:"unknown", status:null, people:[], filter:"all", note:"", bad:false };   // teams are still sample data; the backend lands next
+let ADMIN = { state:"unknown", status:null, settings:null, people:[], filter:"all", note:"", bad:false };   // teams are still sample data; the backend lands next
 let LOAD   = DEMO ? "ready" : "loading";   // loading | ready | empty | error | nodb
 let ME = null;
 let ME_STATE = "unknown";                  // unknown | loading | out | in
@@ -1173,12 +1173,14 @@ async function adminCheck(){
 }
 
 async function adminLoad(){
-  const [st, pp] = await Promise.all([
+  const [st, pp, cfg] = await Promise.all([
     api("/api/admin/status"),
-    api(`/api/admin/people?state=${encodeURIComponent(ADMIN.filter)}`)
+    api(`/api/admin/people?state=${encodeURIComponent(ADMIN.filter)}`),
+    api("/api/admin/settings")
   ]);
   if(st.status === 403 || pp.status === 403){ ADMIN.state = "out"; render(); return; }
   ADMIN.status = st.ok && st.body ? st.body : null;
+  ADMIN.settings = cfg.ok && cfg.body ? cfg.body : null;
   ADMIN.people = pp.ok && pp.body ? (pp.body.people || []) : [];
   ADMIN.state = "in";
   render();
@@ -1198,7 +1200,7 @@ async function adminSignIn(){
 
 async function adminSignOut(){
   await api("/api/admin/session", { method:"DELETE" });
-  ADMIN = { state:"out", status:null, people:[], filter:"all", note:"", bad:false };
+  ADMIN = { state:"out", status:null, settings:null, people:[], filter:"all", note:"", bad:false };
   render();
 }
 
@@ -1211,6 +1213,29 @@ async function adminModerate(id, action, name){
     ? `${name}: ${r.body.outcome === "deleted" ? "erased" : r.body.outcome}.`
     : ((r.body && r.body.error && r.body.error.message) || "That did not work.");
   adminLoad();
+}
+
+/* The alert inbox is a setting rather than a Pages secret, so changing it
+   takes effect on the next alert instead of on the next deploy. An empty box
+   is a deliberate clear: it falls back to ALERT_EMAIL, or switches the alerts
+   off if there is no fallback. */
+async function adminSaveAlert(){
+  const value = ((document.getElementById("ad-alert")||{}).value || "").trim();
+  busy("ad-alert-save", true, "Saving…");
+  const r = await api("/api/admin/settings", { method:"PUT", body: JSON.stringify({ alert_email: value }) });
+  busy("ad-alert-save", false, "Save");
+  if(r.status === 403){ ADMIN.state = "out"; render(); return; }
+  if(!r.ok){
+    say("ad-alert-status", (r.body && r.body.error && r.body.error.message) || "That did not work.", true);
+    return;
+  }
+  ADMIN.settings = r.body;
+  const now = (r.body.alert_email || {});
+  ADMIN.bad = false;
+  ADMIN.note = now.value
+    ? `Alerts now go to ${now.value}.`
+    : "Alerts are switched off: there is no address to send them to.";
+  render();
 }
 
 /* The export needs the cookie on the request, so it cannot be a plain link.
@@ -1280,6 +1305,13 @@ function viewAdmin(){
   // filter can honestly carry a number. Labelling the others from it would
   // have "All" read as 1 the moment you filtered down to one card.
   const loaded = ADMIN.people.length;
+  const alertNow = (ADMIN.settings && ADMIN.settings.alert_email) || { value:"", source:"none", fallback:"" };
+  // Saying where the address comes from is the difference between "this box
+  // does nothing" and "this box is the fallback and editing it takes over".
+  const alertWhere =
+    alertNow.source === "setting" ? "Set here. Changing it takes effect on the next alert, with no redeploy."
+    : alertNow.source === "environment" ? "Coming from ALERT_EMAIL on the Pages project. Saving here takes over from it."
+    : "Nothing set, so no alerts are being sent.";
 
   return `
   <section class="wrap" style="padding-top:2vw;padding-bottom:4vw">
@@ -1298,6 +1330,17 @@ function viewAdmin(){
         <dt>Migrations</dt><dd>${s.migrations_enabled ? flag(false,"","Still switched on. Clear ALLOW_MIGRATIONS") : "Off"}</dd>
         <dt>Ready</dt><dd>${s.ready_for_launch ? "<b>Yes</b>" : "Not yet"}</dd>
       </dl>
+    </div>
+
+    <div class="panel" style="margin-top:1.2vw">
+      <h3>Alerts</h3>
+      <p class="hint" style="margin-top:.4em">One email when somebody puts a card on the board, and one when a team registers. Each carries the name, the discipline and the region, and a link back here. No addresses, so whoever reads it signs in for the rest.</p>
+      <div class="field" style="margin-top:.8em;max-width:30em">
+        <label for="ad-alert">Send alerts to</label>
+        <input class="input" id="ad-alert" type="email" autocomplete="off" placeholder="nobody@example.com" value="${esc(alertNow.value || "")}">
+      </div>
+      <button class="button" id="ad-alert-save">Save</button>
+      <p class="hint" id="ad-alert-status" role="status" aria-live="polite">${alertWhere}</p>
     </div>
 
     <div class="panel" style="margin-top:1.2vw">
@@ -1620,6 +1663,7 @@ document.addEventListener("click",e=>{
   switch(e.target.id){
     case "ad-submit":  adminSignIn(); return;
     case "ad-out":     adminSignOut(); return;
+    case "ad-alert-save": adminSaveAlert(); return;
     case "am-submit":  addTeamMember(); return;
     case "te-save":    saveTeamCard(); return;
     case "or-add":     addOpenRole(); return;

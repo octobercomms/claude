@@ -83,6 +83,23 @@ export async function getSetting(db, key, fallback) {
   return row ? row.value : fallback;
 }
 
+// Settings a person can change without a deploy. A Pages secret needs a
+// redeploy to take effect, which makes it the wrong home for anything that
+// might want changing in a hurry, like the inbox the alerts go to.
+export async function setSetting(db, key, value) {
+  const v = String(value == null ? '' : value);
+  if (!v) {
+    await db.prepare(`DELETE FROM settings WHERE key = ?`).bind(key).run();
+    return '';
+  }
+  await db
+    .prepare(`INSERT INTO settings (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+    .bind(key, v)
+    .run();
+  return v;
+}
+
 export async function currentCycle(db) {
   return Number(await getSetting(db, 'cycle', '2027')) || 2027;
 }

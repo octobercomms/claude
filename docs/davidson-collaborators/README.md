@@ -401,9 +401,20 @@ either `sent` or the reason.
 
 A card and a team are both public the moment they are submitted, so there is no
 moderation queue to watch and nothing in the product that would make somebody
-look. `ALERT_EMAIL` is the shared inbox that gets told instead: one email on a
-new card, one on a new team, each naming the person or the team and linking to
-the admin screen.
+look. A shared inbox gets told instead: one email on a new card, one on a new
+team, each naming the person or the team and linking to the admin screen.
+
+**Where the address lives.** On the admin screen, under Alerts, which writes it
+to the `settings` table. That is deliberate: a Pages secret only reaches a
+deployment made after it was saved, so changing one means a redeploy, and the
+inbox is the kind of thing that wants changing in a hurry. Edited here it
+applies to the next alert.
+
+`ALERT_EMAIL` on the Pages project is the fallback, used when the settings
+table has no row. The admin screen says which of the two is in force, so the
+box never looks like it is doing something it is not. Saving an address takes
+over from the variable; clearing the box hands the job back to it, and if there
+is no variable either, the alerts stop.
 
 An alert carries the name, the discipline and the region and nothing else. No
 address, no bio, no links, and no admin token. Whoever reads it signs in to see
@@ -564,7 +575,7 @@ Pages project secrets, none of them in the repository:
 |---|---|
 | `ADMIN_TOKEN` | the admin endpoints |
 | `MAIL_API_KEY` | transactional email |
-| `ALERT_EMAIL` | shared inbox told about a new card or team. Plain variable, not a secret |
+| `ALERT_EMAIL` | fallback inbox for alerts, used only when the admin screen has not set one. Plain variable, not a secret |
 | `MAIL_FROM` | verified sender address |
 | `MAIL_FROM_NAME` | sender display name, a plain variable is fine |
 | `TURNSTILE_SECRET_KEY` | the spam check, server side |

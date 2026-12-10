@@ -799,6 +799,68 @@ console.log('\n== the shared inbox hears about a new card ==');
   check('no alert log row holds an address', leaky.length === 0, leaky);
 }
 
+console.log('\n== the alert inbox changes without a deploy ==');
+{
+  // A Pages secret only reaches a deployment made after it was saved, so the
+  // inbox lives in the settings table instead and the admin screen edits it.
+  // ALERT_EMAIL stays as the fallback for a database that has no row yet.
+  const anon = await api('/api/admin/settings');
+  check('reading the settings needs the token', anon.status === 403, anon.status);
+
+  const anonWrite = await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ alert_email: 'x@example.com' }) });
+  check('writing them needs the token too', anonWrite.status === 403, anonWrite.status);
+
+  const before = await admin('/api/admin/settings');
+  check('the settings read back', before.status === 200 && before.body.ok, before.body);
+  check('with no row, the environment is in force', before.body.alert_email.source === 'environment', before.body.alert_email);
+
+  const bad = await admin('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ alert_email: 'not an address' }) });
+  check('a bad address is refused', bad.status === 400 && bad.body.error.errors.alert_email, bad.body);
+
+  const stillBefore = await admin('/api/admin/settings');
+  check('and nothing was saved', stillBefore.body.alert_email.source === 'environment', stillBefore.body.alert_email);
+
+  const set = await admin('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ alert_email: 'TDP+Test@Example.com' }) });
+  check('a good address is saved', set.status === 200 && set.body.alert_email.value === 'tdp+test@example.com', set.body);
+  check('and it takes over from the environment', set.body.alert_email.source === 'setting', set.body.alert_email);
+  check('the fallback is still reported', Boolean(set.body.alert_email.fallback), set.body.alert_email);
+
+  const after = await admin('/api/admin/settings');
+  check('it survives a fresh read', after.body.alert_email.value === 'tdp+test@example.com', after.body.alert_email);
+
+  const stored = sql(`SELECT value FROM settings WHERE key = 'alert_email'`);
+  check('the row is in the settings table', stored.length === 1 && stored[0].value === 'tdp+test@example.com', stored);
+
+  const logged = sql(`SELECT subject_id, detail FROM events WHERE kind = 'setting_changed' AND created_at >= '${RUN_START}'`);
+  check('the change is logged', logged.length >= 1, logged);
+  check('and the log holds no address', logged.every(r => !String(r.detail).includes('@') && !String(r.subject_id).includes('@')), logged);
+
+  // Which of the two wins, proved directly rather than inferred from the API.
+  const { alertRecipient } = await import('../lib/email.js');
+  const dbWith = value => ({ prepare: () => ({ bind: () => ({ first: async () => (value ? { value } : null) }) }) });
+  check(
+    'the stored address beats the environment',
+    (await alertRecipient(dbWith('stored@example.com'), { ALERT_EMAIL: 'env@example.com' })) === 'stored@example.com'
+  );
+  check(
+    'with no row, the environment is used',
+    (await alertRecipient(dbWith(null), { ALERT_EMAIL: 'env@example.com' })) === 'env@example.com'
+  );
+  check(
+    'with neither, there is nobody to tell',
+    (await alertRecipient(dbWith(null), {})) === ''
+  );
+  const brokenDb = { prepare: () => { throw new Error('database down'); } };
+  check(
+    'a database that will not answer still leaves the fallback',
+    (await alertRecipient(brokenDb, { ALERT_EMAIL: 'env@example.com' })) === 'env@example.com'
+  );
+
+  const cleared = await admin('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ alert_email: '' }) });
+  check('an empty box clears it', cleared.status === 200 && cleared.body.alert_email.source === 'environment', cleared.body);
+  check('and the row is gone', sql(`SELECT value FROM settings WHERE key = 'alert_email'`).length === 0, 'row still there');
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed\n`);
 if (failures.length) {
   for (const f of failures) console.log(`FAILED: ${f.name}`);

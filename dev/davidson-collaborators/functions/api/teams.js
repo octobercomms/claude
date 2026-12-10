@@ -115,6 +115,7 @@ export const onRequestPost = guard(async ({ request, env }) => {
   // Same reason as a new card: the team page is public from this moment.
   const alert = await notifyAdmin(
     env,
+    env.DB,
     newTeamAlert({
       teamName: v.name,
       leadName: person.name,
