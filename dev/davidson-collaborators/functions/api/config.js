@@ -9,7 +9,7 @@ export const onRequestGet = guard(async ({ env }) =>
     {
       ok: true,
       turnstile_site_key: env.TURNSTILE_SITE_KEY || null,
-      signups_open: Boolean(env.BREVO_API_KEY && env.MAIL_FROM),
+      signups_open: Boolean(env.MAIL_API_KEY && env.MAIL_FROM),
     },
     300
   )

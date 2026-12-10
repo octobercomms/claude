@@ -4,6 +4,7 @@ import { logEvent, currentCycle, parseJson } from '../../lib/db.js';
 import { teamFields, memberList, MAX_TEAMS_PER_PERSON } from '../../lib/validate.js';
 import { currentPerson } from '../../lib/auth.js';
 import { loadTeam, shapeTeam, teamCount, atTeamLimit, addMembers } from '../../lib/teams.js';
+import { notifyAdmin, newTeamAlert } from '../../lib/email.js';
 
 // Team cards are a permanent record, so every cycle's teams are listed, not
 // just this one. The front end groups them by year.
@@ -111,6 +112,19 @@ export const onRequestPost = guard(async ({ request, env }) => {
   const invites = await addMembers(env, id, v.name, withoutLead, { origin: new URL(request.url).origin });
 
   await logEvent(env.DB, 'team_created', id, { lead: person.id, members: withoutLead.length });
+  // Same reason as a new card: the team page is public from this moment.
+  const alert = await notifyAdmin(
+    env,
+    newTeamAlert({
+      teamName: v.name,
+      leadName: person.name,
+      members: withoutLead.length,
+      origin: new URL(request.url).origin,
+    })
+  );
+  if (alert.reason !== 'not_configured') {
+    await logEvent(env.DB, 'admin_alerted', id, { about: 'new_team', outcome: alert.ok ? 'sent' : alert.reason });
+  }
 
   const loaded = await loadTeam(env.DB, id);
   return json({ ok: true, team: shapeTeam(loaded.team, loaded.members), invites }, { status: 201 });

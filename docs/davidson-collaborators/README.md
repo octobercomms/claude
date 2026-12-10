@@ -33,7 +33,7 @@ points at it. The schema has to be applied to it through `POST
 /api/admin/migrate` before the board reads anything.
 
 **Not yet switched on**, and the board cannot take real signups until they
-are: the Brevo key and `MAIL_FROM`, so no sign-in link or introduction can be
+are: the mail key and `MAIL_FROM`, so no sign-in link or introduction can be
 sent, and Turnstile, so there is no spam check. `GET /api/admin/status` and the
 public `GET /api/config` both report which of those are missing.
 
@@ -339,7 +339,8 @@ left over from a failed `wrangler pages project create` and should go too.
 
 ## Stack
 
-All free tier, no monthly cost.
+Everything Cloudflare runs on the free tier. Email is the one line with a price
+on it, and it is not Cloudflare's: see **What the email costs** below.
 
 | Layer | Service |
 |---|---|
@@ -347,8 +348,50 @@ All free tier, no monthly cost.
 | Database | Cloudflare D1 `davidson-collaborators-eu`, created under the `eu` jurisdiction so it runs and stores data in the European Union |
 | Work samples | Up to three links. No image hosting, so no R2 |
 | Spam | Cloudflare Turnstile |
-| Campaigns | Brevo: brief delivery, weekly digest, annual reconfirmation |
-| Transactional | Brevo, same key: sign-in links, invites and claim links |
+| Campaigns | Mailchimp: brief delivery, weekly digest, annual reconfirmation |
+| Transactional | Mailchimp Transactional: sign-in links, invites, claim links, admin alerts |
+
+### What the email costs
+
+The Prize sends its email through Mailchimp and has never used anything else,
+so `lib/email.js` calls Mailchimp Transactional, which is the only part of
+Mailchimp that can send a sign-in link to one person. Two things follow, and
+both are commercial rather than technical:
+
+- Mailchimp Transactional is an add-on. It needs a Standard or Premium
+  marketing plan underneath it; Essentials and Free cannot buy it.
+- It is sold in blocks of 25,000 emails from $20 a block, bought per month,
+  and an unused block does not roll over.
+
+So the Foundation's plan level decides whether this is $20 a month on top of a
+plan they already pay for, or a plan upgrade as well. Confirm it before
+anybody tries to create a key.
+
+Every send goes through `sendMail` in `lib/email.js` and the key is named
+`MAIL_API_KEY` rather than after a vendor, so if the answer comes back that
+there is no budget, changing provider is one endpoint, one payload shape and
+one response check in that file, and nothing else in the codebase moves.
+
+### Admin alerts
+
+A card and a team are both public the moment they are submitted, so there is no
+moderation queue to watch and nothing in the product that would make somebody
+look. `ALERT_EMAIL` is the shared inbox that gets told instead: one email on a
+new card, one on a new team, each naming the person or the team and linking to
+the admin screen.
+
+An alert carries the name, the discipline and the region and nothing else. No
+address, no bio, no links, and no admin token. Whoever reads it signs in to see
+the rest, which is also what the test asserts.
+
+A failed alert is logged and changes nothing for the person who signed up. The
+log records that an alert was attempted and how it ended, under
+`admin_alerted`, with the person or team id as the subject and no address.
+
+Alerts fire per event, not as a digest, because Pages Functions have no
+scheduled handler: a daily summary would need a separate Worker with a cron
+trigger. If the inbox gets noisy at launch, that is the fix, not switching them
+off.
 
 Pages rather than Workers because Pages custom domains accept a CNAME while the
 DNS zone stays elsewhere. Craft CMS on the apex is untouched.
@@ -495,7 +538,8 @@ Pages project secrets, none of them in the repository:
 | Name | For |
 |---|---|
 | `ADMIN_TOKEN` | the admin endpoints |
-| `BREVO_API_KEY` | transactional email |
+| `MAIL_API_KEY` | transactional email |
+| `ALERT_EMAIL` | shared inbox told about a new card or team. Plain variable, not a secret |
 | `MAIL_FROM` | verified sender address |
 | `MAIL_FROM_NAME` | sender display name, a plain variable is fine |
 | `TURNSTILE_SECRET_KEY` | the spam check, server side |
@@ -563,7 +607,7 @@ to do before the notice is true.
 - **Processor**: Caro Communications (PR, administers entries and data)
 - **Processor**: October Communications (build and hosting)
 - **Sub-processors**: Cloudflare (hosting, the D1 database, the Turnstile spam
-  check) and Brevo (transactional and marketing email)
+  check) and Mailchimp (transactional and marketing email)
 
 Two direct Article 28 agreements from the Foundation, rather than a chain
 through Caro.
@@ -643,7 +687,7 @@ preview bar at the top toggles between the two.
 ## Open questions
 
 1. Exact 2027 registration and Stage 1 deadlines
-2. Whether the Cloudflare and Brevo accounts sit with the Foundation or Caro
+2. Whether the Cloudflare and Mailchimp accounts sit with the Foundation or Caro
 3. Who owns the weekly brokerage and digest
 4. DNS: CNAME only, or the whole zone moving to Cloudflare
 

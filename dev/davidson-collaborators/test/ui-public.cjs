@@ -95,9 +95,10 @@ t('the signup form reaches the notice', (await p.locator('h1').first().innerText
 t('the notice has its sections', await p.locator('.prose h2').count() >= 10, await p.locator('.prose h2').count());
 const prose = await p.locator('.prose').innerText();
 t('it names the controller', prose.includes('Alan Davidson Foundation'), prose.slice(0, 200));
-// `b` is uppercased by the design system, so innerText gives BREVO, not Brevo.
+// `b` is uppercased by the design system, so innerText gives MAILCHIMP, not
+// Mailchimp. Compare in lower case.
 const spoken = prose.toLowerCase();
-t('it names both processors', spoken.includes('cloudflare') && spoken.includes('brevo'), 'a processor is missing');
+t('it names both processors', spoken.includes('cloudflare') && spoken.includes('mailchimp'), 'a processor is missing');
 t('it says where the data sits', spoken.includes('european union'), 'no data location');
 t('it says the board is public and indexable', /search engines can index it/i.test(prose), 'the public-by-default warning is missing');
 t('it gives a route to the ICO', prose.includes('ico.org.uk'), 'no complaint route');

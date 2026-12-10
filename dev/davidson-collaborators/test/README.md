@@ -46,6 +46,6 @@ Two things the suites do deliberately:
   Run `npm run migrate:local` against a deleted `.wrangler/` directory to start
   clean; a shared name across runs will otherwise make a board assertion lie.
 
-`.dev.vars` holds local-only values, including a dummy Brevo key so the signup
+`.dev.vars` holds local-only values, including a dummy mail key so the signup
 path runs to completion with the send failing at the transport. That is the
 real behaviour when email is misconfigured, and it is worth seeing.

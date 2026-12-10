@@ -22,7 +22,8 @@ database_id = "ebd749d5-3213-49da-a607-1573336934d7"
 
 # Secrets are NOT here. These go in the Pages project as encrypted secrets:
 #   ADMIN_TOKEN           bearer token for /api/admin/*
-#   BREVO_API_KEY         transactional email
+#   MAIL_API_KEY          transactional email (Mailchimp Transactional)
+#   ALERT_EMAIL           shared inbox told about new cards and teams
 #   MAIL_FROM             verified sender address
 #   MAIL_FROM_NAME        sender display name (plain variable is fine)
 #   TURNSTILE_SECRET_KEY  spam check
