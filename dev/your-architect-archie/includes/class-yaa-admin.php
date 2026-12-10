@@ -221,17 +221,12 @@ class YAA_Admin {
 				</table>
 
 				<h2><?php esc_html_e( 'A/B test — email-first gate', 'your-architect-archie' ); ?></h2>
-				<table class="form-table" role="presentation">
-					<tr><th><?php esc_html_e( 'Run the A/B test', 'your-architect-archie' ); ?></th><td>
-						<label><input type="checkbox" name="ab_test_on" value="1" <?php checked( (int) $s['ab_test_on'], 1 ); ?>> <?php esc_html_e( 'Split new visitors 50/50 between the email-first gate (A) and the normal flow (B).', 'your-architect-archie' ); ?></label>
-						<p class="description"><?php
-						printf(
-							/* translators: %s: link to the A/B Test report page */
-							esc_html__( 'Untick to pause: everyone goes back to the normal flow immediately (including anyone mid-chat on A), and the %s keeps the data collected so far. Re-tick any time to resume.', 'your-architect-archie' ),
-							'<a href="' . esc_url( add_query_arg( 'page', 'yaa-experiment', admin_url( 'admin.php' ) ) ) . '">' . esc_html__( 'A/B Test report', 'your-architect-archie' ) . '</a>'
-						); ?></p>
-					</td></tr>
-				</table>
+				<p class="description" style="max-width:640px"><?php
+				printf(
+					/* translators: %s: link to the A/B Test report page */
+					esc_html__( 'Concluded &mdash; Variant B (no gate) has been shipped to everyone, so there is nothing to toggle here. The %s keeps the data collected during the run.', 'your-architect-archie' ),
+					'<a href="' . esc_url( add_query_arg( 'page', 'yaa-experiment', admin_url( 'admin.php' ) ) ) . '">' . esc_html__( 'A/B Test report', 'your-architect-archie' ) . '</a>'
+				); ?></p>
 
 				<h2><?php esc_html_e( 'Client email templates', 'your-architect-archie' ); ?></h2>
 				<p class="description"><?php esc_html_e( 'The default wording for each step. You can still edit any email per-client before sending. Tokens: {first_name}, {ref}, {total}. Leave blank to use the built-in default.', 'your-architect-archie' ); ?></p>
