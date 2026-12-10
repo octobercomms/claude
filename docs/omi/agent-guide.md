@@ -4833,3 +4833,117 @@ this the model ran on *every* extraction.
   default, `--apply` to write). Without it the feature only improves rows
   created from the day it shipped and the client page reads half rich, half
   bare, which looks broken rather than new.
+
+---
+
+## 18. Opportunity Radar (10 December 2026)
+
+The brief is `docs/omi/briefs/opportunity-radar.md` and it outranks this
+section. Read it first. What follows is only what cost time here.
+
+**What it is.** OMI polls 13 architecture and design bodies daily, spots new
+open calls and award windows, extracts title, body, deadline, eligibility and
+fee, matches each one against client profiles with a written reason, and emails
+the account lead. Then it chases at 30, 14 and 3 days, sweeps missed deadlines
+and sends a Monday digest. Code: `backend/src/services/opencalls/`, routes
+`backend/src/routes/opportunities.js`, migration 270, crons in `scheduler.js`
+at 07:10 and 08:20. No UI yet.
+
+**It runs in OMI, not in n8n.** The brief asked for an n8n cron. It is in the
+platform's own scheduler instead, because a poller outside this repo is the only
+part of the system with no tests, no deploy and no error digest.
+`POST /api/opportunities/poll` exists so n8n can drive the same job later
+without the logic moving.
+
+### The five things that will bite you
+
+1. **Sources are config, never code.** A new source is a row in `opp_sources`:
+   URL, `parser_type` (`rss` or `page`), `parser_config`. Adding a parser branch
+   for one site means the next one needs another. Check for a feed before
+   writing a selector: four of the 13 publish RSS and feeds do not break.
+
+2. **The region hash is the whole cost control.** `parse/page.js` strips chrome,
+   reads `<main>` or `parser_config.selector`, collapses whitespace and hashes
+   that. If the hash is unchanged the source short-circuits before it enumerates
+   items, so an unchanged day costs nothing. Hash the page instead and a cookie
+   banner makes every day look like a new open call. `regionOf` returns `null`
+   when an explicit selector matches nothing, rather than falling back to the
+   body: that fallback is how a source quietly reports change forever.
+
+3. **A listing title is provisional.** RIBA's card anchors concatenate
+   everything inside them, so the stored title can read "Awards | Award Winners
+   UK Awards Awarding the best in creative and solut…". The extractor replaces
+   it. Nothing downstream should trust `title` until `extracted_at` is set.
+
+4. **Three sources need JavaScript and we do not have a renderer here.** London
+   Design Festival, the Design Museum and the World Architecture Festival serve
+   a shell; `parser_config.render` routes them through `utils/fetchHtml`, which
+   falls back to plain axios when no FlareSolverr is configured and says so in
+   `last_status` ("render requested but served by plain fetch"). They currently
+   under-report. That is a known gap, not a bug to chase.
+
+5. **RIBA Journal is off, deliberately.** It returns 403 to any bot user agent.
+   `opp_sources.inactive_reason` records why. The lever to change that is
+   `parser_config.user_agent`, which is Daniel's call, not an agent's. Nothing
+   in this module spoofs a fingerprint to get past a refusal; `camofox.js`
+   exists in the repo and is deliberately unused here.
+
+### Rules enforced by the database, so code cannot undo them
+
+- `opp_alerts UNIQUE (match_id, reminder_stage, recipient)` is what makes a
+  restart mid-run re-read instead of re-send. The claim insert happens in the
+  same step as the send.
+- `opportunities UNIQUE (source_id, external_ref)` stops one listing becoming a
+  new opportunity on every poll.
+- `opp_matches UNIQUE (opportunity_id, client_id)`, and the upsert carries
+  `WHERE opp_matches.status = 'new'`: a decision a person recorded outranks a
+  fresh model opinion. `matchPending` also skips those pairs, so a declined
+  match costs nothing per night.
+- `alerts.dueStage()` picks the **smallest** stage at or above the days left, so
+  a match marked entering five days out gets one email, not three. The obvious
+  version of that loop sends all three.
+- Fees are quoted in the currency the body states and never converted. A fee
+  with no currency reads as a bare number, a null fee as "not stated", zero as
+  "free". Those three are different facts.
+- `first_seen::date <= deadline` separates a real miss from
+  `closed_before_seen`. Counting the second as a miss makes the missed log
+  useless in its first week, which is the week anyone looks at it.
+- **The sweep does not touch `entering`.** A match or opportunity marked
+  entering whose deadline passes becomes `awaiting_outcome`, not `missed`.
+  Somebody committed to it, so it is a question ("did we enter, and what
+  happened?") rather than a verdict. The first version of this swept `entering`
+  into `missed` and would have reported every award the agency actually entered
+  as a failure the day after the deadline. `ux-critic` caught it before the UI
+  was built; the test that pins it is in `tests/opportunity-radar.db.test.js`.
+- **A flagged item has to be chaseable.** `runChase` needs a deadline and the
+  extractor returns null rather than guessing, so `PATCH /:id/deadline` exists
+  for the date a person reads off the page; it clears `needs_manual_check`.
+  Without it the least certain items are the ones the module guarantees to miss.
+- **`PATCH /:id/status` takes `new`, `reviewed` or `declined` only.** A
+  commitment is per client, on `PATCH /matches/:id`, because that is what the
+  chase hangs off and what names who is doing the work.
+
+### Running and testing it
+
+```bash
+node -e "require('./src/services/opencalls').runDaily({log:console.log}).then(r=>console.log(r))"
+```
+
+Stub `claude.callClaude` and `emailService.sendOpportunityEmail` before running
+anything that would spend money or send mail. Tests:
+`tests/opportunity-radar.test.js` (135 checks, no database, parses the real
+saved bodies in `tests/fixtures/opencalls/`) and
+`tests/opportunity-radar.db.test.js` (needs migration 270, cleans up after
+itself). Both are in `platform-checks.yml`, in the `backend` and `migrations`
+jobs respectively.
+
+**The ten source domains are on the environment allowlist.** A fresh cloud
+session will get 403 from the proxy on all of them until they are added again.
+
+**`overrides: { "css-what": "^8.1.0" }`** in `backend/package.json` is this
+module's doing, indirectly. Three advisories landed on `css-what < 8.1.0`,
+reached through cheerio, and `audit-check.js` fails on any production finding.
+npm's own suggestion was cheerio 0.22.0, three majors back. The override holds
+the whole cheerio tree (19 services use it) on the patched parser instead, and
+it was exercised, not assumed: every selector shape in the repo, including
+`:contains()`, `[class*="x" i]` and `:nth-child`, against the saved fixtures.

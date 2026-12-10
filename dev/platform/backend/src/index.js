@@ -214,6 +214,7 @@ app.use('/api/ui', require('./routes/uiPrefs'));
 app.use('/api/security', require('./routes/security'));
 app.use('/api/chat', require('./routes/chat'));
 app.use('/api/tender', require('./routes/tender'));
+app.use('/api/opportunities', require('./routes/opportunities'));
 app.use('/api/prospecting', require('./routes/prospecting'));
 app.use('/api/outreach', require('./routes/outreach'));
 app.use('/api/design', require('./routes/design'));

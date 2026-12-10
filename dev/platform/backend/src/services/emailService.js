@@ -608,6 +608,19 @@ async function sendConnectorHealthAlert(issues) {
 
 // Tender Agent digest — the HTML is composed by services/tender/digest.js; this
 // just delivers it to the address configured in the Tenders settings.
+// Opportunity Radar: the immediate alert, the Monday digest and the 30/14/3
+// day reminders all come through here. The module builds its own HTML because
+// every one of those three has a different job; this is the transport only.
+async function sendOpportunityEmail({ to, subject, html }) {
+  if (!to) return;
+  return sendMailWithRetry(getTransporter(), {
+    from: getSenderAddress(),
+    to,
+    subject,
+    html,
+  });
+}
+
 async function sendTenderDigest({ to, subject, html }) {
   if (!to) return;
   return sendMailWithRetry(getTransporter(), {
@@ -1485,4 +1498,4 @@ module.exports = {
   // a client's inbox.
   buildFullReportEmailHtml,
   reportReviewUrl,
-  sendWarmJournalistDigest, sendMonthlyReport, sendWeeklyReport, sendMetaTokenAlert, sendConnectorHealthAlert, sendWaitlistSignup, sendSnapshotLeadAlert, sendSnapshotEmailRequest, sendStrategistBriefing, sendAutopilotDigest, sendErrorDigest, sendSpendAlert, sendPrEmail, sendSecurityAlert, sendVideoReady, sendIgWeeklyDigest, sendReportReview, sendSwipeIdea, sendClientInvite, sendVisibilityAlerts, sendCertExpiryAlert, sendTenderDigest, sendPressInterestAlert, sendMediaDeskDigest, sendProposal, sendReportNudge, sendPipelineAlert, sendAccountsDigest, sendSnapshotToLead, pipelineFromAddress };
+  sendWarmJournalistDigest, sendMonthlyReport, sendWeeklyReport, sendMetaTokenAlert, sendConnectorHealthAlert, sendWaitlistSignup, sendSnapshotLeadAlert, sendSnapshotEmailRequest, sendStrategistBriefing, sendAutopilotDigest, sendErrorDigest, sendSpendAlert, sendPrEmail, sendSecurityAlert, sendVideoReady, sendIgWeeklyDigest, sendReportReview, sendSwipeIdea, sendClientInvite, sendVisibilityAlerts, sendCertExpiryAlert, sendTenderDigest, sendOpportunityEmail, sendPressInterestAlert, sendMediaDeskDigest, sendProposal, sendReportNudge, sendPipelineAlert, sendAccountsDigest, sendSnapshotToLead, pipelineFromAddress };

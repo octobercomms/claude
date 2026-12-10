@@ -72,6 +72,42 @@ cron.schedule('35 6 * * 1', async () => { // weekly (Monday) — it's the only p
   } catch (e) { console.error('[Scheduler] Tender web search failed:', e.message); }
 });
 
+// Opportunity Radar — awards, open calls and submission deadlines.
+// See docs/omi/briefs/opportunity-radar.md, which outranks any plan.
+//
+// 07:10 daily: sweep what has closed, poll every active source, extract the
+// fields from anything new, score it against each client profile, alert the
+// owners and chase anything marked entering at 30, 14 and 3 days. Daily because
+// an open call published with a three-week window and found a week late is most
+// of the value gone. It sits after the tender ingest so the two are not
+// competing for the same minute.
+//
+// This runs in OMI rather than in n8n, which the brief originally proposed. The
+// reason is in the brief: a poller living outside the repo is the one part with
+// no tests, no deploy and no error digest, and a silently stopped poller is
+// indistinguishable from a quiet week. POST /api/opportunities/poll runs the
+// same job, so an external scheduler can still drive it.
+cron.schedule('10 7 * * *', async () => {
+  try {
+    const report = await require('./opencalls').runDaily({ log: (m) => console.log(m) });
+    const p = report.steps.poll?.totals || {};
+    console.log(`[Scheduler] Opportunity Radar: ${p.inserted || 0} new, ${report.steps.match?.matched || 0} matched, ${report.steps.alert?.sent || 0} alerts, ${report.errors.length} errors`);
+  } catch (e) { console.error('[Scheduler] Opportunity Radar failed:', e.message); }
+});
+
+// The digest runs every morning and decides for itself whether today is the
+// day, because the day is a setting (opp_settings.digest_day) and a setting
+// that needs a redeploy to take effect is not a setting.
+cron.schedule('20 8 * * *', async () => {
+  try {
+    const { settings } = { settings: await require('./opencalls/match').settings() };
+    const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', timeZone: PLATFORM_TZ }).toLowerCase();
+    if (String(settings.digest_day || 'monday').toLowerCase() !== today) return;
+    const d = await require('./opencalls/digest').runDigest({ log: (m) => console.log(m) });
+    console.log(`[Scheduler] Opportunity Radar digest: ${d.open} open, ${d.missed} missed, sent to ${d.sent}`);
+  } catch (e) { console.error('[Scheduler] Opportunity Radar digest failed:', e.message); }
+});
+
 // Selective Outreach — dispatch approved messages that are due. Every 15 minutes
 // keeps sending human-paced (never round-the-clock bursts) while respecting each
 // campaign's daily cap. Nothing here sends anything that wasn't approved by a

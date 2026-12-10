@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+xmlns:podcast="https://podcastindex.org/namespace/1.0"
+xmlns:rawvoice="https://blubrry.com/developer/rawvoice-rss/"
+>
+
+<channel>
+	<title>Architecture Today</title>
+	<atom:link href="https://architecturetoday.co.uk/feed/" rel="self" type="application/rss+xml" />
+	<link>https://architecturetoday.co.uk</link>
+	<description>The independent architecture magazine</description>
+	<lastBuildDate>Thu, 10 Dec 2026 15:21:14 +0000</lastBuildDate>
+	<language>en-GB</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.1.5</generator>
+
+<image>
+	<url>https://atlive-wp.s3.eu-west-2.amazonaws.com/wp-content/uploads/16x16-1.png</url>
+	<title>Architecture Today</title>
+	<link>https://architecturetoday.co.uk</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<atom:link rel="hub" href="https://pubsubhubbub.appspot.com/" />
+	<podcast:locked owner="jonathan.s@architecturetoday.co.uk">yes</podcast:locked>
+	<itunes:author>AT Editors</itunes:author>
+	<itunes:explicit>false</itunes:explicit>
+	<itunes:image href="https://architecturetoday.co.uk/wp-content/uploads/TT_podcastplayersmall.jpg" />
+	<itunes:type>episodic</itunes:type>
+	<itunes:owner>
+		<itunes:name>AT Editors</itunes:name>
+		<itunes:email>jonathan.s@architecturetoday.co.uk</itunes:email>
+	</itunes:owner>
+	<copyright>&#xA9; Architecture Today 2023</copyright>
+	<podcast:license>&#xA9; Architecture Today 2023</podcast:license>
+	<podcast:medium>podcast</podcast:medium>
+	<itunes:category text="Arts">
+		<itunes:category text="Design" />
+	</itunes:category>
+	<itunes:category text="Business" />
+	<itunes:category text="Education" />
+	<rawvoice:rating>TV-G</rawvoice:rating>
+	<rawvoice:location>London, UK</rawvoice:location>
+	<podcast:location rel="subject">London, UK</podcast:location>
+	<podcast:podping usesPodping="true" />
+	<rawvoice:subscribe feed="https://architecturetoday.co.uk/feed/" html="https://architecturetoday.co.uk/subscribe-to-podcast/" itunes="https://podcasts.apple.com/gb/podcast/architecture-today/id1561657650 " spotify="https://open.spotify.com/show/2vXq1I4NZcT1JjOAx9zVh4	" amazon_music="https://music.amazon.co.uk/podcasts/444f8f4d-74d0-4061-9228-8f4338abf613/Architecture-Today-Podcasts"></rawvoice:subscribe>
+	<item>
+		<title>Megafactory</title>
+		<link>https://architecturetoday.co.uk/office_kersten_geers_david_van_severen_megafactory/</link>
+					<comments>https://architecturetoday.co.uk/office_kersten_geers_david_van_severen_megafactory/#respond</comments>
+		
+		<dc:creator><![CDATA[Nelly Greig]]></dc:creator>
+		<pubDate>Thu, 10 Dec 2026 09:00:08 +0000</pubDate>
+				<category><![CDATA[Instagram]]></category>
+		<category><![CDATA[Lead Story]]></category>
+		<category><![CDATA[Works]]></category>
+		<category><![CDATA[Belgium]]></category>
+		<category><![CDATA[Office Buildings]]></category>
+		<category><![CDATA[OFFICE Kersten Geers David Van Severen]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=532353</guid>
+
+					<description><![CDATA[OFFICE Kersten Geers David Van Severen’s satellite manufacturing facility in Charleroi, Belgium, accommodates a highly specialised industrial programme within a new, monumental elliptical building.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/office_kersten_geers_david_van_severen_megafactory/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Bathing in island heritage</title>
+		<link>https://architecturetoday.co.uk/bathing-in-island-heritage-ardbeg-house-kaldewei/</link>
+					<comments>https://architecturetoday.co.uk/bathing-in-island-heritage-ardbeg-house-kaldewei/#respond</comments>
+		
+		<dc:creator><![CDATA[AT Editor]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 15:56:41 +0000</pubDate>
+				<category><![CDATA[Homepage]]></category>
+		<category><![CDATA[Instagram]]></category>
+		<category><![CDATA[Specification]]></category>
+		<category><![CDATA[Baths]]></category>
+		<category><![CDATA[Leisure]]></category>
+		<category><![CDATA[Shower Trays]]></category>
+		<category><![CDATA[Steel Enamel]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=532537</guid>
+
+					<description><![CDATA[Kaldewei’s steel enamel baths and shower trays combine elegance with durability, complementing Russell Sage Studio’s folklore-inspired interiors at Ardbeg House on the Isle of Islay.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/bathing-in-island-heritage-ardbeg-house-kaldewei/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>New Architecture Writers – Open Call</title>
+		<link>https://architecturetoday.co.uk/new-architecture-writers-open-call/</link>
+					<comments>https://architecturetoday.co.uk/new-architecture-writers-open-call/#respond</comments>
+		
+		<dc:creator><![CDATA[Nelly Greig]]></dc:creator>
+		<pubDate>Wed, 09 Dec 2026 13:54:03 +0000</pubDate>
+				<category><![CDATA[Homepage]]></category>
+		<category><![CDATA[Instagram]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=532510</guid>
+
+					<description><![CDATA[New Architecture Writers (N.A.W) is recruiting for their ninth cohort of emerging architecture writers of colour.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/new-architecture-writers-open-call/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>8 Bishopsgate</title>
+		<link>https://architecturetoday.co.uk/8-bishopsgate-willkinsoneyre/</link>
+					<comments>https://architecturetoday.co.uk/8-bishopsgate-willkinsoneyre/#respond</comments>
+		
+		<dc:creator><![CDATA[Jason Sayer]]></dc:creator>
+		<pubDate>Tue, 08 Dec 2026 10:08:43 +0000</pubDate>
+				<category><![CDATA[Homepage]]></category>
+		<category><![CDATA[Instagram]]></category>
+		<category><![CDATA[Works]]></category>
+		<category><![CDATA[Glass facades]]></category>
+		<category><![CDATA[Office]]></category>
+		<category><![CDATA[Tower]]></category>
+		<category><![CDATA[WilkinsonEyre]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=532429</guid>
+
+					<description><![CDATA[WilkinsonEyre’s 50-storey office tower for Mitsubishi Estate London and Stanhope in the City of London combines a series of interlocking volumes with a highly rationalised steel structure, making space for landscaped terraces, shared amenities and a public viewing gallery.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/8-bishopsgate-willkinsoneyre/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Still Standing: The Crown Zellerbach building, San Francisco, 1952</title>
+		<link>https://architecturetoday.co.uk/still-standing-the-crown-zellerbach-building-san-francisco-1952-som/</link>
+					<comments>https://architecturetoday.co.uk/still-standing-the-crown-zellerbach-building-san-francisco-1952-som/#respond</comments>
+		
+		<dc:creator><![CDATA[Isabel Allen]]></dc:creator>
+		<pubDate>Tue, 08 Dec 2026 07:00:01 +0000</pubDate>
+				<category><![CDATA[Forum]]></category>
+		<category><![CDATA[Homepage]]></category>
+		<category><![CDATA[Instagram]]></category>
+		<category><![CDATA[Commercial]]></category>
+		<category><![CDATA[Ian Volner]]></category>
+		<category><![CDATA[Still standing]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=532071</guid>
+
+					<description><![CDATA[As the first skyscraper to be built in San Francisco since the Great Depression, the Crown Zellerbach building by Skidmore, Owings &amp; Merrill (SOM) brought the International Style to a community that hadn't seen anything new for thirty years.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/still-standing-the-crown-zellerbach-building-san-francisco-1952-som/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Designing for the 60%: why acoustics is an accessibility issue</title>
+		<link>https://architecturetoday.co.uk/why-acoustics-is-an-accessibility-issue-oscar-acoustics/</link>
+					<comments>https://architecturetoday.co.uk/why-acoustics-is-an-accessibility-issue-oscar-acoustics/#respond</comments>
+		
+		<dc:creator><![CDATA[AT Editor]]></dc:creator>
+		<pubDate>Mon, 07 Dec 2026 11:26:20 +0000</pubDate>
+				<category><![CDATA[Homepage]]></category>
+		<category><![CDATA[Specification]]></category>
+		<category><![CDATA[Acoustics]]></category>
+		<category><![CDATA[Inclusive Design]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=532405</guid>
+
+					<description><![CDATA[Around 60% of UK adults are noise sensitive, yet acoustics is often left until late in the design process. Ben Hancock, Managing Director of Oscar Acoustics, argues that designing for acoustics means designing for the majority.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/why-acoustics-is-an-accessibility-issue-oscar-acoustics/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Ask the expert: Site practice for brickwork</title>
+		<link>https://architecturetoday.co.uk/ask-the-expert-site-practice-for-brickwork-michelmersh/</link>
+					<comments>https://architecturetoday.co.uk/ask-the-expert-site-practice-for-brickwork-michelmersh/#respond</comments>
+		
+		<dc:creator><![CDATA[AT Editor]]></dc:creator>
+		<pubDate>Mon, 07 Dec 2026 08:00:38 +0000</pubDate>
+				<category><![CDATA[Homepage]]></category>
+		<category><![CDATA[Instagram]]></category>
+		<category><![CDATA[Specification]]></category>
+		<category><![CDATA[Ask the expert]]></category>
+		<category><![CDATA[Building Safety Act]]></category>
+		<category><![CDATA[Passive Fire Protection]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=531964</guid>
+
+					<description><![CDATA[Dave Johnstone, Technical Services Manager at Michelmersh, answers readers’ questions on good site practice for brickwork.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/ask-the-expert-site-practice-for-brickwork-michelmersh/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Building certified timber in from the start</title>
+		<link>https://architecturetoday.co.uk/building-certified-timber-in-from-the-start-pefc/</link>
+					<comments>https://architecturetoday.co.uk/building-certified-timber-in-from-the-start-pefc/#respond</comments>
+		
+		<dc:creator><![CDATA[AT Editor]]></dc:creator>
+		<pubDate>Sun, 06 Dec 2026 13:03:02 +0000</pubDate>
+				<category><![CDATA[Homepage]]></category>
+		<category><![CDATA[Instagram]]></category>
+		<category><![CDATA[Specification]]></category>
+		<category><![CDATA[PEFC]]></category>
+		<category><![CDATA[Timber]]></category>
+		<category><![CDATA[Timber Certification]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=532375</guid>
+
+					<description><![CDATA[New research from PEFC UK and Urban Fox Marketing highlights industry misconceptions around timber certification and makes the case for embedding responsible sourcing into the design and specification process.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/building-certified-timber-in-from-the-start-pefc/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>The Enslaved Burial Ground &#038; Ancestral Memorial at Newton Plantation, Barbados</title>
+		<link>https://architecturetoday.co.uk/the-enslaved-burial-ground-ancestral-memorial-at-newton-plantation-barbados-adjaye-associates-ja-projects/</link>
+					<comments>https://architecturetoday.co.uk/the-enslaved-burial-ground-ancestral-memorial-at-newton-plantation-barbados-adjaye-associates-ja-projects/#respond</comments>
+		
+		<dc:creator><![CDATA[Jason Sayer]]></dc:creator>
+		<pubDate>Thu, 03 Dec 2026 09:00:02 +0000</pubDate>
+				<category><![CDATA[Homepage]]></category>
+		<category><![CDATA[Instagram]]></category>
+		<category><![CDATA[Works]]></category>
+		<category><![CDATA[Adjaye Associates]]></category>
+		<category><![CDATA[africa]]></category>
+		<category><![CDATA[memorial]]></category>
+		<category><![CDATA[Rammed Earth]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=532223</guid>
+
+					<description><![CDATA[A memorial at Newton Plantation in Barbados draws on African funerary traditions as well as geological and cultural connections to the area in commemorating the lives of 570 enslaved Africans buried at the site.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/the-enslaved-burial-ground-ancestral-memorial-at-newton-plantation-barbados-adjaye-associates-ja-projects/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+		<item>
+		<title>Memphis Art Museum</title>
+		<link>https://architecturetoday.co.uk/herzog-de-meuron-memphis-art-museum/</link>
+					<comments>https://architecturetoday.co.uk/herzog-de-meuron-memphis-art-museum/#respond</comments>
+		
+		<dc:creator><![CDATA[AT Editor]]></dc:creator>
+		<pubDate>Wed, 02 Dec 2026 17:25:18 +0000</pubDate>
+				<category><![CDATA[Homepage]]></category>
+		<category><![CDATA[Instagram]]></category>
+		<category><![CDATA[Works]]></category>
+		<category><![CDATA[Culture]]></category>
+		<category><![CDATA[Herzog & de Meuron]]></category>
+		<category><![CDATA[Memphis]]></category>
+		<category><![CDATA[Museum]]></category>
+		<category><![CDATA[Urban]]></category>
+		<guid isPermaLink="false">https://architecturetoday.co.uk/?p=532313</guid>
+
+					<description><![CDATA[Herzog &amp; de Meuron and archimania have completed a new art museum on the Mississippi River bluff in Memphis, combining low-slung galleries with a rooftop park and a series of public spaces connecting city and river.]]></description>
+		
+					<wfw:commentRss>https://architecturetoday.co.uk/herzog-de-meuron-memphis-art-museum/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+	</channel>
+</rss>
