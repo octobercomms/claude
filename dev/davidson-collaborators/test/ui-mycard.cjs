@@ -4,7 +4,7 @@ const { createHash, randomBytes } = require('crypto');
 const APP = '/home/user/claude/dev/davidson-collaborators';
 
 function sql(cmd) {
-  const out = execFileSync('npx', ['wrangler','d1','execute','davidson-collaborators','--local','--json','--command',cmd],
+  const out = execFileSync('npx', ['wrangler','d1','execute','davidson-collaborators-eu','--local','--json','--command',cmd],
     { cwd: APP, stdio: 'pipe' }).toString();
   return JSON.parse(out)[0].results;
 }

@@ -171,12 +171,12 @@ and we do not share it with anyone else, except where the law requires it.
 
 ### Where your information is held
 
-Your entry is held in Cloudflare's database, in its Western Europe region,
-which covers the UK and countries in the European Economic Area. Cloudflare is
-a United States company, so some of its processing happens outside the UK. Its
-contract with us applies the clauses UK law provides for that: the European
-Commission's standard contractual clauses as amended by the Information
-Commissioner's International Data Transfer Addendum.
+Your entry is held in a Cloudflare database that is restricted to the European
+Union, so that is where it runs and where it is stored. Cloudflare is a United
+States company, so some of its processing happens outside the EU. Its contract
+with us applies the clauses UK law provides for that: the European Commission's
+standard contractual clauses as amended by the Information Commissioner's
+International Data Transfer Addendum.
 
 [CONFIRM: the same sentence for whoever sends the email, once the sender is
 settled. Mailchimp is a United States company and the transfer relies on the UK
@@ -254,8 +254,8 @@ board, we will email you.
 ## Outstanding before launch
 
 Settled on 10 December 2026: the registered address and charity number
-(1160259), and the database region, which the Cloudflare dashboard shows as
-Western Europe with no jurisdiction set.
+(1160259), and the database, which was recreated under Cloudflare's EU
+jurisdiction the same day.
 
 **[CONFIRM] with the Foundation and Caro, in writing:**
 
@@ -272,26 +272,16 @@ Western Europe with no jurisdiction set.
    was checked against the text of 6.2 and a third-party reproduction of the
    same clauses. Read 6.4 before the notice is approved.
 
-**The database's jurisdiction, while it is still cheap to change.** D1 has two
-separate settings. The region, here Western Europe, is a placement hint that
-covers the UK and several EU countries. The jurisdiction is the hard
-constraint, and `davidson-collaborators` was created with none, so nothing
-guarantees where the data sits. Jurisdiction cannot be added to a database that
-already exists: it would mean creating a new one, repointing the binding and
-migrating again. The database currently holds the schema and no real records,
-so the cost of doing it is close to zero today and rises the moment the board
-opens. Cloudflare offers an `eu` jurisdiction, not a UK one, so this buys an EU
-guarantee rather than a UK one. Worth a decision now rather than in February.
-
-**[BUILD] before the board opens, or the notice is not true:**
-
-1. The reconfirmation email at the start of each cycle, and the deletion of
-   entries that have not been reconfirmed for three cycles. The
-   `dormant_cycles` column exists and nothing increments it.
-2. A cycle-end job that deletes introduction records older than the cycle plus
-   twelve months, and unconfirmed team invitations from closed cycles.
-3. A one-click unsubscribe in the marketing emails, and a path from it back to
-   `consent_marketing = 0`.
+**The database's jurisdiction: done, 10 December 2026.** D1 has two separate
+settings. The region is a placement hint. The jurisdiction is the hard
+constraint, it can only be set when the database is created, and the first
+database was created without one. It was replaced with
+`davidson-collaborators-eu` (`ebd749d5-3213-49da-a607-1573336934d7`), created
+under the `eu` jurisdiction, while it still held the schema and no real
+records. Cloudflare offers `eu`, not a UK equivalent, so this is an EU
+guarantee and not a UK one, and the notice says so. Anything that ever replaces
+this database has to be created the same way, because it cannot be changed
+afterwards.
 
 **Related documents still to write:**
 

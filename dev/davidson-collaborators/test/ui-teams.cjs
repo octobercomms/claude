@@ -12,7 +12,7 @@ const t = (n, c, d) => {
   else { bad.push(n); console.log('FAIL ' + n + '  ' + JSON.stringify(d).slice(0, 300)); }
 };
 const sql = cmd => {
-  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'davidson-collaborators', '--local', '--json', '--command', cmd], { stdio: 'pipe' }).toString();
+  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'davidson-collaborators-eu', '--local', '--json', '--command', cmd], { stdio: 'pipe' }).toString();
   return JSON.parse(out.slice(out.indexOf('[')))[0].results;
 };
 
