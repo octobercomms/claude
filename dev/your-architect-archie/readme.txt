@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.5
 Requires PHP: 8.3
-Stable tag: 0.7.43
+Stable tag: 0.7.44
 License: GPLv2 or later
 
 Archie â the conversational, fixed-price project builder for Your Architect. A
@@ -38,6 +38,13 @@ Mail should go via Brevo or an SMTP plugin. Rate limits + the daily token cap
 protect your Claude spend. On Nginx, add a deny rule for `uploads/yaa-secure/`.
 
 == Changelog ==
+
+= 0.7.44 =
+* A/B test called. The email-first gate (Variant A) lost - it only added friction and,
+  at ~15 chat starts a month, the test could never reach significance. Variant B (no
+  gate) is now shipped to everyone: nobody is gated, no new visitors are split, and the
+  A/B Test report keeps the final numbers from the run. The Settings toggle is replaced
+  with a note; the gate stays off in code regardless of the stored setting.
 
 = 0.7.43 =
 * Fix: on iPhone, tapping the email / contact fields no longer makes the page zoom in.

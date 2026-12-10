@@ -30,9 +30,9 @@ class YAA_Experiment {
 		add_action( 'admin_post_yaa_mark_converted', array( __CLASS__, 'act_converted' ) );
 	}
 
-	/** Whether the experiment is live. Off (a Settings toggle) = everyone gets Variant B. */
+	/** Whether the email-first A/B test is live. Concluded 2026-12-10: Variant B (no gate) shipped; hard-stopped here so it stays off whatever the stored setting says. Restore the setting read to run a new experiment. */
 	public static function running() {
-		return '0' !== (string) YAA_Settings::get( 'ab_test_on', 1 );
+		return false; // A/B test concluded 2026-12-10 - Variant B (no gate) shipped to everyone.
 	}
 
 	// ---- Variant assignment ----
@@ -243,16 +243,9 @@ class YAA_Experiment {
 			<p class="description" style="max-width:820px">
 				<?php esc_html_e( 'Variant A asks for an email before building any quote (a hard gate). Variant B is the current flow (browse freely, email asked later). The headline metric is "reached a quote" — the share of visitors who are actually shown a price. Submissions and conversions are shown too but, at low traffic, settle more slowly.', 'your-architect-archie' ); ?>
 			</p>
-			<?php $live = self::running(); $su = add_query_arg( 'page', 'yaa-settings', admin_url( 'admin.php' ) ); ?>
 			<p style="margin:10px 0">
 				<strong><?php esc_html_e( 'Status:', 'your-architect-archie' ); ?></strong>
-				<?php if ( $live ) : ?>
-					<span style="color:#0f7a3d;font-weight:600"><?php esc_html_e( 'Running', 'your-architect-archie' ); ?></span> — <?php esc_html_e( 'new visitors are being split 50/50.', 'your-architect-archie' ); ?>
-					<a href="<?php echo esc_url( $su ); ?>"><?php esc_html_e( 'Pause it in Settings', 'your-architect-archie' ); ?></a>
-				<?php else : ?>
-					<span style="color:#8a6d00;font-weight:600"><?php esc_html_e( 'Paused', 'your-architect-archie' ); ?></span> — <?php esc_html_e( 'everyone now gets the normal flow; the numbers below are the data collected so far.', 'your-architect-archie' ); ?>
-					<a href="<?php echo esc_url( $su ); ?>"><?php esc_html_e( 'Resume it in Settings', 'your-architect-archie' ); ?></a>
-				<?php endif; ?>
+				<span style="color:#8a6d00;font-weight:600"><?php esc_html_e( 'Called', 'your-architect-archie' ); ?></span> &mdash; <?php esc_html_e( 'the test is concluded. Variant B (no gate) is live for everyone; the figures below are the final data collected during the run.', 'your-architect-archie' ); ?>
 			</p>
 
 			<table class="widefat striped" style="max-width:820px;margin-top:12px">
