@@ -324,6 +324,13 @@ console.log('\n== erasure ==');
 
 console.log('\n== admin sign-in ==');
 {
+  // Ten failed sign-ins an hour from one address locks the screen, which is the
+  // point. The local database survives between runs and this block makes a
+  // failure every time, so three runs in an hour would lock the suite out of
+  // its own test. Clear the counter first: the limit itself is tested above by
+  // its own event, not by letting it accumulate.
+  sql(`DELETE FROM events WHERE kind IN ('admin_login_failed','admin_login')`);
+
   const probe = await api('/api/admin/session');
   check('the screen can ask whether it is signed in', probe.status === 200 && probe.body.configured === true, probe.body);
   check('and it is not, to begin with', probe.body.signed_in === false, probe.body);
