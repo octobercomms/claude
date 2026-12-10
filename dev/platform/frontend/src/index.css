@@ -2783,6 +2783,12 @@ a:hover > .card-stat,
 .ds-workbench { display: grid; grid-template-columns: 1.25fr 1fr; gap: var(--gap-comp); align-items: start; }
 /* sidebar variant — a fixed-width picker rail on the left (short lists). */
 .ds-workbench--sidebar { grid-template-columns: 300px 1fr; }
+/* detail-right variant — a wide list with a fixed reading column pinned right.
+   The balanced split gives each side about 550px in the real content well,
+   which is not enough for a list carrying a sentence of reasoning per row;
+   400px is plenty for eligibility prose at 14px (about 55 characters a line).
+   Used by Open calls, where the list is the work and the detail is the read. */
+.ds-workbench--detail-right { grid-template-columns: minmax(0, 1fr) 400px; }
 
 /* L6 · ChatCanvas — converse left, live artifact right. */
 .ds-chatcanvas { display: grid; grid-template-columns: 1fr 1.1fr; gap: var(--gap-comp); align-items: start; }
@@ -2793,6 +2799,18 @@ a:hover > .card-stat,
 @container appmain (max-width: 500px) {
   .ds-workbench, .ds-chatcanvas { grid-template-columns: 1fr; }
 }
+/* The detail column stops being a column well before the phone breakpoint:
+   below about 1000px of content well the list is squeezed into something you
+   cannot scan. A container query, never a media query — the well is narrower
+   than the window by the rail and the panel. */
+@container appmain (max-width: 1000px) {
+  .ds-workbench--detail-right { grid-template-columns: 1fr; }
+}
+
+/* Figures that are read as a column — a score, a days-left count — line up
+   only with tabular numerals. Nothing in the app set this outside the stat
+   tile, so a column of scores wandered by a few pixels a row. */
+.num-tabular { font-variant-numeric: tabular-nums; }
 
 /* Earned → Monitor's add-a-search row. A grid rather than a flex row, because
    the two text fields hold different lengths: a short query and a Google

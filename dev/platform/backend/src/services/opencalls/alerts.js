@@ -118,7 +118,7 @@ function alertHtml(m, { stage = 'new' } = {}) {
   ${m.eligibility_text ? `<p style="font-size:12px;color:#444;margin:0 0 16px;padding:10px 12px;background:#f7f7f7;border-left:3px solid #ddd;"><strong>Eligibility as published:</strong> ${escapeHtml(m.eligibility_text)}</p>` : ''}
   ${m.url ? `<p style="margin:0 0 18px;"><a href="${escapeHtml(m.url)}" style="font-size:13px;color:#0b5cad;">${escapeHtml(m.url)}</a></p>` : ''}
   ${m.needs_manual_check ? '<p style="font-size:12px;color:#8a5300;margin:0 0 14px;">OMI could not read a deadline from this page with confidence. Check it before relying on the date above.</p>' : ''}
-  <p style="margin:0 0 6px;"><a href="${escapeHtml(appUrl())}/open-calls${m.opportunity_id ? `/radar/${escapeHtml(String(m.opportunity_id))}` : ''}" style="font-size:13px;color:#0b5cad;">Decide this in OMI</a></p>
+  <p style="margin:0 0 6px;"><a href="${escapeHtml(appUrl())}/open-calls${m.opportunity_id ? `/radar?call=${escapeHtml(String(m.opportunity_id))}` : ''}" style="font-size:13px;color:#0b5cad;">Decide this in OMI</a></p>
   <p style="font-size:11px;color:#999;margin:14px 0 0;">Opportunity Radar, October Marketing Intelligence. Mark it entering, entered or declined there to control the reminders.</p>
 </div>`;
 }

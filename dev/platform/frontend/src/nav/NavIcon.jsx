@@ -48,6 +48,9 @@ const P = {
   database: <><ellipse cx="12" cy="5.5" rx="8" ry="3" /><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
   bizdev: <><rect x="2.5" y="7" width="19" height="13" rx="2" /><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M2.5 12h19" /></>,
   accounts: <><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M2.5 10h19M6 15h4" /></>,
+  // A radar sweep: two arcs and an arm. Distinct from `time`, which is the
+  // only other circle in the set, because that one has no arcs.
+  opencalls: <><path d="M12 12l6.5-6.5" /><path d="M3.5 12A8.5 8.5 0 0112 3.5" /><path d="M8 12a4 4 0 014-4" /><circle cx="12" cy="12" r="1.1" fill="currentColor" /></>,
   time: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>,
   guide: <><path d="M4 4.5A2.5 2.5 0 016.5 2H20v16H6.5A2.5 2.5 0 004 20.5z" /><path d="M4 20.5A2.5 2.5 0 016.5 18H20v4H6.5A2.5 2.5 0 014 20.5z" /></>,
 };

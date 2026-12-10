@@ -4931,11 +4931,72 @@ node -e "require('./src/services/opencalls').runDaily({log:console.log}).then(r=
 
 Stub `claude.callClaude` and `emailService.sendOpportunityEmail` before running
 anything that would spend money or send mail. Tests:
-`tests/opportunity-radar.test.js` (135 checks, no database, parses the real
+`tests/opportunity-radar.test.js` (146 checks, no database, parses the real
 saved bodies in `tests/fixtures/opencalls/`) and
 `tests/opportunity-radar.db.test.js` (needs migration 270, cleans up after
 itself). Both are in `platform-checks.yml`, in the `backend` and `migrations`
 jobs respectively.
+
+### The screens
+
+`frontend/src/pages/OpenCallsPage.jsx` holds all four in one file: Radar (the
+daily triage), This week (the Monday read), Clients & owners, Sources. The
+section is `opencalls` in `nav/sections.js`, admin-only, and reads **"Open
+calls"** in the rail because the rail's text lane is 150px and "Opportunity
+Radar" measures 154px at the active weight. The emails still say Opportunity
+Radar; whether to rename them is open with Daniel.
+
+Four things about the UI that are decisions, not accidents:
+
+- **Selection is `?call=<id>`, not a path segment.** `tests/sectionPanel.test.mjs`
+  requires the literal route `open-calls/:screen?`, and a selection is not a
+  screen. The alert email's deep link is `/open-calls/radar?call=<id>` to match,
+  and `tests/opportunity-radar.test.js` pins that string, so changing one
+  without the other fails the backend job.
+- **The stored reason gets its own line, and there is no score pill.** A
+  coloured score invites deciding by colour, which is exactly what the written
+  reason exists to prevent. The score is printed as a plain number in
+  `.num-tabular`.
+- **A band only renders the matches the active filter is about**, and counts the
+  rest on one line. The first version rendered all of them, so a chip reading
+  "Needs a decision (1)" sat above two live decision buttons, the second for a
+  client already scored below the line. `relevant` in `Radar` mirrors the list
+  filter on purpose: when those two disagree, the chip counts one thing and the
+  rows offer another.
+- **Declining is one click from the row; entering is only in the detail pane**,
+  and is disabled with "No owner set" when the client's profile has no
+  `owner_email`. Entering costs a person a day and switches on three reminder
+  emails; declining costs nothing. Expensive declines are how every item stays
+  at `new` for ever.
+
+`Detail` takes a `version` prop that `Radar` bumps on every decision. Without
+it, declining in the pane refreshed the list but left the pane offering
+Entering and Not for them for a decision already taken.
+
+Chip counts come from one generous list fetch (`?limit=800`) and are computed
+client-side. There is deliberately no `/counts` endpoint; the list already says
+`has_more` when it was cut, and the screen says so too.
+
+### The drive is the only thing that opens these screens
+
+`drives/drive-opencalls.mjs`, 51 assertions, in the `drives` job via the glob,
+so it runs from the moment it lands. It needs the `/api/opportunities/*`
+fixtures in `drives/stub-server.js` (`OPP_SEED`, `oppRoute`), which carry three
+deliberate shapes: one read and matched item with a client above the threshold
+and one below, one extracted item with **no readable deadline** so
+`needs_manual_check` is set, and one never-extracted item whose title came off a
+listing card. A one-happy-row fixture passes assertions a real screen fails.
+
+The fixture is mutable and the drive declines a match, so `/__opp/reset` exists
+and the drive calls it first, same convention as `/__time/reset`. Without that
+it passes once and fails on the second run in one stub, which CI would never
+show because CI starts a fresh one.
+
+**The frontend has no `node_modules` in a fresh cloud session and `eslint.config.js`
+does not exist** (the repo uses `.eslintrc.cjs`). So `npm run lint:hooks` fails
+with "ESLint couldn't find an eslint.config file" against whatever global eslint
+is on PATH until you run `npm ci` in `dev/platform/frontend`, which installs the
+pinned eslint 8. That is not a broken repo; CI installs first.
 
 **The ten source domains are on the environment allowlist.** A fresh cloud
 session will get 403 from the proxy on all of them until they are added again.

@@ -632,6 +632,40 @@ export const SECTIONS = {
       ] },
     ],
   },
+  // Open calls (the Opportunity Radar module).
+  //
+  // A global section rather than a row inside each client's Earned, which was
+  // the tempting place for it: awards look like PR work. It would rebuild the
+  // failure the module exists to end. Triage split across twelve client visits
+  // means the client nobody opened is the client nobody notices, which is how
+  // the RIBA India showcase passed Studio Saar by. The per-client view is a
+  // filter on Radar instead, addressable as ?client=<id>.
+  //
+  // Called "Open calls" and not "Opportunity Radar" because the rail's text
+  // lane is 150px and the module's own name measures 154px at the active
+  // weight, so it would wrap. "Open calls" is narrower than "Workspace", which
+  // already ships. The engine keeps its name in the code and the docs.
+  opencalls: {
+    key: 'opencalls',
+    leaf: 'open-calls',
+    title: 'Open calls',
+    scope: 'global',
+    base: () => '/open-calls',
+    // Radar is the daily triage and the thing worth landing on. This week is
+    // the Monday artefact, read top to bottom; the other two are plumbing
+    // touched a few times a year.
+    defaultTab: 'radar',
+    groups: [
+      { heading: null, rows: [
+        { tab: 'radar', label: 'Radar', keywords: ['awards', 'open call', 'deadline', 'riba', 'competition'], when: agencyOnly },
+        { tab: 'week',  label: 'This week', slug: 'this-week', keywords: ['digest', 'monday'], when: agencyOnly },
+      ] },
+      { heading: 'Coverage', rows: [
+        { tab: 'clients', label: 'Clients & owners', keywords: ['profile', 'owner', 'eligibility'], when: agencyOnly },
+        { tab: 'sources', label: 'Sources', keywords: ['feed', 'robots', 'poll'], when: agencyOnly },
+      ] },
+    ],
+  },
   time: {
     key: 'time',
     leaf: 'time',
