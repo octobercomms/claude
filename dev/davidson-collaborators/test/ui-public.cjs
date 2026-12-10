@@ -95,10 +95,17 @@ t('the signup form reaches the notice', (await p.locator('h1').first().innerText
 t('the notice has its sections', await p.locator('.prose h2').count() >= 10, await p.locator('.prose h2').count());
 const prose = await p.locator('.prose').innerText();
 t('it names the controller', prose.includes('Alan Davidson Foundation'), prose.slice(0, 200));
-t('it names both processors', prose.includes('Cloudflare') && prose.includes('Brevo'), 'a processor is missing');
+// `b` is uppercased by the design system, so innerText gives BREVO, not Brevo.
+const spoken = prose.toLowerCase();
+t('it names both processors', spoken.includes('cloudflare') && spoken.includes('brevo'), 'a processor is missing');
+t('it says where the data sits', spoken.includes('western europe'), 'no data location');
 t('it says the board is public and indexable', /search engines can index it/i.test(prose), 'the public-by-default warning is missing');
 t('it gives a route to the ICO', prose.includes('ico.org.uk'), 'no complaint route');
-t('the facts still to confirm are visible, not silently invented', await p.locator('.prose .confirm').count() >= 3, await p.locator('.prose .confirm').count());
+// Anything still to be confirmed is written in brackets. Every one of them has
+// to be highlighted, or a placeholder could be read as a statement of fact.
+const bracketed = (prose.match(/\[[^\]]+\]/g) || []).length;
+const highlighted = await p.locator('.prose .confirm').count();
+t('every placeholder is highlighted, not silently invented', bracketed > 0 && bracketed === highlighted, { bracketed, highlighted });
 await p.screenshot({ path: 'ui-privacy.png', fullPage: true });
 
 await p.goto('about:blank');

@@ -35,8 +35,13 @@ The Alan Davidson Foundation is the data controller for the Collaborators
 Board. It decides what the board is for and what happens to the information on
 it.
 
-[CONFIRM: the Foundation's registered address, and its charity or company
-number if it has one.]
+Alan Davidson Foundation
+C/o HaysMac LLP
+10 Queen Street Place
+London EC4R 1AG
+United Kingdom
+
+Registered charity number 1160259.
 
 Caro Communications runs the Prize's communications and administers the board
 on the Foundation's instructions.
@@ -164,9 +169,19 @@ we can show you.
 Both act on our instructions under contract. We do not sell your information
 and we do not share it with anyone else, except where the law requires it.
 
-[CONFIRM: the transfer terms relied on with Cloudflare and Brevo, and the
-region the database is pinned to, so this section can say plainly whether
-information leaves the UK and what protects it.]
+### Where your information is held
+
+Your entry is held in Cloudflare's database, in its Western Europe region,
+which covers the UK and countries in the European Economic Area. Cloudflare is
+a United States company, so some of its processing happens outside the UK. Its
+contract with us applies the clauses UK law provides for that: the European
+Commission's standard contractual clauses as amended by the Information
+Commissioner's International Data Transfer Addendum.
+
+[CONFIRM: the same sentence for whoever sends the email, once the sender is
+settled. Mailchimp is a United States company and the transfer relies on the UK
+extension to the EU-US Data Privacy Framework, or on the same clauses as a
+fallback. Brevo holds data in the EU and the transfer relies on UK adequacy.]
 
 ### How long we keep it
 
@@ -238,17 +253,35 @@ board, we will email you.
 
 ## Outstanding before launch
 
+Settled on 10 December 2026: the registered address and charity number
+(1160259), and the database region, which the Cloudflare dashboard shows as
+Western Europe with no jurisdiction set.
+
 **[CONFIRM] with the Foundation and Caro, in writing:**
 
-1. The Foundation's registered address, and charity or company number.
-2. Whether a named data protection contact replaces the generic address.
-3. The approval date for the notice.
-4. The transfer terms with Cloudflare and Brevo, and the database region. D1's
-   primary region is fixed when the database is created, and the live one has
-   not been checked: look at `davidson-collaborators` in the Caro account
-   before approving the notice.
-5. Whether the Foundation or Caro is the one that answers rights requests in
+1. Who sends the email. The code calls Brevo. Daniel says the Prize uses
+   Mailchimp. The two have different answers on where data sits, so the notice
+   cannot be finished until this is settled, and if it is Mailchimp then
+   `lib/email.js` has to change.
+2. Whether a named data protection contact replaces hello@thedavidsonprize.com.
+3. The approval date for the notice, which is the date the Foundation signs it
+   off and not the date it was drafted.
+4. Whether the Foundation or Caro is the one that answers rights requests in
    practice, and who checks the inbox.
+5. Cloudflare's DPA is at version 6.4 (April 2026). The transfer wording above
+   was checked against the text of 6.2 and a third-party reproduction of the
+   same clauses. Read 6.4 before the notice is approved.
+
+**The database's jurisdiction, while it is still cheap to change.** D1 has two
+separate settings. The region, here Western Europe, is a placement hint that
+covers the UK and several EU countries. The jurisdiction is the hard
+constraint, and `davidson-collaborators` was created with none, so nothing
+guarantees where the data sits. Jurisdiction cannot be added to a database that
+already exists: it would mean creating a new one, repointing the binding and
+migrating again. The database currently holds the schema and no real records,
+so the cost of doing it is close to zero today and rises the moment the board
+opens. Cloudflare offers an `eu` jurisdiction, not a UK one, so this buys an EU
+guarantee rather than a UK one. Worth a decision now rather than in February.
 
 **[BUILD] before the board opens, or the notice is not true:**
 
