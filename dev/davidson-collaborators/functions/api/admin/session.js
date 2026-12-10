@@ -1,6 +1,6 @@
 import { json, badRequest, forbidden, tooMany, readJson, guard } from '../../../lib/http.js';
 import { isAdmin, startAdminSession, adminCookie, clearedAdminCookie, endAdminSession, adminOk } from '../../../lib/auth.js';
-import { logEvent, recentCount } from '../../../lib/db.js';
+import { logEvent, recentCount, subjectKey } from '../../../lib/db.js';
 
 // Signing in to the admin screen. The shared token is posted once and traded
 // for an HttpOnly cookie, so from then on nothing a script on the page can
@@ -14,18 +14,19 @@ export const onRequestPost = guard(async ({ request, env }) => {
   // A shared secret posted from a public page is guessable in principle, so
   // the attempts are counted. Ten failures an hour from one address is far
   // more than an administrator needs and far less than a guesser does.
-  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
-  if ((await recentCount(env.DB, 'admin_login_failed', ip, 3600)) >= 10) return tooMany();
+  // Hashed, so the audit trail counts attempts without holding an address.
+  const ipKey = await subjectKey(request.headers.get('cf-connecting-ip') || 'unknown');
+  if ((await recentCount(env.DB, 'admin_login_failed', ipKey, 3600)) >= 10) return tooMany();
 
   // Reuse the constant-time compare rather than writing a second one.
   const pretend = new Request(request.url, { headers: { authorization: `Bearer ${body.token}` } });
   if (!isAdmin(pretend, env)) {
-    await logEvent(env.DB, 'admin_login_failed', ip, {});
+    await logEvent(env.DB, 'admin_login_failed', ipKey, {});
     return forbidden('That is not the admin token.');
   }
 
   const secret = await startAdminSession(env.DB);
-  await logEvent(env.DB, 'admin_login', ip, {});
+  await logEvent(env.DB, 'admin_login', ipKey, {});
   return json({ ok: true }, { headers: { 'set-cookie': adminCookie(secret) } });
 });
 

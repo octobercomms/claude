@@ -1,6 +1,6 @@
 import { json, badRequest, tooMany, readJson, guard, notConfigured } from '../../lib/http.js';
 import { newId, nowIso } from '../../lib/ids.js';
-import { logEvent, currentCycle, recentCount, privatePerson } from '../../lib/db.js';
+import { logEvent, currentCycle, recentCount, privatePerson, subjectKey } from '../../lib/db.js';
 import { cardFields, emailKey } from '../../lib/validate.js';
 import { verifyTurnstile } from '../../lib/turnstile.js';
 import { sendMail, loginEmail, mailConfigured } from '../../lib/email.js';
@@ -26,7 +26,8 @@ export const onRequestPost = guard(async ({ request, env }) => {
   if (!mailConfigured(env)) return notConfigured('Email');
 
   // Five link emails an hour to one address is already generous.
-  if ((await recentCount(env.DB, 'login_link_sent', email, 3600)) >= 5) return tooMany();
+  const mailKey = await subjectKey(email);
+  if ((await recentCount(env.DB, 'login_link_sent', mailKey, 3600)) >= 5) return tooMany();
 
   const existing = await env.DB.prepare(`SELECT * FROM people WHERE email_key = ?`).bind(email).first();
 
@@ -41,7 +42,7 @@ export const onRequestPost = guard(async ({ request, env }) => {
     const url = `${new URL(request.url).origin}/api/auth/${secret}`;
     const message = loginEmail({ name: existing.name, url, isNew: false });
     const sent = await sendMail(env, { to: existing.email, toName: existing.name, ...message });
-    await logEvent(env.DB, 'login_link_sent', email, { outcome: sent.ok ? 'sent' : sent.reason, existing: true });
+    await logEvent(env.DB, 'login_link_sent', mailKey, { outcome: sent.ok ? 'sent' : sent.reason, existing: true });
     return json({ ok: true, outcome: 'check_email' });
   }
 
@@ -86,7 +87,7 @@ export const onRequestPost = guard(async ({ request, env }) => {
   const sent = await sendMail(env, { to: String(body.email).trim(), toName: v.name, ...message });
 
   await logEvent(env.DB, 'signup', id, { group: v.discipline_group, region: v.region, published: v.published !== 0 });
-  await logEvent(env.DB, 'login_link_sent', email, { outcome: sent.ok ? 'sent' : sent.reason, existing: false });
+  await logEvent(env.DB, 'login_link_sent', mailKey, { outcome: sent.ok ? 'sent' : sent.reason, existing: false });
   if (v.consent_marketing) {
     await logEvent(env.DB, 'consent_given', id, { purpose: 'marketing', source: 'signup form' });
   }

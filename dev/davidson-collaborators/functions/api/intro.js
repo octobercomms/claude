@@ -1,6 +1,6 @@
 import { json, badRequest, notFound, tooMany, readJson, guard, notConfigured } from '../../lib/http.js';
 import { newId, nowIso } from '../../lib/ids.js';
-import { logEvent, recentCount } from '../../lib/db.js';
+import { logEvent, recentCount, subjectKey } from '../../lib/db.js';
 import { clean, cleanMultiline, emailKey, LIMITS } from '../../lib/validate.js';
 import { verifyTurnstile } from '../../lib/turnstile.js';
 import { sendMail, introEmail, mailConfigured } from '../../lib/email.js';
@@ -32,7 +32,8 @@ export const onRequestPost = guard(async ({ request, env }) => {
 
   // Ten relayed messages a day from one address. A casting board does not need
   // more than that, and a bulk mailer needs a great deal more.
-  if ((await recentCount(env.DB, 'intro_sent', fromKey, 86400)) >= 10) return tooMany();
+  const senderKey = await subjectKey(fromKey);
+  if ((await recentCount(env.DB, 'intro_sent', senderKey, 86400)) >= 10) return tooMany();
 
   if (!mailConfigured(env)) return notConfigured('Email');
 
@@ -73,7 +74,7 @@ export const onRequestPost = guard(async ({ request, env }) => {
     )
     .run();
 
-  await logEvent(env.DB, 'intro_sent', fromKey, { to: target.id, kind, outcome: sent.ok ? 'sent' : sent.reason });
+  await logEvent(env.DB, 'intro_sent', senderKey, { to: target.id, kind, outcome: sent.ok ? 'sent' : sent.reason });
 
   if (!sent.ok) return badRequest('The message could not be sent. Try again shortly.');
   return json({ ok: true, outcome: 'sent' });

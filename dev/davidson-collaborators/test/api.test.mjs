@@ -5,12 +5,16 @@
 // These drive the real HTTP surface against a real local D1, so a passing run
 // means the SQL, the bindings and the handlers actually agree with each other.
 
+import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8788';
 const ADMIN = process.env.ADMIN_TOKEN || 'local-dev-admin-token';
 
+// The local database survives between runs, so the log holds rows written by
+// older code. Assertions about the log are scoped to rows this run wrote.
+const RUN_START = new Date(Date.now() - 1000).toISOString();
 let passed = 0;
 const failures = [];
 
@@ -566,6 +570,110 @@ console.log('\n== teams ==');
     body: JSON.stringify({ name: 'Team Gamma', arch_name: 'C. Architect', arch_reg: 'ARB 1' }),
   });
   check('a third team is refused', third.status === 409 && third.body.error.code === 'team_limit', third.body);
+}
+
+console.log('\n== erasure reaches the copies ==');
+{
+  // A card is not the only place a person's details end up. Their name is
+  // copied onto a team roster, which is public, and onto the introductions they
+  // send. Deleting the card has to clear those too, because the privacy notice
+  // says it does.
+  const stamp = Date.now();
+  const since = RUN_START;
+  const join = async (name, email, group = 'film') => {
+    const r = await api('/api/signup', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, discipline_group: group, region: 'London' }),
+    });
+    if (r.status !== 201) throw new Error(`signup for ${email} failed: ${JSON.stringify(r.body)}`);
+    return { ...r.body.person, email };
+  };
+
+  const leaver = await join('Quinn Leaver', `leaver-${stamp}@example.com`);
+  const host = await join('Hattie Host', `host-${stamp}@example.com`, 'comms');
+  const leaverCookie = mintSession(leaver.id);
+  const hostCookie = mintSession(host.id);
+
+  const team = (
+    await api('/api/teams', {
+      method: 'POST',
+      headers: { cookie: hostCookie },
+      body: JSON.stringify({
+        name: 'Team Erasure',
+        arch_name: 'B. Architect',
+        arch_reg: 'ARB 654321',
+        angle: 'Somewhere for the name to be copied to.',
+        members: [{ name: 'Quinn Leaver', email: leaver.email, role: 'Director' }],
+      }),
+    })
+  ).body.team;
+
+  sql(`UPDATE team_members SET state = 'confirmed' WHERE team_id = '${team.id}' AND name = 'Quinn Leaver'`);
+
+  await api('/api/intro', {
+    method: 'POST',
+    headers: { cookie: leaverCookie },
+    body: JSON.stringify({ to: host.id, message: 'I would like to talk about the brief and your team.' }),
+  });
+
+  const before = await api(`/api/team/${team.id}`);
+  check('the name is on the public roster first', JSON.stringify(before.body).includes('Quinn Leaver'), before.body);
+
+  const gone = await api('/api/me', { method: 'DELETE', headers: { cookie: leaverCookie } });
+  check('the leaver deletes their card', gone.status === 200, gone.body);
+
+  const roster = sql(`SELECT name, person_id, email_key, state FROM team_members WHERE team_id = '${team.id}' AND role = 'Director'`);
+  check('the roster row is cleared', roster[0].name === 'Removed' && roster[0].person_id === null && roster[0].email_key === null, roster);
+  check('and dropped from the team', roster[0].state === 'removed', roster);
+
+  const after = await api(`/api/team/${team.id}`);
+  check('the name is off the public roster', !JSON.stringify(after.body).includes('Quinn Leaver'), after.body);
+
+  const sent = sql(`SELECT from_name, message, from_email_key FROM intros WHERE from_person_id = '${leaver.id}'`);
+  check('introductions they sent lose the name', sent.length > 0 && sent.every(r => r.from_name === 'Removed'), sent);
+  check('and lose the message', sent.every(r => r.message === ''), sent);
+  check('and lose the address', sent.every(r => r.from_email_key === null), sent);
+
+  const leaked = sql(`SELECT kind, subject_id FROM events WHERE at > '${since}' AND subject_id LIKE '%@%' LIMIT 5`);
+  check('no event holds a plain email address', leaked.length === 0, leaked);
+
+  const counted = sql(`SELECT COUNT(*) AS n FROM events WHERE at > '${since}' AND kind = 'login_link_sent' AND subject_id LIKE 'k:%'`);
+  check('the rate-limit key is hashed instead', Number(counted[0].n) > 0, counted);
+
+  const dots = sql(
+    `SELECT kind, subject_id FROM events WHERE at > '${since}' AND kind IN ('admin_login','admin_login_failed') AND subject_id NOT LIKE 'k:%' LIMIT 5`
+  );
+  check('no event holds a plain IP address', dots.length === 0, dots);
+}
+
+console.log('\n== the notice and its page agree ==');
+{
+  // The privacy notice exists twice: as the document the Foundation approves,
+  // and as the page a visitor reads. They are allowed to differ in wording.
+  // They are not allowed to differ in what they cover, because then one of them
+  // is telling somebody something the other does not.
+  const doc = readFileSync(new URL('../../../docs/davidson-collaborators/privacy-notice.md', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+
+  const notice = doc.slice(doc.indexOf('## Privacy notice'), doc.indexOf('## Outstanding before launch'));
+  const inDoc = [...notice.matchAll(/^### (.+)$/gm)].map(m => m[1].trim());
+
+  const view = page.slice(page.indexOf('function viewPrivacy()'), page.indexOf('function viewOutcome()'));
+  const onPage = [...view.matchAll(/<h2>(.+?)<\/h2>/g)].map(m => m[1].trim());
+
+  check('the document has its sections', inDoc.length >= 10, inDoc);
+  check('the page covers exactly the same sections, in the same order', JSON.stringify(inDoc) === JSON.stringify(onPage), {
+    onlyInDoc: inDoc.filter(h => !onPage.includes(h)),
+    onlyOnPage: onPage.filter(h => !inDoc.includes(h)),
+  });
+
+  check(
+    'the signup form links to it, where consent is actually given',
+    /data controller\. <a href="#\/privacy"/.test(page),
+    'the link beside the consent boxes is still a dead #'
+  );
+  check('the footer links to it', /<a href="#\/privacy">Privacy notice<\/a>/.test(page), 'the footer link is still a dead #');
+  check('the router has a route for it', /case "privacy": html = viewPrivacy\(\)/.test(page), 'no route, so the links go nowhere');
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed\n`);

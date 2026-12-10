@@ -85,6 +85,25 @@ await p.click('#f-submit');
 await p.waitForTimeout(500);
 t('demo signup writes nothing', !wrote && (await p.locator('#f-status').innerText()).toLowerCase().includes('demo mode'), await p.locator('#f-status').innerText());
 
+// the privacy notice
+await p.goto('about:blank');
+await p.goto(`${B}/#/join`, { waitUntil: 'domcontentloaded' });
+await p.waitForTimeout(400);
+await p.click('a[href="#/privacy"]');
+await p.waitForTimeout(400);
+t('the signup form reaches the notice', (await p.locator('h1').first().innerText()).toLowerCase().includes('privacy'), await p.locator('h1').first().innerText());
+t('the notice has its sections', await p.locator('.prose h2').count() >= 10, await p.locator('.prose h2').count());
+const prose = await p.locator('.prose').innerText();
+t('it names the controller', prose.includes('Alan Davidson Foundation'), prose.slice(0, 200));
+t('it names both processors', prose.includes('Cloudflare') && prose.includes('Brevo'), 'a processor is missing');
+t('it says the board is public and indexable', /search engines can index it/i.test(prose), 'the public-by-default warning is missing');
+t('it gives a route to the ICO', prose.includes('ico.org.uk'), 'no complaint route');
+t('the facts still to confirm are visible, not silently invented', await p.locator('.prose .confirm').count() >= 3, await p.locator('.prose .confirm').count());
+await p.screenshot({ path: 'ui-privacy.png', fullPage: true });
+
+await p.goto('about:blank');
+await p.goto(`${B}/#/board`, { waitUntil: 'domcontentloaded' });
+await p.waitForTimeout(600);
 await p.screenshot({ path: 'ui-board.png', fullPage: false });
 console.log(out.join('\n'));
 console.log('\nconsole errors:', errs.length ? errs : 'none');
