@@ -294,7 +294,13 @@ These are the ones a later session would otherwise undo.
 11. **Every email links back into OMI.** An alert that asks for a decision and
     offers no way to record one becomes another unread message, which is the
     failure this module exists to end.
-12. **A source cannot be switched off silently.** `PATCH /sources/:id` refuses
+12. **Below the line is not a miss.** Daniel's call, 11 December 2026. A pair
+    scored under the threshold and never put in front of anybody is `not_pursued`
+    when its deadline passes, counted in its own column. The missed count is
+    reserved for what the agency saw, could have entered, and let go. Reading it
+    the other way makes the headline figure scale with the length of the client
+    list rather than with anything the agency did.
+13. **A source cannot be switched off silently.** `PATCH /sources/:id` refuses
     `active: false` without an `inactive_reason`, and the reason is printed on
     the Sources screen and in the weekly digest. A dark source is a hole in the
     coverage the digest claims, and the original failure here was a channel
@@ -304,16 +310,18 @@ These are the ones a later session would otherwise undo.
 
 ## Open with Daniel after the design pass
 
-`ux-critic` reviewed the screens before they were built and found four things in
-the engine that were wrong; those are fixed and the fixes are in the hard rules
-above. What is left is his to call, not an agent's:
+`ux-critic` reviewed the screens before they were built and again before they
+shipped, and found five things in the engine that were wrong; those are fixed and
+the fixes are in the hard rules above. One question it raised went to Daniel
+because it moves the headline figure, and he answered it on 11 December: below
+the line is not a miss. That is rule 12 now, and settled. What is left is his to
+call, not an agent's:
 
 | Question | Where it stands |
 |---|---|
 | One name, or two? The rail will read **Open calls** because "Opportunity Radar" is 154px against a 150px lane, while the emails say Opportunity Radar. Rename the emails to match? | Measured, not guessed. Two names for one thing on day one is the cost of leaving it. |
 | One-click decisions from the alert email, so the easy cases never need the app | Wanted, but it mutates state from a link, so it needs a single-use signed token and a confirmation page that posts. Not slipped in quietly. |
 | Cut `reviewed` from the UI? | Effectively already answered: nothing in the engine or the screens ever writes `reviewed`. Two decisions read better than three, and a status meaning "seen it, did nothing" is how an item leaves triage without a decision. The column stays either way, because the sweep reads it. |
-| Below the line, when the deadline passes: a miss, or not? | Taken as not a miss, and filed as `not_pursued`, because nobody was asked. It changes the headline figure, which is why it is here: Caro's missed count reads lower under this rule than under the one the sweep shipped with. |
 | Who gets the door? The API admits any non-client role; every other global section is admin-only, and the account leads who receive the alerts may be viewers. | Also worth a look at per-client scoping before non-admins are let in: the routes do not filter by `user_clients`, so a viewer assigned to one client can read every client's matches. |
 | Is there a sketch for the screens? | There is no mockup in the repo for this module, so the design pass is taste plus the brief. A sketch would outrank it. |
 
