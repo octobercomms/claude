@@ -4928,7 +4928,10 @@ without the logic moving.
   `not_pursued`: a judgement OMI made that nobody was ever asked about, counted
   in its own column. `tests/opportunity-radar.test.js` pins the score condition
   in the SQL text and `tests/opportunity-radar.db.test.js` proves the three-way
-  split against real rows. Do not "simplify" those predicates.
+  split against real rows. Do not "simplify" those predicates. **Daniel decided
+  this on 11 December 2026**, after it was put to him as the one change that
+  moves the figure Caro is shown: below the line is not a miss. It is not an
+  agent's call to revisit.
 - **A source cannot be switched off silently.** `PATCH /sources/:id` returns 400
   on `active: false` with no `inactive_reason`, and the Sources screen asks for
   one before it enables the button. A dark source is a hole in the coverage the
