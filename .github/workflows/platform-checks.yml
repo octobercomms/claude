@@ -708,6 +708,16 @@ jobs:
       # the social bug this guard was written for, in a table it did not cover.
       - name: Guard — SQL only names columns that exist
         run: node tests/sql-columns.test.js
+      # The other half of the same question, and the half that was missing.
+      # reelOutcomes read `SELECT width, height FROM assets`; there has never
+      # been a table called `assets`. It threw on every judgement carrying an
+      # asset id, record() catches and returns null by design, and the reel
+      # outcomes loop learned from the assetless path alone for as long as the
+      # line existed. The column guard could not see it: it checks columns on
+      # a named list of tables, and `assets` was on no list because it does
+      # not exist.
+      - name: Guard — SQL only names tables that exist
+        run: node tests/sql-tables.test.js
       - name: Guard — snap engine finds edges within threshold and excludes the dragged item
         run: node tests/snap.test.js
       - name: Guard — the render route starts ffmpeg, tracks progress and serves the file

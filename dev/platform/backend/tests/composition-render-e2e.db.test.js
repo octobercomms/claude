@@ -139,8 +139,14 @@ const ok = (c, l) => { console.log(c ? '  ok   ' + l : '  FAIL ' + l); if (!c) f
   );
   ok(!!after.qc?.fingerprint, 'and the thresholds it was judged by are recorded');
 
+  // `composition`, not `scene_render`. Migration 251 split the two so the
+  // Library stopped calling every composition render a "Scene template"; the
+  // runner was changed with it and this query was not, because nothing ran
+  // this file. It then reported zero rows — the exact symptom of the upsert
+  // bug three assertions below were written to catch, from a renderer that
+  // was recording the row correctly all along.
   const { rows: lib } = await pool.query(
-    `SELECT source_id, url FROM client_assets WHERE client_id=$1 AND source='scene_render'`, [CLIENT]);
+    `SELECT source_id, url FROM client_assets WHERE client_id=$1 AND source='composition'`, [CLIENT]);
   ok(lib.length === 1, `the render is in the library once (${lib.length})`);
   ok(lib[0]?.source_id === `render-${compId}-${job.id}`, `keyed on the job id, not a timestamp (${lib[0]?.source_id})`);
 
@@ -149,7 +155,7 @@ const ok = (c, l) => { console.log(c ? '  ok   ' + l : '  FAIL ' + l); if (!c) f
   const job2 = await queue.enqueue(compId);
   await runner.drain();
   const { rows: lib2 } = await pool.query(
-    `SELECT source_id FROM client_assets WHERE client_id=$1 AND source='scene_render' ORDER BY source_id`, [CLIENT]);
+    `SELECT source_id FROM client_assets WHERE client_id=$1 AND source='composition' ORDER BY source_id`, [CLIENT]);
   ok(lib2.length === 2, `a re-render adds a row rather than overwriting (${lib2.length})`);
   ok((await queue.get(job.id)).status === 'done' && (await queue.get(job2.id)).status === 'done',
      'and both attempts are readable by their own ids');

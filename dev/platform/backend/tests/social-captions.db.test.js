@@ -48,12 +48,35 @@ async function main() {
     '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', src], { stdio: 'ignore' });
 
   await pool.query('TRUNCATE client_assets, social_post_media RESTART IDENTITY CASCADE');
+
+  // The two clients and the post this captions. These used to be read out of
+  // whichever database the developer happened to have, so the file only ran
+  // where that seed data existed: against an empty schema the asset insert hit
+  // the client_assets foreign key, `post` came back undefined, and the first
+  // real assertion threw reading client_id off it. A suite that needs somebody
+  // else's rows cannot run in CI, which is why this one never did.
+  for (const id of [CLIENT, OTHER]) {
+    await pool.query(
+      `INSERT INTO clients (id, name, slug) VALUES ($1, $2, $2)
+       ON CONFLICT (id) DO NOTHING`,
+      [id, `captions-fixture-${id.slice(0, 8)}`]);
+  }
+  const { rows: [batch] } = await pool.query(
+    `INSERT INTO social_batches (client_id, brief) VALUES ($1, 'caption fixture') RETURNING id`,
+    [CLIENT]);
+  await pool.query(
+    `INSERT INTO social_posts (id, batch_id, client_id, platform, kind, hook, caption)
+     VALUES ($1, $2, $3, 'instagram', 'reel', 'Fifteen years later', 'x')
+     ON CONFLICT (id) DO NOTHING`,
+    [POST, batch.id, CLIENT]);
+
   const source = await assets.record({
     client_id: CLIENT, source: 'upload', source_id: 'test-src',
     title: 'Raw cut', url: `/api/brand/file/${CLIENT}/test-source.mp4`, mime: 'video/mp4',
   });
   const { rows } = await pool.query('SELECT * FROM social_posts WHERE id = $1', [POST]);
   const post = rows[0];
+  if (!post) throw new Error('the fixture post was not created');
 
   // The accent the kit derives from a client's palette is asserted in
   // tests/captions.test.js, against a palette that test owns. Pinning the hex
@@ -127,6 +150,10 @@ async function main() {
   ok(inserts === 1, `one insert statement, inside the helper (found ${inserts})`);
   ok((routes.match(/savePostMedia\(post/g) || []).length >= 4,
     'and every producer goes through it');
+
+  // Leave the database as it was found.
+  await pool.query('DELETE FROM clients WHERE id = ANY($1)', [[CLIENT, OTHER]]);
+  fs.rmSync(dir, { recursive: true, force: true });
 
   console.log(failures ? `\n${failures} FAILED` : '\nall passed');
   await pool.end();
