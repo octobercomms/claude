@@ -203,6 +203,21 @@ jobs:
         run: node tests/contact-country.test.js
       - name: Opportunity Radar — polls, alerts and missed deadlines
         run: node tests/opportunity-radar.db.test.js
+      # These three are named .test.js but need Postgres like the ones above,
+      # so they were not in the backend job and not in this one either: three
+      # suites about who may be emailed, running nowhere. press-unsubscribe
+      # also needs a JWT secret, because without one the unsubscribe token is
+      # never minted, the link is absent from the email, and two of its checks
+      # fail on the thing they exist to prove. A CI-only value — nothing here
+      # signs anything that leaves the runner.
+      - name: Press export
+        run: node tests/press-export.test.js
+      - name: Press warm-up
+        run: node tests/press-warm.test.js
+      - name: One-click unsubscribe, and the header that offers it
+        run: node tests/press-unsubscribe.test.js
+        env:
+          JWT_SECRET: ci-only-not-a-real-secret
       # This one stands up its own two-column `clients` and fails against a
       # schema that has the product's version of that table, so it gets an empty
       # database of its own rather than the one built above.
@@ -911,7 +926,60 @@ jobs:
       # side can see it.
       - name: Guard — every cost call records something a budget can see
         run: node tests/cost-log-callers.test.js
+      # Ten suites that needed nothing but node and had no step, found on 14
+      # December by the loop two steps below. Between them: the FX rates and
+      # reconciliation behind every invoice figure, the VAT pack, the folding
+      # that puts a price on a button, the attention summary on the strategist
+      # dashboard, its autonomy ladder, its metrics, its outcome scoring and
+      # its track record, and the humanity pass that decides whether copy goes
+      # out. All of them passed on the first run, which is the point: nothing
+      # announced that they were not running, and nothing would have announced
+      # the day one of them started to fail.
+      - name: Guard — FX rates on an invoice
+        run: node tests/accounts-fx.test.js
+      - name: Guard — reconciliation matches what was actually paid
+        run: node tests/accounts-reconcile.test.js
+      - name: Guard — the VAT pack
+        run: node tests/accounts-vatPack.test.js
+      - name: Guard — the number on the button is what the next click costs
+        run: node tests/feature-costs.test.js
+      - name: Guard — which clients need attention, oldest first
+        run: node tests/gtm-baseline.test.js
+      - name: Guard — copy reads as written by a person
+        run: node tests/humanity.test.js
+      - name: Guard — the strategist's autonomy ladder
+        run: node tests/strategist-autonomy.test.js
+      - name: Guard — the strategist's metrics
+        run: node tests/strategist-metrics.test.js
+      - name: Guard — scoring what a recommendation actually did
+        run: node tests/strategist-outcome.test.js
+      - name: Guard — the strategist's track record
+        run: node tests/strategist-trackRecord.test.js
       - name: Syntax check every service and route
         run: |
           set -e
           find src -name '*.js' -print0 | xargs -0 -n1 node --check
+      # Thirteen suites had accumulated with no step, over months, because the
+      # list above is maintained by hand and nothing checked it. The plugin
+      # workflow has had this loop since its ninth suite was nearly forgotten;
+      # the platform, with fourteen times as many, did not. A test nobody runs
+      # is not a test, and a list nobody verifies is not a list.
+      #
+      # The .db suites are a separate and larger hole: fourteen of the
+      # seventeen run nowhere but a developer's machine, via
+      # `npm run test:db`. That needs a Postgres service and, for some,
+      # fixtures and real ffmpeg, so it is its own piece of work rather than
+      # something to smuggle in here. They are excluded by name, not by
+      # accident.
+      - name: Every suite in tests/ is actually run above
+        run: |
+          set -e
+          missing=0
+          for f in tests/*.test.js; do
+            case "$f" in *.db.test.js) continue;; esac
+            grep -qF "node $f" ../../../.github/workflows/platform-checks.yml && continue
+            echo "::error::$f exists but no step in platform-checks.yml runs it. Add a named step for it."
+            missing=1
+          done
+          [ "$missing" = "0" ] && echo "Every non-.db suite in tests/ has a step."
+          exit $missing
