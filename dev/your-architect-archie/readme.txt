@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.5
 Requires PHP: 8.3
-Stable tag: 0.7.44
+Stable tag: 0.7.45
 License: GPLv2 or later
 
 Archie â the conversational, fixed-price project builder for Your Architect. A
@@ -38,6 +38,14 @@ Mail should go via Brevo or an SMTP plugin. Rate limits + the daily token cap
 protect your Claude spend. On Nginx, add a deny rule for `uploads/yaa-secure/`.
 
 == Changelog ==
+
+= 0.7.45 =
+* Fixed the "Prepare an email" composer: edits to the pre-written body/subject
+  were discarded on Send, so the original template went out instead. The compose
+  box and the Send button were in separate forms — the Send button only submitted
+  the stored draft, never the text on screen. The two forms are now one, so Send
+  carries whatever is in the box and saves it before sending. Enter in a field
+  still defaults to "Save draft", never Send.
 
 = 0.7.44 =
 * A/B test called. The email-first gate (Variant A) lost - it only added friction and,
