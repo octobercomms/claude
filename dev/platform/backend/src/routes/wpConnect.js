@@ -207,7 +207,7 @@ function ingest(fallbackType) {
 // request here and OMI performs the call with the platform-held key, enforcing
 // a model allow-list and a per-client monthly cost cap, and logging the spend.
 
-const { assessGenerate, makeBurstLimiter } = require('./wpGenerateGuards');
+const { assessGenerate, jsonSchemaFormat, makeBurstLimiter } = require('./wpGenerateGuards');
 
 // Default monthly managed-generation ceiling per client (USD). A per-client
 // override can be set as `monthly_cap_usd` in the connector credentials.
@@ -239,6 +239,7 @@ router.post('/generate', verifySignature, async (req, res) => {
       connectorStatus: req.omiConnectorStatus,
       model: request.model,
       messages: request.messages,
+      output_config: request.output_config,
     });
     if (verdict.code !== 200) {
       return res.status(verdict.code).json({ message: verdict.message });
@@ -252,17 +253,26 @@ router.post('/generate', verifySignature, async (req, res) => {
       return res.status(409).json({ message: 'Monthly usage cap reached.' });
     }
 
+    // Rebuilt field by field rather than forwarded: the schema reaches
+    // Anthropic, nothing else on this object does.
+    const format = jsonSchemaFormat(request.output_config);
     const result = await claude.callClaudeProxyDetailed({
       model: request.model,
       max_tokens: request.max_tokens,
       system: request.system,
       messages: request.messages,
       temperature: typeof request.temperature === 'number' ? request.temperature : undefined,
+      output_config: format ? { format } : undefined,
       feature: 'wp_plugin_generate',
       clientId: req.omiClientId,
     });
-    // `text` keeps the shape older plugin builds read; stop_reason is additive.
-    return res.json({ text: result.text, stop_reason: result.stop_reason });
+    // `text` keeps the shape older plugin builds read; stop_reason and
+    // schema_enforced are additive.
+    return res.json({
+      text: result.text,
+      stop_reason: result.stop_reason,
+      schema_enforced: result.schema_enforced,
+    });
   } catch (err) {
     console.error('[wp-connect] generate failed:', err.message);
     // A 4xx from the API is a fault in the request the plugin sent — a rejected

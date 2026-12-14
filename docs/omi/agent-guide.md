@@ -5150,3 +5150,56 @@ which it counts. The old code labelled all of it "credits remaining".
 and they drifted apart because each did its own extraction. The extraction now
 lives in the service and the poller imports it. When a provider endpoint moves,
 grep for the path, not for the provider name.
+
+## 21. A model hand-escaping JSON will get it wrong (14 December 2026)
+
+**What happened.** Blog Autopilot on octobercomms.com stopped writing after 3
+December. The run on 10 December failed with this, verbatim from the screen:
+
+> The model did not return a usable article. The reply arrived complete but is
+> not valid JSON (10,033 characters): a double quote inside the content that
+> was not escaped, so a text value ended early, at character 2,612. Around it:
+> “…ed in 2021?</li><li>Are competitors' names appearing in the "people also
+> search for" box instead of yours?</li></ul><p>I…”
+
+A 1,400-word article is several thousand characters of HTML inside one JSON
+string, and the model was being asked to escape every quote in it by hand. It
+wrote a phrase in quotation marks into the body, the value ended there, and the
+post was paid for and thrown away. Autopilot writes weekly, so one reply cost
+seven days.
+
+**The fix is upstream of the parser, not in it.** `repair_json` already repairs
+raw newlines and trailing commas and deliberately refuses to guess at an
+unescaped quote, which is correct: that fault is indistinguishable from the
+value ending there, and a wrong guess publishes an article that stops
+mid-sentence under a real byline. So the request now carries a JSON Schema
+(`output_config: { format: { type: 'json_schema', schema } }`) and the API
+guarantees a reply that parses. Any step that returns JSON should send one.
+
+**The plumbing, because octobercomms.com runs on a key October manages.** The
+plugin posts its request to `POST /api/wp-connect/generate` and OMI performs
+the call. `wpGenerateGuards.jsonSchemaFormat` rebuilds the field from
+`{ type, schema }` rather than forwarding it, so a paired site cannot reach any
+other part of the request body through `output_config`, and a malformed one is
+a 400 rather than a silent drop. A silent drop would look exactly like success
+until an article failed to parse a week later.
+
+**Both ends fall back rather than fail.** If the API refuses the request *for
+the schema* — an older API version, a model without support — the call is sent
+again without it and the reply parsed the old way. The fallback is deliberately
+narrow on both sides: a 400 about `max_tokens`, the model or the connection is
+raised, not retried into a second bill. The platform returns
+`schema_enforced` so a log can say which of the two happened.
+
+**Two lessons that were not about JSON.**
+
+The screen said which character, which fault, and quoted the text around it.
+That is why this took minutes. The generic version of that message
+("Syntax error") was in place until 3 December and would have cost a day.
+
+Moving the writer's request from an inline `array( ... )` into a variable
+dropped it out of `tests/model-params.php`, which matches call sites by regex.
+It went from four sites to three and every check still passed. Its floor was
+`< 3`, so it passed too. A guard that goes quiet reads exactly like a guard
+that is satisfied: the matcher now resolves a variable back to its assignment,
+and the floor is the real count.

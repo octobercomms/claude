@@ -502,6 +502,8 @@ jobs:
       # installs something that cannot be activated or updated.
       - name: Guard — every paired site can still find its plugin
         run: node tests/wp-plugin-distribution.test.js
+      - name: Guard — the managed-key proxy forwards a schema and nothing else
+        run: node tests/wp-generate-guards.test.js
       # The Library drop target recorded a file's name, type and size and
       # nothing about the picture, so a 90-second clip arrived on the timeline
       # 3.2 seconds long — the editor's fallback length for a source with no

@@ -84,15 +84,54 @@ class OctoberMI_Claude {
 	 *   @type array        $messages    Anthropic-format messages array.
 	 *   @type int          $max_tokens  Defaults to 4096.
 	 *   @type float        $temperature Optional.
+	 *   @type array        $output_config Optional structured-output spec,
+	 *                      { format: { type: 'json_schema', schema: [...] } }.
+	 *                      Any step that returns JSON should send one: it is
+	 *                      the difference between the API guaranteeing a reply
+	 *                      that parses and the model hand-escaping thousands
+	 *                      of characters of HTML inside a JSON string, which
+	 *                      it gets wrong eventually.
 	 * }
 	 * @return string|WP_Error Concatenated text, or WP_Error on failure.
 	 */
 	public static function complete( array $args ) {
 		self::$last_stop_reason = '';
+		$result = self::dispatch( $args );
+
+		// A schema is an improvement, never a precondition. If the API or the
+		// platform will not take output_config — an older OMI build, an older
+		// API version, a model that does not support it — ask again without
+		// it. The reply then has to be parsed the old way, which is what
+		// json_from_reply and repair_json are still there for.
+		if ( is_wp_error( $result ) && ! empty( $args['output_config'] ) && self::schema_was_rejected( $result ) ) {
+			OctoberMI_Log::error( 'claude', 'Structured output refused; retrying without the schema', array(
+				'why' => $result->get_error_message(),
+			) );
+			unset( $args['output_config'] );
+			self::$last_stop_reason = '';
+			return self::dispatch( $args );
+		}
+		return $result;
+	}
+
+	/** Send to whichever backend this site is configured for. */
+	private static function dispatch( array $args ) {
 		if ( OctoberMI_Settings::is_managed_key() ) {
 			return self::complete_via_platform( $args );
 		}
 		return self::complete_direct( $args );
+	}
+
+	/**
+	 * Was the schema what the request was refused for?
+	 *
+	 * Narrow on purpose. A refusal about the messages, the model or the token
+	 * budget is a real fault and retrying it only bills for the same failure
+	 * twice.
+	 */
+	private static function schema_was_rejected( $error ) {
+		$msg = is_wp_error( $error ) ? $error->get_error_message() : (string) $error;
+		return (bool) preg_match( '/output_config|output_format|json_schema|structured output/i', $msg );
 	}
 
 	/**
@@ -242,6 +281,11 @@ class OctoberMI_Claude {
 		}
 		if ( isset( $args['temperature'] ) ) {
 			$body['temperature'] = (float) $args['temperature'];
+		}
+		// Structured outputs: a JSON Schema the API guarantees the reply obeys.
+		// See complete()'s note on why a step that returns JSON should send one.
+		if ( ! empty( $args['output_config'] ) && is_array( $args['output_config'] ) ) {
+			$body['output_config'] = $args['output_config'];
 		}
 		return $body;
 	}

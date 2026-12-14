@@ -54,12 +54,31 @@ function call_sites( $root ) {
 		if ( false !== strpos( $path, '/tests/' ) || false !== strpos( $path, '/vendor/' ) ) {
 			continue;
 		}
-		$src = file_get_contents( $path );
+		$src    = file_get_contents( $path );
+		$blocks = array();
+
 		// Each OctoberMI_Claude::complete( array( ... ) ) argument block.
-		if ( ! preg_match_all( '/OctoberMI_Claude::(?:complete|ask)\s*\(\s*array\s*\((.*?)\n\t*\)\s*\)\s*;/s', $src, $m ) ) {
-			continue;
+		if ( preg_match_all( '/OctoberMI_Claude::(?:complete|ask)\s*\(\s*array\s*\((.*?)\n\t*\)\s*\)\s*;/s', $src, $m ) ) {
+			$blocks = $m[1];
 		}
-		foreach ( $m[1] as $block ) {
+
+		// And each one built as a variable first: complete( $request ), with
+		// $request = array( ... ) earlier in the same file. The writer has to
+		// build its request that way because it sends the same one twice, and
+		// when it did this matcher stopped seeing it. Three call sites were
+		// checked instead of four and every check still passed, which is the
+		// failure mode this whole file exists to prevent: a guard that goes
+		// quiet reads exactly like a guard that is satisfied.
+		if ( preg_match_all( '/OctoberMI_Claude::(?:complete|ask)\s*\(\s*(\$[a-zA-Z_][a-zA-Z0-9_]*)\s*\)\s*;/', $src, $vm ) ) {
+			foreach ( array_unique( $vm[1] ) as $var ) {
+				$pattern = '/' . preg_quote( $var, '/' ) . '\s*=\s*array\s*\((.*?)\n\t*\)\s*;/s';
+				if ( preg_match( $pattern, $src, $am ) ) {
+					$blocks[] = $am[1];
+				}
+			}
+		}
+
+		foreach ( $blocks as $block ) {
 			$sites[] = array(
 				'file'  => str_replace( $root . '/', '', $path ),
 				'block' => $block,
@@ -75,7 +94,7 @@ $sites = call_sites( $root );
 echo "model request parameters\n";
 
 $checks++;
-if ( count( $sites ) < 3 ) {
+if ( count( $sites ) < 4 ) {
 	// If the matcher stops finding call sites, every check below passes
 	// vacuously and this file becomes decoration.
 	fail( sprintf( 'only found %d call sites — the matcher has stopped working, not the code', count( $sites ) ) );
