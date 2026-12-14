@@ -5089,15 +5089,14 @@ reads. Source:
 "Server tool results are cached automatically".
 
 **Where it is now.** On the prompt block of `tender/sources/webSearch.js`,
-`journalistScout.js` and `pressMediaResearch.js`, plus the `cacheableSystem`
-marker that `claude.js` and `mediaAssistant.js` already had.
-`tests/search-loop-caching.test.js` holds the contract: every server-tool call
-site either carries a marker or is named in `KNOWN_UNCACHED` with the reason it
-cannot help, so a new search loop cannot be added uncached by accident. Still
-uncached on purpose: `outletResolve.js` (Haiku 4.5 needs a 4096-token prefix and
-the whole prompt is a few hundred), `tender/addByUrl.js` (one fetch, no second
-iteration), `prospecting/research.js` (same shape as the scout, no spend in the
-window — the obvious next one to do).
+`journalistScout.js`, `pressMediaResearch.js` and `prospecting/research.js`,
+plus the `cacheableSystem` marker that `claude.js` and `mediaAssistant.js`
+already had. `tests/search-loop-caching.test.js` holds the contract: every
+server-tool call site either carries a marker or is named in `KNOWN_UNCACHED`
+with the reason it cannot help, so a new search loop cannot be added uncached by
+accident. Still uncached on purpose, and only these two: `outletResolve.js`
+(Haiku 4.5 needs a 4096-token prefix and the whole prompt is a few hundred) and
+`tender/addByUrl.js` (one fetch, no second iteration).
 
 **Minimum cacheable prefix is per model and it is not monotonic.** Sonnet 4.6
 needs 1024 tokens, Haiku 4.5 needs 4096, the newest models 512. Below the

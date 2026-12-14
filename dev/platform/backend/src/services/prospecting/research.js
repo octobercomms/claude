@@ -14,7 +14,7 @@
 const Anthropic = require('@anthropic-ai/sdk');
 const pool = require('../../db');
 const aiModels = require('../aiModels');
-const { recordClaudeCost, claudeCostFromUsage } = require('../costLog');
+const { recordClaudeCost, claudeCostFromUsage, cacheNote } = require('../costLog');
 const budget = require('../budget');
 const score = require('./score');
 const suppression = require('./suppression');
@@ -83,7 +83,18 @@ async function findCandidates(campaign, { maxResults = 15, maxSearches = 8, log 
       model,
       max_tokens: 4000,
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: maxSearches }],
-      messages: [{ role: 'user', content: buildPrompt(campaign, maxResults) }],
+      // Same shape, and the same one-line fix, as journalistScout: web_search
+      // runs an agentic loop inside this single call and each internal turn
+      // re-reads the transcript so far. The API caches each search result
+      // between those turns only when the request already carries a
+      // cache_control marker, so this is what stops those re-reads billing at
+      // full input price. A prompt under the model's minimum cacheable prefix
+      // ignores the marker; it is never a surcharge. Longer note in
+      // tender/sources/webSearch.js.
+      messages: [{
+        role: 'user',
+        content: [{ type: 'text', text: buildPrompt(campaign, maxResults), cache_control: { type: 'ephemeral' } }],
+      }],
     });
   } catch (e) { log(`research failed: ${e.message}`); return []; }
   try {
@@ -93,7 +104,8 @@ async function findCandidates(campaign, { maxResults = 15, maxSearches = 8, log 
 
   const text = (message.content || []).filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n');
   const items = extractArray(text);
-  log(`research: ${items.length} candidate(s) found`);
+  const cache = cacheNote(message.usage);
+  log(`research: ${items.length} candidate(s) found${cache ? ` (${cache})` : ''}`);
   return items.map(it => ({
     company: (it.company || '').trim() || null,
     website: (it.website || '').trim() || null,
