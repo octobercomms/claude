@@ -645,6 +645,8 @@ jobs:
         run: node tests/cache-report.test.js
       - name: Guard — every server-tool search loop is cached or exempted with a reason
         run: node tests/search-loop-caching.test.js
+      - name: Guard — the HeyGen card reads a balance, whichever of the three shapes it is
+        run: node tests/heygen-balance.test.js
       - name: Guard — the login screen does not reload itself
         run: node tests/login-flicker.test.js
       - name: Guard — the writing standard sits in the header, beside Share

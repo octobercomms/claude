@@ -151,12 +151,62 @@ async function listVoices() {
   return out;
 }
 
+// What a HeyGen account has left, read from GET /v3/users/me.
+//
+// HeyGen retired GET /v2/user/remaining_quota, which answered with a single
+// credit integer. The replacement reports one of three shapes depending on
+// billing_type, and the schema marks wallet / subscription / usage_based and
+// the credit pools each `object | null`, so every level needs guarding:
+//
+//   wallet       wallet.remaining_balance, in wallet.currency. This is money,
+//                not credits, so a card that labels it "credits" is wrong.
+//   usage_based  usage_based.remaining_credits (a decimal, not an integer).
+//   subscription subscription.credits.premium_credits.remaining plus
+//                add_on_credits.remaining, each with its own resets_at.
+//
+// Returns null when none of the three resolves, which is a real state: an
+// account can answer 200 with no balance block at all.
+// https://developers.heygen.com/reference/get-current-user
+function balanceFromUser(payload) {
+  const d = (payload && (payload.data || payload)) || {};
+  const num = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  const wallet = num(d.wallet && d.wallet.remaining_balance);
+  if (wallet != null) {
+    const currency = String((d.wallet && d.wallet.currency) || 'usd').toUpperCase();
+    return { value: wallet, currency, unit_label: `${currency} balance`, kind: 'wallet' };
+  }
+
+  const usage = num(d.usage_based && d.usage_based.remaining_credits);
+  if (usage != null) {
+    return { value: usage, currency: null, unit_label: 'credits remaining', kind: 'usage_based' };
+  }
+
+  const pools = (d.subscription && d.subscription.credits) || {};
+  const premium = num(pools.premium_credits && pools.premium_credits.remaining);
+  const addOn = num(pools.add_on_credits && pools.add_on_credits.remaining);
+  if (premium != null || addOn != null) {
+    return {
+      value: (premium || 0) + (addOn || 0),
+      currency: null,
+      unit_label: 'credits remaining',
+      kind: 'subscription',
+    };
+  }
+  return null;
+}
+
+// The figure only. On a wallet account that figure is a money balance in
+// wallet.currency, so read balanceFromUser directly if the unit matters.
 async function remainingQuota() {
   const client = await http();
-  const { data } = await client.get('/v2/user/remaining_quota').catch(() => ({ data: {} }));
-  const d = data.data || data || {};
-  const credits = d.remaining_quota ?? d.remaining ?? null;
-  return credits != null ? Number(credits) : null;
+  const { data } = await client.get('/v3/users/me').catch(() => ({ data: {} }));
+  const balance = balanceFromUser(data);
+  return balance ? balance.value : null;
 }
 
 async function list(clientId) {
@@ -486,7 +536,7 @@ async function testConnection() {
 }
 
 module.exports = {
-  listAvatars, listVoices, getOptions, remainingQuota, list, generate,
+  listAvatars, listVoices, getOptions, remainingQuota, balanceFromUser, list, generate,
   scheduleAsPlan, retry, refresh, remove, pollPending, testConnection,
   keepExisting,
   // Exported for the tests: it decides between copying a stored reel and

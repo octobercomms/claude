@@ -12,6 +12,7 @@ const axios = require('axios');
 const pool = require('../db');
 const { getSetting } = require('../utils/settings');
 const { resolveCreds } = require('../connectors/dataforseo');
+const { balanceFromUser } = require('./heygen');
 
 // Monthly period helpers — most providers think in calendar months.
 function monthBounds(date = new Date()) {
@@ -389,13 +390,29 @@ const POLLERS = [
     async poll() {
       const key = await getSetting('HEYGEN_API_KEY');
       if (!key) return null;
-      const { data } = await axios.get('https://api.heygen.com/v2/user/remaining_quota', { headers: { 'X-Api-Key': key } });
-      const d = data.data || data || {};
-      const credits = d.remaining_quota ?? d.remaining ?? null;
-      // Surface the credits so the card actually shows a value ("X credits
-      // remaining") instead of falling through to "no balance API".
-      if (credits == null) return { raw: { note: 'Connected — quota endpoint returned no figure.' } };
-      return { units_used: Number(credits), unit_label: 'credits remaining', raw: { remaining_quota: credits, details: d } };
+      // v2/user/remaining_quota was retired and answers with its own
+      // replacement notice, which is what put this card in the red.
+      // v3/users/me reports one of three balances depending on billing_type;
+      // balanceFromUser picks whichever the account has and says what unit it
+      // is in, because a wallet balance is money and the other two are credits.
+      const { data } = await axios.get('https://api.heygen.com/v3/users/me', { headers: { 'x-api-key': key } });
+      const balance = balanceFromUser(data);
+      if (!balance) return { raw: { note: 'Connected — the account reports no balance figure.' } };
+      // Money renders as money: balance_remaining is the field the card
+      // formats with a currency symbol, units_used the one it counts.
+      if (balance.kind === 'wallet') {
+        return {
+          balance_remaining: balance.value,
+          currency: balance.currency,
+          unit_label: 'balance',
+          raw: { kind: balance.kind, billing_type: data?.data?.billing_type ?? null, details: data?.data ?? data },
+        };
+      }
+      return {
+        units_used: balance.value,
+        unit_label: balance.unit_label,
+        raw: { kind: balance.kind, billing_type: data?.data?.billing_type ?? null, details: data?.data ?? data },
+      };
     },
   },
   {
