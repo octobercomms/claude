@@ -153,7 +153,16 @@ async function callClaudeProxy(args) {
   return text;
 }
 
-async function callClaudeProxyDetailed({ model, max_tokens, system, messages, temperature, feature = 'wp_plugin_generate', clientId = null }) {
+// Did the API refuse the request because of the schema we added to it?
+// Narrow on purpose: a 400 about the messages, the model or the token budget
+// is the caller's to fix and must not be retried into a second bill.
+function schemaWasRejected(err) {
+  const status = err?.status || err?.response?.status;
+  if (status !== 400) return false;
+  return /output_config|output_format|json_schema|structured output/i.test(String(err?.message || ''));
+}
+
+async function callClaudeProxyDetailed({ model, max_tokens, system, messages, temperature, output_config, feature = 'wp_plugin_generate', clientId = null }) {
   const params = {
     model,
     max_tokens: Math.min(Number(max_tokens) || 2200, PROXY_MAX_TOKENS),
@@ -161,7 +170,32 @@ async function callClaudeProxyDetailed({ model, max_tokens, system, messages, te
   };
   if (system) params.system = cacheableSystem(system);
   if (typeof temperature === 'number') params.temperature = temperature;
-  const message = await callWithRetry(() => getClient().messages.create(params));
+  // Structured outputs. The caller sends a JSON Schema and the API guarantees
+  // a reply that parses, which is the difference between an article arriving
+  // and an article being paid for and thrown away: a model hand-escaping
+  // several thousand characters of HTML inside one JSON string gets it wrong
+  // eventually, and one unescaped quote in the prose loses the whole post.
+  // wpGenerateGuards.jsonSchemaFormat has already rebuilt this field by field.
+  const format = output_config && output_config.format ? output_config.format : null;
+  if (format) params.output_config = { format };
+
+  let message;
+  let schemaEnforced = Boolean(format);
+  try {
+    message = await callWithRetry(() => getClient().messages.create(params));
+  } catch (err) {
+    // The schema is an improvement, never a precondition. If this API version
+    // or model will not take it, ask again without it and let the caller parse
+    // defensively, as it did before structured outputs existed. Reported back
+    // so a run log says which of the two happened rather than leaving a silent
+    // downgrade to be discovered by a parse failure.
+    if (!format || !schemaWasRejected(err)) throw err;
+    console.warn(`[claude] output_config rejected (${err.message}) — retrying without the schema`);
+    delete params.output_config;
+    schemaEnforced = false;
+    message = await callWithRetry(() => getClient().messages.create(params));
+  }
+
   recordClaudeCost({ model, response: message, feature, clientId });
   const blocks = (message.content || []).filter(b => b.type === 'text' && b.text);
   // stop_reason travels with the text: without it the plugin cannot tell a
@@ -170,6 +204,7 @@ async function callClaudeProxyDetailed({ model, max_tokens, system, messages, te
   return {
     text: blocks.map(b => b.text).join('\n').trim(),
     stop_reason: message.stop_reason || '',
+    schema_enforced: schemaEnforced,
   };
 }
 

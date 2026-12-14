@@ -81,6 +81,8 @@ jobs:
         run: php tests/model-params.php
       - name: Truncation
         run: php tests/truncation.php
+      - name: The article request carries a schema the API will enforce
+        run: php tests/structured-output.php
       # Reads every static call in the plugin and checks the method exists.
       # PHP resolves these at the moment they run, so a typo on an error path
       # ships looking correct and fails in front of whoever hit that path.

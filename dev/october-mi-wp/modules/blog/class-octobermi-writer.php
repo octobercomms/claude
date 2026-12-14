@@ -33,7 +33,7 @@ class OctoberMI_Blog_Writer {
 		// thinking and returned an article that stopped mid-tag.
 		$max_tokens = min( OctoberMI_Claude::STRUCTURED_MAX, max( 6000, $word_target * 3 + 4000 ) );
 
-		$response = OctoberMI_Claude::complete( array(
+		$request = array(
 			'model'      => OctoberMI_Claude::MODEL_DRAFT,
 			'max_tokens' => $max_tokens,
 			// No temperature. MODEL_DRAFT rejects a non-default sampling value
@@ -42,8 +42,47 @@ class OctoberMI_Blog_Writer {
 			'messages'   => array(
 				array( 'role' => 'user', 'content' => self::user_prompt( $brief, $pack, $topic ) ),
 			),
-		) );
+			// The article is several thousand characters of HTML inside one
+			// JSON string, and a model escaping that by hand gets it wrong
+			// eventually. On 10 Dec 2026 it wrote the phrase the “people also
+			// search for” box into the body with the quotes unescaped; the
+			// value ended at character 2,612, the whole reply was rejected, and
+			// a week's post was paid for and thrown away. With a schema the API
+			// guarantees the reply parses, so that cannot happen again.
+			'output_config' => array(
+				'format' => array(
+					'type'   => 'json_schema',
+					'schema' => self::article_schema(),
+				),
+			),
+		);
 
+		$data = self::attempt( $request );
+		if ( ! is_wp_error( $data ) ) {
+			return $data;
+		}
+
+		// One retry, and only for a reply that arrived whole and could not be
+		// read. Autopilot writes weekly, so a single unreadable reply used to
+		// cost a post and seven days of silence; a second ask costs one call.
+		// Deliberately NOT retried when the reply was cut off by the token
+		// limit: the same budget produces the same truncation, so that is a
+		// setting to change, not a dice roll to re-roll.
+		if ( 'octobermi_writer_parse' !== $data->get_error_code() ) {
+			return $data;
+		}
+		if ( 'max_tokens' === OctoberMI_Claude::last_stop_reason() ) {
+			return $data;
+		}
+		OctoberMI_Log::error( 'blog.writer', 'Retrying the article once', array(
+			'why' => $data->get_error_message(),
+		) );
+		return self::attempt( $request );
+	}
+
+	/** One article request, decoded, or a WP_Error naming what went wrong. */
+	private static function attempt( array $request ) {
+		$response = OctoberMI_Claude::complete( $request );
 		if ( is_wp_error( $response ) ) {
 			return $response;
 		}
@@ -63,6 +102,56 @@ class OctoberMI_Blog_Writer {
 			) );
 		}
 		return $data;
+	}
+
+	/**
+	 * The shape every article reply must have.
+	 *
+	 * Mirrors the JSON block in user_prompt(), which stays because the schema
+	 * constrains the shape and the prompt explains what each field is for.
+	 *
+	 * Structured outputs will not take minLength/maxLength or numeric bounds,
+	 * and every object needs additionalProperties:false, so lengths stay in
+	 * the prompt where they were always advisory anyway. Every property is
+	 * listed in `required` so the publisher never has to test whether a key
+	 * exists before reading it.
+	 *
+	 * @return array
+	 */
+	private static function article_schema() {
+		$str = array( 'type' => 'string' );
+		return array(
+			'type'                 => 'object',
+			'additionalProperties' => false,
+			'required'             => array(
+				'title', 'slug', 'meta_description', 'excerpt', 'body_html',
+				'category', 'tags', 'faq', 'hero_image_prompt', 'internal_links_used',
+			),
+			'properties'           => array(
+				'title'               => $str,
+				'slug'                => $str,
+				'meta_description'    => $str,
+				'excerpt'             => $str,
+				'body_html'           => $str,
+				// '' when none of the site's categories fit. An enum would be
+				// tempting here and is wrong: the list changes while a draft is
+				// in flight, and a category that has just been renamed would
+				// fail the schema rather than fall through to the default.
+				'category'            => $str,
+				'tags'                => array( 'type' => 'array', 'items' => $str ),
+				'faq'                 => array(
+					'type'  => 'array',
+					'items' => array(
+						'type'                 => 'object',
+						'additionalProperties' => false,
+						'required'             => array( 'q', 'a' ),
+						'properties'           => array( 'q' => $str, 'a' => $str ),
+					),
+				),
+				'hero_image_prompt'   => $str,
+				'internal_links_used' => array( 'type' => 'array', 'items' => $str ),
+			),
+		);
 	}
 
 	// =====================================================================

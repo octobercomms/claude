@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.16.0
+Stable tag: 1.17.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,13 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.17.0 =
+* Autopilot stopped writing on 3 December and the reason was one pair of quotation marks. A 1,400-word article is several thousand characters of HTML inside a single JSON string, and the model has to escape every quote in it by hand. On 10 December it wrote the phrase the “people also search for” box into the body without escaping them, so the text value ended at character 2,612, the whole reply was rejected, and a post that had been written and paid for was thrown away. Autopilot writes weekly, so that one reply cost seven days of silence.
+* The article request now carries a JSON Schema, so the API is responsible for returning a reply that parses rather than the model being asked to get thousands of characters of escaping right. The same fault cannot occur again.
+* Where the schema cannot be used — an older platform build, a model that does not support it — the request is sent again without it and read the old way, so this is an improvement and never a new way to fail.
+* One retry on an unreadable reply. A single bad reply used to cost a post and a week; it now costs one more call. Deliberately not retried when the reply was cut off by the token limit, because the same budget produces the same truncation.
+* The error on the screen already named the character and quoted the text around it, which is how this was diagnosed in minutes rather than by guesswork. That part stays.
 
 = 1.16.0 =
 * The categories panel can be told no. It shipped yesterday with no way out at all: nothing empties a proposal except creating a category, so a site that does not use them would have had a full-width panel above the fold, a band telling it to set categories up first, and no main action anywhere on the screen, on every page load, for ever. That is a worse nag than the one 1.15.0 was careful to avoid on the other panel, and the card's own "Offered once" was a promise the code did not keep. "We do not use categories" now closes it for good.
