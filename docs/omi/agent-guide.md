@@ -5089,15 +5089,14 @@ reads. Source:
 "Server tool results are cached automatically".
 
 **Where it is now.** On the prompt block of `tender/sources/webSearch.js`,
-`journalistScout.js` and `pressMediaResearch.js`, plus the `cacheableSystem`
-marker that `claude.js` and `mediaAssistant.js` already had.
-`tests/search-loop-caching.test.js` holds the contract: every server-tool call
-site either carries a marker or is named in `KNOWN_UNCACHED` with the reason it
-cannot help, so a new search loop cannot be added uncached by accident. Still
-uncached on purpose: `outletResolve.js` (Haiku 4.5 needs a 4096-token prefix and
-the whole prompt is a few hundred), `tender/addByUrl.js` (one fetch, no second
-iteration), `prospecting/research.js` (same shape as the scout, no spend in the
-window — the obvious next one to do).
+`journalistScout.js`, `pressMediaResearch.js` and `prospecting/research.js`,
+plus the `cacheableSystem` marker that `claude.js` and `mediaAssistant.js`
+already had. `tests/search-loop-caching.test.js` holds the contract: every
+server-tool call site either carries a marker or is named in `KNOWN_UNCACHED`
+with the reason it cannot help, so a new search loop cannot be added uncached by
+accident. Still uncached on purpose, and only these two: `outletResolve.js`
+(Haiku 4.5 needs a 4096-token prefix and the whole prompt is a few hundred) and
+`tender/addByUrl.js` (one fetch, no second iteration).
 
 **Minimum cacheable prefix is per model and it is not monotonic.** Sonnet 4.6
 needs 1024 tokens, Haiku 4.5 needs 4096, the newest models 512. Below the
@@ -5119,3 +5118,35 @@ log answers "what is costing money" directly, per feature, from
 instead produced a confident wrong answer in this session: Opportunity Radar was
 named as the December rise, and it is $0.55 of a $31.73 bill. Read the table
 first.
+
+## 20. A provider card in the red is usually a retired endpoint (14 December 2026)
+
+**What happened.** The HeyGen card on Settings → Usage went red carrying
+HeyGen's own notice: "GET /v2/user/remaining_quota has been retired. Use GET
+/v3/users/me instead." The card was doing its job — a poller that throws marks
+the snapshot `error` and the card shows the message — so the error text on the
+card is the provider's, not OMI's. Read it before debugging OMI.
+
+**The replacement is not a drop-in.** `/v2/user/remaining_quota` answered with
+one credit integer. `/v3/users/me` answers with whichever of three balances the
+account has, decided by `billing_type`, and the schema marks `wallet`,
+`subscription`, `usage_based` and each credit pool `object | null`:
+
+| billing_type | Where the figure is | Unit |
+|---|---|---|
+| `wallet` | `wallet.remaining_balance`, with `wallet.currency` | money, not credits |
+| `usage_based` | `usage_based.remaining_credits` | credits (a decimal) |
+| `subscription` | `subscription.credits.premium_credits.remaining` + `add_on_credits.remaining` | credits |
+
+`balanceFromUser` in `services/heygen.js` picks whichever is present and says
+which unit it is in; `tests/heygen-balance.test.js` pins it against the
+documented example body. The unit matters to the card, not just to the code: a
+wallet balance goes back as `balance_remaining` + `currency`, which the card
+formats with a currency symbol, and the credit shapes go back as `units_used`,
+which it counts. The old code labelled all of it "credits remaining".
+
+**The pattern to copy.** Two call sites read the same provider endpoint —
+`services/usageTracking.js` for the card and `services/heygen.js` for the app —
+and they drifted apart because each did its own extraction. The extraction now
+lives in the service and the poller imports it. When a provider endpoint moves,
+grep for the path, not for the provider name.

@@ -139,8 +139,8 @@ ok('the user turn is cached only where a loop reads it back', () => {
   assert.deepStrictEqual(
     withCC.map((f) => path.basename(f)).sort(),
     ['claude.js', 'contentReviewer.js', 'journalistScout.js',
-      'pressMediaResearch.js', 'webSearch.js'],
-    'claude.js and contentReviewer.js cache the system prompt; the other three '
+      'pressMediaResearch.js', 'research.js', 'webSearch.js'],
+    'claude.js and contentReviewer.js cache the system prompt; the other four '
     + 'cache the prompt of a server-tool search loop');
 });
 

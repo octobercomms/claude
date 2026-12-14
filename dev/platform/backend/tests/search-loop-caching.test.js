@@ -45,6 +45,7 @@ const MUST_CACHE = [
   'services/tender/sources/webSearch.js',
   'services/journalistScout.js',
   'services/pressMediaResearch.js',
+  'services/prospecting/research.js',
   'services/claude.js',
   'services/mediaAssistant.js',
 ];
@@ -57,10 +58,6 @@ const KNOWN_UNCACHED = {
   // feature is the per-search charge and 2 searches a call, not the prefix.
   'services/outletResolve.js':
     'Haiku 4.5 minimum cacheable prefix (4096) exceeds the whole prompt',
-  // Same shape as journalistScout and the same fix would apply; it has not
-  // run inside the cost window, so it is named rather than changed.
-  'services/prospecting/research.js':
-    'same shape as journalistScout — not yet changed, no spend in the window',
   // One web_fetch of one URL on demand. There is no second iteration to read
   // a cached prefix.
   'services/tender/addByUrl.js':
