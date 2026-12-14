@@ -241,11 +241,19 @@ async function run() {
     // going and leaves. So this waits for the queue to empty rather than
     // claiming jobs itself — an earlier draft of this test claimed two by
     // hand, raced the drainer, and found three rendered.
-    const deadline = Date.now() + 480000;
+    // Twenty-five minutes, not eight. The assertion below is that all
+    // twenty-six rendered unattended, not that they were quick: this is
+    // twenty-six real ffmpeg renders, measured at 7m00s wall and 15m41s of
+    // CPU on four cores, so a two-core CI runner spends the better part of
+    // twenty minutes on the same work and the old bound failed it for being
+    // a smaller machine. The bound is still here so a genuine hang, a
+    // drainer that never starts or a job stuck claiming, fails rather than
+    // running until the job times out with no assertion to point at.
+    const deadline = Date.now() + 1500000;
     for (;;) {
       const d = await queue.depth();
       if (d.queued === 0 && d.rendering === 0) break;
-      if (Date.now() > deadline) { ok(false, 'the queue drained within eight minutes'); break; }
+      if (Date.now() > deadline) { ok(false, 'the queue drained within twenty-five minutes'); break; }
       await new Promise((r) => setTimeout(r, 500));
     }
 

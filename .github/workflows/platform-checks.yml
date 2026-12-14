@@ -201,8 +201,6 @@ jobs:
         run: node tests/press-audience-routes.test.js
       - name: Contact country
         run: node tests/contact-country.test.js
-      - name: Opportunity Radar — polls, alerts and missed deadlines
-        run: node tests/opportunity-radar.db.test.js
       # These three are named .test.js but need Postgres like the ones above,
       # so they were not in the backend job and not in this one either: three
       # suites about who may be emailed, running nowhere. press-unsubscribe
@@ -218,23 +216,11 @@ jobs:
         run: node tests/press-unsubscribe.test.js
         env:
           JWT_SECRET: ci-only-not-a-real-secret
-      # This one stands up its own two-column `clients` and fails against a
-      # schema that has the product's version of that table, so it gets an empty
-      # database of its own rather than the one built above.
-      # Created through `pg` rather than `createdb`, so the step depends on the
-      # package the backend already declares instead of on whichever psql the
-      # runner image happens to ship.
-      - name: Design routes
-        run: |
-          node -e "
-            const { Client } = require('pg');
-            const c = new Client({ host: '127.0.0.1', port: 5432, user: 'postgres', password: 'postgres', database: 'omi_ci' });
-            c.connect()
-              .then(() => c.query('CREATE DATABASE omi_design_empty'))
-              .then(() => c.end())
-              .catch((e) => { console.error(e.message); process.exit(1); });
-          "
-          DB_NAME=omi_design_empty node tests/design-routes.db.test.js
+      # The two .db suites that used to run here, Opportunity Radar and Design
+      # routes, moved to the db-tests job below with the other fifteen. Design
+      # routes needed an empty database created by hand in this job, because it
+      # stands up its own two-column `clients`; run-db-tests.sh gives it one as
+      # a matter of course, so the hand-rolled CREATE DATABASE went with it.
 
   backend:
     runs-on: ubuntu-latest
@@ -975,21 +961,90 @@ jobs:
       # the platform, with fourteen times as many, did not. A test nobody runs
       # is not a test, and a list nobody verifies is not a list.
       #
-      # The .db suites are a separate and larger hole: fourteen of the
-      # seventeen run nowhere but a developer's machine, via
-      # `npm run test:db`. That needs a Postgres service and, for some,
-      # fixtures and real ffmpeg, so it is its own piece of work rather than
-      # something to smuggle in here. They are excluded by name, not by
-      # accident.
+      # Comments are stripped before the search. The first version of this
+      # guard counted a suite as run when its name appeared anywhere in this
+      # file, and a name in a comment satisfied it — the same mistake the
+      # guard exists to catch, which is matching text rather than behaviour.
+      #
+      # The .db suites are excluded by name because no list names them: the
+      # db-tests job runs tests/run-db-tests.sh and that script globs them. So
+      # what is checked for those is that the invocation is still here, with a
+      # pattern anchored to a step line so the check cannot satisfy itself.
       - name: Every suite in tests/ is actually run above
         run: |
           set -e
+          grep -v '^[[:space:]]*#' ../../../.github/workflows/platform-checks.yml > /tmp/wf-steps-only
           missing=0
           for f in tests/*.test.js; do
             case "$f" in *.db.test.js) continue;; esac
-            grep -qF "node $f" ../../../.github/workflows/platform-checks.yml && continue
+            grep -qF "node $f" /tmp/wf-steps-only && continue
             echo "::error::$f exists but no step in platform-checks.yml runs it. Add a named step for it."
             missing=1
           done
-          [ "$missing" = "0" ] && echo "Every non-.db suite in tests/ has a step."
+          if ! grep -qE '^ *run: bash tests/run-db-tests\.sh *$' /tmp/wf-steps-only; then
+            echo "::error::Nothing runs tests/run-db-tests.sh, so the .db suites run nowhere."
+            missing=1
+          fi
+          [ "$missing" = "0" ] && echo "Every suite in tests/ has a step, and the .db runner is wired in."
           exit $missing
+
+  # The seventeen .db suites. Fifteen ran nowhere but a developer's machine
+  # until now, and three had rotted there unseen — one of them hiding a
+  # production bug: reelOutcomes.record() read `FROM assets`, a table that has
+  # never existed, so every judgement carrying an asset id was thrown away and
+  # the outcomes loop learned from the assetless path alone. record() catches
+  # and returns null by design, so nothing surfaced.
+  #
+  # One step, not seventeen. tests/run-db-tests.sh globs tests/*.db.test.js,
+  # builds the schema once into a template and hands each suite its own clone
+  # of it, which costs about 80ms against 213 tables. A new suite joins this
+  # job by existing. The guard in the backend job checks the invocation is
+  # still here, and that is the only hand-kept part left.
+  #
+  # Slow on purpose. composition-batches puts twenty-six real renders through
+  # ffmpeg: 7m00s wall and 15m41s of CPU on four cores, so budget the better
+  # part of twenty minutes on a two-core runner. The other sixteen are seconds
+  # each. The timeout below is a backstop for a hang, not a target.
+  db-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: dev/platform/backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      # No DB_NAME, and no POSTGRES_DB on the service either. The script
+      # connects to the built-in `postgres` database to create one per suite
+      # and sets DB_NAME per run. A value here would be ignored, and stating
+      # one would imply the suites share a database, which is the habit this
+      # job exists to end.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      # The composition and caption suites shell out to ffmpeg and ffprobe for
+      # real rather than stubbing them, which is why they catch what they do.
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      # No psql installed on purpose: the script creates and drops databases
+      # through tests/db-admin.js and the `pg` package the backend already
+      # declares, so the client version matches the one the product talks to.
+      - name: Every .db suite, each on its own clone of the schema
+        run: bash tests/run-db-tests.sh

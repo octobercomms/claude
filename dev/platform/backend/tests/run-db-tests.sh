@@ -3,6 +3,12 @@
 #
 #   bash tests/run-db-tests.sh
 #
+# This is the whole list. The loop globs tests/*.db.test.js, so a new suite is
+# picked up by existing here rather than by somebody remembering to add it to
+# a second list in the workflow. That is the point: the fifteen suites this
+# job was written for had rotted precisely because the only list that named
+# them was the one nobody maintained.
+#
 # WHAT CHANGED ON 14 DECEMBER, and why it matters more than it looks.
 #
 # This used to run every suite against whichever database the developer had,
@@ -29,27 +35,28 @@
 # Needs: a Postgres this user can CREATE DATABASE on, and ffmpeg for the
 # composition and caption suites. Set DB_HOST / DB_PORT / DB_USER /
 # DB_PASSWORD as usual; DB_NAME is ignored, because each suite is given one.
+# No psql: the CREATE/DROP go through tests/db-admin.js and the `pg` package
+# the backend already depends on, so this runs on a CI image that ships no
+# Postgres client at all.
 #
 # Worth knowing: composition-batches runs twenty-six real renders through
-# ffmpeg and takes minutes rather than seconds. It is not stuck.
+# ffmpeg and takes minutes rather than seconds. Measured at 7m00s wall and
+# 15m41s of CPU on four cores, so expect the better part of twenty minutes on
+# a two-core runner. It is not stuck.
 set -u
 cd "$(dirname "$0")/.."
 
-HOST=${DB_HOST:-localhost}
-PORT=${DB_PORT:-5432}
-USER=${DB_USER:-postgres}
-export PGPASSWORD=${DB_PASSWORD:-}
 TEMPLATE=${OMI_DB_TEMPLATE:-omi_dbtest_template}
 
-psql_admin() { psql -h "$HOST" -p "$PORT" -U "$USER" -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
+admin() { node tests/db-admin.js "$1"; }
 
 echo "Building the schema into $TEMPLATE…"
-psql_admin -c "DROP DATABASE IF EXISTS $TEMPLATE" >/dev/null 2>&1
-if ! psql_admin -c "CREATE DATABASE $TEMPLATE" >/dev/null 2>&1; then
-  echo "Could not create $TEMPLATE on $HOST:$PORT as $USER — is Postgres running?"
+admin "DROP DATABASE IF EXISTS $TEMPLATE" >/dev/null 2>&1
+if ! admin "CREATE DATABASE $TEMPLATE" >/dev/null; then
+  echo "Could not create $TEMPLATE on ${DB_HOST:-localhost}:${DB_PORT:-5432} as ${DB_USER:-postgres} — is Postgres running?"
   exit 1
 fi
-if ! DB_HOST="$HOST" DB_PORT="$PORT" DB_USER="$USER" DB_NAME="$TEMPLATE" node migrations/run.js >/tmp/omi-dbtest-migrate.log 2>&1; then
+if ! DB_NAME="$TEMPLATE" node migrations/run.js >/tmp/omi-dbtest-migrate.log 2>&1; then
   echo "The migrations did not run. Last lines:"
   tail -5 /tmp/omi-dbtest-migrate.log
   exit 1
@@ -69,12 +76,17 @@ for f in tests/*.db.test.js; do
     design-routes|time-tracking) src="" ;;
     *) src=" TEMPLATE $TEMPLATE" ;;
   esac
-  if ! psql_admin -c "CREATE DATABASE $db$src" >/dev/null 2>&1; then
-    echo "SKIP (could not create $db)"; continue
+  # A database that cannot be created is a failure, not a skip. A skip that
+  # exits zero is how a job goes green having run nothing, which is the bug
+  # this whole script exists to stop happening again.
+  if ! admin "CREATE DATABASE $db$src" >/tmp/omi-dbtest-create.log 2>&1; then
+    echo "FAIL (could not create $db)"
+    sed 's/^/    /' /tmp/omi-dbtest-create.log | head -2
+    fail=$((fail + 1)); failed+=("$name"); continue
   fi
   start=$SECONDS
-  out=$(DB_HOST="$HOST" DB_PORT="$PORT" DB_USER="$USER" DB_NAME="$db" node "$f" 2>&1); rc=$?
-  psql_admin -c "DROP DATABASE IF EXISTS $db" >/dev/null 2>&1
+  out=$(DB_NAME="$db" node "$f" 2>&1); rc=$?
+  admin "DROP DATABASE IF EXISTS $db" >/dev/null 2>&1
   if [ "$rc" -eq 0 ]; then
     echo "ok ($((SECONDS-start))s)"; pass=$((pass + 1))
   else
@@ -84,7 +96,7 @@ for f in tests/*.db.test.js; do
   fi
 done
 
-psql_admin -c "DROP DATABASE IF EXISTS $TEMPLATE" >/dev/null 2>&1
+admin "DROP DATABASE IF EXISTS $TEMPLATE" >/dev/null 2>&1
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -gt 0 ] && echo "failed: ${failed[*]}"

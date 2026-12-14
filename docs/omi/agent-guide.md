@@ -3158,16 +3158,23 @@ say which account it came from rather than implying a read that is not there.
 
 ### The .db tests had rotted, and now there is one command (31 Oct 2026)
 
+> **Corrected on 14 December 2026.** Everything below about *why* these rot
+> still holds. What is no longer true is the claim that CI cannot run them:
+> the `db-tests` job runs all seventeen on a Postgres service, each against its
+> own clone of the schema, and `DB_NAME` is no longer read. Read §23 for the
+> runner as it is now; this section is the history of how it got there, and the
+> two traps it names are still live.
+
 `npm run test:db` in `dev/platform/backend`, with a real Postgres:
 
 ```
-DB_HOST=/tmp DB_PORT=55434 DB_USER=postgres DB_NAME=omi npm run test:db
-→ 11 passed, 1 failed
+DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=postgres DB_PASSWORD=postgres npm run test:db
+→ 17 passed, 0 failed
 ```
 
-These are the tests CI cannot run, because it has no Postgres, so they are
-deliberately out of `platform-checks.yml`. The cost of that is rot, and on 31
-October **three of twelve could not run at all**:
+At the time these were thought to be tests CI could not run, for want of a
+Postgres, and they sat outside `platform-checks.yml` on that basis. The cost of
+that was rot, and on 31 October **three of twelve could not run at all**:
 
 - `assets.db.test.js` and `client-php-audit.db.test.js` could not insert their
   fixtures. `clients.slug`, `users.password_hash` and
@@ -3187,17 +3194,22 @@ its own minimal schema, where `clients` is two columns. Run it against `omi`
 and it fails on a trigger that already exists; "fix" its fixture to supply the
 product's NOT NULL `slug` and it then breaks on the empty database it is
 actually for. That repair was made and reverted within the hour. The runner
-script creates and drops a scratch database for it, and the list of tests
-needing one is at the top of `tests/run-db-tests.sh`.
+script gives it an empty database of its own; the two suites that need one
+rather than a clone are named in the `case` inside the loop in
+`tests/run-db-tests.sh`, with the reason beside them.
 
-**`social-captions.db.test.js` is not self-contained and is still red.** It
-reads `social_posts WHERE id = '5555…'` without creating it, and TRUNCATEs
-`client_assets` before asserting on a brand kit drawn from them, so it has only
-ever passed on rows another test left behind. Making it green means writing a
-fixture whose palette yields `accent === '#C8701E'`, and reverse-engineering an
-input to satisfy an assertion is how you get a test that passes for the wrong
-reason. It needs whoever knows the intended palette. Daniel was asked on 31
-October and had not answered.
+**`social-captions.db.test.js` was not self-contained, and is green as of 14
+December.** It read `social_posts WHERE id = '5555…'` without creating it, and
+TRUNCATEd `client_assets` before asserting on a brand kit drawn from them, so
+it had only ever passed on rows another test left behind. It now creates its
+own `clients`, `social_batches` and `social_posts` rows, throws if the post was
+not created rather than asserting on `undefined`, and clears up after itself.
+The hex was not reverse engineered into a fixture, which was the right call:
+the accent a kit derives from a client's palette is asserted in
+`tests/captions.test.js` against a palette that file owns, and this suite
+exercises the kit through `applyKit: true` instead. Pinning the hex in both
+places would have tied this file to whatever the seed data held, which is the
+dependency the whole template-clone change exists to remove.
 
 Run the script after any migration that adds a NOT NULL column, and before
 claiming that a `.db` test protects anything.
@@ -5275,3 +5287,91 @@ for the same module at `tests/wp-generate-guards.test.js`, which was. The two
 are now one file, in `tests/`, where the glob guard and CI can both see it.
 Before adding a test for a module, check whether one is sitting beside it:
 this repo has both conventions, and `tests/` is the one CI reads.
+
+## 23. The .db suites, and the production bug one of them was already holding (14 December 2026)
+
+Seventeen suites are named `*.db.test.js`. Two were in CI. The other fifteen ran
+only where a developer typed `npm run test:db`, against whichever database that
+developer happened to have, usually the shared `omi` one with its seed data.
+
+Three had rotted there. Nobody saw it, because the only place they ran was the
+one place nobody was looking.
+
+- **`reel-outcomes` was holding a live bug.** `reelOutcomes.record()` read
+  `SELECT width, height FROM assets`. There has never been a table called
+  `assets`; it is `client_assets`. So every judgement that carried an asset id
+  threw, and `record()` catches and returns null by design, so nothing
+  surfaced. The outcomes loop had been learning from the assetless fallback
+  path alone, in production, for as long as that line has existed.
+- **`composition-render-e2e` was reporting zero** from a renderer that was
+  recording correctly. Migration 251 split the library's `source` values and
+  `compositionRenderRunner.js` writes `composition`; the suite still looked for
+  `scene_render`.
+- **`social-captions` read a `clients` row and a `social_posts` row it never
+  created.** Against the developer's seeded database those rows were there.
+  Against an empty schema the asset insert hit a foreign key, the post came
+  back undefined, and the first assertion threw.
+
+The second and third are the same failure as the first, caught earlier: a suite
+whose passing depended on state nothing in the repo puts there.
+
+### What the runner does now
+
+`tests/run-db-tests.sh` builds the schema once from the migrations into a
+template database, then gives each suite its own clone of it. `CREATE DATABASE
+x TEMPLATE omi_base` is **about 80ms against 213 tables**, which is cheaper than
+one of these bugs by several orders of magnitude. Consequences worth keeping:
+
+- A suite that needs a row has to create it. There is no seed data to lean on.
+- Nothing one suite truncates or drops decides whether the next one passes.
+  `time-tracking` opens with `DROP TABLE IF EXISTS time_entries,
+  client_retainers, clients, users CASCADE`, which used to be everyone else's
+  problem.
+- `design-routes` and `time-tracking` get an **empty** database rather than a
+  clone. Both stand up their own cut-down `clients`, and the product's table
+  has NOT NULL columns their fixtures have no business knowing about. Adding a
+  slug to match the real schema "fixed" `design-routes` once and broke it
+  against the scratch database it is meant to run on.
+- **A database that cannot be created is a failure, not a skip.** The first
+  draft printed `SKIP` and carried on, which is how a job goes green having run
+  nothing: exactly the fault this work exists to end.
+- **No `psql`.** The CREATE and DROP go through `tests/db-admin.js` and the
+  `pg` package the backend already declares, so the runner works on a CI image
+  that ships no Postgres client and the client version matches the one the
+  product talks to.
+
+### The `db-tests` job
+
+One step, not seventeen. The script globs `tests/*.db.test.js`, so a new suite
+joins CI by existing. That is deliberate: the fifteen orphans existed because
+the only list naming them was one maintained by hand.
+
+**`composition-batches` is the whole cost of this job.** It puts twenty-six
+real renders through ffmpeg: measured at **7m00s wall and 15m41s of CPU on four
+cores**, so a two-core runner spends the better part of twenty minutes on the
+same work. Its internal drain deadline was eight minutes, which would have
+failed on any runner smaller than this container; it is twenty-five now. The
+assertion underneath is "all twenty-six rendered, unattended", not "quickly",
+and a wall-clock bound in CI tests the runner rather than the product. The
+bound is still there so a drainer that never starts fails on an assertion
+instead of on the job timeout.
+
+The whole sweep on this container: **17 passed, 0 failed**, with
+composition-batches at 447s and the other sixteen at thirteen seconds between
+them. So the job is one slow suite and sixteen free ones, and anything done to
+make it cheaper should be done to that suite rather than to the job.
+
+### The guard that watches the guards
+
+`platform-checks.yml` ends with a loop asserting every `tests/*.test.js` has a
+step. Two things about it:
+
+- **It strips comments before searching.** The first version counted a suite as
+  run when its name appeared anywhere in the file, and I was misled by exactly
+  that: a suite named in a comment at line 306 made me report "fourteen of
+  seventeen run nowhere" when the number was fifteen. A check that matches text
+  rather than behaviour is the same bug it exists to catch.
+- **For the `.db` suites it checks the invocation, not the names**, with a
+  pattern anchored to a step line (`^ *run: bash tests/run-db-tests\.sh *$`).
+  Unanchored, the check matches its own grep line and passes with the job
+  deleted. Tested both ways.
