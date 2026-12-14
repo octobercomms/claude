@@ -132,6 +132,27 @@ function claudeCostFromUsage(model, usage) {
   return inCost + writeCost + readCost + outCost + webSearchCostFromUsage(usage);
 }
 
+/**
+ * Short human note on what a response did with the cache, for a run log.
+ * Returns '' when nothing was cached, so a caller can append it unconditionally.
+ *
+ * Reads both write shapes for the same reason claudeCostFromUsage does, and
+ * matters most on the web-search calls: when a request carries a caching
+ * marker the API puts its own breakpoint on each server-tool result, so a
+ * healthy search loop reads a large prefix and writes only the new turn.
+ */
+function cacheNote(usage) {
+  if (!usage) return '';
+  const read = Number(usage.cache_read_input_tokens || 0);
+  const split = usage.cache_creation || null;
+  const write = split
+    ? Number(split.ephemeral_5m_input_tokens || 0) + Number(split.ephemeral_1h_input_tokens || 0)
+    : Number(usage.cache_creation_input_tokens || 0);
+  if (!read && !write) return '';
+  const k = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+  return `cache ${k(read)} read / ${k(write)} write`;
+}
+
 /** Fire-and-forget insert. Never throws. */
 function recordApiCost({ provider, feature, costUsd, clientId = null, meta = {} }) {
   if (!provider || !feature) return;
@@ -165,7 +186,7 @@ function recordClaudeCost({ model, response, feature, clientId, meta }) {
 }
 
 module.exports = {
-  recordApiCost, recordClaudeCost, claudeCostFromUsage,
+  recordApiCost, recordClaudeCost, claudeCostFromUsage, cacheNote,
   webSearchCostFromUsage, CLAUDE_PRICES, WEB_SEARCH_USD_PER_SEARCH,
   priceForModel, UNPRICED,
   // Exported so the cache report prices reads and writes with the same

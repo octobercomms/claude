@@ -61,7 +61,15 @@ Never guess — if you can't verify, set active to null and confidence "low".`;
       model: await model(),
       max_tokens: 800,
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4 }],
-      messages: [{ role: 'user', content: prompt }],
+      // Same reason as journalistScout: the marker is what makes the API cache
+      // each web_search result between the turns of its internal loop. This
+      // prompt is ~300 tokens, well under any model's minimum cacheable
+      // prefix, so expect the marker to be ignored on most runs — it costs
+      // nothing when it is, and the sweep's cost is in the search turns.
+      messages: [{
+        role: 'user',
+        content: [{ type: 'text', text: prompt, cache_control: { type: 'ephemeral' } }],
+      }],
     });
   } catch { return null; }
   try {

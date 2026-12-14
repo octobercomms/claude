@@ -112,9 +112,20 @@ ok('the system prompt is already cached nearly everywhere', () => {
     'and callClaude wraps it, so every caller through it is cached');
 });
 
-ok('and the user turn, where the bulk is, is cached nowhere', () => {
-  // This is the lever. If a later change starts caching message content,
-  // this assertion is the one to update, deliberately.
+ok('the user turn is cached only where a loop reads it back', () => {
+  // The lever, pulled on 14 Dec 2026 for the three server-tool call sites.
+  // Those are one API call each, but web_search / web_fetch run an agentic
+  // loop inside the call and every internal turn re-reads the transcript so
+  // far — ~250k input tokens for one tender market, ~164k for one scout run.
+  // Anthropic caches each tool result between those turns, but only when the
+  // request already carries a marker of its own, so the marker is what turns
+  // the loop's re-reads into 0.1x reads. tests/search-loop-caching.test.js
+  // holds that contract per call site.
+  //
+  // Everywhere else the finding above still stands: a per-call user turn with
+  // nothing to read it back is the 'wasting' shape this report exists to name.
+  // Adding to this list means a loop, or repeated calls inside five minutes,
+  // that actually reads the prefix again.
   const all = [];
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -127,8 +138,10 @@ ok('and the user turn, where the bulk is, is cached nowhere', () => {
   const withCC = all.filter((f) => /cache_control/.test(fs.readFileSync(f, 'utf8')));
   assert.deepStrictEqual(
     withCC.map((f) => path.basename(f)).sort(),
-    ['claude.js', 'contentReviewer.js'],
-    'cache_control still appears in exactly two files, both on the system prompt');
+    ['claude.js', 'contentReviewer.js', 'journalistScout.js',
+      'pressMediaResearch.js', 'webSearch.js'],
+    'claude.js and contentReviewer.js cache the system prompt; the other three '
+    + 'cache the prompt of a server-tool search loop');
 });
 
 console.log(`cache-report    ✓ ${passed} assertions passed`);
