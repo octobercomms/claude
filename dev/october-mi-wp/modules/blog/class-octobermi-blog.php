@@ -1415,8 +1415,16 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 		$author   = $brief['author_id'] ? get_the_author_meta( 'display_name', (int) $brief['author_id'] ) : '';
 		$cadence  = self::cadence_label( $brief['cadence'] );
 		$to_draft = ! isset( $brief['publish_mode'] ) || 'auto' !== $brief['publish_mode'];
-		$cap      = (float) OctoberMI_Settings::get( 'monthly_cost_cap', 0 );
-		$spent    = OctoberMI_Usage::month_cost();
+		// Two different figures, depending on whose key paid for it. On a site
+		// using its own key, the site counted the tokens and estimated the
+		// cost. On one using a key October manages, the site never sees the
+		// key, the usage or the prices, so the platform reports what it has
+		// spent and against what cap; null means it has not reported yet, and
+		// the stat says so rather than showing a confident $0.00.
+		$managed  = OctoberMI_Usage::platform_spend();
+		$cap      = $managed ? (float) $managed['cap'] : (float) OctoberMI_Settings::get( 'monthly_cost_cap', 0 );
+		$spent    = $managed ? (float) $managed['spend'] : OctoberMI_Usage::month_cost();
+		$no_spend = ( null === $managed && OctoberMI_Settings::is_managed_key() );
 		$settings = admin_url( 'admin.php?page=' . OctoberMI_Admin::SLUG );
 
 		$notice    = isset( $_GET['octobermi_notice'] ) ? sanitize_text_field( wp_unslash( $_GET['octobermi_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1850,10 +1858,16 @@ class OctoberMI_Blog_Module extends OctoberMI_Module {
 							<span class="octobermi-stat-value">
 								<?php
 								// The cost cap is set in US dollars (Settings:
-								// monthly_cost_cap), so it is reported in US
+								// monthly_cost_cap, or the platform's own on a
+								// managed site), so it is reported in US
 								// dollars and labelled as such. Converting it
 								// here would invent a rate.
-								if ( $cap > 0 ) {
+								if ( $no_spend ) {
+									// A managed site before its first run on a
+									// build that reports spend. Nothing has
+									// been measured, so nothing is claimed.
+									esc_html_e( 'Managed by October', 'october-mi' );
+								} elseif ( $cap > 0 ) {
 									printf(
 										/* translators: 1: spend, 2: the cap. */
 										esc_html__( '$%1$s of $%2$s USD', 'october-mi' ),

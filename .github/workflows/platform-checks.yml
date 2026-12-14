@@ -504,6 +504,12 @@ jobs:
         run: node tests/wp-plugin-distribution.test.js
       - name: Guard — the managed-key proxy forwards a schema and nothing else
         run: node tests/wp-generate-guards.test.js
+      # The hero image is the one managed call that bills per attempt rather
+      # than per token, at roughly 150x the article beneath it. Before this
+      # endpoint existed the plugin's call 404'd and posts published with a
+      # blank space above them, which no guard could see.
+      - name: Guard — the hero-image endpoint is signed, capped and honest
+        run: node tests/wp-connect-image.test.js
       # The Library drop target recorded a file's name, type and size and
       # nothing about the picture, so a 90-second clip arrived on the timeline
       # 3.2 seconds long — the editor's fallback length for a source with no

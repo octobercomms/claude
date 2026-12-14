@@ -101,11 +101,14 @@ class OctoberMI_Blog_Images {
 	 * Returns attachment id, 0 to skip, or WP_Error.
 	 */
 	private static function generate_via_platform( $prompt, $post_id, array $gen ) {
+		// No retry, and a timeout longer than the platform's own: an image is
+		// billed per attempt, so a second attempt after a slow first one pays
+		// twice for one picture. Better to go without a hero this week.
 		$response = OctoberMI_Client::send(
 			'image',
 			array( 'prompt' => 'Editorial hero image, no text or logos in the image. ' . $prompt, 'post_title' => get_the_title( $post_id ) ),
 			'ai.image',
-			array( 'blocking' => true, 'retries' => 1, 'timeout' => 120 )
+			array( 'blocking' => true, 'retries' => 0, 'timeout' => 180 )
 		);
 		if ( is_wp_error( $response ) ) {
 			return $response;
@@ -113,7 +116,9 @@ class OctoberMI_Blog_Images {
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( $code < 200 || $code >= 300 ) {
-			// 404 = platform hasn't shipped the image endpoint yet; skip quietly.
+			// 404 = an older platform build with no image endpoint. Skip to the
+			// site's own generator rather than failing the post; attach_hero
+			// logs the "no hero anywhere" line if that comes up empty too.
 			if ( 404 === $code ) {
 				return 0;
 			}
@@ -122,6 +127,11 @@ class OctoberMI_Blog_Images {
 		}
 		if ( ! is_array( $data ) ) {
 			return 0;
+		}
+		// The platform reports what the site has spent this month, because the
+		// site cannot work it out: it holds no key and never sees the prices.
+		if ( ! empty( $data['spend'] ) ) {
+			OctoberMI_Usage::record_platform( $data['spend'] );
 		}
 
 		// Inline base64?

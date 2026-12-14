@@ -5203,3 +5203,75 @@ It went from four sites to three and every check still passed. Its floor was
 `< 3`, so it passed too. A guard that goes quiet reads exactly like a guard
 that is satisfied: the matcher now resolves a variable back to its assignment,
 and the floor is the real count.
+
+---
+
+## 22. A feature can be fully built and still never run (14 December 2026)
+
+Two faults on the same screen, found an hour apart, with the same shape:
+working code on a route nothing completes.
+
+**The hero image.** `OctoberMI_Blog_Images::attach_hero()` tries the media
+library, then asks the platform to draw one, then falls back to the site's own
+Gemini key. All three were written. On octobercomms.com the library matched
+nothing, the platform call hit `POST /api/wp-connect/image`, which **did not
+exist**, and the 404 was read as "the platform has not shipped this yet" and
+returned 0. The last route needs a Gemini key the site does not hold. So every
+autopilot post published with no picture, for months, while the Blog Autopilot
+screen reported a successful run. The only trace was one `blog.hero` log line
+nobody reads.
+
+The endpoint exists now and draws with October's fal account
+(`fal-ai/nano-banana-pro`, `WP_PLUGIN_IMAGE_MODEL` to swap it). Three things
+about it are not negotiable:
+
+- **It is billed per attempt, not per token.** One hero is ~$0.15, roughly 150x
+  the article beneath it. So it is checked against the monthly cap *before* fal
+  is called, and refused when the month has room for the words but not the
+  picture. The plugin sends `retries => 0`: a retry after a slow attempt pays
+  twice for one image.
+- **The platform gives up first.** fal's timeout is 150s inside the plugin's
+  180s HTTP timeout. The other way round, a site hangs up on an image it has
+  already paid for.
+- **The cap query covers `wp_plugin\_%`, not one feature.** The article and the
+  hero that sits above it are one site's bill. A cap that only saw the text
+  would let the pictures run past it unseen.
+
+**The spend figure.** The same screen read **Spent this month $0.00 USD**
+however many posts had been written. `OctoberMI_Usage::record()` counts tokens,
+and a managed site never sees any: it posts the request and gets prose back. So
+the counter the screen reads is fed by a code path that site never takes. Not
+stale, not missing. Zero, stated with the confidence of a measurement, on a
+screen whose whole purpose is telling the truth about an unattended run.
+
+`/generate` and `/image` now return
+`spend: { month_to_date_usd, cap_usd, period }`, stored in option
+`octobermi_platform_spend` and read by `OctoberMI_Usage::platform_spend()`.
+Two details worth keeping:
+
+- **The total is `before.spend + this call's cost`, not a re-read.**
+  `recordClaudeCost` is fire-and-forget, so querying the table after the call
+  would sometimes count it and sometimes not. A figure that moves at random is
+  worse than no figure.
+- **`period` comes from the same query that summed the window**
+  (`to_char(date_trunc('month', now()), 'YYYY-MM')`), and `platform_spend()`
+  returns null when it is not `gmdate('Y-m')`. The fault being fixed is a
+  confident wrong number; last month's total shown as this month's would be a
+  second one. Before the first report arrives the screen says **Managed by
+  October**, not `$0.00`.
+
+**The lesson, which is the same one both times.** A fallback chain whose last
+link needs a credential the site does not have is a feature that does nothing,
+and it looks identical to a feature that decided not to act. Neither of these
+had a test, because the test that would have caught them is not a unit test of
+any function here — it is "does the thing the screen claims actually happen".
+`tests/wp-connect-image.test.js` and `tests/platform-spend.php` are as close as
+this repo gets: they stub the DB, fal and the options table, and pin the
+behaviour rather than the shape.
+
+**Housekeeping found on the way.** `src/routes/wpGenerateGuards.test.js` had
+existed since 10 December and was in no CI step; PR #2197 added a second file
+for the same module at `tests/wp-generate-guards.test.js`, which was. The two
+are now one file, in `tests/`, where the glob guard and CI can both see it.
+Before adding a test for a module, check whether one is sitting beside it:
+this repo has both conventions, and `tests/` is the one CI reads.

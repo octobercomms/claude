@@ -12,6 +12,7 @@ const pool = require('../db');
 const { encrypt, decrypt } = require('../utils/encryption');
 const { withDbRetry } = require('../utils/dbRetry');
 const claude = require('../services/claude');
+const fal = require('../connectors/fal');
 
 const router = express.Router();
 
@@ -207,7 +208,10 @@ function ingest(fallbackType) {
 // request here and OMI performs the call with the platform-held key, enforcing
 // a model allow-list and a per-client monthly cost cap, and logging the spend.
 
-const { assessGenerate, jsonSchemaFormat, makeBurstLimiter } = require('./wpGenerateGuards');
+const {
+  assessGenerate, jsonSchemaFormat, assessImage,
+  IMAGE_MODEL, IMAGE_PRICE_USD, IMAGE_ASPECT, makeBurstLimiter,
+} = require('./wpGenerateGuards');
 
 // Default monthly managed-generation ceiling per client (USD). A per-client
 // override can be set as `monthly_cap_usd` in the connector credentials.
@@ -217,16 +221,28 @@ const DEFAULT_MONTHLY_CAP_USD = Number(process.env.WP_PLUGIN_MONTHLY_CAP_USD) > 
 // Safety net against a runaway site, on top of the router-wide rate limit.
 const allowBurst = makeBurstLimiter();
 
-// Month-to-date managed-generation spend for this client vs its cap.
-async function overMonthlyCap(clientId, cap) {
+// Month-to-date managed spend for this client, and the month it covers. Every
+// wp_plugin_* feature counts — the article and the hero that goes with it are
+// one site's bill, and a cap that only saw the text would let the pictures run
+// past it unseen. The period string describes the window this query actually summed,
+// so the plugin can tell a figure from this month apart from one left over
+// from last, rather than assuming the two clocks agree.
+//
+// Returned rather than compared here because the site needs the number: a
+// managed site has no key of its own, so its own usage counter never records
+// anything and the Blog Autopilot screen read "$0.00 spent this month" for
+// ever. A screen whose whole purpose is telling the truth about an unattended
+// run should not carry a figure that is always zero.
+async function monthlySpend(clientId) {
   const { rows } = await pool.query(
-    `SELECT COALESCE(SUM(cost_usd), 0) AS spend
+    `SELECT COALESCE(SUM(cost_usd), 0) AS spend,
+            to_char(date_trunc('month', now()), 'YYYY-MM') AS period
        FROM api_cost_events
-      WHERE client_id = $1 AND feature = 'wp_plugin_generate'
+      WHERE client_id = $1 AND feature LIKE 'wp_plugin\\_%'
         AND ts >= date_trunc('month', now())`,
     [clientId]
   );
-  return Number(rows[0]?.spend || 0) >= cap;
+  return { spend: Number(rows[0]?.spend || 0), period: String(rows[0]?.period || '') };
 }
 
 router.post('/generate', verifySignature, async (req, res) => {
@@ -249,7 +265,8 @@ router.post('/generate', verifySignature, async (req, res) => {
       return res.status(409).json({ message: 'Too many requests — slow down.' });
     }
     const cap = req.omiMonthlyCap || DEFAULT_MONTHLY_CAP_USD;
-    if (await overMonthlyCap(req.omiClientId, cap)) {
+    const before = await monthlySpend(req.omiClientId);
+    if (before.spend >= cap) {
       return res.status(409).json({ message: 'Monthly usage cap reached.' });
     }
 
@@ -266,12 +283,20 @@ router.post('/generate', verifySignature, async (req, res) => {
       feature: 'wp_plugin_generate',
       clientId: req.omiClientId,
     });
-    // `text` keeps the shape older plugin builds read; stop_reason and
-    // schema_enforced are additive.
+    // `text` keeps the shape older plugin builds read; everything else is
+    // additive. The spend figure is the month-to-date total read before this
+    // call plus this call's own cost: recordClaudeCost is fire-and-forget, so
+    // re-reading the table here would sometimes count this call and sometimes
+    // not, and a figure that moves at random is worse than no figure.
     return res.json({
       text: result.text,
       stop_reason: result.stop_reason,
       schema_enforced: result.schema_enforced,
+      spend: {
+        month_to_date_usd: Number((before.spend + Number(result.cost_usd || 0)).toFixed(4)),
+        cap_usd: Number(cap),
+        period: before.period,
+      },
     });
   } catch (err) {
     console.error('[wp-connect] generate failed:', err.message);
@@ -284,6 +309,70 @@ router.post('/generate', verifySignature, async (req, res) => {
       return res.status(502).json({ message: `The model API rejected the request: ${err.message}` });
     }
     return res.status(502).json({ message: 'Generation failed upstream.' });
+  }
+});
+
+// ─── MANAGED HERO IMAGES ─────────────────────────────────────────────────────
+// Same bargain as /generate, for pictures. A managed site holds no image key,
+// so it sends the art direction and the platform draws the hero with October's
+// fal account, bills it against the same monthly cap, and returns a URL.
+//
+// Before this existed the plugin called here, got a 404, treated it as "not
+// shipped yet" and fell through to a Gemini key the site does not have. The
+// result was a run of posts published with no picture, and a screen that said
+// nothing was wrong. The failure modes below all answer with a reason.
+router.post('/image', verifySignature, async (req, res) => {
+  try {
+    const verdict = assessImage({
+      connectorStatus: req.omiConnectorStatus,
+      prompt: (req.body && req.body.prompt),
+    });
+    if (verdict.code !== 200) {
+      return res.status(verdict.code).json({ message: verdict.message });
+    }
+    if (!allowBurst(req.omiClientId)) {
+      return res.status(409).json({ message: 'Too many requests — slow down.' });
+    }
+
+    // Checked before drawing, because the bill lands whether or not we like
+    // the result. An image is ~150x the cost of the article it sits above.
+    const cap = req.omiMonthlyCap || DEFAULT_MONTHLY_CAP_USD;
+    const before = await monthlySpend(req.omiClientId);
+    if (before.spend + IMAGE_PRICE_USD > cap) {
+      return res.status(409).json({ message: 'Monthly usage cap reached.' });
+    }
+
+    // 150s, inside the plugin's own 180s HTTP timeout: a site that gives up
+    // first pays for an image nobody receives.
+    const result = await fal.run(
+      IMAGE_MODEL,
+      { prompt: verdict.prompt, num_images: 1, aspect_ratio: IMAGE_ASPECT },
+      {
+        feature: 'wp_plugin_image',
+        clientId: req.omiClientId,
+        costUsd: IMAGE_PRICE_USD,
+        timeoutMs: 150_000,
+      }
+    );
+    if (!result.url) {
+      return res.status(502).json({ message: 'The image model returned no image.' });
+    }
+
+    return res.json({
+      image_url: result.url,
+      model: IMAGE_MODEL,
+      spend: {
+        month_to_date_usd: Number((before.spend + IMAGE_PRICE_USD).toFixed(4)),
+        cap_usd: Number(cap),
+        period: before.period,
+      },
+    });
+  } catch (err) {
+    // fal's own errors already name what it rejected (bad key, unknown model,
+    // no credit). Passing that through is the difference between a site admin
+    // fixing it and a site admin filing a ticket.
+    console.error('[wp-connect] image failed:', err.message);
+    return res.status(502).json({ message: err.message || 'Image generation failed upstream.' });
   }
 });
 

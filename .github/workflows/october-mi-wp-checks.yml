@@ -83,6 +83,13 @@ jobs:
         run: php tests/truncation.php
       - name: The article request carries a schema the API will enforce
         run: php tests/structured-output.php
+      # A managed site never sees a key, a token count or a price, so the one
+      # money figure on the Blog Autopilot screen read $0.00 however many
+      # posts it had written. The platform reports the real total now; this
+      # checks the plugin stores it, and never shows last month's as this
+      # month's.
+      - name: The spend figure on a managed site is the platform's, or none
+        run: php tests/platform-spend.php
       # Reads every static call in the plugin and checks the method exists.
       # PHP resolves these at the moment they run, so a typo on an error path
       # ships looking correct and fails in front of whoever hit that path.
