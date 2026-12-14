@@ -243,12 +243,13 @@ async function run() {
     // hand, raced the drainer, and found three rendered.
     // Twenty-five minutes, not eight. The assertion below is that all
     // twenty-six rendered unattended, not that they were quick: this is
-    // twenty-six real ffmpeg renders, measured at 7m00s wall and 15m41s of
-    // CPU on four cores, so a two-core CI runner spends the better part of
-    // twenty minutes on the same work and the old bound failed it for being
-    // a smaller machine. The bound is still here so a genuine hang, a
-    // drainer that never starts or a job stuck claiming, fails rather than
-    // running until the job times out with no assertion to point at.
+    // twenty-six real ffmpeg renders, 447s on a four-core dev container and
+    // 423s on a GitHub runner. Eight minutes left about thirty seconds of
+    // headroom on the machines measured, which is a bound that fails on a
+    // busy runner rather than on a bug. The bound is still here so a genuine
+    // hang, a drainer that never starts or a job stuck claiming, fails on an
+    // assertion rather than running until the job times out with nothing to
+    // point at.
     const deadline = Date.now() + 1500000;
     for (;;) {
       const d = await queue.depth();

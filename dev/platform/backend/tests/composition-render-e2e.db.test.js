@@ -22,18 +22,30 @@
  * with its assets on the sources, the real queue, the real drainer, and then
  * ffprobe and a pixel on the output.
  *
- *   DB_HOST=/tmp DB_PORT=55434 DB_NAME=omi DB_USER=postgres \
+ *   bash tests/run-db-tests.sh
+ *
+ * or, against a database you have already built:
+ *
+ *   DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=postgres DB_NAME=omi_scratch \
  *     node tests/composition-render-e2e.db.test.js
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const pool = require('/home/user/claude/dev/platform/backend/src/db');
-const queue = require('/home/user/claude/dev/platform/backend/src/services/compositionRenderQueue');
-const runner = require('/home/user/claude/dev/platform/backend/src/services/compositionRenderRunner');
+// Relative, via __dirname. These three were absolute paths into one
+// container's checkout, which is a module-not-found anywhere else, and this
+// suite ran nowhere else until the db-tests job existed. The scratch
+// directory was worse: a path under /tmp/claude-0/ naming a session that has
+// since ended.
+const pool = require('../src/db');
+const queue = require('../src/services/compositionRenderQueue');
+const runner = require('../src/services/compositionRenderRunner');
 
-const S = '/tmp/claude-0/-home-user-claude/3f341b3a-320b-5781-ae35-9a74a41b078d/scratchpad/e2e';
-const UPLOADS = '/home/user/claude/dev/platform/backend/uploads';
+const BACKEND = path.join(__dirname, '..');
+const SHARED = path.join(BACKEND, '..', 'shared');
+const S = path.join(os.tmpdir(), 'omi-render-e2e');
+const UPLOADS = path.join(BACKEND, 'uploads');
 const CLIENT = '44444444-4444-4444-8444-444444444444';
 const W = 216, H = 384, FPS = 25;
 
@@ -72,8 +84,10 @@ const ok = (c, l) => { console.log(c ? '  ok   ' + l : '  FAIL ' + l); if (!c) f
     [CLIENT, bedName, `/api/brand/file/${CLIENT}/${bedName}`]);
   const bedId = ar[0].id;
 
-  const { bindTemplate } = await import('/home/user/claude/dev/platform/shared/compositionTemplate.mjs');
-  const tpl = JSON.parse(fs.readFileSync('/home/user/claude/dev/platform/shared/templates/stills-montage.json','utf8'));
+  const { bindTemplate } = await import(
+    require('url').pathToFileURL(path.join(SHARED, 'compositionTemplate.mjs')).href);
+  const tpl = JSON.parse(
+    fs.readFileSync(path.join(SHARED, 'templates', 'stills-montage.json'), 'utf8'));
   const comp = bindTemplate({ ...tpl, size:{width:W,height:H}, fps:FPS }, {
     stills: assetIds.map(id => ({ kind:'clip', asset:id, duration:10, width:W, height:H, fps:FPS })),
     titles: ['GRADE II LISTED','HACKNEY 2026'],

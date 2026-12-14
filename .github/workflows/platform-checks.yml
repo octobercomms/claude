@@ -704,6 +704,14 @@ jobs:
       # not exist.
       - name: Guard — SQL only names tables that exist
         run: node tests/sql-tables.test.js
+      # Added after composition-render-e2e.db.test.js was found requiring
+      # /home/user/claude/dev/platform/backend/src/db — an absolute path into
+      # one container's checkout, which is a module-not-found on any CI runner.
+      # drives-portable.test.js had checked exactly this for ../../drives since
+      # 2 November; the lesson was written down and the guard was scoped to the
+      # folder where it happened. This one covers src, tests and migrations.
+      - name: Guard — nothing in the backend names one particular machine
+        run: node tests/portable-paths.test.js
       - name: Guard — snap engine finds edges within threshold and excludes the dragged item
         run: node tests/snap.test.js
       - name: Guard — the render route starts ffmpeg, tracks progress and serves the file
@@ -1002,9 +1010,11 @@ jobs:
   # still here, and that is the only hand-kept part left.
   #
   # Slow on purpose. composition-batches puts twenty-six real renders through
-  # ffmpeg: 7m00s wall and 15m41s of CPU on four cores, so budget the better
-  # part of twenty minutes on a two-core runner. The other sixteen are seconds
-  # each. The timeout below is a backstop for a hang, not a target.
+  # ffmpeg: 423s on a GitHub runner, measured, against 447s on a four-core dev
+  # container — so the runner is not the slower machine, which the first
+  # estimate here assumed it would be. The other sixteen come to thirteen
+  # seconds between them. The timeout below is a backstop for a hang, not a
+  # target.
   db-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 45

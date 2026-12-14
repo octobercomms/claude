@@ -40,9 +40,9 @@
 # Postgres client at all.
 #
 # Worth knowing: composition-batches runs twenty-six real renders through
-# ffmpeg and takes minutes rather than seconds. Measured at 7m00s wall and
-# 15m41s of CPU on four cores, so expect the better part of twenty minutes on
-# a two-core runner. It is not stuck.
+# ffmpeg and takes minutes rather than seconds. Measured at 447s on a four-core
+# dev container and 423s on a GitHub runner. The other sixteen come to thirteen
+# seconds between them. It is not stuck.
 set -u
 cd "$(dirname "$0")/.."
 

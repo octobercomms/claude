@@ -5347,19 +5347,48 @@ joins CI by existing. That is deliberate: the fifteen orphans existed because
 the only list naming them was one maintained by hand.
 
 **`composition-batches` is the whole cost of this job.** It puts twenty-six
-real renders through ffmpeg: measured at **7m00s wall and 15m41s of CPU on four
-cores**, so a two-core runner spends the better part of twenty minutes on the
-same work. Its internal drain deadline was eight minutes, which would have
-failed on any runner smaller than this container; it is twenty-five now. The
-assertion underneath is "all twenty-six rendered, unattended", not "quickly",
-and a wall-clock bound in CI tests the runner rather than the product. The
-bound is still there so a drainer that never starts fails on an assertion
-instead of on the job timeout.
+real renders through ffmpeg: **447s on this four-core container, 423s on a
+GitHub runner**. The sixteen others come to thirteen seconds between them, so
+the job is one slow suite and sixteen free ones, and anything done to make it
+cheaper belongs in that suite rather than in the job.
 
-The whole sweep on this container: **17 passed, 0 failed**, with
-composition-batches at 447s and the other sixteen at thirteen seconds between
-them. So the job is one slow suite and sixteen free ones, and anything done to
-make it cheaper should be done to that suite rather than to the job.
+Its internal drain deadline was eight minutes, which left about thirty seconds
+of headroom on both machines measured: a bound that fails on a busy runner
+rather than on a bug. It is twenty-five minutes now. The assertion underneath
+is "all twenty-six rendered, unattended", not "quickly", and a wall-clock bound
+in CI mostly tests the runner. The bound stays so a drainer that never starts
+fails on an assertion instead of on the job timeout.
+
+**I sized that wrong first time and should not have.** I assumed a GitHub
+runner would be half this container and budgeted twenty minutes from a CPU-time
+figure. The runner was *faster*. Where a number can be measured rather than
+extrapolated, measure it; the first CI run gives it for free.
+
+### And the first CI run found one more
+
+`composition-render-e2e.db.test.js` did
+`require('/home/user/claude/dev/platform/backend/src/db')`, and three more like
+it, plus a scratch directory under `/tmp/claude-0/.../scratchpad/e2e` naming a
+session that has long ended. Absolute paths into one container's checkout. It
+passed here, on the container that wrote it, and died on the runner with
+`Cannot find module`. Which is the whole thesis of this section arriving on cue:
+a suite that has only ever run in one place carries that place around with it.
+
+`tests/drives-portable.test.js` has checked for exactly this since 2 November,
+when two browser drives were found unrunnable for days. The lesson was written
+down and the guard was scoped to `../../drives`, the folder where it happened.
+Six weeks later the same bug was in `tests/`, where nothing was looking.
+
+`tests/portable-paths.test.js` now walks `src`, `tests` and `migrations` for
+home directories, `/tmp/claude-` scratchpads and `/opt/node-tools` paths,
+skipping lines that open as comments, because a path described in prose is a
+description and not a dependency. It builds its own self-test samples out of
+string fragments rather than exempting its own filename: an exemption would
+also hide a real absolute path added here later, which is how exemptions go
+quietly wrong.
+
+**When a guard catches something, ask what else has that shape before scoping
+it to the folder you found it in.**
 
 ### The guard that watches the guards
 
