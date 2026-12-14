@@ -349,6 +349,11 @@ class YAA_Projects_Admin {
 		self::guard( 'yaa_workflow' );
 		$pid = (int) ( $_POST['project_id'] ?? 0 );
 		$eid = (int) ( $_POST['email_id'] ?? 0 );
+		// Persist whatever is in the compose box before sending, so edits to the
+		// pre-written template actually go out instead of the original draft.
+		if ( isset( $_POST['body'] ) || isset( $_POST['subject'] ) ) {
+			YAA_Email::update_draft( $eid, sanitize_text_field( wp_unslash( $_POST['subject'] ?? '' ) ), wp_kses_post( wp_unslash( $_POST['body'] ?? '' ) ) );
+		}
 		$res = YAA_Email::send( $eid );
 		if ( is_wp_error( $res ) ) {
 			set_transient( 'yaa_send_err_' . get_current_user_id(), $res->get_error_message(), 120 );
@@ -1337,7 +1342,6 @@ JS;
 				</div>
 			<?php else : ?>
 				<form method="post" action="<?php echo esc_url( $post_url ); ?>" class="yaa-email-form">
-					<input type="hidden" name="action" value="yaa_email_save">
 					<input type="hidden" name="project_id" value="<?php echo esc_attr( $pid ); ?>">
 					<input type="hidden" name="email_id" value="<?php echo esc_attr( (int) $email->id ); ?>">
 					<?php wp_nonce_field( 'yaa_workflow' ); ?>
@@ -1346,15 +1350,9 @@ JS;
 					<label><?php echo $has_cta ? esc_html__( 'Body (the “view preview & pay” button is added automatically)', 'your-architect-archie' ) : esc_html__( 'Body', 'your-architect-archie' ); ?></label>
 					<textarea name="body" rows="9" class="yaa-input"><?php echo esc_textarea( $email->body ); ?></textarea>
 					<div class="yaa-inline">
-						<button class="yaa-btn ghost"><?php esc_html_e( 'Save draft', 'your-architect-archie' ); ?></button>
+						<button class="yaa-btn ghost" type="submit" name="action" value="yaa_email_save"><?php esc_html_e( 'Save draft', 'your-architect-archie' ); ?></button>
+						<button class="yaa-btn" type="submit" name="action" value="yaa_email_send" onclick="return confirm('Send this email to the client?');"><?php esc_html_e( 'Send to client', 'your-architect-archie' ); ?></button>
 					</div>
-				</form>
-				<form method="post" action="<?php echo esc_url( $post_url ); ?>" class="yaa-inline" onsubmit="return confirm('Send this email to the client?');">
-					<input type="hidden" name="action" value="yaa_email_send">
-					<input type="hidden" name="project_id" value="<?php echo esc_attr( $pid ); ?>">
-					<input type="hidden" name="email_id" value="<?php echo esc_attr( (int) $email->id ); ?>">
-					<?php wp_nonce_field( 'yaa_workflow' ); ?>
-					<button class="yaa-btn"><?php esc_html_e( 'Send to client', 'your-architect-archie' ); ?></button>
 				</form>
 			<?php endif; ?>
 		</div>
