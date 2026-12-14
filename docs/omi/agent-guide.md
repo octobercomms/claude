@@ -3158,16 +3158,23 @@ say which account it came from rather than implying a read that is not there.
 
 ### The .db tests had rotted, and now there is one command (31 Oct 2026)
 
+> **Corrected on 14 December 2026.** Everything below about *why* these rot
+> still holds. What is no longer true is the claim that CI cannot run them:
+> the `db-tests` job runs all seventeen on a Postgres service, each against its
+> own clone of the schema, and `DB_NAME` is no longer read. Read §23 for the
+> runner as it is now; this section is the history of how it got there, and the
+> two traps it names are still live.
+
 `npm run test:db` in `dev/platform/backend`, with a real Postgres:
 
 ```
-DB_HOST=/tmp DB_PORT=55434 DB_USER=postgres DB_NAME=omi npm run test:db
-→ 11 passed, 1 failed
+DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=postgres DB_PASSWORD=postgres npm run test:db
+→ 17 passed, 0 failed
 ```
 
-These are the tests CI cannot run, because it has no Postgres, so they are
-deliberately out of `platform-checks.yml`. The cost of that is rot, and on 31
-October **three of twelve could not run at all**:
+At the time these were thought to be tests CI could not run, for want of a
+Postgres, and they sat outside `platform-checks.yml` on that basis. The cost of
+that was rot, and on 31 October **three of twelve could not run at all**:
 
 - `assets.db.test.js` and `client-php-audit.db.test.js` could not insert their
   fixtures. `clients.slug`, `users.password_hash` and
@@ -3187,17 +3194,22 @@ its own minimal schema, where `clients` is two columns. Run it against `omi`
 and it fails on a trigger that already exists; "fix" its fixture to supply the
 product's NOT NULL `slug` and it then breaks on the empty database it is
 actually for. That repair was made and reverted within the hour. The runner
-script creates and drops a scratch database for it, and the list of tests
-needing one is at the top of `tests/run-db-tests.sh`.
+script gives it an empty database of its own; the two suites that need one
+rather than a clone are named in the `case` inside the loop in
+`tests/run-db-tests.sh`, with the reason beside them.
 
-**`social-captions.db.test.js` is not self-contained and is still red.** It
-reads `social_posts WHERE id = '5555…'` without creating it, and TRUNCATEs
-`client_assets` before asserting on a brand kit drawn from them, so it has only
-ever passed on rows another test left behind. Making it green means writing a
-fixture whose palette yields `accent === '#C8701E'`, and reverse-engineering an
-input to satisfy an assertion is how you get a test that passes for the wrong
-reason. It needs whoever knows the intended palette. Daniel was asked on 31
-October and had not answered.
+**`social-captions.db.test.js` was not self-contained, and is green as of 14
+December.** It read `social_posts WHERE id = '5555…'` without creating it, and
+TRUNCATEd `client_assets` before asserting on a brand kit drawn from them, so
+it had only ever passed on rows another test left behind. It now creates its
+own `clients`, `social_batches` and `social_posts` rows, throws if the post was
+not created rather than asserting on `undefined`, and clears up after itself.
+The hex was not reverse engineered into a fixture, which was the right call:
+the accent a kit derives from a client's palette is asserted in
+`tests/captions.test.js` against a palette that file owns, and this suite
+exercises the kit through `applyKit: true` instead. Pinning the hex in both
+places would have tied this file to whatever the seed data held, which is the
+dependency the whole template-clone change exists to remove.
 
 Run the script after any migration that adds a NOT NULL column, and before
 claiming that a `.db` test protects anything.
@@ -5203,3 +5215,192 @@ It went from four sites to three and every check still passed. Its floor was
 `< 3`, so it passed too. A guard that goes quiet reads exactly like a guard
 that is satisfied: the matcher now resolves a variable back to its assignment,
 and the floor is the real count.
+
+---
+
+## 22. A feature can be fully built and still never run (14 December 2026)
+
+Two faults on the same screen, found an hour apart, with the same shape:
+working code on a route nothing completes.
+
+**The hero image.** `OctoberMI_Blog_Images::attach_hero()` tries the media
+library, then asks the platform to draw one, then falls back to the site's own
+Gemini key. All three were written. On octobercomms.com the library matched
+nothing, the platform call hit `POST /api/wp-connect/image`, which **did not
+exist**, and the 404 was read as "the platform has not shipped this yet" and
+returned 0. The last route needs a Gemini key the site does not hold. So every
+autopilot post published with no picture, for months, while the Blog Autopilot
+screen reported a successful run. The only trace was one `blog.hero` log line
+nobody reads.
+
+The endpoint exists now and draws with October's fal account
+(`fal-ai/nano-banana-pro`, `WP_PLUGIN_IMAGE_MODEL` to swap it). Three things
+about it are not negotiable:
+
+- **It is billed per attempt, not per token.** One hero is ~$0.15, roughly 150x
+  the article beneath it. So it is checked against the monthly cap *before* fal
+  is called, and refused when the month has room for the words but not the
+  picture. The plugin sends `retries => 0`: a retry after a slow attempt pays
+  twice for one image.
+- **The platform gives up first.** fal's timeout is 150s inside the plugin's
+  180s HTTP timeout. The other way round, a site hangs up on an image it has
+  already paid for.
+- **The cap query covers `wp_plugin\_%`, not one feature.** The article and the
+  hero that sits above it are one site's bill. A cap that only saw the text
+  would let the pictures run past it unseen.
+
+**The spend figure.** The same screen read **Spent this month $0.00 USD**
+however many posts had been written. `OctoberMI_Usage::record()` counts tokens,
+and a managed site never sees any: it posts the request and gets prose back. So
+the counter the screen reads is fed by a code path that site never takes. Not
+stale, not missing. Zero, stated with the confidence of a measurement, on a
+screen whose whole purpose is telling the truth about an unattended run.
+
+`/generate` and `/image` now return
+`spend: { month_to_date_usd, cap_usd, period }`, stored in option
+`octobermi_platform_spend` and read by `OctoberMI_Usage::platform_spend()`.
+Two details worth keeping:
+
+- **The total is `before.spend + this call's cost`, not a re-read.**
+  `recordClaudeCost` is fire-and-forget, so querying the table after the call
+  would sometimes count it and sometimes not. A figure that moves at random is
+  worse than no figure.
+- **`period` comes from the same query that summed the window**
+  (`to_char(date_trunc('month', now()), 'YYYY-MM')`), and `platform_spend()`
+  returns null when it is not `gmdate('Y-m')`. The fault being fixed is a
+  confident wrong number; last month's total shown as this month's would be a
+  second one. Before the first report arrives the screen says **Managed by
+  October**, not `$0.00`.
+
+**The lesson, which is the same one both times.** A fallback chain whose last
+link needs a credential the site does not have is a feature that does nothing,
+and it looks identical to a feature that decided not to act. Neither of these
+had a test, because the test that would have caught them is not a unit test of
+any function here — it is "does the thing the screen claims actually happen".
+`tests/wp-connect-image.test.js` and `tests/platform-spend.php` are as close as
+this repo gets: they stub the DB, fal and the options table, and pin the
+behaviour rather than the shape.
+
+**Housekeeping found on the way.** `src/routes/wpGenerateGuards.test.js` had
+existed since 10 December and was in no CI step; PR #2197 added a second file
+for the same module at `tests/wp-generate-guards.test.js`, which was. The two
+are now one file, in `tests/`, where the glob guard and CI can both see it.
+Before adding a test for a module, check whether one is sitting beside it:
+this repo has both conventions, and `tests/` is the one CI reads.
+
+## 23. The .db suites, and the production bug one of them was already holding (14 December 2026)
+
+Seventeen suites are named `*.db.test.js`. Two were in CI. The other fifteen ran
+only where a developer typed `npm run test:db`, against whichever database that
+developer happened to have, usually the shared `omi` one with its seed data.
+
+Three had rotted there. Nobody saw it, because the only place they ran was the
+one place nobody was looking.
+
+- **`reel-outcomes` was holding a live bug.** `reelOutcomes.record()` read
+  `SELECT width, height FROM assets`. There has never been a table called
+  `assets`; it is `client_assets`. So every judgement that carried an asset id
+  threw, and `record()` catches and returns null by design, so nothing
+  surfaced. The outcomes loop had been learning from the assetless fallback
+  path alone, in production, for as long as that line has existed.
+- **`composition-render-e2e` was reporting zero** from a renderer that was
+  recording correctly. Migration 251 split the library's `source` values and
+  `compositionRenderRunner.js` writes `composition`; the suite still looked for
+  `scene_render`.
+- **`social-captions` read a `clients` row and a `social_posts` row it never
+  created.** Against the developer's seeded database those rows were there.
+  Against an empty schema the asset insert hit a foreign key, the post came
+  back undefined, and the first assertion threw.
+
+The second and third are the same failure as the first, caught earlier: a suite
+whose passing depended on state nothing in the repo puts there.
+
+### What the runner does now
+
+`tests/run-db-tests.sh` builds the schema once from the migrations into a
+template database, then gives each suite its own clone of it. `CREATE DATABASE
+x TEMPLATE omi_base` is **about 80ms against 213 tables**, which is cheaper than
+one of these bugs by several orders of magnitude. Consequences worth keeping:
+
+- A suite that needs a row has to create it. There is no seed data to lean on.
+- Nothing one suite truncates or drops decides whether the next one passes.
+  `time-tracking` opens with `DROP TABLE IF EXISTS time_entries,
+  client_retainers, clients, users CASCADE`, which used to be everyone else's
+  problem.
+- `design-routes` and `time-tracking` get an **empty** database rather than a
+  clone. Both stand up their own cut-down `clients`, and the product's table
+  has NOT NULL columns their fixtures have no business knowing about. Adding a
+  slug to match the real schema "fixed" `design-routes` once and broke it
+  against the scratch database it is meant to run on.
+- **A database that cannot be created is a failure, not a skip.** The first
+  draft printed `SKIP` and carried on, which is how a job goes green having run
+  nothing: exactly the fault this work exists to end.
+- **No `psql`.** The CREATE and DROP go through `tests/db-admin.js` and the
+  `pg` package the backend already declares, so the runner works on a CI image
+  that ships no Postgres client and the client version matches the one the
+  product talks to.
+
+### The `db-tests` job
+
+One step, not seventeen. The script globs `tests/*.db.test.js`, so a new suite
+joins CI by existing. That is deliberate: the fifteen orphans existed because
+the only list naming them was one maintained by hand.
+
+**`composition-batches` is the whole cost of this job.** It puts twenty-six
+real renders through ffmpeg: **447s on this four-core container, 423s on a
+GitHub runner**. The sixteen others come to thirteen seconds between them, so
+the job is one slow suite and sixteen free ones, and anything done to make it
+cheaper belongs in that suite rather than in the job.
+
+Its internal drain deadline was eight minutes, which left about thirty seconds
+of headroom on both machines measured: a bound that fails on a busy runner
+rather than on a bug. It is twenty-five minutes now. The assertion underneath
+is "all twenty-six rendered, unattended", not "quickly", and a wall-clock bound
+in CI mostly tests the runner. The bound stays so a drainer that never starts
+fails on an assertion instead of on the job timeout.
+
+**I sized that wrong first time and should not have.** I assumed a GitHub
+runner would be half this container and budgeted twenty minutes from a CPU-time
+figure. The runner was *faster*. Where a number can be measured rather than
+extrapolated, measure it; the first CI run gives it for free.
+
+### And the first CI run found one more
+
+`composition-render-e2e.db.test.js` did
+`require('/home/user/claude/dev/platform/backend/src/db')`, and three more like
+it, plus a scratch directory under `/tmp/claude-0/.../scratchpad/e2e` naming a
+session that has long ended. Absolute paths into one container's checkout. It
+passed here, on the container that wrote it, and died on the runner with
+`Cannot find module`. Which is the whole thesis of this section arriving on cue:
+a suite that has only ever run in one place carries that place around with it.
+
+`tests/drives-portable.test.js` has checked for exactly this since 2 November,
+when two browser drives were found unrunnable for days. The lesson was written
+down and the guard was scoped to `../../drives`, the folder where it happened.
+Six weeks later the same bug was in `tests/`, where nothing was looking.
+
+`tests/portable-paths.test.js` now walks `src`, `tests` and `migrations` for
+home directories, `/tmp/claude-` scratchpads and `/opt/node-tools` paths,
+skipping lines that open as comments, because a path described in prose is a
+description and not a dependency. It builds its own self-test samples out of
+string fragments rather than exempting its own filename: an exemption would
+also hide a real absolute path added here later, which is how exemptions go
+quietly wrong.
+
+**When a guard catches something, ask what else has that shape before scoping
+it to the folder you found it in.**
+
+### The guard that watches the guards
+
+`platform-checks.yml` ends with a loop asserting every `tests/*.test.js` has a
+step. Two things about it:
+
+- **It strips comments before searching.** The first version counted a suite as
+  run when its name appeared anywhere in the file, and I was misled by exactly
+  that: a suite named in a comment at line 306 made me report "fourteen of
+  seventeen run nowhere" when the number was fifteen. A check that matches text
+  rather than behaviour is the same bug it exists to catch.
+- **For the `.db` suites it checks the invocation, not the names**, with a
+  pattern anchored to a step line (`^ *run: bash tests/run-db-tests\.sh *$`).
+  Unanchored, the check matches its own grep line and passes with the job
+  deleted. Tested both ways.

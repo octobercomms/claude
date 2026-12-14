@@ -1,6 +1,6 @@
 const Anthropic = require('@anthropic-ai/sdk');
 const axios = require('axios');
-const { recordClaudeCost, recordApiCost } = require('./costLog');
+const { recordClaudeCost, recordApiCost, claudeCostFromUsage } = require('./costLog');
 
 const MODEL = 'claude-sonnet-4-6';
 const DEEPSEEK_PRICES = { input: 0.27, output: 1.10 }; // $/M tokens, approx (deepseek-chat)
@@ -201,10 +201,17 @@ async function callClaudeProxyDetailed({ model, max_tokens, system, messages, te
   // stop_reason travels with the text: without it the plugin cannot tell a
   // reply that was cut off from one that was never JSON, and it reported the
   // second when it meant the first.
+  //
+  // cost_usd is this call's own cost, priced by the same function that writes
+  // the cost event, so the figure a site displays and the figure in OMI's cost
+  // log cannot disagree. Returned rather than re-read from the table because
+  // recordClaudeCost is deliberately fire-and-forget: a query run straight
+  // after it would sometimes include this call and sometimes not.
   return {
     text: blocks.map(b => b.text).join('\n').trim(),
     stop_reason: message.stop_reason || '',
     schema_enforced: schemaEnforced,
+    cost_usd: claudeCostFromUsage(model, message.usage),
   };
 }
 

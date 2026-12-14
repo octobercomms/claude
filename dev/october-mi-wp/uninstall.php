@@ -19,6 +19,7 @@ $options = array(
 	'octobermi_version',
 	'octobermi_jobs_db_version',
 	'octobermi_usage',
+	'octobermi_platform_spend',
 	'octobermi_blog_brief',
 	'octobermi_blog_context_pack',
 	'octobermi_blog_plan',

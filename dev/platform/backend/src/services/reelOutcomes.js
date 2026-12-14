@@ -74,8 +74,13 @@ async function record({ clientId, assetId = null, postId = null, words = [],
     // frame to read, and the check returns null rather than a tick.
     let frame = { width: null, height: null };
     if (assetId) {
+      // `client_assets`. There has never been a table called `assets`, so
+      // this threw on every judgement that carried an asset id — which is
+      // every judgement the caption pipeline makes. record() catches and
+      // returns null by design, so nothing surfaced: the outcomes loop was
+      // learning from the assetless fallback path alone.
       const { rows: a } = await pool.query(
-        'SELECT width, height FROM assets WHERE id = $1', [assetId]);
+        'SELECT width, height FROM client_assets WHERE id = $1', [assetId]);
       frame = { width: a[0]?.width || null, height: a[0]?.height || null };
     }
     const result = mod.checkReel({

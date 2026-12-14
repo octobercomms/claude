@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.17.0
+Stable tag: 1.18.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,13 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.18.0 =
+* Autopilot posts have been publishing with no picture. On a site using a key October manages, the plugin asks the platform to draw the hero image, the platform had no endpoint to answer with, and the call came back 404. The plugin read that as "not built yet", fell through to a Google image key the site does not hold, and published the post as it was. Nothing on the screen said a picture had been attempted; the only record was a line in the log.
+* The platform draws it now. The art direction the writer produces for each article goes to October's image account, comes back as a landscape hero, and is sideloaded into the media library with alt text, the same as a generated one always was. The site's own media library is still searched first, so a real photograph that fits still wins over a generated one.
+* The image is charged per attempt rather than per token, so it is checked against the monthly cap before it is drawn, never retried after a slow attempt, and refused outright when the month has room for the words but not the picture.
+* "Spent this month" on the Blog Autopilot screen said $0.00 USD however many posts had been written. The figure it reads is fed by token counts, and a managed site never sees any: it posts the request and gets prose back. The platform performs those calls and logs every one, so it now reports the month-to-date total and the cap with each article and each image, and the screen shows that. Before the first report arrives it says Managed by October rather than inventing a zero.
+* A figure from a month that is not the one on screen is never shown as this month's. The fault being fixed is a confident wrong number, and last month's total would be a second one.
 
 = 1.17.0 =
 * Autopilot stopped writing on 3 December and the reason was one pair of quotation marks. A 1,400-word article is several thousand characters of HTML inside a single JSON string, and the model has to escape every quote in it by hand. On 10 December it wrote the phrase the “people also search for” box into the body without escaping them, so the text value ended at character 2,612, the whole reply was rejected, and a post that had been written and paid for was thrown away. Autopilot writes weekly, so that one reply cost seven days of silence.

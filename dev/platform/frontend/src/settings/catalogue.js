@@ -70,9 +70,9 @@ export const KEY_GROUPS = [
     ],
   },
   {
-    title: 'fal.ai (Visualise)',
+    title: 'fal.ai (Visualise, blog hero images)',
     category: 'Generation',
-    hint: 'Single-key media aggregator behind the Visualise studio — generation, circle-and-fix inpainting, and faithful 4K upscales, pay-per-call. Also the consolidation target for the standalone image accounts. Get a key at fal.ai → Settings → API keys.',
+    hint: 'Single-key media aggregator behind the Visualise studio — generation, circle-and-fix inpainting, and faithful 4K upscales, pay-per-call. Also the consolidation target for the standalone image accounts. Without it, a paired WordPress site on a managed key publishes its Blog Autopilot posts with no hero image. Get a key at fal.ai → Settings → API keys.',
     keys: [
       { key: 'FAL_KEY', label: 'fal.ai API Key', placeholder: 'fal-… (fal.ai → Settings → API keys)', type: 'password' },
     ],

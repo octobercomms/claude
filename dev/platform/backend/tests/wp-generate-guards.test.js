@@ -19,7 +19,9 @@
 
 const assert = require('assert');
 const {
-  ALLOWED_MODELS, MAX_SCHEMA_BYTES, jsonSchemaFormat, assessGenerate, makeBurstLimiter,
+  ALLOWED_MODELS, MAX_SCHEMA_BYTES, jsonSchemaFormat, assessGenerate,
+  IMAGE_MODEL, IMAGE_PRICE_USD, MAX_PROMPT_CHARS, IMAGE_ASPECT, assessImage,
+  makeBurstLimiter,
 } = require('../src/routes/wpGenerateGuards');
 
 let failed = 0;
@@ -41,7 +43,29 @@ check('a revoked connector is refused before anything else is read', () => {
 
 check('a model off the list is refused', () => {
   assert.strictEqual(assessGenerate({ ...OK, model: 'gpt-4' }).code, 403);
+  assert.strictEqual(assessGenerate({ ...OK, model: '' }).code, 403);
+  assert.strictEqual(assessGenerate({ ...OK, model: undefined }).code, 403);
   assert.ok(ALLOWED_MODELS.includes('claude-sonnet-5'), 'the drafting model must stay allow-listed');
+  for (const m of ['claude-haiku-4-5-20251001', 'claude-sonnet-5', 'claude-opus-5']) {
+    assert.ok(ALLOWED_MODELS.includes(m), `the plugin uses ${m}`);
+  }
+});
+
+check('the status gate covers every non-active state, and comes first', () => {
+  assert.strictEqual(assessGenerate({ ...OK, connectorStatus: 'inactive' }).code, 403);
+  assert.strictEqual(assessGenerate({ ...OK, connectorStatus: null }).code, 200,
+    'a freshly paired site has no status yet and must still work');
+  // Revoked beats a bad model: the site is told it is cut off, not that it
+  // picked the wrong model, and nothing downstream is reached either way.
+  const v = assessGenerate({ ...OK, connectorStatus: 'revoked', model: 'gpt-4', messages: [] });
+  assert.strictEqual(v.code, 403);
+  assert.ok(/revoked/i.test(v.message), `expected the revocation first, got: ${v.message}`);
+});
+
+check('missing messages is refused however it is absent', () => {
+  assert.strictEqual(assessGenerate({ ...OK, messages: undefined }).code, 400);
+  assert.strictEqual(assessGenerate({ ...OK, messages: [] }).code, 400);
+  assert.strictEqual(assessGenerate({ ...OK, messages: 'hello' }).code, 400);
 });
 
 check('no output_config is not an error', () => {
@@ -106,6 +130,44 @@ check('missing messages still 400 ahead of the schema check', () => {
   const v = assessGenerate({ ...OK, messages: [], output_config: { format: null } });
   assert.strictEqual(v.code, 400);
   assert.ok(/messages/i.test(v.message), `expected the messages fault first, got: ${v.message}`);
+});
+
+// ── Hero images ──────────────────────────────────────────────────────────────
+// The picture above the article is billed per attempt and costs roughly 150x
+// the words below it, so the checks that gate it are worth pinning too.
+
+check('an image request with art direction passes, trimmed', () => {
+  const v = assessImage({ connectorStatus: 'active', prompt: '  a quiet studio, north light  ' });
+  assert.strictEqual(v.code, 200);
+  assert.strictEqual(v.prompt, 'a quiet studio, north light',
+    'the caller sends the checked value, so it must come back trimmed');
+});
+
+check('an image request from a revoked site is refused', () => {
+  assert.strictEqual(assessImage({ connectorStatus: 'revoked', prompt: 'anything' }).code, 403);
+  assert.strictEqual(assessImage({ connectorStatus: 'inactive', prompt: 'anything' }).code, 403);
+  assert.strictEqual(assessImage({ connectorStatus: null, prompt: 'anything' }).code, 200);
+});
+
+check('an image request with no usable prompt is refused', () => {
+  for (const prompt of [undefined, null, '', '   ', 42, {}, ['a']]) {
+    const v = assessImage({ connectorStatus: 'active', prompt });
+    assert.strictEqual(v.code, 400, `should be rejected: ${JSON.stringify(prompt)}`);
+    assert.strictEqual(v.prompt, '', 'a refused request must carry no prompt onward');
+  }
+});
+
+check('an essay is capped rather than drawn', () => {
+  const v = assessImage({ connectorStatus: 'active', prompt: 'x'.repeat(MAX_PROMPT_CHARS + 5000) });
+  assert.strictEqual(v.code, 200);
+  assert.strictEqual(v.prompt.length, MAX_PROMPT_CHARS);
+});
+
+check('the image settings are a model, a price and a landscape shape', () => {
+  assert.ok(/^[\w.-]+\/[\w./-]+$/.test(IMAGE_MODEL), `not a fal model slug: ${IMAGE_MODEL}`);
+  assert.ok(IMAGE_PRICE_USD > 0, 'an image that bills nothing would never reach the cap');
+  assert.ok(IMAGE_PRICE_USD < 1, `${IMAGE_PRICE_USD} per hero would eat a $20 cap in weeks`);
+  assert.strictEqual(IMAGE_ASPECT, '16:9', 'a blog hero is landscape');
 });
 
 check('the burst limiter still counts per client', () => {

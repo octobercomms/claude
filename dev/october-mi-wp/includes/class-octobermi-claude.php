@@ -360,6 +360,15 @@ class OctoberMI_Claude {
 			self::$last_stop_reason = (string) $data['stop_reason'];
 		}
 
+		// What this site has spent this month on the key October manages. The
+		// site cannot work this out for itself — it never sees the key, the
+		// model's usage figures or the prices — so the platform reports it
+		// with each generation. Absent on an older platform build, which is
+		// why the screen treats a missing figure as missing rather than zero.
+		if ( is_array( $data ) && ! empty( $data['spend'] ) ) {
+			OctoberMI_Usage::record_platform( $data['spend'] );
+		}
+
 		// Be tolerant of the platform's envelope shape ({text}, an Anthropic
 		// message object, {completion}, …) so a minor contract drift on the OMI
 		// side doesn't silently yield empty output.
