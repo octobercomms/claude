@@ -283,8 +283,15 @@ ok(html.includes('https://www.riba.org/x'), 'and a direct link');
 ok(alerts.subjectFor(sample, 'new').startsWith('RIBA:'),
   'the subject leads with the issuing body', alerts.subjectFor(sample, 'new'));
 ok(alerts.subjectFor(sample, 'new').includes('2027-01-09'), 'and carries the deadline in the subject line');
-ok(/^\d+ days left:/.test(alerts.subjectFor({ ...sample, deadline: '2026-12-13' }, 'd3')),
-  'a chase subject leads with the days left', alerts.subjectFor({ ...sample, deadline: '2026-12-13' }, 'd3'));
+// Three days out, counted from today rather than written down. The first
+// version of this hardcoded a date three days ahead of the day it was
+// written, so it passed that week and failed on the fourth day with
+// "-1 days left" — a green test with an expiry date on it, which is worse
+// than no test. A chase never fires on a passed deadline anyway: the
+// assertion above this one is the missed sweep taking it instead.
+const inThreeDays = new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+ok(/^\d+ days left:/.test(alerts.subjectFor({ ...sample, deadline: inThreeDays }, 'd3')),
+  'a chase subject leads with the days left', alerts.subjectFor({ ...sample, deadline: inThreeDays }, 'd3'));
 ok(alerts.alertHtml({ ...sample, deadline: null }).includes('not stated'),
   'an opportunity with no deadline says so rather than showing an empty row');
 ok(alerts.escapeHtml('<script>x</script>') === '&lt;script&gt;x&lt;/script&gt;',

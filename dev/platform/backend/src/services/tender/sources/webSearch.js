@@ -17,7 +17,7 @@
 const Anthropic = require('@anthropic-ai/sdk');
 const { resolveClosing, parseAmount } = require('../normalise');
 const { prefilter } = require('../classify');
-const { recordClaudeCost } = require('../../costLog');
+const { recordClaudeCost, cacheNote } = require('../../costLog');
 
 const MODEL = 'claude-sonnet-4-6';
 
@@ -168,7 +168,26 @@ async function searchMarket(client, marketName, { model, maxResults, maxSearches
   ];
   const searchOnly = [{ type: 'web_search_20250305', name: 'web_search', max_uses: maxSearches }];
 
-  const base = { model, max_tokens: 4000, messages: [{ role: 'user', content: prompt }] };
+  // Prompt caching. This is one API call, but web_search/web_fetch run an
+  // agentic loop inside it: every internal turn re-reads the whole transcript
+  // so far, which is why a single market call bills ~250k input tokens. A
+  // cache_control marker on the prompt switches that on — with caching enabled
+  // the API puts its own breakpoint on each server-tool result before the next
+  // iteration, so later turns read the grown prefix at 0.1x instead of paying
+  // full input price for it again.
+  //
+  // Sonnet 4.6 only caches a prefix of 1024 tokens or more. The UK brief clears
+  // that (~1.3k); the other three markets sit near it, and where a prefix falls
+  // short the marker is simply ignored — no entry, no write premium. Settings →
+  // Usage → prompt caching reports what each call actually did.
+  const base = {
+    model,
+    max_tokens: 4000,
+    messages: [{
+      role: 'user',
+      content: [{ type: 'text', text: prompt, cache_control: { type: 'ephemeral' } }],
+    }],
+  };
   // web_fetch is a beta API tool — it only activates when the request carries the
   // web-fetch beta flag. Send it via the beta namespace; if that path (or the
   // tool) isn't available on this account, fall back to plain web_search so the
@@ -196,7 +215,8 @@ async function searchMarket(client, marketName, { model, maxResults, maxSearches
   } catch { /* non-fatal */ }
   const text = (message.content || []).filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n');
   const items = extractArray(text);
-  log(`Web (${marketName}): ${items.length} found`);
+  const cache = cacheNote(message.usage);
+  log(`Web (${marketName}): ${items.length} found${cache ? ` (${cache})` : ''}`);
   return { items, sourceUrls: extractSourceUrls(message) };
 }
 

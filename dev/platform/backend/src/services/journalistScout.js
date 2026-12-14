@@ -13,7 +13,7 @@
 const Anthropic = require('@anthropic-ai/sdk');
 const pool = require('../db');
 const aiModels = require('./aiModels');
-const { recordClaudeCost, claudeCostFromUsage } = require('./costLog');
+const { recordClaudeCost, claudeCostFromUsage, cacheNote } = require('./costLog');
 const budget = require('./budget');
 const pr = require('./pr');
 
@@ -242,7 +242,16 @@ async function findCandidates(ctx, { maxResults = 25, maxSearches = 12, log = ()
       model: m,
       max_tokens: 4000,
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: maxSearches }],
-      messages: [{ role: 'user', content: buildPrompt(ctx, maxResults) }],
+      // cache_control turns on prompt caching for this request, which makes the
+      // API cache each web_search result before the next turn of its internal
+      // loop — the turns are what make this call expensive (12 searches, the
+      // whole transcript re-read each time). A prompt shorter than the model's
+      // minimum cacheable prefix just ignores the marker; it is never a
+      // surcharge. See webSearch.js for the longer note.
+      messages: [{
+        role: 'user',
+        content: [{ type: 'text', text: buildPrompt(ctx, maxResults), cache_control: { type: 'ephemeral' } }],
+      }],
     });
   } catch (e) { log(`journalistScout research failed: ${e.message}`); return []; }
   try {
@@ -250,6 +259,8 @@ async function findCandidates(ctx, { maxResults = 25, maxSearches = 12, log = ()
     // Keep the budget cache current within its 30s window — see the same
     // note in pressMediaResearch.
     budget.noteTaskSpend('media_research', claudeCostFromUsage(m, message.usage));
+    const cache = cacheNote(message.usage);
+    if (cache) log(`journalistScout (${ctx.client.name}): ${cache}`);
   } catch { /* non-fatal */ }
 
   const text = (message.content || []).filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n');

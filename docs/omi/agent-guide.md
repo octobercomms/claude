@@ -5066,3 +5066,56 @@ npm's own suggestion was cheerio 0.22.0, three majors back. The override holds
 the whole cheerio tree (19 services use it) on the patched parser instead, and
 it was exercised, not assumed: every selector shape in the repo, including
 `:contains()`, `[class*="x" i]` and `:nth-child`, against the saved fixtures.
+## 19. A web_search call bills like many calls (14 December 2026)
+
+**The shape.** `web_search` / `web_fetch` are Anthropic-side tools, so a call
+that uses them is one `messages.create` from OMI's side and an agentic loop at
+Anthropic's: the model searches, reads, thinks, searches again, and every one
+of those internal turns re-reads the whole transcript so far. There is no loop
+in OMI's code to find. The bill shows it instead: one tender market call
+averaged ~250k input tokens and one journalist-scout call ~164k, against prompts
+of roughly 1k. Three of the four most expensive Claude features in the cost log
+are this one shape.
+
+**The fix is opt-in, and it is one line.** Anthropic puts its own cache
+breakpoint on each server-tool result before the next iteration, so the later
+turns read the grown prefix at a tenth of the price — but only when the request
+already carries a `cache_control` marker of its own. A request with no marker
+gets no automatic breakpoints and pays full input price for every re-read. So
+the marker is not about caching the prompt (these prompts barely clear the
+minimum); it is the switch that turns the loop's internal re-reads into cache
+reads. Source:
+`platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching`,
+"Server tool results are cached automatically".
+
+**Where it is now.** On the prompt block of `tender/sources/webSearch.js`,
+`journalistScout.js` and `pressMediaResearch.js`, plus the `cacheableSystem`
+marker that `claude.js` and `mediaAssistant.js` already had.
+`tests/search-loop-caching.test.js` holds the contract: every server-tool call
+site either carries a marker or is named in `KNOWN_UNCACHED` with the reason it
+cannot help, so a new search loop cannot be added uncached by accident. Still
+uncached on purpose: `outletResolve.js` (Haiku 4.5 needs a 4096-token prefix and
+the whole prompt is a few hundred), `tender/addByUrl.js` (one fetch, no second
+iteration), `prospecting/research.js` (same shape as the scout, no spend in the
+window — the obvious next one to do).
+
+**Minimum cacheable prefix is per model and it is not monotonic.** Sonnet 4.6
+needs 1024 tokens, Haiku 4.5 needs 4096, the newest models 512. Below the
+minimum the marker is silently ignored: no entry, no write premium, no error.
+Of the four tender market briefs only the UK one (~1.3k tokens) clears 1024 on
+its own; the others sit just under it. That is why this change was shipped to be
+measured rather than declared.
+
+**Read the result, do not assume it.** Settings → Usage → prompt caching reports
+read and write tokens per feature and labels a feature that writes and never
+reads as **Wasting**, because a write costs 1.25x and a read 0.1x. The run logs
+now carry the same figures per call (`cacheNote` in `costLog.js`), so a Monday
+tender sweep says in its own log what the cache did. Before the change the panel
+read 0.1% of input served from cache across 1,495 Claude calls.
+
+**And the diagnosis trap.** The by-feature table under Settings → Usage → Cost
+log answers "what is costing money" directly, per feature, from
+`api_cost_events`. It sits below the fold, and guessing from the monthly totals
+instead produced a confident wrong answer in this session: Opportunity Radar was
+named as the December rise, and it is $0.55 of a $31.73 bill. Read the table
+first.
