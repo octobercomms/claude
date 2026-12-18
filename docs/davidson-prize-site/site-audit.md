@@ -361,18 +361,27 @@ The archive is cheap in phase 2 precisely because the model in section 4 already
 separates project, year and award status. Build the model properly in phase 1
 and the archive is a template over records that already exist.
 
-### Four things that could slow this down
+### Settled assumptions
+
+Daniel's call on 18 December 2026: proceed on the assumption that both of these
+transfer, without confirming them first.
 
 1. **FK Grotesk licence.** One self-hosted weight. Webfont licences are usually
-   per-domain and the domain is not changing, so this probably carries over, but
-   confirm who holds it. A substitute typeface changes the look of the site.
-2. **Ownership of the DNCO design.** If the Foundation owns the deliverable, the
-   existing CSS is a starting point and replication is exact. If not, the look
-   has to be rebuilt from observation, which adds two to three days.
-3. **Image resolution.** Project hero images on the live site are served at
+   per-domain and the domain is not changing, so it should carry over. Nobody
+   has checked who holds it.
+2. **Ownership of the DNCO design.** Taken as the Foundation's, so the existing
+   CSS is a legitimate starting point and replication can be exact.
+
+Both are assumptions, not verified facts, and the estimate depends on them. If
+either turns out wrong the look has to be rebuilt from observation, which adds
+two to three days. Worth re-checking only if someone raises it.
+
+### Two things that could still slow this down
+
+1. **Image resolution.** Project hero images on the live site are served at
    800 px wide. That is a ceiling on how good a new site can look unless the
    originals come from Caro or Hayes Davidson. Worth requesting early.
-4. **Krystal setup.** The free charity account has to be opened by a trustee
+2. **Krystal setup.** The free charity account has to be opened by a trustee
    with photographic ID, so it needs scheduling with the Foundation rather than
    being done in an afternoon.
 
