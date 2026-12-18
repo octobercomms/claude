@@ -345,6 +345,61 @@ Recommended order:
 Relaunching mid-cycle is worse than either launching with the theme or waiting a
 year. The 2027 announcement is the natural moment.
 
+### Build stack
+
+**Custom theme, no page builder.** The archive is 95 project entries and six
+prize years rendered from records, not hand-laid pages. Those want templates.
+Elementor free would only earn its place on the handful of one-off pages (About
+Alan, FAQ, terms, privacy), and the block editor with two or three custom blocks
+covers those without the dependency. Skip it.
+
+**Custom fields: build them into the theme.** The model in section 4 needs
+repeatable fields (key dates, team credits, jury relations) and galleries. In
+ACF those are Pro features, sold as an annual USD subscription tiered by site
+count. Registering the fields in theme code instead costs one to two extra days
+of build, removes a recurring licence and a plugin dependency, and lets the
+editing screens follow the prize-year workflow rather than a generic panel
+layout. Given the complaint is the editing experience, that is the right trade.
+
+### Hosting
+
+Cloudflare cannot host WordPress. WordPress needs PHP and MySQL, which Pages and
+Workers do not provide. Cloudflare's role is the free plan in front of a host,
+which also fixes the apex-and-www problem in section 2.2 with a redirect rule at
+no cost.
+
+| Route | Cost | Verdict |
+|---|---|---|
+| **Krystal Amethyst, charity scheme, plus Cloudflare free** | **£0** | Recommended |
+| Stay on Easily, plus Cloudflare free | £0 extra, already being paid | Workable if Easily offers PHP and MySQL. Their current charge is not known from outside. |
+| Krystal Business or VPS at the charity rate | 50% of list, hosting fees only | Only if the one-site limit becomes a problem |
+| Static export to Cloudflare Pages | £0 hosting | Wrong fit. Adds a publish step to a team that already finds publishing too hard. |
+
+**Krystal's charity offer, confirmed on their own pages on 18 December 2026.**
+A UK registered charity can host free on the Amethyst plan: one website, 10 GB
+storage, unlimited bandwidth, unlimited 5 GB mailboxes, unlimited MySQL and
+MariaDB databases, free SSL, daily snapshot backups kept for 31 days, LiteSpeed
+caching, and over 200 one-click applications including WordPress. UK data
+centres, 100% renewable power. The only condition is a link back to Krystal
+somewhere on the site.
+
+The Foundation is registered with the Charity Commission for England and Wales,
+so it qualifies.
+
+Two practical points for whoever sets it up:
+
+- **The account must be opened by a charity director or listed trustee**, and
+  Krystal raises a ticket asking that person to confirm trusteeship and supply a
+  clear copy of photographic ID (passport or driving licence). An administrator
+  cannot complete this alone. Krystal states the ID is used only for
+  verification and deleted afterwards.
+- **Amethyst covers one website.** The collaborators board runs on Cloudflare
+  Pages and does not count against it.
+
+10 GB is comfortable for 400 or more images, on the condition that the homepage
+film moves to YouTube or Vimeo rather than being self-hosted. It should move
+anyway: see section 2.1.
+
 ### What would sharpen the estimate
 
 The audit above is everything visible from outside. Two things would confirm
