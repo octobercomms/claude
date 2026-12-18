@@ -310,6 +310,72 @@ These do not need a new site and are hours of work, not weeks:
 Calendar time depends on review cycles, not build time. With a committee
 reviewing, 3 to 4 weeks is realistic for a 2 week build.
 
+### Replicate first, restructure after
+
+Daniel's preferred sequence, and the better one: stand up a like-for-like
+WordPress copy, then make structural changes on top. It separates two risks that
+are painful together, and it removes the Craft dependency before any design
+argument starts.
+
+**How big the design actually is.** Measured from the live stylesheet on
+18 December 2026:
+
+| | |
+|---|---|
+| Stylesheet | 154 KB, 312 rules |
+| Distinct classes | 147, resolving to roughly 20 components |
+| Media queries | 11 |
+| Typefaces | One: FK Grotesk Regular. A single weight, one `@font-face`. |
+| CSS custom properties | 3 |
+| Background colours | 4 |
+
+Components are `nav`, `header`, `hero`, `slant`, `entry`, `judge`, `shortlist`,
+`award`, `post-item`, `post-item-results`, `columns`, `video-player`,
+`breadcrumb`, `form`, `notice`, `reveal`, `button`, `logo`, `caption`,
+`aboutAlan`. There is no component library to reverse-engineer and no second
+weight to license. This is a small design, which is why replication is quick.
+
+**Phase 1, replication**
+
+| Step | Working days |
+|---|---|
+| Scrape content and assets, normalise | 1 |
+| WordPress, post types, fields, importer, run migration | 2 |
+| Theme, about 20 components at one weight | 2 to 3 |
+| Mailchimp embed, Jotform link, redirects, QA | 1 |
+| **Total** | **6 to 7** |
+
+A working replica on a staging URL inside a fortnight, comfortably.
+
+**Phase 2, structural**
+
+| Change | Working days |
+|---|---|
+| Filterable archive across all six years, by year, theme, award and discipline | 1 to 2 |
+| FAQ as structured rows, with content written | 0.5 |
+| Permanent "How to enter" page driven by prize-year status | 0.5 |
+| Accessibility pass: alt text, contrast, heading outline, `lang` | 1 |
+| **Total** | **3 to 4** |
+
+The archive is cheap in phase 2 precisely because the model in section 4 already
+separates project, year and award status. Build the model properly in phase 1
+and the archive is a template over records that already exist.
+
+### Four things that could slow this down
+
+1. **FK Grotesk licence.** One self-hosted weight. Webfont licences are usually
+   per-domain and the domain is not changing, so this probably carries over, but
+   confirm who holds it. A substitute typeface changes the look of the site.
+2. **Ownership of the DNCO design.** If the Foundation owns the deliverable, the
+   existing CSS is a starting point and replication is exact. If not, the look
+   has to be rebuilt from observation, which adds two to three days.
+3. **Image resolution.** Project hero images on the live site are served at
+   800 px wide. That is a ceiling on how good a new site can look unless the
+   originals come from Caro or Hayes Davidson. Worth requesting early.
+4. **Krystal setup.** The free charity account has to be opened by a trustee
+   with photographic ID, so it needs scheduling with the Foundation rather than
+   being done in an afternoon.
+
 ### Collaborators board integration, three routes
 
 | Route | Effort | Trade-off |
