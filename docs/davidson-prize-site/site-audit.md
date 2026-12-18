@@ -145,27 +145,123 @@ itself every year and there is no stable "How to enter" page.
 `/stories` loads all 34 posts and 35 images in one 20,798 px page. No pagination,
 no filter, no search.
 
-## 3. The real diagnosis
+## 3. The real diagnosis: the admin, not the front end
 
-The front end is competently designed. The design is not why the team calls it
-impossible to use.
+Confirmed with Daniel on 18 December 2026. The team's complaint is about the
+Craft control panel, not the public site.
 
-Every fault in section 2.3 and 2.4 is an editing failure, not a design failure:
-a published page left empty, a 2021 block never removed, two different weekdays
-for one deadline, tense that nobody went back to change, a policy untouched since
-2020. That is the signature of a CMS the team cannot or will not drive.
+The front end is competently designed. The design is not the problem.
 
-If the complaint is about publishing rather than browsing, moving to WordPress
-addresses it directly. If the complaint is about the public experience, the
-cheaper fix is section 5.
+### 3.1 No single source of truth for a prize year
 
-## 4. Content inventory for a migration
+Every fact about a cycle is hand-entered on two to four separate pages. Measured
+across the live 2026 pages:
+
+| Fact | Home | How to enter | Results index | /awards/2026 | /results/2026 | Copies |
+|---|:--:|:--:|:--:|:--:|:--:|:--:|
+| Theme line | yes | yes | yes | | yes | 4 |
+| Each jury member | yes | yes | | | yes | 3 |
+| Expert advisor | yes | yes | | | yes | 3 |
+| Creative partner | yes | yes | | yes | | 3 |
+| £10,000 prize | yes | yes | | | yes | 3 |
+| £5,000 honorarium | yes | yes | yes | | | 3 |
+| Entry deadline | yes | yes | | | | 2 |
+| Each finalist | | | | yes | yes | 2 |
+
+Rolling the site to 2027 means changing the theme line in four places, every
+judge in three, the prize value in three and the deadline in two. Miss one and
+the site contradicts itself. That is exactly what happened: the homepage says
+the deadline was Thursday 02 March 2026 and the how-to-enter page says Monday.
+
+### 3.2 The same people are typed three different ways
+
+The jury is not one record rendered three times. It is three separate hand-typed
+versions with different data in each:
+
+| Page | How Deborah Saunt appears |
+|---|---|
+| Home | Name, organisation, full bio. No role. |
+| How to enter | "Deborah Saunt, Founding Director of DSDHA (Chair)" as prose in a list |
+| /results/2026 | Name, role, organisation. No bio, no Chair. |
+
+The expert advisor is labelled "Expert Advisor – Dinah Bornat" on the homepage
+and "Expert Advisor to the Jury: Dinah Bornat" on the how-to-enter page.
+
+None of the three match. An editor updating the jury has to find and retype it
+in three formats.
+
+### 3.3 Why this matters for the rebuild
+
+A WordPress rebuild only fixes this if the content model changes with it. Port
+the same page-by-page structure into WordPress and the team will be just as
+stuck, with a different logo on the login screen.
+
+The brief is the editing model first, the theme second.
+
+## 4. Proposed content model
+
+One record per cycle, every page reading from it.
+
+### 4.1 Post types
+
+**Prize year** (one per cycle, the spine)
+
+- Year, theme title, theme statement, long theme copy
+- Status: `announced`, `open`, `judging`, `shortlisted`, `complete`
+- Key dates (repeater: label, date, time)
+- Winner prize value, finalist honorarium
+- Entry requirements, Stage 1 and Stage 2
+- Creative partner (relation)
+- Jury (relation to Judge, repeatable, with role, organisation and a Chair flag
+  set on the relation, because people change jobs between years)
+- Expert advisors (relation to Judge)
+- Entry link and an entries open or closed toggle
+- Hero image or film
+
+**Project** (about 95 records)
+
+- Title, team or studio name, strapline
+- Body
+- Team credits (repeater: name, role, practice)
+- Image gallery, film embed
+- Award: winner, People's Choice, Chair's Highly Commended, finalist, longlist
+- Relation to Prize year
+
+**Judge** (about 25 unique people across six years)
+
+- Name, bio, headshot, external link
+- Role and organisation live on the Prize year relation, not here. Neil Emery
+  won in 2025 and judged in 2026, so one person needs two different roles.
+
+**Story** (34 records, the built-in post type)
+
+**Partner** (creative partner, sponsors)
+
+### 4.2 What this changes for the team
+
+- Rolling to 2027 is one screen. Duplicate the 2026 record, change the fields,
+  publish. The homepage, how-to-enter page, results index and year page all
+  follow.
+- The status dropdown drives the homepage banner, the entry button and the tense
+  of the copy. No page can sit in the wrong tense in December again.
+- The nav item becomes a permanent "How to enter" reading from the current year,
+  instead of "2026 Theme" renaming itself annually.
+- FAQ becomes repeatable question and answer rows on the prize year, so it
+  cannot publish empty.
+- Judges are picked from a list, not retyped.
+
+### 4.3 Migration note
+
+Judges recur across years and must be merged by name during the import, not
+imported once per appearance.
+
+## 5. Content inventory for a migration
 
 | Content type | Count | Fields |
 |---|---|---|
 | Project entries | ~95 across 2021 to 2026 | Title, team or studio, strapline, rich body, team credits (name, role, practice), 4 images, 1 YouTube embed, award status, year |
 | Results years | 6 | Winner, People's Choice, Chair's Highly Commended (2024), finalists, longlist, judges |
-| Judges | ~36 across six years | Name, role, organisation, bio, headshot, external link |
+| Judges | ~36 appearances, about 25 unique people | Name, role, organisation, bio, headshot, external link |
 | Stories and news | 34 | Title, date, body, hero image |
 | Static pages | 7 | Home, The Prize, Results index, About Alan, FAQ (empty), T&Cs, Privacy Policy |
 | Forms | 2 | Mailchimp newsletter, Jotform entry (external) |
@@ -182,7 +278,7 @@ What is missing and would need writing fresh:
 - Rewritten privacy policy (UK GDPR, current transfer mechanism, real processor list)
 - Alt text for every image
 
-## 5. The cheap fix, if a rebuild is not happening yet
+## 6. The cheap fix, if a rebuild is not happening yet
 
 These do not need a new site and are hours of work, not weeks:
 
@@ -198,7 +294,7 @@ These do not need a new site and are hours of work, not weeks:
 8. Switch body text on the purple background from black to white.
 9. Rewrite the privacy policy.
 
-## 6. WordPress rebuild assessment
+## 7. WordPress rebuild assessment
 
 ### Effort
 
@@ -233,12 +329,28 @@ board puts both at risk.
 
 Recommended order:
 
-1. **Now to end of December.** Finish the board. Apply the section 5 fixes to the
-   Craft site. The board is the thing with a hard date.
-2. **Now, in parallel, low risk.** Run the content scrape. It is automatable,
-   it does not touch the live site, and it is the long pole on any migration.
-3. **January.** Build the WordPress site against real migrated content and launch
-   it with the 2027 theme announcement, with the board linked from it.
+1. **Now to end of December.** Finish the board. The board is the thing with a
+   hard date and a deadline that cannot move.
+2. **Now, in parallel, low risk.** Run the content scrape. It is automatable, it
+   does not touch the live site, and it is the long pole on any migration.
+3. **Before any theme work.** Agree the content model in section 4 with the
+   people who will edit it. This is the decision the rebuild turns on. A theme
+   can be revised after launch. A content model cannot, once 180 records sit in it.
+4. **This month, optional.** Apply the section 6 fixes to the Craft site. They
+   are hours of work and they fix the public experience, but none of them touch
+   the complaint, so they are worth doing only if the rebuild slips past January.
+5. **January.** Build against real migrated content and launch with the 2027
+   theme announcement, with the board linked from it.
 
 Relaunching mid-cycle is worse than either launching with the theme or waiting a
 year. The 2027 announcement is the natural moment.
+
+### What would sharpen the estimate
+
+The audit above is everything visible from outside. Two things would confirm
+whether the content model in section 4 solves the actual complaint:
+
+- Access to the Craft control panel, to see how the content is really structured
+  rather than inferring it from the rendered pages.
+- A short screen recording of someone on the team trying to make one ordinary
+  change, for example updating the jury. What they get stuck on is the brief.
