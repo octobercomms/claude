@@ -19,6 +19,7 @@ define('DAVIDSON_CORE_DIR', plugin_dir_path(__FILE__));
 require_once DAVIDSON_CORE_DIR . 'includes/post-types.php';
 require_once DAVIDSON_CORE_DIR . 'includes/taxonomies.php';
 require_once DAVIDSON_CORE_DIR . 'includes/fields.php';
+require_once DAVIDSON_CORE_DIR . 'includes/images.php';
 
 /**
  * Flush rewrite rules once on activation, so /awards/2026/playdeck resolves

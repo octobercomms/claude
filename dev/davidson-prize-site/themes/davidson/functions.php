@@ -219,3 +219,48 @@ function davidson_body_classes(array $classes): array
     return $classes;
 }
 add_filter('body_class', 'davidson_body_classes');
+
+/**
+ * A full-width image in the aspect-ratio box the design expects.
+ *
+ * The stylesheet gives .img-wrapper height: 0 and positions the image inside
+ * it absolutely, so the box's height comes entirely from a padding-bottom
+ * percentage set inline. Without it the figure collapses to nothing and the
+ * image never appears, which is what happened here before the ratio was
+ * worked out from the file.
+ *
+ * The live site writes 50% on every image whatever its shape. That is read
+ * off the attachment instead, so a portrait image is not stretched to a
+ * landscape box.
+ */
+function davidson_figure(int $attachment_id, string $size = 'davidson-hero', array $attr = []): void
+{
+    if (!$attachment_id) {
+        return;
+    }
+
+    $meta = wp_get_attachment_metadata($attachment_id);
+    $width = (int) ($meta['width'] ?? 0);
+    $height = (int) ($meta['height'] ?? 0);
+    // 50% matches the design's own default, and is what an image whose
+    // dimensions WordPress could not read falls back to.
+    $ratio = ($width > 0 && $height > 0) ? ($height / $width) * 100 : 50.0;
+
+    $caption = wp_get_attachment_caption($attachment_id);
+    ?>
+    <figure class="fullscreen-image wrapper block-margin-bottom reveal">
+        <picture class="img-wrapper" style="padding-bottom: <?php echo esc_attr(number_format($ratio, 4, '.', '')); ?>%">
+            <?php
+            echo wp_get_attachment_image($attachment_id, $size, false, array_merge([
+                'alt'     => davidson_alt($attachment_id),
+                'sizes'   => '100vw',
+                'loading' => 'lazy',
+            ], $attr));
+            ?>
+        </picture>
+        <?php if ($caption) : ?>
+            <figcaption class="caption txt-small"><?php echo esc_html($caption); ?></figcaption>
+        <?php endif; ?>
+    </figure>
+    <?php
+}

@@ -19,11 +19,10 @@ while (have_posts()) :
     </section>
 
     <?php if (has_post_thumbnail()) : ?>
-        <figure class="fullscreen-image wrapper block-margin-bottom reveal">
-            <picture class="img-wrapper">
-                <?php the_post_thumbnail('full', ['alt' => davidson_alt((int) get_post_thumbnail_id())]); ?>
-            </picture>
-        </figure>
+        <?php davidson_figure((int) get_post_thumbnail_id(), 'davidson-hero', [
+            'loading'       => 'eager',
+            'fetchpriority' => 'high',
+        ]); ?>
     <?php endif; ?>
 
     <section class="columns wrapper margin-bottom margin-top">

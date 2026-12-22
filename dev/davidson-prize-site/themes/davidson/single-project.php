@@ -35,19 +35,10 @@ while (have_posts()) :
     </section>
 
     <?php if (has_post_thumbnail()) : ?>
-        <figure class="fullscreen-image wrapper block-margin-bottom reveal">
-            <picture class="img-wrapper">
-                <?php
-                the_post_thumbnail('full', [
-                    'alt'      => davidson_alt((int) get_post_thumbnail_id()),
-                    'fetchpriority' => 'high',
-                ]);
-                ?>
-            </picture>
-            <?php if (($caption = get_the_post_thumbnail_caption()) !== '') : ?>
-                <figcaption class="caption txt-small"><?php echo esc_html($caption); ?></figcaption>
-            <?php endif; ?>
-        </figure>
+        <?php davidson_figure((int) get_post_thumbnail_id(), 'davidson-hero', [
+            'loading'       => 'eager',
+            'fetchpriority' => 'high',
+        ]); ?>
     <?php endif; ?>
 
     <section class="columns wrapper margin-bottom margin-top">
@@ -96,21 +87,9 @@ while (have_posts()) :
         if ((int) $image->ID === $thumb_id) {
             continue;
         }
-        ?>
-        <figure class="fullscreen-image wrapper block-margin-bottom reveal">
-            <picture class="img-wrapper">
-                <?php
-                echo wp_get_attachment_image((int) $image->ID, 'full', false, [
-                    'alt'     => davidson_alt((int) $image->ID),
-                    'loading' => 'lazy',
-                ]);
-                ?>
-            </picture>
-            <?php if (($caption = wp_get_attachment_caption((int) $image->ID)) !== '' && $caption !== false) : ?>
-                <figcaption class="caption txt-small"><?php echo esc_html($caption); ?></figcaption>
-            <?php endif; ?>
-        </figure>
-    <?php endforeach; ?>
+        davidson_figure((int) $image->ID);
+    endforeach;
+    ?>
 
     <?php if ($film !== '') : ?>
         <section class="iframe-wrapper margin-bottom reveal">
