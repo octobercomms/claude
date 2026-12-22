@@ -3158,12 +3158,14 @@ say which account it came from rather than implying a read that is not there.
 
 ### The .db tests had rotted, and now there is one command (31 Oct 2026)
 
-> **Corrected on 14 December 2026.** Everything below about *why* these rot
-> still holds. What is no longer true is the claim that CI cannot run them:
-> the `db-tests` job runs all seventeen on a Postgres service, each against its
-> own clone of the schema, and `DB_NAME` is no longer read. Read §23 for the
-> runner as it is now; this section is the history of how it got there, and the
-> two traps it names are still live.
+> **Corrected on 14 December 2026, amended on the 22nd.** Everything below
+> about *why* these rot still holds. What is no longer true is the claim that
+> CI cannot run them: they run on a Postgres service, each against its own clone
+> of the schema, and `DB_NAME` is no longer read. Sixteen are in the `db-tests`
+> job on every PR; `composition-batches` is in `platform-nightly.yml` because
+> it alone took seven of the nine minutes. Read §23 for the runner as it is
+> now; this section is the history of how it got there, and the two traps it
+> names are still live.
 
 `npm run test:db` in `dev/platform/backend`, with a real Postgres:
 
@@ -5344,25 +5346,57 @@ one of these bugs by several orders of magnitude. Consequences worth keeping:
 
 One step, not seventeen. The script globs `tests/*.db.test.js`, so a new suite
 joins CI by existing. That is deliberate: the fifteen orphans existed because
-the only list naming them was one maintained by hand.
+the only list naming them was one maintained by hand. (Since 22 December there
+are two jobs, split by env var rather than by two globs, so this still holds:
+a new suite joins the PR job by existing. See the cost of that split below.)
 
-**`composition-batches` is the whole cost of this job.** It puts twenty-six
-real renders through ffmpeg: **447s on this four-core container, 423s on a
-GitHub runner**. The sixteen others come to thirteen seconds between them, so
-the job is one slow suite and sixteen free ones, and anything done to make it
-cheaper belongs in that suite rather than in the job.
+**`composition-batches` was the whole cost of this job, and moved out on 22
+December.** It puts twenty-six real renders through ffmpeg: **412s, 421s, 423s,
+447s, 500s and 513s across six runs**, two of them on a GitHub runner. The
+sixteen others come to thirteen seconds between them, schema build included. So
+the job was one slow suite and sixteen free ones, and Daniel asked for the slow
+one to go nightly.
 
-Its internal drain deadline was eight minutes, which left about thirty seconds
-of headroom on both machines measured: a bound that fails on a busy runner
-rather than on a bug. It is twenty-five minutes now. The assertion underneath
-is "all twenty-six rendered, unattended", not "quickly", and a wall-clock bound
-in CI mostly tests the runner. The bound stays so a drainer that never starts
-fails on an assertion instead of on the job timeout.
+The PR job now runs with `OMI_DB_SKIP=composition-batches` and finishes in
+**14 seconds**. `platform-nightly.yml` runs it alone at 03:17 UTC with
+`OMI_DB_ONLY=composition-batches`, and takes `workflow_dispatch` so it can be
+run by hand.
 
-**I sized that wrong first time and should not have.** I assumed a GitHub
-runner would be half this container and budgeted twenty minutes from a CPU-time
-figure. The runner was *faster*. Where a number can be measured rather than
-extrapolated, measure it; the first CI run gives it for free.
+**State the cost of that honestly, because it is a real one.** A failure in the
+nightly job does not block a merge. It arrives as a failed scheduled run and a
+GitHub email, which is a weaker guarantee than the one it replaced, and the
+entire premise of this work is that nobody notices a check nobody is made to
+look at. If that job goes red, the change that broke it is already on main.
+Daniel took that trade knowingly for seven minutes off every platform PR.
+
+**Two lists that have to agree, and two checks that make them.**
+`run-db-tests.sh` refuses a name in `OMI_DB_ONLY` or `OMI_DB_SKIP` that matches
+no suite, before it builds the schema, so a renamed suite breaks the thing
+naming it rather than dropping out of the run. The glob guard refuses a name
+skipped in `platform-checks.yml` that no workflow names in `OMI_DB_ONLY`. Delete
+the nightly workflow and a PR fails; mistype the suite in it and a PR fails.
+Both proved by doing exactly that. `platform-nightly.yml` is in the paths
+filter of `platform-checks.yml` for the same reason `docs/omi/**` and
+`.claude/agents/**` are: a commit that only edits the nightly workflow is
+exactly the commit that breaks the pairing, and without the path the guard
+would not run on it. **If you split a run again, add the check
+that catches the split before you add the split.**
+
+Its internal drain deadline was eight minutes, which is 480s. **Two of those
+six runs came in over it.** It is twenty-five minutes now. The assertion
+underneath is "all twenty-six rendered, unattended", not "quickly", and nothing
+inside a quarter of spread on identical renders is testing the product. The
+bound stays so a drainer that never starts fails on an assertion instead of on
+the job timeout.
+
+**I have now got the sizing of this suite wrong twice, in opposite
+directions.** First I assumed a GitHub runner would be half this container and
+budgeted twenty minutes from a CPU-time figure; the runner came in *faster*
+than the container. Then, from the four fastest runs, I said the old 480s bound
+left "about thirty seconds of headroom"; two later runs blew through it. Three
+samples of a parallel ffmpeg workload do not give you its spread. Where a
+number can be measured, measure it more than twice before quoting it as a
+bound, and quote the range rather than a representative figure.
 
 ### And the first CI run found one more
 

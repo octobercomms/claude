@@ -243,10 +243,13 @@ async function run() {
     // hand, raced the drainer, and found three rendered.
     // Twenty-five minutes, not eight. The assertion below is that all
     // twenty-six rendered unattended, not that they were quick: this is
-    // twenty-six real ffmpeg renders, 447s on a four-core dev container and
-    // 423s on a GitHub runner. Eight minutes left about thirty seconds of
-    // headroom on the machines measured, which is a bound that fails on a
-    // busy runner rather than on a bug. The bound is still here so a genuine
+    // twenty-six real ffmpeg renders, measured at 412s, 421s, 423s, 447s,
+    // 500s and 513s across six runs, two of them on a GitHub runner. The old
+    // bound was 480s, so two of those six would have failed it, and the first
+    // estimate of "about thirty seconds of headroom" was drawn from the four
+    // fastest. A quarter of spread on identical work is what a busy box does
+    // to twenty-six ffmpeg processes, and no wall-clock bound inside that
+    // spread is testing the product. The bound is still here so a genuine
     // hang, a drainer that never starts or a job stuck claiming, fails on an
     // assertion rather than running until the job times out with nothing to
     // point at.
