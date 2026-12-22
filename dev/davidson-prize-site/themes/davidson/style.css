@@ -1,0 +1,12 @@
+/*
+Theme Name: Davidson
+Description: Theme for The Davidson Prize. Replicates the design of the Craft site at thedavidsonprize.com, with the content coming from the Davidson Core plugin rather than being typed again on every page.
+Version: 0.1.0
+Requires at least: 6.5
+Requires PHP: 8.1
+Text Domain: davidson
+*/
+
+/* The design itself is in assets/styles/build/site.css, enqueued by
+   functions.php. This file carries the theme header only, so the design CSS
+   stays byte-comparable with the live stylesheet it replicates. */
