@@ -3710,6 +3710,23 @@ claiming that a `.db` test protects anything.
   month minimum. libass has no licence and no meter, and burns a 3.5s
   1080x1920 clip in under two seconds against a headless-Chromium render.
   Before putting anything new on Remotion, check the headcount.
+- **Remotion moved 4.0.481 → 4.0.551 on 22 December, and the clips it renders
+  no longer carry a silent AAC track.** The video stream is unchanged, same
+  bitrate and same crf 18, so the files being 61–84% smaller is the audio
+  going away and nothing else. One path did read that track: captioning a clip
+  without supplying words extracts its audio for Whisper, and `ffmpeg -vn`
+  against a file with no audio stream fails with "Output file does not contain
+  any stream". `socialCaptionRender.js` now probes for a track first and
+  refuses a silent clip with a reason, the same guard `captions.js` already
+  had. If you add another consumer of a rendered clip, do not assume it has
+  sound.
+  `@remotion/bundler` also switched webpack → rspack, which made bundling 3–4x
+  slower: 1.0–4.7s before, 15.5–18.1s after, paid once per process by whoever
+  renders first after a deploy. `tests/remotion-contract.test.js` guards the
+  three functions `remotionRender.js` calls, and
+  `docs/omi/dependency-audit.md` has the measurements and how to render
+  locally (remotion fetches its browser from `remotion.media`, which the
+  cloud environment blocks).
 - **The 13 typefaces are vendored in `shared/captions/fonts/`** with their
   licences, so a render is identical on a dev box, CI and the server. Do not
   swap that for apt packages or a fontconfig lookup; the point is that the

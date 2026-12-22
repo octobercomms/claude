@@ -213,12 +213,27 @@ does clear the three moderates, and it suggests no downgrade. What it also
 does, in the same breath, is move **remotion 4.0.481 → 4.0.551 across fifteen
 packages and mediabunny 1.47.0 → 1.66.8**. Both are in range of `^4.0.0` and
 `^1.47.0`, so npm treats them as the fix rather than as a change, and the
-lockfile diff came to 767 insertions. That is seventy releases through the
-video rendering stack that `compositionRenderRunner`, every template and the
-whole Produce pipeline sit on, riding along with a `semver` patch. The
-remotion bump may well be fine and may well be worth taking; it is not
-something to take unexamined on its way past. A `semver` override clears the
-same three findings and moves nothing else.
+lockfile diff came to 767 insertions. That is seventy releases through a
+production dependency, riding along with a `semver` patch. The remotion bump
+may well be fine and may well be worth taking; it is not something to take
+unexamined on its way past. A `semver` override clears the same three findings
+and moves nothing else.
+
+**Correcting what this entry first claimed about that, on the same day.** It
+said the bump went through "the video rendering stack that
+`compositionRenderRunner`, every template and the whole Produce pipeline sit
+on". That is wrong, and the wording went into a merged commit message and
+PR #2212's description before it was checked. Remotion is imported in exactly
+two places under `src/` — `services/remotionRender.js` and the `routes/social.js`
+that calls it — plus the five files under `backend/remotion/`, and it renders
+the A/C/G storyboard reels only. **The Produce composition pipeline
+(`compositionRenderRunner`, `compositionBatches`, the templates,
+`composition-fx-pixels`, `template-render-pixels`) is raw ffmpeg through
+`child_process.spawn` and does not import remotion at all.** The decision not
+to take the bump unexamined stands on its own; the reason given for it
+overstated the blast radius, and one `grep -rn "require('@remotion"` would
+have caught it before it was written down. Which it now has, under
+"22 December, part two" below.
 
 So: check what `npm audit fix` moved before keeping it. `git diff` on the
 lockfile is unreadable by design, but a twenty-line script comparing
@@ -281,6 +296,149 @@ They are not isolated from each other, and CI never notices because it runs
 each as its own step. The first read of that was "my change broke four
 suites"; it had not. Re-run a failure sequentially before you believe a
 parallel sweep.
+
+Going sequential has its own trap, hit on the same day. `cues-audit.test.js`
+reads stdin, so inside a `while read -r t; do node "$t"; done < list` it eats
+a byte of the list and the next suite runs as `eadline-inference.test.js` —
+a module-not-found that reads like a broken test. Redirect per command:
+`node "$t" </dev/null`. Both of these cost real time, and both produced a
+confident wrong answer rather than an obvious error.
+
+## 22 December 2026, part two: taking the remotion bump deliberately
+
+The bump the entry above refused to take as a passenger, taken on its own and
+exercised. `package.json` is untouched — the range stays `^4.0.0` and only the
+lockfile moves, which is exactly what `npm audit fix` would have done. **No
+advisory is involved; the production tree was already at zero.** This is a
+dependency moving because it was going to move on the next install anyway, and
+better to move it where someone is watching.
+
+| | from | to |
+|---|---|---|
+| remotion and its 15 sibling packages | 4.0.481 | 4.0.551 |
+| mediabunny (transitive) | 1.47.0 | 1.66.8 |
+| the bundler `@remotion/bundler` uses | webpack | **rspack 2.3.0** |
+
+28 versions changed, 47 packages added, 11 removed.
+
+### The surface is three functions in one file
+
+`bundle()` from `@remotion/bundler`, `selectComposition()` and `renderMedia()`
+from `@remotion/renderer`, all called from `src/services/remotionRender.js`,
+with the four compositions under `backend/remotion/`. Nothing else in `src/`
+imports remotion.
+
+Checked at the type level first, against the installed `.d.ts` rather than
+release notes — the official changelog host is not on this environment's
+allowlist, and GitHub's releases page only shows the most recent ten, so 60 of
+the 70 releases could not be read. The types settle it anyway:
+
+- `bundle(...)` still resolves to `Promise<string>` and still takes
+  `webpackOverride`, now joined by an optional `bundlerOverride`.
+- `renderMedia` still destructures `imageFormat` and `concurrency`. The worry
+  worth naming: `imageFormat` splitting into
+  `videoImageFormat`/`stillImageFormat`. It has not, and `videoImageFormat`
+  does not appear.
+- `selectComposition` still resolves to a `VideoConfig`, so
+  `{...composition, durationInFrames: n}` still works. Its options moved from
+  an inline type to the named `SelectCompositionOptions` and gained
+  `cancelSignal`; `inputProps` now arrives through `RequiredInputPropsInV5`,
+  a name worth remembering when v5 lands.
+
+### What actually changed, which the types do not tell you
+
+All four compositions render, before and after, at 1080x1920, h264, 30fps,
+with identical frame counts (90/45/120/90) and identical values returned to
+the caller. The frames are right: styleA shows its text, styleG carries the
+brand colour through to the rule above the CTA, and storyboardReel at frame 40
+shows the second scene's word, which is where the `Series` says it should be.
+
+**The output files are 61–84% smaller, and that is entirely a silent audio
+track going away.**
+
+| | 4.0.481 | 4.0.551 |
+|---|---|---|
+| streams | h264 + **AAC at 317 kbps** | h264 only |
+| video bitrate | 202,890 bps | **202,890 bps** |
+| container duration (90 frames at 30fps) | 3.051s | 3.000s |
+| styleA on disk | 202,280 B | 78,505 B |
+
+The video stream is bit-for-bit the same rate and both encode at crf 18. The
+old renders muxed in a silent AAC track for compositions that have no audio,
+and that track is also why the container read 3.051s when the video was
+3.000s. **One thing downstream did need it, and the first version of this entry
+said nothing did.** `renderQc` is clear: it is called only from the ffmpeg
+Produce pipeline and the reference analysers, never from this path, and it
+branches on `hasAudio` anyway. `brollRender` does not touch these files. But
+`socialCaptionRender.captionForPost` does, and when it is given no words it
+extracts the audio for Whisper with `ffmpeg -vn`, which against a file with no
+audio stream fails with "Output file does not contain any stream". So
+captioning an A/C/G clip without supplying words went from transcribing a
+silent track to an ffmpeg error quoted at the operator.
+
+The gap predates the bump — any silent upload hit it — but remotion made
+silent clips the normal output, so it went from unlikely to likely. Fixed with
+the audio probe `captions.js` already had one file away, which now refuses a
+silent clip with a reason and tells the operator to supply the words. Guarded
+in `tests/social-captions.db.test.js`, which sets a placeholder key so it
+reaches the audio check rather than stopping at the missing-key guard above
+it; without the probe that test reports ffmpeg's own wording.
+
+Worth generalising from: "nothing downstream reads it" was checked by grepping
+for the obvious consumers and not by asking what every caller does with the
+file. The caller that cared did not mention audio anywhere near the call.
+
+The remaining consequence is external — a clip an AM downloads and posts now
+has no audio track at all, where before it had a silent one.
+
+**The cost: bundling is 3–4x slower.** Two runs each, and the ranges do not
+overlap: 1,030 ms and 4,653 ms on 4.0.481, against 15,509 ms and 18,078 ms on
+4.0.551. That is the rspack switch. `ensureBundle()` caches the result for the
+life of the process, so this is paid once per boot, by whoever renders first
+after a deploy, and the service comment already calls first-render cost the
+price of admission. It is a real regression in that one moment and it is worth
+knowing before someone reports the first render as hanging.
+
+### Rendering it yourself
+
+Remotion fetches its own Chrome Headless Shell from `remotion.media`, which
+this environment blocks. The container already has a Chrome, so point remotion
+at it rather than widening the network — note `chrome-for-testing` mode,
+because `/opt/pw-browsers/chromium` is a full Chrome and not a headless-shell
+binary:
+
+```js
+browserExecutable: '/opt/pw-browsers/chromium', chromeMode: 'chrome-for-testing'
+```
+
+Injecting that around the service needs `Object.defineProperty`: the
+`@remotion/renderer` exports are getters with no setter, so a plain
+`renderer.renderMedia = ...` is a silent no-op, which cost a round of
+confusing "it still downloads" output here.
+
+### The guard
+
+`tests/remotion-contract.test.js`, in the `backend` job. It reads the option
+keys the service actually passes out of `remotionRender.js` and asserts the
+installed renderer still accepts every one, so adding an option to the service
+puts it under guard for free. It also pins the three remotion packages to one
+version (a mismatch there fails a long way from its cause) and checks every
+composition id the service names is registered in `remotion/index.jsx`.
+
+Proved by breaking it both ways: make the service pass `videoImageFormat` and
+the option check fails; rename `styleG` in the entry and the composition check
+fails.
+
+What it does not do is render. That needs a browser and about fifty seconds,
+and the measured before and after are above instead. Stated plainly because
+the alternative is a reader assuming the render is covered on every PR.
+
+Two parser bugs in the test are worth the warning, since both made it *pass*
+while checking less than it looked: one regex over the whole options object
+consumes the comma the next key needs as a delimiter, so it finds every other
+key; and a per-line parse misses `{ serveUrl, id, inputProps }` on one line.
+Hence the length assertion at each call site. A parser that silently finds
+fewer keys than the code passes is worse than no test.
 
 ## If a new finding appears
 

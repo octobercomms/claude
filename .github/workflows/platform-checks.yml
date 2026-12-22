@@ -374,6 +374,16 @@ jobs:
       # rather than throwing, so a scraper would just report nothing found.
       - name: Guard — cheerio still parses and selects on the overridden parse5 8
         run: node tests/cheerio-parse5-contract.test.js
+      # remotion is declared `^4.0.0`, so npm is free to move it by seventy
+      # patch releases on any install, and 4.0.481 -> 4.0.551 did. An option
+      # renamed out from under the one service that calls it does not throw:
+      # the unknown key is ignored and the render quietly uses a default.
+      # This reads the options the service actually passes out of its own
+      # source and checks the installed renderer still takes each one. It
+      # does not render: that needs a browser and ~50s, and the measured
+      # before/after is in docs/omi/dependency-audit.md.
+      - name: Guard — the remotion API the render service calls still exists
+        run: node tests/remotion-contract.test.js
       - name: Guard — a library clip the editor can open is not refused
         run: node tests/clip-source.test.js
       - name: Guard — a downloaded batch never comes up short in silence
