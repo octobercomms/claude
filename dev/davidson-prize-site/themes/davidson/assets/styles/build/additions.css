@@ -1,0 +1,240 @@
+/*
+ * The replica's own CSS: components the Craft site does not have, and two
+ * corrections. Kept separate so site.css stays comparable with the live
+ * stylesheet it replicates.
+ */
+
+/* --------------------------------------------------------------- utilities */
+
+/* The live site has no skip link and no visually-hidden class, so every
+   keyboard user tabs through the whole menu on every page. */
+.screen-reader-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  width: auto;
+  height: auto;
+  padding: 0.75rem 1rem;
+  clip-path: none;
+  background: #000;
+  color: #fff;
+  white-space: normal;
+}
+
+/* The live site removes the focus ring without replacing it. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #78e6d0;
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------- corrections */
+
+/*
+ * #685BC7 on black is 3.91:1, under the 4.5:1 that WCAG AA asks for body text.
+ * Two fixes, both keeping the hue: white rather than black on a purple fill
+ * (5.37:1), and a lighter purple for purple-on-black text (#766ACC, 4.70:1).
+ */
+:root {
+  --purple: #685bc7;
+  --purple-on-dark: #766acc;
+}
+
+.slant--awards,
+.button--purple {
+  color: #fff;
+}
+
+/* --------------------------------------------------------------- credits */
+
+.credits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.credits__person {
+  display: block;
+  margin-bottom: 0.35em;
+}
+
+.credits__name {
+  font-weight: inherit;
+}
+
+.credits__role::before,
+.credits__practice::before {
+  content: ", ";
+}
+
+.judge-quote {
+  margin: 1.5em 0;
+  padding-left: 1em;
+  border-left: 2px solid currentColor;
+}
+
+.judge-quote cite {
+  display: block;
+  margin-top: 0.5em;
+  font-style: normal;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------- archive filters */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+/*
+ * The active filter is filled and still readable. Setting the background to
+ * currentColor paints the fill in the same colour as the text, which makes the
+ * label vanish.
+ */
+.filters .button[aria-current="true"],
+.filters .button--active {
+  background: #000;
+  color: #fff;
+  border-color: #000;
+}
+
+.results-count {
+  margin-top: 0.5rem;
+  opacity: 0.8;
+}
+
+/* ------------------------------------------------------------ pagination */
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 2rem;
+}
+
+.pagination .page-numbers {
+  display: inline-block;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  text-align: center;
+  text-decoration: none;
+  border: 1px solid currentColor;
+}
+
+.pagination .page-numbers.current {
+  background: #000;
+  color: #fff;
+  border-color: #000;
+}
+
+/* --------------------------------------------------------------- key dates */
+
+.key-dates {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25em 1.5em;
+  margin: 0;
+}
+
+.key-dates dt {
+  text-transform: uppercase;
+}
+
+.key-dates dd {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------ tap targets */
+
+/*
+ * The live site has 9 to 13 tap targets under 24 px on every page. 44 px is
+ * the size a finger actually hits.
+ */
+.nav__list a,
+.footer__list a,
+.button,
+.header__menu-icon-wrapper {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.header__menu-icon-wrapper {
+  min-width: 44px;
+  justify-content: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+}
+
+/* -------------------------------------------------------- reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+
+/* ------------------------------------------------------- fixed header offset */
+
+/*
+ * The header is position: fixed, so content would start underneath it. Its
+ * height changes with the viewport and with how the logo wraps, so the offset
+ * is measured at runtime into --header-height rather than guessed. The
+ * fallback covers the moment before the script runs and the case where it
+ * does not run at all.
+ */
+main {
+  padding-top: var(--header-height, 8rem);
+}
+
+/*
+ * Long headings on narrow screens.
+ *
+ * The design's large heading is sized for short titles. "COLLABORATORS" at
+ * 390px is wider than the column, and an overflowing heading does not just
+ * clip: it widens the layout viewport, so the whole page renders at 451px and
+ * every other element is pushed off to the right.
+ *
+ * Breaking the word is better than the alternatives. Scaling the heading down
+ * would make it a different size from one page to the next, and clipping it
+ * would lose the end of the title. The document is lang="en-GB", so hyphens
+ * break where English breaks.
+ */
+@media (max-width: 48rem) {
+  .txt-large,
+  h1 {
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+}

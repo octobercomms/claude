@@ -14,6 +14,15 @@ dist/
 build/
 out/
 
+# Not build output, despite the path. The Davidson theme's stylesheets are
+# vendored from the live site and hand-written; nothing in this repo generates
+# them. The folder is named build because that is the path the live site
+# serves them from, and site.css resolves its font URLs relative to itself, so
+# moving it would break them. Without this exception a clone gets the theme
+# with no CSS at all.
+!dev/davidson-prize-site/themes/davidson/assets/styles/build/
+!dev/davidson-prize-site/themes/davidson/assets/styles/build/**
+
 # Logs
 *.log
 npm-debug.log*
