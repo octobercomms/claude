@@ -96,12 +96,10 @@ endif;
                         <dt><?php echo esc_html((string) ($date['label'] ?? '')); ?></dt>
                         <dd>
                             <?php
-                            $raw = (string) ($date['date'] ?? '');
-                            $ts = $raw !== '' ? strtotime($raw) : false;
                             // Formatted from one stored date, so the weekday can
                             // never disagree with the date as it does on the live
-                            // site.
-                            echo esc_html($ts ? wp_date('l j F Y', $ts) : $raw);
+                            // site, and never appears on a date that has no day.
+                            echo esc_html(davidson_key_date((string) ($date['date'] ?? '')));
                             ?>
                         </dd>
                     <?php endforeach; ?>

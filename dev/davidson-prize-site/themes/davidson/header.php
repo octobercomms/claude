@@ -22,7 +22,16 @@ declare(strict_types=1);
 
 <a class="skip-link screen-reader-text" href="#main">Skip to content</a>
 
-<header class="header wrapper columns txt-medium txt-uppercase">
+<?php
+// "background-inherit" gives the fixed header the page's own background
+// colour. The design defines it and the live site adds it from JavaScript,
+// which I had missed: without it the header is transparent and every page
+// scrolls its own text up through the logo.
+//
+// It is written into the markup rather than added by script, so it holds
+// before JavaScript runs and on a page where JavaScript never does.
+?>
+<header class="header background-inherit wrapper columns txt-medium txt-uppercase">
     <div class="header__logo-wrapper">
         <?php
         $logo = sprintf(
