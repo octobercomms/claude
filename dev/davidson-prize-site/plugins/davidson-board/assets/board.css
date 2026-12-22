@@ -1,0 +1,422 @@
+/*
+ * The board's own styles.
+ *
+ * Built on the theme rather than beside it: the type, the font and the colours
+ * come from the design, and this file adds only the shapes the design has no
+ * component for, which are the card grid, the filter bar and the forms.
+ *
+ * Colour note. The design's purple is #685BC7, which against white measures
+ * 3.91:1 and fails AA for text. It is used here only as a block background
+ * with white on it, which measures 5.37:1 and passes. Text on a light
+ * background is black.
+ */
+
+/*
+ * The page heading on a phone.
+ *
+ * Sized so a long title stays on one line rather than breaking mid-word,
+ * which is what happens without a hyphenation dictionary. The break rule in
+ * the theme stays as the safety net for a title longer still.
+ */
+@media (max-width: 48rem) {
+  body.page-board h1.txt-large {
+    font-size: 9.5vw;
+  }
+}
+
+/*
+ * Type.
+ *
+ * The theme's body size is set for a prose column and comes out at about
+ * 28px. In a card that is roughly four words to a line and puts the role in
+ * larger type than the name, so the board sets its own scale rather than
+ * inheriting one meant for something else. Everything here is relative, so it
+ * still follows the reader's own text size.
+ */
+
+.board-wrap {
+  --board-text: 1rem;
+  --board-small: 0.875rem;
+}
+
+.board-card,
+.board-filters,
+.board-count,
+.board-pages,
+.board-empty {
+  font-size: var(--board-text);
+  line-height: 1.4;
+}
+
+.board-notice {
+  padding: 0.75rem 1rem;
+  margin: 0 0 1.5rem;
+  border-left: 3px solid #000;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.board-notice--ok {
+  border-left-color: #00bf6f;
+}
+
+.board-notice--error {
+  border-left-color: #c1272d;
+}
+
+/* -- The filter bar ----------------------------------------------------- */
+
+.board-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: stretch;
+  margin-bottom: 1.5rem;
+}
+
+.board-filters > label {
+  flex: 0 1 14rem;
+}
+
+.board-filters__search {
+  flex: 1 1 16rem;
+  display: flex;
+}
+
+.board-filters input[type="search"],
+.board-filters select,
+.board-filters button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #000;
+  background: transparent;
+  color: #000;
+  border-radius: 0;
+  width: 100%;
+}
+
+.board-filters button {
+  cursor: pointer;
+  width: auto;
+  background: #000;
+  color: #fff;
+}
+
+.board-filters button:hover,
+.board-filters button:focus-visible {
+  background: #685bc7;
+  border-color: #685bc7;
+}
+
+.board-filters__clear {
+  align-self: center;
+  padding: 0 0.5rem;
+}
+
+.board-count {
+  margin: 0 0 1rem;
+}
+
+.board-empty {
+  margin: 2rem 0;
+}
+
+/* -- The grid ----------------------------------------------------------- */
+
+.board-grid {
+  list-style: none;
+  margin: 0 0 2rem;
+  padding: 0;
+  display: grid;
+  gap: 1px;
+  background: #000;
+  border: 1px solid #000;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+
+.board-card {
+  background: #fff;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.board-card__name {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.15;
+  font-weight: 400;
+}
+
+.board-card__role {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.board-card__meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  font-size: var(--board-small);
+  line-height: 1.5;
+}
+
+.board-card__meta span:not(:last-child)::after {
+  content: "/";
+  margin-left: 0.75rem;
+}
+
+.board-card__bio {
+  margin: 0;
+}
+
+.board-card__bio p {
+  margin: 0 0 0.5rem;
+}
+
+.board-card__bio p:last-child {
+  margin-bottom: 0;
+}
+
+.board-card__tags,
+.board-card__links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.board-card__tags {
+  font-size: var(--board-small);
+}
+
+.board-card__tags li {
+  border: 1px solid currentColor;
+  padding: 0.1rem 0.45rem;
+}
+
+.board-card__links {
+  gap: 0.75rem;
+}
+
+/*
+ * These are standalone targets in a list, not links inside a sentence, so
+ * WCAG's inline exemption does not cover them: they need to be at least 24px
+ * to hit. The padding does that without changing how they read.
+ */
+.board-card__links a,
+.board-card__intro summary,
+.board-pages a,
+.board-filters__clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.board-card__status {
+  margin: auto 0 0;
+  padding-top: 0.5rem;
+  color: #000;
+  font-size: var(--board-small);
+}
+
+.board-card__status::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: #00bf6f;
+}
+
+/* The introduction form, folded away until it is wanted. */
+
+.board-card__intro {
+  font-size: var(--board-small);
+}
+
+.board-card__intro summary {
+  cursor: pointer;
+  padding: 0.35rem 0;
+}
+
+.board-card__intro textarea {
+  font: inherit;
+  width: 100%;
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  border: 1px solid #000;
+  border-radius: 0;
+}
+
+.board-card__intro-note {
+  margin: 0 0 0.5rem;
+  font-size: 0.8em;
+}
+
+.board-card__intro button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border: 1px solid #000;
+  background: #000;
+  color: #fff;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+/* -- Forms -------------------------------------------------------------- */
+
+.board-form {
+  max-width: 34rem;
+}
+
+.board-form__intro {
+  margin-bottom: 1.5rem;
+}
+
+.board-field {
+  margin-bottom: 1.25rem;
+  border: 0;
+  padding: 0;
+}
+
+.board-field > label,
+.board-field > legend {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 500;
+}
+
+.board-field input[type="text"],
+.board-field input[type="email"],
+.board-field input[type="url"],
+.board-field select,
+.board-field textarea {
+  font: inherit;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  border-radius: 0;
+}
+
+/*
+ * The theme sets textarea { height: 1.2em }, which is right for the
+ * newsletter field it was written for and wrong everywhere else: it collapses
+ * the bio to a single clipped line and the rows attribute cannot win against
+ * it. These need a real height.
+ */
+.board-field textarea {
+  resize: vertical;
+  height: auto;
+  min-height: 8em;
+}
+
+.board-card__intro textarea {
+  height: auto;
+  min-height: 5em;
+  resize: vertical;
+}
+
+.board-field__hint {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.85em;
+}
+
+.board-field__error {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.85em;
+  color: #c1272d;
+}
+
+.board-field--check label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  font-weight: 400;
+}
+
+.board-field--check input {
+  margin-top: 0.2em;
+  flex: none;
+}
+
+.board-field__link {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.board-field__link label {
+  flex: 1 1 50%;
+}
+
+.board-form button[type="submit"] {
+  font: inherit;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 0.75rem 1.5rem;
+  border: 1px solid #000;
+  background: #000;
+  color: #fff;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+.board-form button[type="submit"]:hover,
+.board-form button[type="submit"]:focus-visible {
+  background: #685bc7;
+  border-color: #685bc7;
+}
+
+.board-form__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: center;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #000;
+}
+
+/* A form that is one action reads as a link, because that is what it is. */
+.board-link-button {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.board-pages {
+  display: flex;
+  gap: 1.5rem;
+  margin: 2rem 0;
+}
+
+/* Keyboard focus has to be visible on every control, including the ones the
+   design draws as black on black. */
+.board-filters :focus-visible,
+.board-form :focus-visible,
+.board-card :focus-visible {
+  outline: 2px solid #685bc7;
+  outline-offset: 2px;
+}
+
+@media (max-width: 40rem) {
+  .board-field__link {
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+}
