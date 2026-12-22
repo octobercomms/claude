@@ -415,41 +415,70 @@ Two steps still need a person, both one-time:
    originals come from Caro or Hayes Davidson. Worth requesting early.
 
 
-### The collaborators board stays on Cloudflare
+### One site, with the board inside it
 
-Asked on 22 December 2026 whether the board could live on the same host as the
-site. It could, but only by rewriting it, and that is a bad trade.
+Daniel, 22 December 2026: "one new WordPress site with a collaborators board as
+part of it is surely the win." He is right, and the recommendation below was
+wrong in its conclusion while being right about the cost of a rewrite. One site
+is better for the visitor, better for the pitch and better for a handover to a
+small charity. The question was never whether that is the goal. It is how to get
+there without discarding working software.
 
-**What the board actually is.** 22 function files, 2,413 lines of backend
-JavaScript written for the Cloudflare Workers runtime, with 131 references to
-the D1 binding and 66 prepared statements against it, plus Turnstile throughout.
-The database is pinned to the EU jurisdiction, which can only be set when a D1
-database is created.
+**There is a third route that was missed: keep the backend, move the front
+door.** The board's front end is a single static HTML file with hash routing
+that talks to a JSON API. Nothing about it needs to be served from Cloudflare.
 
-Moving it to PHP hosting is not a port. It means rewriting the whole backend,
-rewriting 66 queries for MySQL, replacing Turnstile, re-establishing the data
-position, and rewriting a test suite that currently runs 312 checks green. The
-reward is one provider instead of two, on an application that already works.
+Serve the board's page from WordPress at `thedavidsonprize.com/collaborators`,
+and proxy `/collaborators/api/*` through a small PHP file to the Worker. The
+visitor never leaves the domain. There is one site, one navigation, one brand.
+The data stays in D1, pinned to the EU, and the 2,413 lines and 312 passing
+checks stay exactly as they are.
 
-**The better argument is portability.** The site's host may change: 20i now,
-Krystal or the Foundation's own choice later. The board on Cloudflare does not
-move when the site moves. A CNAME points somewhere else and nothing else
-changes. For a handover where the Foundation may pick a different host, that
-independence is the point, not a cost.
+**Why a proxy and not an embed.** Checked in the code on 22 December 2026: the
+board sets `HttpOnly; Secure; SameSite=Lax` session cookies and sends no CORS
+headers at all. It is same-origin by design. Calling the API cross-origin from a
+WordPress page would mean adding CORS, switching the cookies to
+`SameSite=None`, and giving up the CSRF protection that `SameSite=Lax` currently
+provides for free. A same-origin proxy needs none of that: the cookies and the
+security posture are unchanged because, as far as the browser is concerned,
+nothing has changed.
 
-The board already runs in the Prize account rather than October's, so it is
-sitting in the right place for handover.
-
-| Route | Effort | Trade-off |
+| Route | Effort | What the visitor sees |
 |---|---|---|
-| **Subdomain `teams.thedavidsonprize.com`, styled to match** | **1 day** | **Recommended.** Already built, deployed and tested. Single CNAME. Free. Survives a change of web host. Visibly a separate app. |
-| Reverse proxy under `/collaborators` | 3 to 4 days | One domain, one journey. Needs proxy config at the host, breaks the single-CNAME constraint, and has to be redone on every host change. |
-| Rewrite as a WordPress plugin or PHP | 10+ days | Discards 2,413 working lines and 312 passing checks. Puts member data on shared hosting and ties the board to whichever host the site is on. Not recommended. |
+| **WordPress page plus PHP proxy to the Worker** | **1 to 2 days** | **Recommended.** One site, one domain. Board at `/collaborators`. No rewrite, no security change. |
+| Subdomain `teams.thedavidsonprize.com` | 1 day | Two addresses. Cheapest, but it reads as a separate product. |
+| Rewrite the backend in PHP | 10+ days | One site, and 2,413 lines plus 312 checks thrown away, with member data on shared hosting. |
 
-The honest downside of the recommendation: the Foundation inherits two
-providers rather than one, and someone there has to be comfortable with a
-Cloudflare login existing. DNS has to live somewhere regardless, and
-Cloudflare's part costs nothing.
+Honest costs of the recommendation:
+
+- The WordPress host becomes a dependency for the board again. If 20i is down,
+  the board is unreachable even though Cloudflare is fine.
+- A PHP hop adds latency. The board's traffic is a few hundred people, so this
+  does not matter in practice, but it is real.
+- Changing web host means re-pointing the proxy file. It is one small file.
+
+What stays invisible to everyone: the API and the database are still on
+Cloudflare. Nobody at the Foundation needs to think about that, and if they ever
+want it all in one place, the rewrite is still available at the price above.
+
+#### Why the backend is not simply rebuilt in PHP
+
+The figures behind the ten-day price above, measured on 22 December 2026.
+
+The board is 22 function files and 2,413 lines of backend JavaScript written for
+the Cloudflare Workers runtime, with 131 references to the D1 binding, 66
+prepared statements against it, and Turnstile throughout. The database is pinned
+to the EU jurisdiction, which can only be set when a D1 database is created.
+
+Moving that to PHP is not a port. It means rewriting the backend, rewriting 66
+queries for MySQL, replacing Turnstile, re-establishing the data position, and
+rewriting a suite that runs 312 checks green, on an application that already
+works.
+
+Leaving it where it is also keeps it portable. The site's host will change, 20i
+now and the Foundation's own choice later, and the board does not move when the
+site moves. Only the small proxy file follows. It already runs in the Prize
+account rather than October's, so it is sitting in the right place for handover.
 
 ### January is a pitch, not a launch
 
