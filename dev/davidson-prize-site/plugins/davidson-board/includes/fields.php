@@ -202,3 +202,91 @@ function davidson_card_fields(array $input, bool $partial = false): array
 
     return ['ok' => $errors === [], 'value' => $value, 'errors' => $errors];
 }
+
+/* ---------------------------------------------------------------- teams -- */
+
+/**
+ * How many teams one person may lead.
+ *
+ * Two, because a person can honestly be part of more than one entry and a
+ * limit stops one account filling the board with teams nobody is in.
+ */
+const DAVIDSON_MAX_TEAMS = 2;
+
+/** Open roles: up to eight, each a discipline and a label for it. */
+function davidson_open_role_list($value): array
+{
+    if (!is_array($value)) {
+        return [];
+    }
+
+    $out = [];
+    foreach ($value as $raw) {
+        if (!is_array($raw)) {
+            continue;
+        }
+        $group = davidson_clean($raw['group'] ?? '', 20);
+        if (!davidson_is_group($group)) {
+            continue;
+        }
+        $label = davidson_clean($raw['label'] ?? '', DAVIDSON_LIMITS['role']);
+        $out[] = [
+            'label' => $label !== '' ? $label : DAVIDSON_GROUPS[$group],
+            'group' => $group,
+        ];
+        if (count($out) >= 8) {
+            break;
+        }
+    }
+    return $out;
+}
+
+/**
+ * A team's own fields.
+ *
+ * The registered architect is required because every Davidson Prize team must
+ * include one. The registration is recorded as given and never verified here:
+ * checking it is the Foundation's job at entry, not a form's.
+ */
+function davidson_team_fields(array $input, bool $partial = false): array
+{
+    $errors = [];
+    $value = [];
+    $has = static fn (string $key): bool => array_key_exists($key, $input);
+
+    if (!$partial || $has('name')) {
+        $value['name'] = davidson_clean($input['name'] ?? '', DAVIDSON_LIMITS['teamName']);
+        if ($value['name'] === '') {
+            $errors['name'] = 'Give the team a name.';
+        }
+    }
+
+    if (!$partial || $has('arch_name')) {
+        $value['arch_name'] = davidson_clean($input['arch_name'] ?? '', DAVIDSON_LIMITS['name']);
+        if ($value['arch_name'] === '') {
+            $errors['arch_name'] = 'Name the registered architect.';
+        }
+    }
+
+    if (!$partial || $has('arch_reg')) {
+        $value['arch_reg'] = davidson_clean($input['arch_reg'] ?? '', 40);
+        if ($value['arch_reg'] === '') {
+            $errors['arch_reg'] = 'Give their ARB or RIAI number.';
+        }
+    }
+
+    if ($has('angle')) {
+        $value['angle'] = davidson_clean_multiline($input['angle'] ?? '', DAVIDSON_LIMITS['angle']);
+    }
+    if ($has('join_by')) {
+        $value['join_by'] = davidson_clean($input['join_by'] ?? '', 40);
+    }
+    if ($has('status')) {
+        $value['status'] = davidson_clean($input['status'] ?? '', 20) === 'complete' ? 'complete' : 'forming';
+    }
+    if ($has('open_roles')) {
+        $value['open_roles'] = davidson_open_role_list($input['open_roles'] ?? []);
+    }
+
+    return ['ok' => $errors === [], 'value' => $value, 'errors' => $errors];
+}

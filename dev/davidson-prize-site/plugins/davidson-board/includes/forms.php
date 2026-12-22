@@ -60,6 +60,19 @@ function davidson_field_value(string $field, $fallback = '')
     return $fallback;
 }
 
+/**
+ * Whether the last action came back with something for a form to show.
+ *
+ * A form folded inside a <details> has to reopen when it is answered, or the
+ * member sees it collapse with their error hidden inside it. Asking about one
+ * named field is not enough: the error is as likely to be on any other.
+ */
+function davidson_has_flash_form(): bool
+{
+    $flash = davidson_read_flash();
+    return !empty($flash['errors']) || !empty($flash['input']);
+}
+
 function davidson_field_error(string $field): string
 {
     $flash = davidson_read_flash();

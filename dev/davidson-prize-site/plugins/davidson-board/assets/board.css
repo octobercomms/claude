@@ -124,14 +124,24 @@
 
 /* -- The grid ----------------------------------------------------------- */
 
+/*
+ * The grid's hairlines.
+ *
+ * Not a black background showing through 1px gaps, which is the usual trick:
+ * every cell the last row does not fill then renders as a solid black box,
+ * and a grid of nine cards in four columns ends in three of them. One team on
+ * the teams page filled a quarter of the row and painted the rest black.
+ *
+ * Each card draws its own hairline instead, with a shadow rather than a
+ * border so that it lands in the gap and neighbours share one line. Empty
+ * cells draw nothing, because there is no card there to draw it.
+ */
 .board-grid {
   list-style: none;
   margin: 0 0 2rem;
-  padding: 0;
+  padding: 1px;
   display: grid;
   gap: 1px;
-  background: #000;
-  border: 1px solid #000;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
 }
 
@@ -141,6 +151,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  box-shadow: 0 0 0 1px #000;
 }
 
 .board-card__name {
@@ -419,4 +430,209 @@
     flex-direction: column;
     gap: 0.35rem;
   }
+}
+
+/* -- Teams -------------------------------------------------------------- */
+
+.board-back {
+  margin: 0 0 1.5rem;
+}
+
+.board-team {
+  max-width: 44rem;
+}
+
+.board-team__name {
+  margin: 0 0 0.25rem;
+  font-size: 2rem;
+  line-height: 1.1;
+  font-weight: 400;
+}
+
+.board-team__lead {
+  margin: 0 0 1.5rem;
+}
+
+.board-team__angle {
+  font-size: var(--board-text);
+  margin-bottom: 1.5rem;
+}
+
+.board-team__angle p {
+  margin: 0 0 0.75rem;
+}
+
+.board-team__facts {
+  display: grid;
+  gap: 1px;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin: 0 0 2rem;
+  background: #000;
+  border: 1px solid #000;
+}
+
+.board-team__facts > div {
+  background: #fff;
+  padding: 0.75rem 1rem;
+}
+
+.board-team__facts dt {
+  margin: 0 0 0.25rem;
+  font-size: var(--board-small);
+}
+
+.board-team__facts dd {
+  margin: 0;
+  font-size: var(--board-text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.board-team__heading {
+  margin: 2rem 0 0.75rem;
+}
+
+.board-team__members,
+.board-team__roster {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  border-top: 1px solid #000;
+}
+
+.board-team__members li,
+.board-team__roster li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #000;
+}
+
+.board-team__member-name {
+  font-size: var(--board-text);
+}
+
+.board-team__member-role {
+  font-size: var(--board-small);
+  margin-left: auto;
+}
+
+/* The remove button sits after the role, so it needs no auto margin of its
+   own or the two would fight over the right-hand edge. */
+.board-team__roster form {
+  margin: 0;
+}
+
+.board-team__waiting {
+  font-size: var(--board-text);
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  background: rgba(0, 0, 0, 0.04);
+  border-left: 3px solid #685bc7;
+}
+
+.board-team__admin {
+  max-width: 44rem;
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 1px solid #000;
+}
+
+.board-start {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #000;
+  font-size: var(--board-text);
+}
+
+.board-start summary {
+  cursor: pointer;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.board-start .board-form {
+  margin-top: 1.5rem;
+}
+
+/* -- Answering an invitation -------------------------------------------- */
+
+.board-claim {
+  max-width: 34rem;
+  font-size: var(--board-text);
+}
+
+.board-claim__intro {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  margin: 0 0 1rem;
+}
+
+.board-claim__angle {
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.board-claim__angle p {
+  margin: 0;
+}
+
+.board-claim__note {
+  margin: 0 0 2rem;
+}
+
+/* Yes and no are not the same weight of decision: one joins a public team,
+   the other only removes a name. The buttons say so. */
+.board-claim__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.board-claim__answers form {
+  margin: 0;
+}
+
+.board-claim__answers button[type="submit"] {
+  font: inherit;
+  text-transform: uppercase;
+  padding: 0.75rem 1.5rem;
+  border: 1px solid #000;
+  background: #000;
+  color: #fff;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+/*
+ * Declining is not a button, it is a link.
+ *
+ * The selector matches the submit rule above attribute for attribute, because
+ * a class alone loses to button[type="submit"] and the "no" was rendering as
+ * a second black button with an underline through it. Two answers that look
+ * equally weighted is the wrong shape for this: saying yes joins a public
+ * team, saying no only removes a name.
+ */
+.board-claim__answers button.board-link-button[type="submit"] {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  /* A standalone target, not a link inside a sentence, so it has to be 24px
+     to hit. Height rather than padding, which would start to make it look
+     like a button again. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.board-grid .board-card__name a {
+  color: inherit;
 }

@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const B = 'http://localhost:8080';
+
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1200 }, deviceScaleFactor: 2 });
@@ -49,16 +50,31 @@ const B = 'http://localhost:8080';
 
   // Tap targets on the phone.
   const small = await p2.locator('a, button, summary, input, select').evaluateAll((els) =>
-    els.filter((el) => {
+{
+      // WCAG 2.5.8 exempts a target "in a sentence or its size is otherwise
+      // constrained by the line-height of non-target text". An inline link's
+      // box is its font's content box, so line-height cannot lift it to 24px;
+      // only padding or inline-block can, and either distorts the text it sits
+      // inside. The exemption is applied rather than the typography bent to
+      // pass a check it was never meant to fail.
+      const inlineInSentence = (el) => {
+        if (el.tagName !== 'A') return false;
+        if (getComputedStyle(el).display !== 'inline') return false;
+        const parent = el.parentElement;
+        if (!parent) return false;
+        return parent.innerText.trim().length > el.innerText.trim().length + 3;
+      };
+    return els.filter((el) => {
       // A skip link is meant to be off-screen until it is focused, so its
       // resting size says nothing about whether it can be hit.
       if (el.classList.contains('skip-link')) return false;
+      if (inlineInSentence(el)) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && (r.width < 24 || r.height < 24);
     }).map((el) => {
       const r = el.getBoundingClientRect();
       return `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).split(' ')[0] : ''} ${Math.round(r.width)}x${Math.round(r.height)}`;
-    }));
+    }); });
   console.log(`\nTAP TARGETS\n  ${small.length === 0 ? 'ok    none under 24px' : 'FAIL  ' + small.length + ' under 24px: ' + [...new Set(small)].join(', ')}`);
 
   await browser.close();

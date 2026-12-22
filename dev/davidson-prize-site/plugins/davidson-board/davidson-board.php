@@ -27,6 +27,7 @@ require_once DAVIDSON_BOARD_DIR . 'includes/privacy.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/forms.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/actions.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/pages.php';
+require_once DAVIDSON_BOARD_DIR . 'includes/pages-teams.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/setup.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/template.php';
 

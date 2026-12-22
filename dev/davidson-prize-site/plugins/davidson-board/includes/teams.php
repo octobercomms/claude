@@ -92,10 +92,10 @@ function davidson_invite_member(int $team_id, string $name, string $email, strin
     davidson_log('invited', null, 'team ' . $team_id);
 
     $team = get_post($team_id);
-    $link = add_query_arg(
-        ['davidson_claim' => rawurlencode($token), 'team' => $team_id],
-        davidson_board_url('teams')
-    );
+    // The token alone, because it is what the invitation is looked up by. The
+    // team id would add nothing to the link and would name the team to
+    // anything that sees the URL before the person opens it.
+    $link = add_query_arg('davidson_claim', rawurlencode($token), davidson_board_url('teams'));
 
     return davidson_mail(
         $email,
@@ -223,4 +223,191 @@ function davidson_public_members(int $team_id): array
         ];
     }
     return $out;
+}
+
+/* ------------------------------------------------- reading and writing -- */
+
+const DAVIDSON_TEAM_META = ['angle', 'arch_name', 'arch_reg', 'status', 'join_by', 'open_roles', 'cycle'];
+
+/** Read a team. Null where there is none. */
+function davidson_get_team(int $team_id): ?array
+{
+    $post = get_post($team_id);
+    if (!$post || $post->post_type !== 'team') {
+        return null;
+    }
+
+    $team = [
+        'id'        => $team_id,
+        'name'      => $post->post_title,
+        'lead_id'   => (int) $post->post_author,
+        'lead_name' => (string) get_the_author_meta('display_name', (int) $post->post_author),
+        'published' => $post->post_status === 'publish',
+    ];
+
+    foreach (DAVIDSON_TEAM_META as $field) {
+        $raw = get_post_meta($team_id, 'davidson_' . $field, true);
+        if ($field === 'open_roles') {
+            $decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : [];
+            $team[$field] = is_array($decoded) ? $decoded : [];
+        } else {
+            $team[$field] = is_string($raw) ? $raw : (string) $raw;
+        }
+    }
+
+    $team['status'] = $team['status'] ?: 'forming';
+    $team['cycle'] = (int) $team['cycle'];
+    $team['members'] = davidson_public_members($team_id);
+
+    return $team;
+}
+
+/** Write the fields given, leaving the rest. Takes cleaned values. */
+function davidson_save_team(int $team_id, array $fields): bool
+{
+    if (!get_post($team_id)) {
+        return false;
+    }
+
+    if (array_key_exists('name', $fields)) {
+        wp_update_post(['ID' => $team_id, 'post_title' => $fields['name']]);
+    }
+
+    foreach ($fields as $field => $value) {
+        if (!in_array($field, DAVIDSON_TEAM_META, true)) {
+            continue;
+        }
+        if ($field === 'open_roles') {
+            update_post_meta($team_id, 'davidson_open_roles', wp_json_encode(array_values((array) $value)));
+        } else {
+            update_post_meta($team_id, 'davidson_' . $field, (string) $value);
+        }
+    }
+
+    return true;
+}
+
+/** How many teams this person leads in the cycle now open. */
+function davidson_teams_led(int $user_id): int
+{
+    return count(get_posts([
+        'post_type'   => 'team',
+        'post_status' => ['publish', 'draft'],
+        'author'      => $user_id,
+        'numberposts' => -1,
+        'fields'      => 'ids',
+        'meta_query'  => [['key' => 'davidson_cycle', 'value' => (string) davidson_current_cycle()]],
+    ]));
+}
+
+/** Whether this person may edit this team. */
+function davidson_can_edit_team(int $team_id, ?int $user_id = null): bool
+{
+    $user_id = $user_id ?: get_current_user_id();
+    if ($user_id === 0) {
+        return false;
+    }
+    if (davidson_can_moderate($user_id)) {
+        return true;
+    }
+    $post = get_post($team_id);
+    return $post && (int) $post->post_author === $user_id;
+}
+
+/** The teams on show, newest first. */
+function davidson_find_teams(array $args = []): array
+{
+    $meta = [['key' => 'davidson_cycle', 'value' => (string) davidson_current_cycle()]];
+
+    if (!empty($args['status'])) {
+        $meta[] = ['key' => 'davidson_status', 'value' => $args['status']];
+    }
+
+    $ids = get_posts([
+        'post_type'   => 'team',
+        'post_status' => 'publish',
+        'numberposts' => (int) ($args['number'] ?? 40),
+        'offset'      => (int) ($args['offset'] ?? 0),
+        'orderby'     => 'date',
+        'order'       => 'DESC',
+        'fields'      => 'ids',
+        'meta_query'  => $meta,
+    ]);
+
+    $teams = [];
+    foreach ($ids as $id) {
+        $team = davidson_get_team((int) $id);
+        if (!$team) {
+            continue;
+        }
+        // Filtering on an open role is done here rather than in the query:
+        // the roles are a JSON blob in one row, so a LIKE against it would
+        // match a label as readily as a discipline.
+        if (!empty($args['needs'])) {
+            $groups = array_column($team['open_roles'], 'group');
+            if (!in_array($args['needs'], $groups, true)) {
+                continue;
+            }
+        }
+        $teams[] = $team;
+    }
+    return $teams;
+}
+
+/** The team a person is on, if any, for the cycle now open. */
+function davidson_team_of(int $user_id): ?array
+{
+    $ids = get_posts([
+        'post_type'   => 'team',
+        'post_status' => ['publish', 'draft'],
+        'numberposts' => -1,
+        'fields'      => 'ids',
+        'meta_query'  => [['key' => 'davidson_cycle', 'value' => (string) davidson_current_cycle()]],
+    ]);
+
+    foreach ($ids as $id) {
+        $post = get_post((int) $id);
+        if ($post && (int) $post->post_author === $user_id) {
+            return davidson_get_team((int) $id);
+        }
+        foreach (davidson_team_members((int) $id) as $member) {
+            if ((int) ($member['user_id'] ?? 0) === $user_id && ($member['state'] ?? '') === 'confirmed') {
+                return davidson_get_team((int) $id);
+            }
+        }
+    }
+    return null;
+}
+
+/**
+ * The invitation a token names, if it is still good.
+ *
+ * Returns the team id and the member's row, or null. Used by the claim page
+ * to show who is being asked and by which team before anyone clicks a button.
+ */
+function davidson_find_invitation(string $token): ?array
+{
+    $hash = hash('sha256', davidson_clean($token, 128));
+    if ($hash === hash('sha256', '')) {
+        return null;
+    }
+
+    $ids = get_posts([
+        'post_type'   => 'team',
+        'post_status' => ['publish', 'draft'],
+        'numberposts' => -1,
+        'fields'      => 'ids',
+    ]);
+
+    foreach ($ids as $id) {
+        foreach (davidson_team_members((int) $id) as $member) {
+            if (($member['state'] ?? '') !== 'pending') {
+                continue;
+            }
+            if (hash_equals((string) ($member['token'] ?? ''), $hash)) {
+                return ['team_id' => (int) $id, 'member' => $member];
+            }
+        }
+    }
+    return null;
 }
