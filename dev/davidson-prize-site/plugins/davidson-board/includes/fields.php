@@ -86,6 +86,12 @@ function davidson_is_group($value): bool
     return is_string($value) && array_key_exists($value, DAVIDSON_GROUPS);
 }
 
+/** A discipline's name, or the stored value if it is not one we know. */
+function davidson_group_name(string $group): string
+{
+    return DAVIDSON_GROUPS[$group] ?? $group;
+}
+
 /** Up to six distinct short tags. */
 function davidson_tag_list($value): array
 {

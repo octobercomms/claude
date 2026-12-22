@@ -222,6 +222,7 @@
  */
 .board-card__links a,
 .board-card__intro summary,
+.board-card__report summary,
 .board-pages a,
 .board-filters__clear {
   display: inline-flex;
@@ -248,16 +249,41 @@
 
 /* The introduction form, folded away until it is wanted. */
 
-.board-card__intro {
+.board-card__intro,
+.board-card__report {
   font-size: var(--board-small);
 }
 
-.board-card__intro summary {
+.board-card__intro summary,
+.board-card__report summary {
   cursor: pointer;
   padding: 0.35rem 0;
 }
 
-.board-card__intro textarea {
+/*
+ * Reporting is quieter than getting in touch.
+ *
+ * Both are folded away, but one is what the board is for and the other is
+ * what you do when something has gone wrong. A report control with the same
+ * weight as the introduction invites a mis-click, and a mis-clicked report is
+ * somebody's afternoon.
+ */
+.board-card__report summary {
+  /*
+   * Set rather than inherited: the summary carries the design's txt-uppercase,
+   * and any class that names a size beats an inherited one, which is how this
+   * briefly came out at the 28.8px the introduction uses.
+   *
+   * Quieter by colour, not by shrinking. The card's small type is already 14px
+   * and a control below that is hard to read rather than merely secondary.
+   * #555 on white is 7.5:1.
+   */
+  font-size: var(--board-small);
+  color: #555;
+}
+
+.board-card__intro textarea,
+.board-card__report textarea {
   font: inherit;
   width: 100%;
   margin: 0.5rem 0;
@@ -271,7 +297,8 @@
   font-size: 0.8em;
 }
 
-.board-card__intro button {
+.board-card__intro button,
+.board-card__report button {
   font: inherit;
   padding: 0.5rem 1rem;
   border: 1px solid #000;
@@ -330,7 +357,8 @@
   min-height: 8em;
 }
 
-.board-card__intro textarea {
+.board-card__intro textarea,
+.board-card__report textarea {
   height: auto;
   min-height: 5em;
   resize: vertical;

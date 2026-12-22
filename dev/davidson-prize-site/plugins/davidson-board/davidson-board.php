@@ -19,6 +19,7 @@ define('DAVIDSON_BOARD_URL', plugin_dir_url(__FILE__));
 require_once DAVIDSON_BOARD_DIR . 'includes/fields.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/roles.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/log.php';
+require_once DAVIDSON_BOARD_DIR . 'includes/reports.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/mail.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/profile.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/auth.php';
@@ -30,6 +31,7 @@ require_once DAVIDSON_BOARD_DIR . 'includes/pages.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/pages-teams.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/setup.php';
 require_once DAVIDSON_BOARD_DIR . 'includes/template.php';
+require_once DAVIDSON_BOARD_DIR . 'includes/moderate.php';
 
 add_action('init', 'davidson_register_team_type');
 
@@ -37,11 +39,22 @@ register_activation_hook(__FILE__, static function (): void {
     davidson_register_role();
     davidson_register_team_type();
     davidson_create_log_table();
+    davidson_create_report_table();
     davidson_create_pages();
+
+    // A settled report is deleted after a year. Scheduled on activation so
+    // that an install which is never opened still forgets.
+    if (!wp_next_scheduled('davidson_purge_reports')) {
+        wp_schedule_event(time() + DAY_IN_SECONDS, 'daily', 'davidson_purge_reports');
+    }
+
     flush_rewrite_rules();
 });
 
-register_deactivation_hook(__FILE__, 'flush_rewrite_rules');
+register_deactivation_hook(__FILE__, static function (): void {
+    wp_clear_scheduled_hook('davidson_purge_reports');
+    flush_rewrite_rules();
+});
 
 add_action('wp_enqueue_scripts', static function (): void {
     // Declared after the theme's stylesheets, not merely later in the file:

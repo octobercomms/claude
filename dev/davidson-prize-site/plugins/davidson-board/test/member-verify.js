@@ -107,10 +107,14 @@ execFileSync('php', ['/home/user/claude/dev/davidson-prize-site/plugins/davidson
   check('but not on their own card', await own.locator('details.board-card__intro').count() === 0);
 
   const before = mailCount();
-  await other.locator('summary').click();
+  // Scoped: a card now folds two things away, the introduction and the report.
+  await other.locator('details.board-card__intro summary').click();
   await other.locator('textarea[name="message"]').fill(
     'I am working on a retrofit scheme in east London and would like someone to film the consultation sessions.');
-  await Promise.all([page.waitForLoadState('networkidle'), other.locator('button[type=submit]').click()]);
+  await Promise.all([
+    page.waitForLoadState('networkidle'),
+    other.locator('details.board-card__intro button[type=submit]').click(),
+  ]);
   const sent = await page.locator('.board-notice').innerText();
   check('the introduction is sent', /Sent\./.test(sent), sent);
   check('and says the address was not handed over', /reply line|address/i.test(sent), sent);

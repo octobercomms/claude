@@ -85,6 +85,44 @@ function davidson_privacy_exporter(string $email, int $page = 1): array
         ];
     }
 
+    /*
+     * Reports made about this person: that one was made, when, and what came
+     * of it. Not the words and not who wrote them.
+     *
+     * A report is personal data about the person reported, so its existence
+     * has to be disclosed. The text is also personal data about the person
+     * who wrote it, and two or three sentences about an incident usually
+     * identify their author to the person they are about, whether or not a
+     * name is attached. Disclosing the fact and the outcome answers the
+     * request; handing over the text would expose a second person who has no
+     * say in it, and would make reporting unsafe.
+     *
+     * Where a request asks specifically for the substance, that is the
+     * Foundation's call to make case by case, not a default this code should
+     * take for them.
+     */
+    $reports = [];
+    foreach (davidson_reports_about((int) $user->ID) as $row) {
+        $outcome = [
+            'open'    => 'being looked at',
+            'held'    => 'your card was taken off the board',
+            'cleared' => 'nothing to answer',
+        ][(string) $row['state']] ?? (string) $row['state'];
+
+        $reports[] = [
+            'name'  => (string) $row['created_at'],
+            'value' => 'A report was made about your card: ' . $outcome,
+        ];
+    }
+    if ($reports) {
+        $export[] = [
+            'group_id'    => 'davidson-board-reports',
+            'group_label' => 'Collaborators board reports',
+            'item_id'     => 'davidson-reports-' . $user->ID,
+            'data'        => $reports,
+        ];
+    }
+
     return ['data' => $export, 'done' => true];
 }
 
@@ -119,6 +157,14 @@ function davidson_privacy_eraser(string $email, int $page = 1): array
     global $wpdb;
     $wpdb->update(davidson_log_table(), ['subject_id' => null], ['subject_id' => $user_id], ['%d'], ['%d']);
 
+    // Reports about this person go with the card they are about.
+    davidson_delete_reports_about($user_id);
+
+    // Reports this person made about others stay, with their account taken
+    // off them. What was said about someone else is not theirs to withdraw,
+    // and the Foundation may still have to act on it.
+    davidson_forget_reporter($user_id);
+
     // Membership of a team is another person's record too: the team stays and
     // the name on it goes, so a lead is not left with a team that silently
     // lost a member it is still counting.
@@ -131,9 +177,11 @@ function davidson_privacy_eraser(string $email, int $page = 1): array
         'items_removed'  => true,
         'items_retained' => true,
         'messages'       => [
-            'The card and the account are deleted. The board keeps a dated record that each '
-            . 'action happened, with nothing in it that identifies the person, because the '
-            . 'Foundation has to be able to show it acted on the request.',
+            'The card and the account are deleted, along with any report made about them. '
+            . 'The board keeps a dated record that each action happened, with nothing in it '
+            . 'that identifies the person, because the Foundation has to be able to show it '
+            . 'acted on the request. A report this person made about somebody else is kept, '
+            . 'with their account no longer attached to it.',
         ],
         'done' => true,
     ];
