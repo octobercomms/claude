@@ -415,16 +415,59 @@ Two steps still need a person, both one-time:
    originals come from Caro or Hayes Davidson. Worth requesting early.
 
 
-### Collaborators board integration, three routes
+### The collaborators board stays on Cloudflare
+
+Asked on 22 December 2026 whether the board could live on the same host as the
+site. It could, but only by rewriting it, and that is a bad trade.
+
+**What the board actually is.** 22 function files, 2,413 lines of backend
+JavaScript written for the Cloudflare Workers runtime, with 131 references to
+the D1 binding and 66 prepared statements against it, plus Turnstile throughout.
+The database is pinned to the EU jurisdiction, which can only be set when a D1
+database is created.
+
+Moving it to PHP hosting is not a port. It means rewriting the whole backend,
+rewriting 66 queries for MySQL, replacing Turnstile, re-establishing the data
+position, and rewriting a test suite that currently runs 312 checks green. The
+reward is one provider instead of two, on an application that already works.
+
+**The better argument is portability.** The site's host may change: 20i now,
+Krystal or the Foundation's own choice later. The board on Cloudflare does not
+move when the site moves. A CNAME points somewhere else and nothing else
+changes. For a handover where the Foundation may pick a different host, that
+independence is the point, not a cost.
+
+The board already runs in the Prize account rather than October's, so it is
+sitting in the right place for handover.
 
 | Route | Effort | Trade-off |
 |---|---|---|
-| Subdomain `teams.thedavidsonprize.com`, styled to match | 1 day | Already built and deployed. Single CNAME. Stays free. Visibly a separate app. |
-| Reverse proxy under `/collaborators` | 3 to 4 days | One domain, one journey. Needs proxy config at the host and breaks the single-CNAME constraint. |
-| Rebuild as a WordPress plugin | 10+ days | Throws away a working application. Puts member data in the WordPress database and on shared hosting. Not recommended. |
+| **Subdomain `teams.thedavidsonprize.com`, styled to match** | **1 day** | **Recommended.** Already built, deployed and tested. Single CNAME. Free. Survives a change of web host. Visibly a separate app. |
+| Reverse proxy under `/collaborators` | 3 to 4 days | One domain, one journey. Needs proxy config at the host, breaks the single-CNAME constraint, and has to be redone on every host change. |
+| Rewrite as a WordPress plugin or PHP | 10+ days | Discards 2,413 working lines and 312 passing checks. Puts member data on shared hosting and ties the board to whichever host the site is on. Not recommended. |
 
-Recommended: subdomain for launch, styled to match the new site so it reads as
-one product. Revisit the proxy later if the separation actually causes problems.
+The honest downside of the recommendation: the Foundation inherits two
+providers rather than one, and someone there has to be comfortable with a
+Cloudflare login existing. DNS has to live somewhere regardless, and
+Cloudflare's part costs nothing.
+
+### January is a pitch, not a launch
+
+Daniel's plan, stated 22 December 2026: build the replica on his own 20i server,
+present a finished site to the Foundation in January, and let them decide
+whether to adopt it. The Foundation will move to their own host, Krystal or
+similar, in their own time.
+
+That changes the risk profile. The January date is a date to show something,
+not a date to cut over a live site. It follows that:
+
+- The replica needs a staging URL the Foundation can click through, not a
+  production deployment.
+- It does not need to sit on their final host in January, or ever, if they
+  decline.
+- Domain cutover, redirects and DNS are a later problem, after a decision.
+- The board, already live and free, can be shown alongside it as working
+  software rather than a promise.
 
 ### Sequencing
 
