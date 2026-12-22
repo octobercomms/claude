@@ -1,0 +1,393 @@
+{
+  "years": [
+    {
+      "year": 2021,
+      "theme_title": "Home/Work – A New Future",
+      "theme_statement": "For its inaugural year, the theme of the 2021 Davidson Prize was 'Home/Work – A New Future', which was prompted by the need to reassess how we want to live post-pandemic, with many people saying they would like to work from home more often. The prize for thought-provoking ideas around the design of the home was awarded in June 2021.",
+      "judges": [
+        {
+          "name": "Alison Brooks",
+          "role": "Principal and Creative Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Alison Brooks Architects",
+          "url": "https://www.alisonbrooksarchitects.com/",
+          "photo": "https://thedavidsonprize.com/media/Alison-Brooks_MarkHadden_square_2022-12-07-153754.jpg"
+        },
+        {
+          "name": "Thomas Heatherwick",
+          "role": "Founder",
+          "chair": false,
+          "advisor": false,
+          "practice": "Heatherwick Studio",
+          "url": "https://www.heatherwick.com/",
+          "photo": "https://thedavidsonprize.com/media/141008_03_HR_ThomasHeatherwick_CREDIT_ElenaHeatherwick_square.jpg"
+        },
+        {
+          "name": "Michelle Ogundehin",
+          "role": "Author, TV Presenter and Journalist",
+          "chair": false,
+          "advisor": false,
+          "practice": "michelleogundehin.com",
+          "url": "https://michelleogundehin.com/",
+          "photo": "https://thedavidsonprize.com/media/large-images/redefining-the-live-work-balance/MO-portrait-Photographer-Ben-Anders.jpg"
+        },
+        {
+          "name": "Narinder Sagoo",
+          "role": "Senior Partner - Art Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Foster + Partners",
+          "url": "https://www.fosterandpartners.com/",
+          "photo": "https://thedavidsonprize.com/media/MG_9960-Edit_square_2022-12-07-154705.jpg"
+        },
+        {
+          "name": "Sonia Solicari",
+          "role": "Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Museum of the Home",
+          "url": "https://www.museumofthehome.org.uk/",
+          "photo": "https://thedavidsonprize.com/media/Sonia-Solicari-Director-of-the-Museum-of-the-Home-©-Em-Fitzgerald_square.jpg"
+        }
+      ]
+    },
+    {
+      "year": 2022,
+      "theme_title": "Co–Living – A New Future?",
+      "theme_statement": "The theme of the second £25,000 annual Davidson Prize was ‘Co–Living – A New Future?’. The brief asked whether co-living could offer a transformative key to the design of our homes – as well as our communities. The overall winner and People's Choice winner were announced at a live ceremony in June 2022 during the London Festival of Architecture.",
+      "judges": [
+        {
+          "name": "Paul Monaghan",
+          "role": "Founding Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Allford Hall Monaghan Morris",
+          "url": "https://www.ahmm.co.uk/",
+          "photo": "https://thedavidsonprize.com/media/Paul-Monaghan_square.jpg"
+        },
+        {
+          "name": "Mary Duggan",
+          "role": "Founder",
+          "chair": false,
+          "advisor": false,
+          "practice": "Mary Duggan Architects",
+          "url": "https://www.marydugganarchitects.com/",
+          "photo": "https://thedavidsonprize.com/media/thumbnail-images/2022/Judges_0002_Mary-Duggan.jpg"
+        },
+        {
+          "name": "Amy Frearson",
+          "role": "Author, Editor, Journalist",
+          "chair": false,
+          "advisor": false,
+          "practice": "Dezeen",
+          "url": "https://www.dezeen.com/",
+          "photo": "https://thedavidsonprize.com/media/thumbnail-images/2022/Judges_0005_Amy-JimStephenson-3-MidRes.jpg"
+        },
+        {
+          "name": "AGNIESZKA GLOWACKA",
+          "role": "Associate Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Haptic Architects",
+          "url": "https://hapticarchitects.com/",
+          "photo": "https://thedavidsonprize.com/media/thumbnail-images/2022/Agnieszka-Glowacka.jpg"
+        },
+        {
+          "name": "Yinka Ilori",
+          "role": "Artist",
+          "chair": false,
+          "advisor": false,
+          "practice": "yinkailori.com",
+          "url": "https://yinkailori.com/",
+          "photo": "https://thedavidsonprize.com/media/small-images/co-living/Judges_0000_Yinka-Ilori-©-Andrew-Meredith.jpg"
+        },
+        {
+          "name": "MANIJEH VERGHESE",
+          "role": "Head of Public Engagement",
+          "chair": false,
+          "advisor": false,
+          "practice": "Architectural Association",
+          "url": "https://www.aaschool.ac.uk/",
+          "photo": "https://thedavidsonprize.com/media/thumbnail-images/2022/Manijeh-Verghese-©-Cristiano-Corte.jpg"
+        }
+      ],
+      "prizes": {
+        "total": "£25,000"
+      }
+    },
+    {
+      "year": 2023,
+      "theme_title": "Somewhere to Call Home",
+      "theme_statement": "The theme of the third £25,000 annual Davidson Prize was 'Somewhere to Call Home'. The brief asked multi-disciplinary teams to communicate innovative design solutions for a home community where people who have experienced the trauma of homelessness and housing insecurity are given time to settle, recover and find their bearings.",
+      "judges": [
+        {
+          "name": "Sadie Morgan OBE, BA (HONS), MA, DU LSBU (HON.), FRSA, HON FRIBA",
+          "role": "Co-Founder",
+          "chair": true,
+          "advisor": false,
+          "practice": "dRMM and Founder of the Quality of Life Foundation",
+          "url": "https://drmmstudio.com/",
+          "photo": "https://thedavidsonprize.com/media/Sadie-Morgan_Cropped_2023-02-13-110101.jpg"
+        },
+        {
+          "name": "Yemí Aládérun",
+          "role": "Senior Development Manager",
+          "chair": false,
+          "advisor": false,
+          "practice": "Meridian Water for Enfield Council",
+          "url": "https://www.meridianwater.co.uk/",
+          "photo": "https://thedavidsonprize.com/media/Screenshot-2023-03-23-at-15.34.59.png"
+        },
+        {
+          "name": "Osama Bhutta",
+          "role": "Director of Policy, Campaigns and Communications",
+          "chair": false,
+          "advisor": false,
+          "practice": "Shelter",
+          "url": "https://www.shelter.org.uk/",
+          "photo": "https://thedavidsonprize.com/media/Screenshot-2023-03-23-at-14.57.17.png"
+        },
+        {
+          "name": "Charles Holland",
+          "role": "Principal",
+          "chair": false,
+          "advisor": false,
+          "practice": "Charles Holland Architects",
+          "url": "https://www.charleshollandarchitects.co.uk/",
+          "photo": "https://thedavidsonprize.com/media/Screenshot-2023-03-23-at-15.34.22.png"
+        },
+        {
+          "name": "Priya Khanchandani MA (Cantab) MA (RCA) FRSA",
+          "role": "Head of Curatorial & Interpretation",
+          "chair": false,
+          "advisor": false,
+          "practice": "the Design Museum",
+          "url": "https://designmuseum.org/",
+          "photo": "https://thedavidsonprize.com/media/thumbnail-images/2023-1/Screenshot-2023-01-10-at-09.08.02.png"
+        }
+      ],
+      "prizes": {
+        "total": "£25,000"
+      }
+    },
+    {
+      "year": 2024,
+      "theme_title": "Rethinking Home - Adapt and Reuse",
+      "theme_statement": "The theme of the fourth £25,000 annual Davidson Prize was 'Rethinking Home - Adapt and Reuse'. The brief asked multi-disciplinary teams to communicate inventive solutions to address housing shortage in the context of climate change.",
+      "judges": [
+        {
+          "name": "Amandeep Singh Kalra",
+          "role": "Associate Director",
+          "chair": true,
+          "advisor": false,
+          "practice": "Be First",
+          "url": "https://befirst.london/",
+          "photo": "https://thedavidsonprize.com/media/TDP-Judges-square-headshot_0001_Amandeep-Singh-Kalra_2.png"
+        },
+        {
+          "name": "Duncan Campbell",
+          "role": "Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Atelier Ten",
+          "url": "https://www.atelierten.com/",
+          "photo": "https://thedavidsonprize.com/media/TDP-Judges-Duncan-Campbell.png"
+        },
+        {
+          "name": "Alice Finney",
+          "role": "Design Editor",
+          "chair": false,
+          "advisor": false,
+          "practice": "Elle Decoration UK",
+          "url": "https://www.elledecoration.co.uk/",
+          "photo": "https://thedavidsonprize.com/media/TDP-Judges-square-headshot_0003_Alice-Finney-Headshot.png"
+        },
+        {
+          "name": "Miles Mitchell",
+          "role": "Commercial Lead",
+          "chair": false,
+          "advisor": false,
+          "practice": "Total Synergy",
+          "url": "https://totalsynergy.com/",
+          "photo": "https://thedavidsonprize.com/media/TDP-Judges-Miles-Mitchell.png"
+        },
+        {
+          "name": "Annalie Riches",
+          "role": "Co-founder",
+          "chair": false,
+          "advisor": false,
+          "practice": "Mikhail Riches",
+          "url": "https://www.mikhailriches.com/",
+          "photo": "https://thedavidsonprize.com/media/TDP-Judges-square-headshot_0000_Screenshot-2024-01-03-at-17.31.26.png"
+        },
+        {
+          "name": "Alex Turner",
+          "role": "Co-founder",
+          "chair": false,
+          "advisor": false,
+          "practice": "Studio MUTT",
+          "url": "https://www.studiomutt.com/",
+          "photo": "https://thedavidsonprize.com/media/TDP-Judges-square-headshot_0002_Alexander-Turner-Headshot-©-Adam-Kenrick.png"
+        }
+      ],
+      "prizes": {
+        "total": "£25,000"
+      }
+    },
+    {
+      "year": 2025,
+      "theme_title": "Streets Ahead: The race to build 1.5m homes",
+      "theme_statement": "The fifth theme of the annual £25,000 Davidson Prize was: Streets Ahead: The race to build 1.5m homes. This theme called for inventive solutions to address the UK's ambitious goal of building 1.5 million homes over the next five years.",
+      "judges": [
+        {
+          "name": "Pooja Agrawal",
+          "role": "CEO",
+          "chair": false,
+          "advisor": false,
+          "practice": "Public Practice",
+          "url": "https://www.publicpractice.org.uk/",
+          "photo": "https://thedavidsonprize.com/media/PA_Judges-2025.png"
+        },
+        {
+          "name": "Jonny Buckland",
+          "role": "Co-Founder and Creative Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Studio Saar",
+          "url": "https://www.studiosaar.design",
+          "photo": "https://thedavidsonprize.com/media/JB_Judges-2025.png"
+        },
+        {
+          "name": "Jonathan Falkingham",
+          "role": "Co-Founder and Creative Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Urban Splash",
+          "url": "https://www.urbansplash.co.uk",
+          "photo": "https://thedavidsonprize.com/media/JF_Judges-2025.png"
+        },
+        {
+          "name": "Akil Scafe-Smith",
+          "role": "Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "RESOLVE Collective",
+          "url": "https://www.resolvecollective.com",
+          "photo": "https://thedavidsonprize.com/media/ASS_Judges-2025.png"
+        },
+        {
+          "name": "Lucy Watson",
+          "role": "Commissioning Editor",
+          "chair": false,
+          "advisor": false,
+          "practice": "Financial Times",
+          "url": "https://www.ft.com",
+          "photo": "https://thedavidsonprize.com/media/LW_Judges-2025.png"
+        },
+        {
+          "name": "Jayden Ali",
+          "role": "Founder",
+          "chair": false,
+          "advisor": false,
+          "practice": "JA Projects",
+          "url": "https://ja-projects.com",
+          "photo": "https://thedavidsonprize.com/media/Jayden.png"
+        }
+      ],
+      "prizes": {
+        "total": "£25,000"
+      }
+    },
+    {
+      "year": 2026,
+      "theme_title": "Changing the Game: Building Play into Housing",
+      "theme_statement": "The theme of The Davidson Prize 2026 was: Changing the Game: Building Play into Housing. This year we called for new ideas unpacking the challenges facing play today, and seeking new solutions for people of all ages inside and outside our homes. We have now announced our winner!",
+      "judges": [
+        {
+          "name": "Deborah Saunt",
+          "role": "Founding Director",
+          "chair": true,
+          "advisor": false,
+          "practice": "DSDHA",
+          "url": "https://dsdha.co.uk/",
+          "photo": "https://thedavidsonprize.com/media/Deborah-Saunt.png"
+        },
+        {
+          "name": "Zafir Ameen",
+          "role": "Head of School Programmes",
+          "chair": false,
+          "advisor": false,
+          "practice": "Open City",
+          "url": "https://open-city.org.uk/",
+          "photo": "https://thedavidsonprize.com/media/Zafir-Ameen.png"
+        },
+        {
+          "name": "Russ Edwards",
+          "role": "Project Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Latimer",
+          "url": "https://www.latimerhomes.com/",
+          "photo": "https://thedavidsonprize.com/media/Russ-Edwards.png"
+        },
+        {
+          "name": "Neil Emery",
+          "role": "Director",
+          "chair": false,
+          "advisor": false,
+          "practice": "Clifton Emery design",
+          "url": "https://www.cliftonemerydesign.co.uk/",
+          "photo": "https://thedavidsonprize.com/media/Neil-Emery.png"
+        },
+        {
+          "name": "Vicky Spratt",
+          "role": "Housing & Society Correspondent",
+          "chair": false,
+          "advisor": false,
+          "practice": "The i Paper",
+          "url": "https://inews.co.uk/",
+          "photo": "https://thedavidsonprize.com/media/Vicky-Spratt.png"
+        },
+        {
+          "name": "Dinah Bornat",
+          "role": "Founding Director",
+          "chair": false,
+          "advisor": true,
+          "practice": "ZCD Architects",
+          "url": "https://www.zcdarchitects.co.uk/",
+          "photo": "https://thedavidsonprize.com/media/Dinah-headshot-2024.jpg"
+        }
+      ],
+      "key_dates": [
+        {
+          "label": "Stage 1 deadline",
+          "date": "02 March 2026"
+        },
+        {
+          "label": "Stage 2 deadline",
+          "date": "18:00 BST on 21 May 2026"
+        },
+        {
+          "label": "Winner announced",
+          "date": "June 2026"
+        },
+        {
+          "label": "Stage 2 pitches",
+          "date": "May/June 2026"
+        }
+      ],
+      "creative_partner": {
+        "name": "Hayes Davidson",
+        "url": "https://www.hayesdavidson.com"
+      },
+      "prizes": {
+        "winner": "£10,000",
+        "finalist": "£5,000"
+      },
+      "process": "The Davidson Prize is open to multi-disciplinary creative teams. Each team must include an architect registered with ARB (UK) or RIAI (Ireland). The competition is organised in TWO STAGES leading to the announcement of a winner. Teams had until 02 March 2026 to work on their Stage 1 submission, and all submissions will be reviewed by the 2026 Davidson Prize jury leading to the selection of a longlist. STAGE 2 A Stage 2 shortlist of three finalist teams will be selected by the 2026 Davidson Prize jury panel Each finalist team will be awarded an honorarium of £5,000 and a one-hour consultancy workshop with leading visualisation studio Hayes Davidson to develop their ideas The Stage 2 submission deadline is 18:00 BST on 21 May 2026 After submitting their developed concepts, the teams will pitch to the jury in a live presentation in Central London Stage 2 pitches will take place in May/June 2026 The winner of the £10,000 Davidson Prize will be announced in June 2026. The Davidson Prize also ran a People’s Choice Prize, where the public was invited to vote for its favourite project from the 2026 longlist. The winner of the People's Choice Prize will be announced at The Davidson Prize ceremony.",
+      "entry_requirements": "STAGE 2 At Stage 2, the three finalist teams will each receive an honorarium of £5,000 and a one-hour consultancy and ideation workshop with Hayes Davidson to support teams in developing their concepts Finalist teams are required to prepare a 10-minute presentation to pitch these developed concepts to the jury panel. Your Stage 2 pitch must include: 3 x high-quality hero images demonstrating your developed concept (3600x1800 pixels | PNG format) 3 x 30-45 second films in 9:16 format selling three different elements of your developed concept – content might include drawings, models, animation, talking heads, VR, or other media to communicate your design ideas (provide a version with and without subtitles) You must nominate two team members to pitch. The pitch will be followed by a Q&A. You will be asked to submit your pitch material by 18:00 BST on 21 May 2026. Please also supply hero shots and film as separate files. The above will be used for judging, possible exhibition and publicity purposes, including social media. The winner of the £10,000 prize will be announced in June 2026 during a celebratory event."
+    }
+  ],
+  "background": "Launched in 2020, The Davidson Prize has been established in memory of Alan Davidson (1960–2018) – architect, artist, technologist, innovator and founder of London-based architecture visualisation studio Hayes Davidson . The annual design ideas competition rewards architectural ideas that imaginatively rethink the design of the contemporary home. The prize is administered by the Alan Davidson Foundation. Alan Davidson was a passionate believer in the power of storytelling, and the prize celebrates traditional and new ways of communicating architectural ideas from drawing to film and immersive technologies. Each year, entrants are asked to consider a different aspect of future living. Three finalists receive £5,000 to develop their ideas. The overall winner receives a prize of £10,000."
+}
