@@ -244,8 +244,15 @@ function davidson_do_save_card(): void
 
     // Saving is also confirming the card is current, which is what keeps it
     // out of the dormant sweep.
+    //
+    // It moves the card into the open cycle too. Confirming is the act of
+    // saying "list me this year", and without this a member carried over from
+    // last cycle could sign in, save, be told it worked, and still not appear:
+    // davidson_card_is_visible tests the cycle, and nothing else was moving
+    // it. They would have done everything asked and stayed invisible.
     update_user_meta($user_id, davidson_meta_key('confirmed_at'), gmdate('c'));
     update_user_meta($user_id, davidson_meta_key('dormant_cycles'), '0');
+    update_user_meta($user_id, davidson_meta_key('cycle'), (string) davidson_current_cycle());
 
     $status = (string) davidson_posted('status');
     if (in_array($status, ['available', 'team', 'dormant'], true)) {

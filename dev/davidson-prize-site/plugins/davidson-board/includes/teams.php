@@ -21,6 +21,28 @@ if (!defined('ABSPATH')) {
 
 const DAVIDSON_TEAM_STATES = ['pending', 'confirmed', 'removed'];
 
+/**
+ * How long an invitation link works.
+ *
+ * The privacy notice tells people the link stops working after 60 days.
+ * invited_at was stored and never read, so it did not: a token minted for a
+ * team that never formed stayed live indefinitely.
+ */
+const DAVIDSON_INVITE_DAYS = 60;
+
+/** Whether an invitation is still within its 60 days. */
+function davidson_invite_is_live(array $member): bool
+{
+    $invited = (string) ($member['invited_at'] ?? '');
+    if ($invited === '') {
+        // Invited before this was recorded: treat as live rather than
+        // silently voiding somebody's pending invitation on upgrade.
+        return true;
+    }
+    $at = strtotime($invited);
+    return $at !== false && $at > time() - (DAVIDSON_INVITE_DAYS * DAY_IN_SECONDS);
+}
+
 function davidson_register_team_type(): void
 {
     register_post_type('team', [
@@ -130,6 +152,12 @@ function davidson_claim_membership(int $team_id, string $token, bool $accept, in
     foreach ($members as $i => $member) {
         if (!hash_equals((string) ($member['token'] ?? ''), $hash)) {
             continue;
+        }
+        // Checked here too, not only where the invitation is looked up: this
+        // is the function that writes, and a caller that found the row some
+        // other way must not be able to spend an expired token.
+        if (!davidson_invite_is_live($member)) {
+            return false;
         }
         if ($accept) {
             $members[$i]['state'] = 'confirmed';
@@ -402,6 +430,13 @@ function davidson_find_invitation(string $token): ?array
     foreach ($ids as $id) {
         foreach (davidson_team_members((int) $id) as $member) {
             if (($member['state'] ?? '') !== 'pending') {
+                continue;
+            }
+            // An expired invitation is simply not found, which is the same
+            // answer a wrong token gets. The claim page already says the link
+            // is no longer good, and saying more would tell whoever holds an
+            // old link that it was once real and which team it was for.
+            if (!davidson_invite_is_live($member)) {
                 continue;
             }
             if (hash_equals((string) ($member['token'] ?? ''), $hash)) {

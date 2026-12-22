@@ -169,6 +169,15 @@ add_action('admin_menu', static function (): void {
 
     add_submenu_page(
         DAVIDSON_MENU,
+        'Prize year',
+        'Prize year',
+        'davidson_moderate_board',
+        'davidson-cycle',
+        'davidson_cycle_screen'
+    );
+
+    add_submenu_page(
+        DAVIDSON_MENU,
         'Activity',
         'Activity',
         'davidson_moderate_board',
@@ -496,4 +505,159 @@ function davidson_person_label(int $user_id): string
         return 'deleted account';
     }
     return (string) $user->display_name;
+}
+
+/* -------------------------------------------------------------------------
+ * Opening a prize year
+ * ---------------------------------------------------------------------- */
+
+function davidson_handle_open_cycle(): void
+{
+    if (!davidson_can_moderate()) {
+        wp_die('You cannot moderate the board.', '', ['response' => 403]);
+    }
+
+    $next = isset($_POST['next']) ? (int) $_POST['next'] : 0;
+    check_admin_referer('davidson_open_cycle_' . $next);
+
+    $back = admin_url('admin.php?page=davidson-cycle');
+
+    // Typing the year is the confirmation. A single button for something that
+    // deletes people's records is one mis-click; typing 2027 is a sentence
+    // the person has to mean.
+    $typed = isset($_POST['confirm_year']) ? (int) $_POST['confirm_year'] : 0;
+    if ($typed !== $next) {
+        wp_safe_redirect(add_query_arg('davidson_cycle_err', 'confirm', $back));
+        exit;
+    }
+
+    $result = davidson_open_cycle($next, !empty($_POST['ask']));
+    if (empty($result['ok'])) {
+        wp_safe_redirect(add_query_arg('davidson_cycle_err', 'forward', $back));
+        exit;
+    }
+
+    wp_safe_redirect(add_query_arg([
+        'davidson_opened'  => (int) $result['to'],
+        'davidson_deleted' => (int) $result['deleted'],
+        'davidson_asked'   => (int) $result['asked'],
+        'davidson_invites' => (int) $result['invitations'],
+    ], $back));
+    exit;
+}
+add_action('admin_post_davidson_open_cycle', 'davidson_handle_open_cycle');
+
+/** A list of people, for the dry run. */
+function davidson_cycle_list_html(array $cards, string $empty): void
+{
+    if (!$cards) {
+        printf('<p><em>%s</em></p>', esc_html($empty));
+        return;
+    }
+    echo '<table class="widefat striped" style="max-width:52em"><thead><tr>'
+        . '<th>Name</th><th>Last listed</th><th>Cycles missed</th><th>Last confirmed</th>'
+        . '</tr></thead><tbody>';
+    foreach ($cards as $card) {
+        printf(
+            '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+            esc_html((string) $card['name']),
+            esc_html((string) ($card['cycle'] ?: '—')),
+            esc_html((string) ($card['missed'] ?? 0)),
+            esc_html($card['confirmed_at'] !== '' ? substr((string) $card['confirmed_at'], 0, 10) : 'never')
+        );
+    }
+    echo '</tbody></table>';
+}
+
+function davidson_cycle_screen(): void
+{
+    if (!davidson_can_moderate()) {
+        wp_die('You cannot moderate the board.', '', ['response' => 403]);
+    }
+
+    $open = davidson_current_cycle();
+    $next = isset($_GET['next']) ? (int) $_GET['next'] : $open + 1;
+    if ($next <= $open) {
+        $next = $open + 1;
+    }
+
+    echo '<div class="wrap">';
+    echo '<h1>Prize year</h1>';
+
+    $err = isset($_GET['davidson_cycle_err']) ? sanitize_key((string) $_GET['davidson_cycle_err']) : '';
+    if ($err === 'confirm') {
+        echo '<div class="notice notice-error"><p>Nothing was changed: the year you typed did not match.</p></div>';
+    } elseif ($err === 'forward') {
+        echo '<div class="notice notice-error"><p>Nothing was changed: a prize year can only move forward.</p></div>';
+    }
+
+    if (isset($_GET['davidson_opened'])) {
+        printf(
+            '<div class="notice notice-success is-dismissible"><p>%s</p></div>',
+            esc_html(sprintf(
+                'Prize year %d is open. %d entries deleted, %d unanswered invitations cleared, %d people asked to confirm.',
+                (int) $_GET['davidson_opened'],
+                (int) ($_GET['davidson_deleted'] ?? 0),
+                (int) ($_GET['davidson_invites'] ?? 0),
+                (int) ($_GET['davidson_asked'] ?? 0)
+            ))
+        );
+    }
+
+    printf('<p>The board is showing prize year <strong>%d</strong>.</p>', $open);
+
+    $plan = davidson_cycle_plan($next);
+
+    echo '<h2>What opening ' . esc_html((string) $next) . ' would do</h2>';
+    echo '<p>Nothing below has happened. This is what the board would do if you opened it.</p>';
+
+    printf('<h3>Deleted (%d)</h3>', count($plan['deleting']));
+    echo '<p>Entries that will have missed ' . esc_html((string) DAVIDSON_DORMANT_LIMIT)
+        . ' prize years without being confirmed. The notice tells people this happens. '
+        . 'The account, the card and any report about it go. <strong>This cannot be undone.</strong></p>';
+    davidson_cycle_list_html($plan['deleting'], 'Nobody.');
+
+    printf('<h3>Carried over (%d)</h3>', count($plan['carried']));
+    echo '<p>Kept, and asked again. They are off the board until they confirm.</p>';
+    davidson_cycle_list_html($plan['carried'], 'Nobody.');
+
+    printf('<h3>Already on %d (%d)</h3>', $next, count($plan['current']));
+    davidson_cycle_list_html($plan['current'], 'Nobody yet.');
+
+    ?>
+    <hr>
+    <h2>Open prize year <?php echo esc_html((string) $next); ?></h2>
+    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+        <?php wp_nonce_field('davidson_open_cycle_' . $next); ?>
+        <input type="hidden" name="action" value="davidson_open_cycle">
+        <input type="hidden" name="next" value="<?php echo esc_attr((string) $next); ?>">
+
+        <p>
+            <label for="confirm_year">
+                Type <strong><?php echo esc_html((string) $next); ?></strong> to confirm.
+            </label><br>
+            <input type="text" id="confirm_year" name="confirm_year" inputmode="numeric"
+                   autocomplete="off" style="max-width:8em">
+        </p>
+
+        <p>
+            <label>
+                <input type="checkbox" name="ask" value="1" checked>
+                Email everyone carried over and ask them to confirm
+                (<?php echo esc_html((string) count($plan['carried'])); ?> people)
+            </label>
+        </p>
+
+        <p>
+            <button type="submit" class="button button-primary">
+                Open <?php echo esc_html((string) $next); ?>
+                <?php if ($plan['deleting']) : ?>
+                    and delete <?php echo esc_html((string) count($plan['deleting'])); ?> entries
+                <?php endif; ?>
+            </button>
+        </p>
+    </form>
+    <?php
+
+    echo '</div>';
 }

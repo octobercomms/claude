@@ -127,25 +127,25 @@ function davidson_privacy_exporter(string $email, int $page = 1): array
 }
 
 /**
- * Erase what the board holds.
+ * Delete a member and everything the board holds about them.
  *
- * The card goes. The log keeps the fact that events happened, with the
- * person's id removed, because the Foundation has to be able to show that it
- * acted on a request without keeping the person it acted for. Nothing in a
- * log row identifies anybody once subject_id is null.
+ * One function, because there are two ways a card leaves for good: the person
+ * asks, or three cycles pass without them confirming. The notice promises the
+ * same outcome for both, and two code paths doing "the same" deletion drift
+ * until one of them forgets the team rosters.
+ *
+ * $reason is what the log records. It names no person once the id is gone.
  */
-function davidson_privacy_eraser(string $email, int $page = 1): array
+function davidson_erase_member(int $user_id, string $reason = 'erased'): bool
 {
-    $user = get_user_by('email', $email);
-    if (!$user || !davidson_is_collaborator((int) $user->ID)) {
-        return ['items_removed' => false, 'items_retained' => false, 'messages' => [], 'done' => true];
+    if (!get_userdata($user_id)) {
+        return false;
     }
-
-    $user_id = (int) $user->ID;
 
     // wp_delete_user lives in wp-admin and is not loaded on the front end or
     // in CLI. The privacy tool runs in admin, so this was invisible there and
-    // fatal anywhere else, including a "delete my account" button on a page.
+    // fatal anywhere else, including a "delete my account" button on a page
+    // and the scheduled sweep.
     if (!function_exists('wp_delete_user')) {
         require_once ABSPATH . 'wp-admin/includes/user.php';
     }
@@ -171,7 +171,30 @@ function davidson_privacy_eraser(string $email, int $page = 1): array
     davidson_forget_team_memberships($user_id);
 
     wp_delete_user($user_id);
-    davidson_log('erased');
+
+    // Logged after the delete, so the row carries no subject id: what is kept
+    // is that a deletion happened on that date, which is what the notice says.
+    davidson_log($reason);
+
+    return true;
+}
+
+/**
+ * Erase what the board holds.
+ *
+ * The card goes. The log keeps the fact that events happened, with the
+ * person's id removed, because the Foundation has to be able to show that it
+ * acted on a request without keeping the person it acted for. Nothing in a
+ * log row identifies anybody once subject_id is null.
+ */
+function davidson_privacy_eraser(string $email, int $page = 1): array
+{
+    $user = get_user_by('email', $email);
+    if (!$user || !davidson_is_collaborator((int) $user->ID)) {
+        return ['items_removed' => false, 'items_retained' => false, 'messages' => [], 'done' => true];
+    }
+
+    davidson_erase_member((int) $user->ID, 'erased');
 
     return [
         'items_removed'  => true,
