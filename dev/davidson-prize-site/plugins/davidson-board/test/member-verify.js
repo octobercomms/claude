@@ -18,13 +18,25 @@ function linkFor(email) {
     $_SERVER["HTTP_HOST"]="localhost:8080"; $_SERVER["REQUEST_URI"]="/"; $_SERVER["REQUEST_METHOD"]="GET";
     require_once "${WP}/wp-load.php";
     add_filter("pre_wp_mail", function($n, $atts) { echo $atts["message"]; return true; }, 10, 2);
+    // Both keys: the limit counts per address and per address-and-IP pair,
+    // and in CLI the IP is empty, so clearing one still leaves the other.
     delete_transient("davidson_rate_" . hash("sha256", "${email}"));
+    delete_transient("davidson_rate_" . hash("sha256", "${email}" . "|" . davidson_client_ip()));
     davidson_send_login_link("${email}");`;
   const out = execFileSync('php', ['-r', php], { encoding: 'utf8' });
   const m = out.match(/https?:\/\/\S*davidson_token=[A-Za-z0-9]+/);
   if (!m) throw new Error('no link in: ' + out.slice(0, 300));
   return m[0];
 }
+
+// Each suite starts from the same board. The suites change real data (a team
+// sets its lead's status, editing a card rewrites it), so one that assumed the
+// seed was untouched failed whenever another had run first.
+execFileSync('php', ['-r', `
+  $_SERVER["HTTP_HOST"]="localhost:8080"; $_SERVER["REQUEST_URI"]="/"; $_SERVER["REQUEST_METHOD"]="GET";
+  require_once "${WP}/wp-load.php";
+  foreach (get_posts(["post_type"=>"team","post_status"=>"any","numberposts"=>-1,"fields"=>"ids"]) as $id) wp_delete_post($id, true);`]);
+execFileSync('php', ['/home/user/claude/dev/davidson-prize-site/plugins/davidson-board/test/seed.php', WP], { encoding: 'utf8' });
 
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });

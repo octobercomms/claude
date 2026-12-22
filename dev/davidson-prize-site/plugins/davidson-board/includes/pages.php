@@ -223,7 +223,14 @@ function davidson_card_html(array $card): string
         <?php endif; ?>
 
         <?php if (davidson_is_collaborator() && get_current_user_id() !== $card['id']) : ?>
-            <details class="board-card__intro">
+            <?php
+            // Reopened, with the message still in it, when a send to this
+            // person came back with an error. An introduction is a few
+            // sentences someone has thought about; losing it to a failed send
+            // means they write it again or give up.
+            $failed_here = (int) davidson_field_value('intro_to', 0) === $card['id'];
+            ?>
+            <details class="board-card__intro" <?php echo $failed_here ? 'open' : ''; ?>>
                 <summary class="txt-uppercase txt-medium">Get in touch</summary>
                 <form method="post" action="">
                     <?php wp_nonce_field('davidson_intro'); ?>
@@ -233,7 +240,9 @@ function davidson_card_html(array $card): string
                         <span class="screen-reader-text">Your message</span>
                         <textarea name="message" rows="4" required minlength="20"
                                   maxlength="<?php echo (int) DAVIDSON_LIMITS['message']; ?>"
-                                  placeholder="Say who you are and what you are working on."></textarea>
+                                  placeholder="Say who you are and what you are working on."><?php
+                            echo $failed_here ? esc_textarea((string) davidson_field_value('intro_message', '')) : '';
+                        ?></textarea>
                     </label>
                     <p class="board-card__intro-note">
                         This goes to them by email. You will not see their address,

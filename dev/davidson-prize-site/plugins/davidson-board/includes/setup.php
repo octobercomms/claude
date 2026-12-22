@@ -33,6 +33,14 @@ const DAVIDSON_PAGES = [
         'slug'    => 'collaborators/sign-in',
         'content' => '<!-- wp:shortcode -->[davidson_signin]<!-- /wp:shortcode -->',
     ],
+    'teams' => [
+        'title'   => 'Teams',
+        'slug'    => 'collaborators/teams',
+        'content' => "<!-- wp:paragraph --><p>Teams forming for this year's Prize, and what "
+                   . "they are still looking for. Every entry needs an architect registered "
+                   . "with ARB or RIAI.</p><!-- /wp:paragraph -->\n\n"
+                   . '<!-- wp:shortcode -->[davidson_teams]<!-- /wp:shortcode -->',
+    ],
     'card' => [
         'title'   => 'Your card',
         'slug'    => 'collaborators/your-card',

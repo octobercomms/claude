@@ -1,6 +1,23 @@
 const { chromium } = require('playwright');
 const B = 'http://localhost:8080';
 
+const { execFileSync } = require('child_process');
+const WP = '/tmp/claude-0/s/069425678370/scratchpad/wp/wordpress';
+const SEED = '/home/user/claude/dev/davidson-prize-site/plugins/davidson-board/test/seed.php';
+
+// Each suite starts from the same board. The suites change real data (a team
+// sets its lead's status, editing a card rewrites it), so one that assumed
+// the seed was untouched failed whenever another had run first.
+function reseed() {
+  execFileSync('php', ['-r', `
+    $_SERVER["HTTP_HOST"]="localhost:8080"; $_SERVER["REQUEST_URI"]="/"; $_SERVER["REQUEST_METHOD"]="GET";
+    require_once "${WP}/wp-load.php";
+    foreach (get_posts(["post_type"=>"team","post_status"=>"any","numberposts"=>-1,"fields"=>"ids"]) as $id) wp_delete_post($id, true);`]);
+  execFileSync('php', [SEED, WP], { encoding: 'utf8' });
+}
+reseed();
+
+
 (async () => {
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
