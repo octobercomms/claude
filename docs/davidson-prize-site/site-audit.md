@@ -415,7 +415,56 @@ Two steps still need a person, both one-time:
    originals come from Caro or Hayes Davidson. Worth requesting early.
 
 
-### One site, with the board inside it
+### Decision: one WordPress install, board rebuilt on WordPress accounts
+
+Daniel, 22 December 2026, after the options below were put to him: "I have time.
+We can rebuild using accounts on WordPress. We still have the current version if
+they choose to do that."
+
+That is the decision. The board is rebuilt natively in WordPress rather than
+proxied, and the Cloudflare version stays live and untouched as the fallback, so
+the January launch is covered whatever happens to the rebuild. The concern about
+discarding working code was raised and answered: the current board does not go
+anywhere.
+
+**WordPress accounts change the price.** The ten-day figure below assumed a
+blind PHP rewrite. Building on `wp_users` instead means several things come for
+free rather than being rewritten:
+
+| Board capability | What WordPress already provides |
+|---|---|
+| People and sign-in | `wp_users`, user meta, password-less sign-in built on the core token APIs |
+| Admin and moderation | The WordPress admin, so no custom admin screen at all |
+| Erasure and export | Core's Tools, Erase Personal Data and Export Personal Data |
+| Email | `wp_mail`, so the mail layer is one filter rather than an API client |
+| Rate limiting | Transients |
+| Roles and capabilities | Core |
+
+Revised estimate for a WordPress-native board, about 11 working days:
+
+| Piece | Days |
+|---|---|
+| Data model: post types, user meta, custom tables | 1 |
+| Password-less sign-in mapped onto `wp_users` | 1 |
+| Public board: listing, filters, cards, person page | 2 |
+| Teams: create, invite, roster | 1.5 |
+| Introductions and the contact relay | 1 |
+| Reporting and moderation | 1 |
+| Privacy: consent, erasure hooks, cycle retention | 1 |
+| Turnstile, rate limits, hardening | 1 |
+| Tests | 1.5 |
+
+With the site replication at 6 to 7 days and the structural work at 3 to 4, the
+whole programme is roughly 20 to 22 working days.
+
+**What carries over from the Cloudflare board.** The thinking, not the code: the
+schema, the privacy notice, the moderation rules, the copy, the test cases and
+every decision already argued out. That is most of the value and none of it is
+lost.
+
+The routes below are kept as the record of what was considered.
+
+### Rejected: one site, with the board proxied
 
 Daniel, 22 December 2026: "one new WordPress site with a collaborators board as
 part of it is surely the win." He is right, and the recommendation below was
