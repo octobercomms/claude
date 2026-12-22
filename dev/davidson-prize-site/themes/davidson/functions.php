@@ -205,12 +205,39 @@ add_filter('wp_nav_menu_items', 'davidson_nav_menu_label', 10, 2);
  */
 function davidson_body_classes(array $classes): array
 {
-    if (is_page()) {
+    // The design keys off a class on the body, one per page type, and
+    // without it the page falls back to the default teal. Six of these
+    // share one rule that paints the background grey, so a year page, a
+    // project, a story and the policy pages were all the wrong colour until
+    // this mapped them.
+    //
+    // "finalist" on a project page is the live site's own name for the type
+    // and is not read as the award: body.winner and body.longlist carry no
+    // rules at all, so keying this off the award would leave every winner
+    // unstyled. The award lives in the taxonomy, where it can be trusted.
+    if (is_singular('project')) {
+        $classes[] = 'finalist';
+    } elseif (is_singular('prize_year')) {
+        $classes[] = 'results';
+    } elseif (is_post_type_archive('prize_year') || is_post_type_archive('project')) {
+        // Both are results listings, so both take the grey the design gives
+        // that type. The purple body.award is the other candidate and is the
+        // #685BC7 that fails AA at 3.91:1.
+        $classes[] = 'resultsByYear';
+    } elseif (is_singular('post')) {
+        $classes[] = 'stories';
+    } elseif (is_home()) {
+        $classes[] = 'stories-index';
+    } elseif (is_front_page()) {
+        $classes[] = 'home';
+    } elseif (is_page()) {
         $slug = (string) get_post_field('post_name', get_queried_object_id());
         $map = [
             'terms-and-conditions' => 'termsConditions',
             'privacy-policy'       => 'privacyPolicy',
             'faq'                  => 'faq',
+            'the-prize'            => 'thePrize',
+            'about-alan'           => 'aboutAlan',
         ];
         if (isset($map[$slug])) {
             $classes[] = $map[$slug];
@@ -263,4 +290,46 @@ function davidson_figure(int $attachment_id, string $size = 'davidson-hero', arr
         <?php endif; ?>
     </figure>
     <?php
+}
+
+/**
+ * A key date as the source gave it, with a weekday only where one is earned.
+ *
+ * The live site types the weekday by hand and gets it wrong: the home page
+ * says the 2026 deadline is "Thursday 02 March 2026" and /the-prize says
+ * "Monday 02 March 2026", which is the correct one. Deriving the weekday
+ * from the date is what stops that.
+ *
+ * It can only be derived from a date that names a day. "June 2026" does not,
+ * and strtotime happily turns it into 1 June, which would print "Monday 1
+ * June 2026" and state a day the Foundation never announced. A date with no
+ * day, or one that names two months, is passed through untouched.
+ *
+ * A time is kept: "18:00 BST on 21 May 2026" is a submission deadline, and
+ * the hour is the half that matters.
+ */
+function davidson_key_date(string $raw): string
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return '';
+    }
+
+    if (!preg_match('/\b(\d{1,2})\s+([A-Z][a-z]+)\s+(\d{4})\b/', $raw, $m)) {
+        return $raw;
+    }
+
+    $timestamp = strtotime("{$m[1]} {$m[2]} {$m[3]}");
+    if ($timestamp === false) {
+        return $raw;
+    }
+
+    $formatted = wp_date('l j F Y', $timestamp);
+
+    // Any clock time stated before the date, e.g. "18:00 BST on 21 May".
+    if (preg_match('/\b(\d{1,2}[:.]\d{2}\s*(?:[A-Z]{2,4})?)\s+on\b/', $raw, $time)) {
+        $formatted .= ', ' . trim($time[1]);
+    }
+
+    return $formatted;
 }

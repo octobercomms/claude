@@ -17,6 +17,8 @@ docs are split.
 | `tools/import-images.php` | Downloads the queued images and attaches them. Separate from the content import so a failed download cannot leave content half-written. |
 | `tools/fix-alt-text.php` | Describes the hero images, flags the rest for a person, writes the worklist to `docs/davidson-prize-site/alt-text-worklist.csv`. |
 | `tools/regenerate-images.php` | Rebuilds every resized image after the output format changes. |
+| `tools/extract-years.py` | Pulls each year's theme, jury, prize money, key dates and creative partner. |
+| `tools/import-years.php` | Loads those into the `prize_year` records and creates the judge posts. |
 | `plugins/davidson-core/` | The content model: post types, taxonomies, meta, image handling. In a plugin, not the theme, so the content survives a change of theme. |
 | `themes/davidson/` | The theme. The design CSS is the live stylesheet at the same relative path, so its font URLs resolve unrewritten. |
 
@@ -75,6 +77,10 @@ php tools/import.php <wordpress-dir> content.json
 php tools/import-images.php <wordpress-dir>
 php tools/fix-alt-text.php <wordpress-dir>
 php tools/regenerate-images.php <wordpress-dir>
+
+python3 -I tools/extract-years.py <captures-dir> years.json
+php tools/import-years.php <wordpress-dir> years.json
+php tools/regenerate-images.php <wordpress-dir>
 ```
 
 Every step is idempotent and safe to re-run as the live site changes before
@@ -103,3 +109,26 @@ describes each post's hero image from the project title and studio, which is
 genuine orientation, and flags the rest rather than inventing descriptions of
 architectural visualisations it cannot see. The flagged images are listed in
 `docs/davidson-prize-site/alt-text-worklist.csv` for an editor.
+
+## Judges
+
+Judges are their own posts, referenced by each year rather than copied into
+it, because the same person sits on more than one jury and their seat
+changes: Neil Emery won in 2025 and judged in 2026. The Chair flag therefore
+lives on the seat, not the person.
+
+The live site marks the Chair four different ways across six years, so the
+extractor checks each: inside the name span after the post-nominals (2023),
+only in prose further up the page (2024), only on `/the-prize` (2026), and
+not at all (2021, 2022, 2025). An expert advisor sits in the same list as
+the jury, told apart only by a prefix typed into the name.
+
+## Body classes
+
+The design keys its page colours off a class on `<body>`, one per page type:
+`results`, `finalist`, `resultsByYear`, `stories`, `stories-index`,
+`thePrize`, `aboutAlan`, `termsConditions`, `privacyPolicy`, `faq`. Six of
+them share one rule that paints the background grey. `finalist` is the live
+site's name for a project page and is not the award: `body.winner` and
+`body.longlist` carry no rules at all, so keying it off the award would
+leave every winner unstyled.

@@ -86,36 +86,44 @@ while (have_posts()) :
                     continue;
                 }
                 ?>
-                <article class="judge">
-                    <?php if (has_post_thumbnail($judge)) : ?>
-                        <figure class="judge__image">
-                            <?php
-                            echo get_the_post_thumbnail($judge, 'medium', [
-                                'alt'     => davidson_alt((int) get_post_thumbnail_id($judge)),
-                                'loading' => 'lazy',
-                            ]);
+                <?php
+                // The stylesheet's judge grid is written against the live
+                // site's own class names, under body.results. Inventing
+                // names here left every judge in one narrow column with the
+                // page's whole right half empty, so these match the source.
+                ?>
+                <div class="entry__judge">
+                    <div class="entry__judge-info txt-medium">
+                        <span class="entry__judge-name">
+                            <?php echo esc_html($judge->post_title); ?><?php
+                            // The Chair flag sits on the seat, not the
+                            // person: a judge chairs one year and sits on
+                            // the panel another.
+                            echo !empty($seat['is_chair']) ? ' (Chair)' : '';
                             ?>
-                        </figure>
-                    <?php endif; ?>
-                    <h3 class="judge__name txt-medium txt-uppercase">
-                        <?php echo esc_html($judge->post_title); ?><?php
-                        // The Chair flag sits on the seat, not the person: a
-                        // judge chairs one year and sits on the panel another.
-                        echo !empty($seat['is_chair']) ? ' (Chair)' : '';
-                        ?>
-                    </h3>
-                    <?php if (!empty($seat['role']) || !empty($seat['organisation'])) : ?>
-                        <p class="judge__role txt-small">
-                            <?php echo esc_html(trim(implode(', ', array_filter([
-                                (string) ($seat['role'] ?? ''),
-                                (string) ($seat['organisation'] ?? ''),
-                            ])))); ?>
-                        </p>
-                    <?php endif; ?>
-                    <?php if ($judge->post_content !== '') : ?>
-                        <div class="judge__bio txt-small"><?php echo wp_kses_post(apply_filters('the_content', $judge->post_content)); ?></div>
-                    <?php endif; ?>
-                </article>
+                        </span>
+                        <?php if (!empty($seat['role'])) : ?>
+                            <span class="entry__judge-role"><?php echo esc_html((string) $seat['role']); ?></span>
+                        <?php endif; ?>
+                        <?php if (!empty($seat['organisation'])) : ?>
+                            <span class="entry__judge-company">
+                                <?php if (!empty($seat['url'])) : ?>
+                                    <a href="<?php echo esc_url((string) $seat['url']); ?>"><?php echo esc_html((string) $seat['organisation']); ?></a>
+                                <?php else : ?>
+                                    <?php echo esc_html((string) $seat['organisation']); ?>
+                                <?php endif; ?>
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                    <?php
+                    if (has_post_thumbnail($judge)) {
+                        echo get_the_post_thumbnail($judge, 'medium', [
+                            'alt'     => davidson_alt((int) get_post_thumbnail_id($judge)),
+                            'loading' => 'lazy',
+                        ]);
+                    }
+                    ?>
+                </div>
             <?php endforeach; ?>
         </section>
     <?php endif; ?>
