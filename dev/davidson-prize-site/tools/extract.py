@@ -134,21 +134,25 @@ def credit_shaped(p, text):
 def trailing_credits(paras):
     """Return how many of the final paragraphs are credits.
 
-    Scans backwards rather than forwards. Credits always sit at the end, after
-    the prose, so the end is the only place worth looking, and a short line
-    there ('Mirko Nardecchia', a name with no practice) is a credit when it
-    adjoins one, while the same line in the middle of the body is not.
+    Credits always sit at the end, after the prose, so take the trailing run of
+    paragraphs that are not prose and accept the whole run if any one of them is
+    credit-shaped. Testing each paragraph on its own fails: a run often ends on
+    a line with no <strong> at all ("Connor Hughes, Music and Sound Editor") or
+    starts with a list of disciplines, and stopping at the first paragraph that
+    does not match on its own loses the rest of the block behind it.
+
+    The run is capped so that a project whose whole body is short lines cannot
+    have the body swallowed as credits.
     """
-    n = 0
+    run = 0
     for p, text in reversed(paras):
-        if credit_shaped(p, text):
-            n += 1
-        elif n and len(text) < 70 and not is_prose(text):
-            # A bare name sitting among the credit lines.
-            n += 1
-        else:
+        if is_prose(text) or run >= 12:
             break
-    return n
+        run += 1
+    if not run:
+        return 0
+    tail = paras[len(paras) - run:]
+    return run if any(credit_shaped(p, t) for p, t in tail) else 0
 
 def parse_judge_quotes(paras):
     """2021 pages carry 'The judges said:' and then one quote per judge, as
@@ -171,6 +175,28 @@ def parse_judge_quotes(paras):
         else:
             break
     return quotes
+
+# Words that mark a credit fragment as a role rather than another person's
+# name. Needed because roles in these credits are title-cased exactly like
+# names, so "Rachel Anderson, Film Producer" and "Ashley Thomas, Mike Gatfield"
+# are indistinguishable by capitalisation alone.
+ROLE_WORDS = {
+    "architect", "architects", "architecture", "architectural", "designer",
+    "design", "producer", "production", "director", "engineer", "engineering",
+    "artist", "writer", "writing", "editor", "photographer", "photography",
+    "consultant", "consultancy", "psychologist", "teacher", "landscape",
+    "graphic", "graphics", "software", "sound", "music", "film", "curator",
+    "researcher", "research", "planner", "planning", "surveyor", "technologist",
+    "illustrator", "animator", "developer", "strategist", "manager", "lead",
+    "studio", "practice", "agency", "student", "academic", "professor",
+    "sociologist", "ecologist", "economist", "maker", "fabricator", "poet",
+    "videographer", "interdisciplinary", "creative", "visualiser", "modelmaker",
+}
+
+def looks_like_role(text):
+    """True when a comma-separated fragment reads as a job title."""
+    words = re.findall(r"[a-z]+", text.lower())
+    return any(w in ROLE_WORDS for w in words)
 
 def _overlaps(a, b):
     """True when either string contains the other, ignoring a trailing colon."""
@@ -204,8 +230,20 @@ def parse_credit_paragraph(p):
     if first_is_practice:
         practice = lines[0]
         for line in lines[1:]:
-            for name in [n.strip() for n in line.split(",") if n.strip()]:
-                out.append({"name": name, "role": "", "practice": practice})
+            parts = [n.strip() for n in line.split(",") if n.strip()]
+            if not parts:
+                continue
+            # "Rachel Anderson, Film Producer" is one person with a role;
+            # "Ashley Thomas, Mike Gatfield" is two people at one practice.
+            if len(parts) > 1 and looks_like_role(parts[-1]):
+                out.append({
+                    "name": parts[0],
+                    "role": ", ".join(parts[1:]),
+                    "practice": practice,
+                })
+            else:
+                for name in parts:
+                    out.append({"name": name, "role": "", "practice": practice})
         return out
 
     for line in lines:
