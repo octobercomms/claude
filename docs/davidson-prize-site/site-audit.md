@@ -376,14 +376,44 @@ Both are assumptions, not verified facts, and the estimate depends on them. If
 either turns out wrong the look has to be rebuilt from observation, which adds
 two to three days. Worth re-checking only if someone raises it.
 
-### Two things that could still slow this down
+### How the build and deploy actually work
+
+Confirmed in this container on 22 December 2026.
+
+**What this session cannot do: FTP.** Ports 21 and 22 are blocked. Outbound is
+HTTPS only, through a proxy on an allowlist. Tested against `ftp.20i.com:21`,
+`ssh.stackcp.com:22` and `github.com:22`; all three refused, while
+`github.com:443` opened. No session here will ever push files to 20i directly.
+
+**What this session can do: everything up to deployment.** PHP 8.3.6 is
+installed with `pdo_sqlite`, `sqlite3`, `mysqli`, `gd`, `mbstring`, `curl`,
+`zip`, `dom` and `xml`. That is enough to run a complete WordPress on SQLite in
+the container, using the official SQLite Database Integration plugin, with no
+MySQL server. So the theme, the content model, the importer and the full
+migration can all be built and proven here, and verified in Playwright with
+screenshots, before anything reaches 20i.
+
+**Deployment: a GitHub Action over FTP or SFTP.** Actions runners have
+unrestricted outbound, so the deploy runs there rather than here. Credentials go
+into GitHub repository secrets, set by Daniel, and never appear in this
+conversation or in the repository. Push to `main`, the theme lands on 20i. This
+is the same shape as every other deploy in this repo.
+
+**Content import: WP-CLI over SSH.** A 20i reseller account provides SSH with
+WP-CLI, so the migration runs as a command rather than a hand-upload.
+
+Two steps still need a person, both one-time:
+
+1. Create the hosting package and install WordPress in StackCP. 20i's Reseller
+   API has no documented WordPress-install endpoint; the control panel does it.
+2. Put the FTP or SFTP credentials into GitHub repository secrets.
+
+### One thing that could still slow this down
 
 1. **Image resolution.** Project hero images on the live site are served at
    800 px wide. That is a ceiling on how good a new site can look unless the
    originals come from Caro or Hayes Davidson. Worth requesting early.
-2. **Krystal setup.** The free charity account has to be opened by a trustee
-   with photographic ID, so it needs scheduling with the Foundation rather than
-   being done in an afternoon.
+
 
 ### Collaborators board integration, three routes
 
@@ -449,6 +479,12 @@ no cost.
 | Stay on Easily, plus Cloudflare free | £0 extra, already being paid | Workable if Easily offers PHP and MySQL. Their current charge is not known from outside. |
 | Krystal Business or VPS at the charity rate | 50% of list, hosting fees only | Only if the one-site limit becomes a problem |
 | Static export to Cloudflare Pages | £0 hosting | Wrong fit. Adds a publish step to a team that already finds publishing too hard. |
+
+**Daniel has a 20i server (22 December 2026).** That settles it: use 20i. It is
+already paid for, so the hosting is £0 incremental, and a 20i reseller account
+gives SSH with WP-CLI, which Krystal's free tier does not. It also removes the
+trustee-with-photographic-ID step the Krystal route needed. The Krystal offer
+below stays recorded as the fallback if the 20i server is ever withdrawn.
 
 **Krystal's charity offer, confirmed on their own pages on 18 December 2026.**
 A UK registered charity can host free on the Amethyst plan: one website, 10 GB
