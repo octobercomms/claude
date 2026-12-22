@@ -5080,6 +5080,18 @@ npm's own suggestion was cheerio 0.22.0, three majors back. The override holds
 the whole cheerio tree (19 services use it) on the patched parser instead, and
 it was exercised, not assumed: every selector shape in the repo, including
 `:contains()`, `[class*="x" i]` and `:nth-child`, against the saved fixtures.
+
+**It has company now (22 December).** `overrides: { "cheerio": { parse5,
+parse5-htmlparser2-tree-adapter, parse5-parser-stream } }` takes all three to
+8 for GHSA-wp8c-jm64-5g84, because cheerio 1.2.0 is still the latest release
+and still pins `^7`. The thing to know before touching it: the tree adapter at
+8 wants `domhandler ^6` while cheerio selects and serialises on `^5`, so npm
+nests two majors of domhandler in one tree on purpose, and a mistake there
+returns an empty selection rather than throwing.
+`tests/cheerio-parse5-contract.test.js` is the guard, it runs in the `backend`
+job, and `docs/omi/dependency-audit.md` has the reasoning. If a future cheerio
+release takes parse5 8 itself, delete the override and keep the test.
+
 ## 19. A web_search call bills like many calls (14 December 2026)
 
 **The shape.** `web_search` / `web_fetch` are Anthropic-side tools, so a call

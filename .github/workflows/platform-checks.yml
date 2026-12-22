@@ -366,6 +366,14 @@ jobs:
         run: node tests/archiver-contract.test.js
       - name: Guard — a PDF leaves the service as a Buffer, not JSON
         run: node tests/pdf-buffer.test.js
+      # parse5 7 is in GHSA-wp8c-jm64-5g84 and cheerio 1.2.0, the latest
+      # release, pins it, so the only route past the advisory is an override
+      # to parse5 8. The catch: the tree adapter at 8 wants domhandler 6 while
+      # cheerio selects and serialises on domhandler 5. Nineteen service
+      # files require cheerio, and a broken seam there returns an empty selection
+      # rather than throwing, so a scraper would just report nothing found.
+      - name: Guard — cheerio still parses and selects on the overridden parse5 8
+        run: node tests/cheerio-parse5-contract.test.js
       - name: Guard — a library clip the editor can open is not refused
         run: node tests/clip-source.test.js
       - name: Guard — a downloaded batch never comes up short in silence

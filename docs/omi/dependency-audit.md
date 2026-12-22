@@ -1,10 +1,14 @@
 # Backend dependency audit
 
-**Where it stands (2 Dec 2026): zero findings of any severity in the
+**Where it stands (22 Dec 2026): zero findings of any severity in the
 production tree, and zero in the whole tree including dev.** It was 59 —
 1 critical, 53 high, 5 moderate — on the morning of the Node 22 upgrade, zero
 high or critical from 31 October, back to 8 in production on 2 December as new
-advisories landed on versions already installed, and zero again since.
+advisories landed on versions already installed, zero again, and back to 7 on
+22 December the same way. Both of those regressions arrived without anything
+being installed, on a lockfile nobody had touched. That is the normal failure
+mode of this page, not an unusual one: the versions stand still and the
+advisories move.
 
 ```bash
 cd /opt/october-source/dev/platform/backend
@@ -185,6 +189,98 @@ noticed and removed. Grep the workflow for an existing step before concluding a
 guard is missing, and read this page first: `CLAUDE.md` points at
 `docs/omi/agent-guide.md` for exactly this reason, and a file named
 `dependency-audit.md` is one `ls` away.
+
+## 22 December 2026
+
+`platform-checks.yml` went red on a PR that touched nothing but a test
+workflow: 7 findings in the production tree, 1 critical 0, high 4, moderate 3.
+Nothing had been installed. New advisories had landed on versions already in
+the lockfile, the same way 2 December happened, and the lockfile had not
+changed since 10 December. Confirmed before anything else by running
+`audit-check.js --all` against a clean `origin/main` checkout, which failed
+with the identical 7 — worth doing, because "it is not my change" is cheap to
+say and one command to actually show.
+
+Both are now zero again.
+
+| Change | Findings cleared | How it was checked |
+|---|---|---|
+| `overrides: { "semver": "^7.8.6" }` | 3 — the semver ReDoS GHSA-rfgr-cjwv-66j6 and the two `@remotion/*` moderates that reached it | the suite; the override also dedupes `@remotion/studio`'s nested 7.5.3 away |
+| `overrides: { "cheerio": { parse5, tree-adapter, parser-stream } }` to 8 | 4 — parse5 GHSA-wp8c-jm64-5g84 and the three packages flagged through it | `tests/cheerio-parse5-contract.test.js`, below |
+
+**`npm audit fix` was the wrong tool here, and not for the usual reason.** It
+does clear the three moderates, and it suggests no downgrade. What it also
+does, in the same breath, is move **remotion 4.0.481 → 4.0.551 across fifteen
+packages and mediabunny 1.47.0 → 1.66.8**. Both are in range of `^4.0.0` and
+`^1.47.0`, so npm treats them as the fix rather than as a change, and the
+lockfile diff came to 767 insertions. That is seventy releases through the
+video rendering stack that `compositionRenderRunner`, every template and the
+whole Produce pipeline sit on, riding along with a `semver` patch. The
+remotion bump may well be fine and may well be worth taking; it is not
+something to take unexamined on its way past. A `semver` override clears the
+same three findings and moves nothing else.
+
+So: check what `npm audit fix` moved before keeping it. `git diff` on the
+lockfile is unreadable by design, but a twenty-line script comparing
+`packages{}` by version between the old and new lockfile is not, and it is
+what caught this.
+
+### The seam the parse5 override opens
+
+cheerio 1.2.0 is the latest published release and pins `parse5 ^7.3.0`, so
+there is no version of cheerio that takes the fix (npm's own suggestion,
+`cheerio@0.22.0`, is a 2016 downgrade). The override has to move all three of
+cheerio's parse5 packages together — `parse5` 8.1.1,
+`parse5-htmlparser2-tree-adapter` 8.0.2, `parse5-parser-stream` 8.1.1 —
+because moving only `parse5` would leave two adapters declaring `^7` talking
+to a major they were not built against.
+
+The catch is one layer down. **`parse5-htmlparser2-tree-adapter@8` requires
+`domhandler ^6`; cheerio builds its selection and serialisation layer
+(`cheerio-select`, `domutils`, `dom-serializer`) on `domhandler ^5`.** npm
+nests the 6.0.1 copy under the adapter and leaves 5.0.3 hoisted, so the tree
+adapter now hands cheerio nodes built by a different major of the node library
+than the one doing the selecting. Nineteen service files require cheerio. A
+broken seam there does not throw: it returns an empty selection, and a scraper
+reports a page with nothing on it.
+
+Scoped under `cheerio` rather than global, for the reason the archiver entry
+gives: nothing else in the tree carries parse5, so the narrower tool reaches.
+
+`tests/cheerio-parse5-contract.test.js` covers it, and its second check is the
+one that makes the rest mean anything: spec HTML5 tree construction inserts a
+`tbody` that is nowhere in the source, and htmlparser2 does not, so
+`cheerio.load('<table><tr><td>cell')` finding one `tbody` proves parse5 is
+genuinely the engine on the default path. Without it the whole file could pass
+on an htmlparser2 fallback while the override was broken. The rest exercises
+what `src/` actually calls — `attr`, `first`, `text`, `remove`, `each`,
+`find`, `replaceWith`, `map`, `contents`, `closest`, `toArray`, `removeAttr`,
+`nextAll`, `html`, `get`, counted out of the call sites rather than guessed —
+then mutation through the seam and back out through serialisation, the
+advisory's own subject (an unpaired low surrogate must parse, finish inside
+five seconds and not take the surrounding text with it), entity decoding now
+that parse5's `entities` has gone 6 → 9, and `xmlMode` still reaching
+htmlparser2, which the RSS paths depend on.
+
+Proved in both directions, because a guard that has only ever passed is not a
+guard: with the override rolled back to `^7`, the contract test fails
+("parse5 is 7.3.0, not 8.x — the advisory is back") and `audit-check.js`
+returns the same 4 HIGH findings; restored, both are clean.
+
+Also exercised: all eleven existing suites that reach a cheerio-backed service
+(`citation-structure`, `opportunity-radar`, `pitch-match`, `press-segments`,
+`press-unsubscribe`, `tenders-empty`, `yoast-scoring`, `prCoverageExtract`,
+`budget-gating`, `cache-report`, `search-loop-caching`), and then all 178
+non-`.db` backend suites.
+
+One note for whoever runs that full sweep next, because it cost twenty minutes
+here: running the suites four-way parallel with `xargs -P 4` fails
+`caption-match`, `structure-label`, `composition-fx-pixels` and
+`template-render-pixels`. They pass sequentially, on this branch and on main.
+They are not isolated from each other, and CI never notices because it runs
+each as its own step. The first read of that was "my change broke four
+suites"; it had not. Re-run a failure sequentially before you believe a
+parallel sweep.
 
 ## If a new finding appears
 
