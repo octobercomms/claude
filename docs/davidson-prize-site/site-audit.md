@@ -408,11 +408,27 @@ Two steps still need a person, both one-time:
    API has no documented WordPress-install endpoint; the control panel does it.
 2. Put the FTP or SFTP credentials into GitHub repository secrets.
 
-### One thing that could still slow this down
+### Image resolution: corrected, and no longer a risk
 
-1. **Image resolution.** Project hero images on the live site are served at
-   800 px wide. That is a ceiling on how good a new site can look unless the
-   originals come from Caro or Hayes Davidson. Worth requesting early.
+An earlier version of this audit recorded that project images were capped at
+800 px wide and that originals would have to be requested from Caro or Hayes
+Davidson. That was wrong. It measured what the browser loaded at a 390 px
+viewport, not what the site holds.
+
+Craft stores three variants of every project image, and the `<picture>`
+element's `<source data-srcset>` points at the largest:
+
+| Path | Dimensions | Size |
+|---|---|---|
+| `/media/large-images/<slug>/_mobile/<file>` | 800 × 400 | 711 KB |
+| `/media/large-images/<slug>/<file>` | 1200 × 600 | 1.8 MB |
+| `/media/large-images/<slug>/_large/<file>` | **2280 × 1140** | 4.8 MB |
+
+Measured on `playdeck/PLAYDECK-1.png`, 22 December 2026.
+
+2280 px is enough for full-bleed imagery on a high-density display, so the
+migration takes `_large` and nothing needs requesting from anyone. No open
+risks remain on the rebuild.
 
 
 ### Decision: one WordPress install, board rebuilt on WordPress accounts
