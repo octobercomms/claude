@@ -32,6 +32,12 @@ on:
     paths:
       - 'dev/platform/**'
       - '.github/workflows/platform-checks.yml'
+      # The guard below pairs every suite skipped in db-tests with a workflow
+      # that names it in OMI_DB_ONLY, and the only such workflow is the nightly
+      # one. A commit that drops composition-batches out of it touches neither
+      # dev/platform/ nor this file, so without this path the guard would not
+      # run on the one change that breaks the pairing it exists to protect.
+      - '.github/workflows/platform-nightly.yml'
       # The briefs guard reads docs/omi/ and the root CLAUDE.md, so a change
       # that only touches those is exactly the change that breaks it: deleting
       # the pointer out of agent-guide.md, or adding a brief and not indexing
@@ -360,6 +366,14 @@ jobs:
         run: node tests/archiver-contract.test.js
       - name: Guard — a PDF leaves the service as a Buffer, not JSON
         run: node tests/pdf-buffer.test.js
+      # parse5 7 is in GHSA-wp8c-jm64-5g84 and cheerio 1.2.0, the latest
+      # release, pins it, so the only route past the advisory is an override
+      # to parse5 8. The catch: the tree adapter at 8 wants domhandler 6 while
+      # cheerio selects and serialises on domhandler 5. Nineteen service
+      # files require cheerio, and a broken seam there returns an empty selection
+      # rather than throwing, so a scraper would just report nothing found.
+      - name: Guard — cheerio still parses and selects on the overridden parse5 8
+        run: node tests/cheerio-parse5-contract.test.js
       - name: Guard — a library clip the editor can open is not refused
         run: node tests/clip-source.test.js
       - name: Guard — a downloaded batch never comes up short in silence
@@ -978,6 +992,13 @@ jobs:
       # db-tests job runs tests/run-db-tests.sh and that script globs them. So
       # what is checked for those is that the invocation is still here, with a
       # pattern anchored to a step line so the check cannot satisfy itself.
+      #
+      # Since the slow suite moved to a nightly job there are two lists again,
+      # and the third check below is what keeps them honest: a name skipped
+      # here has to be named in some workflow's OMI_DB_ONLY, or it is running
+      # nowhere and this fails. The other half of that pincer is in
+      # run-db-tests.sh, which refuses a name matching no suite, so a rename
+      # cannot quietly empty either list.
       - name: Every suite in tests/ is actually run above
         run: |
           set -e
@@ -993,7 +1014,12 @@ jobs:
             echo "::error::Nothing runs tests/run-db-tests.sh, so the .db suites run nowhere."
             missing=1
           fi
-          [ "$missing" = "0" ] && echo "Every suite in tests/ has a step, and the .db runner is wired in."
+          for s in $(grep -oE '^ *OMI_DB_SKIP: [a-z0-9,-]+' /tmp/wf-steps-only | sed 's/.*: //' | tr ',' ' '); do
+            grep -rqE "OMI_DB_ONLY: .*\b$s\b" ../../../.github/workflows/ && continue
+            echo "::error::$s is skipped in platform-checks.yml and no workflow names it in OMI_DB_ONLY, so it runs nowhere."
+            missing=1
+          done
+          [ "$missing" = "0" ] && echo "Every suite in tests/ has a step, the .db runner is wired in, and nothing skipped here runs nowhere."
           exit $missing
 
   # The seventeen .db suites. Fifteen ran nowhere but a developer's machine
@@ -1009,15 +1035,19 @@ jobs:
   # job by existing. The guard in the backend job checks the invocation is
   # still here, and that is the only hand-kept part left.
   #
-  # Slow on purpose. composition-batches puts twenty-six real renders through
-  # ffmpeg: 423s on a GitHub runner, measured, against 447s on a four-core dev
-  # container — so the runner is not the slower machine, which the first
-  # estimate here assumed it would be. The other sixteen come to thirteen
-  # seconds between them. The timeout below is a backstop for a hang, not a
-  # target.
+  # Sixteen of the seventeen. composition-batches moved to platform-nightly.yml
+  # on 22 December: twenty-six real ffmpeg renders, 412s to 513s across six
+  # runs, against thirteen seconds for the other sixteen put together. Seven minutes on every platform PR bought one assertion, that a
+  # batch drains unattended, and that assertion is worth having without being
+  # worth waiting for. The cost of moving it is that a failure there no longer
+  # blocks a merge; see the header of platform-nightly.yml.
+  #
+  # The skip is not a second hand-kept list. run-db-tests.sh refuses a name
+  # that matches no suite, and the guard in the backend job refuses a name
+  # skipped here that no workflow names in OMI_DB_ONLY.
   db-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: dev/platform/backend
@@ -1056,5 +1086,7 @@ jobs:
       # No psql installed on purpose: the script creates and drops databases
       # through tests/db-admin.js and the `pg` package the backend already
       # declares, so the client version matches the one the product talks to.
-      - name: Every .db suite, each on its own clone of the schema
+      - name: Every .db suite but the slow one, each on its own clone of the schema
         run: bash tests/run-db-tests.sh
+        env:
+          OMI_DB_SKIP: composition-batches

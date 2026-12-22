@@ -9,6 +9,19 @@
 # job was written for had rotted precisely because the only list that named
 # them was the one nobody maintained.
 #
+# SPLITTING THE RUN (22 December). composition-batches is seven of the nine
+# minutes this takes, so it moved to a nightly job and the PR job skips it:
+#
+#   OMI_DB_SKIP=composition-batches bash tests/run-db-tests.sh   # on a PR
+#   OMI_DB_ONLY=composition-batches bash tests/run-db-tests.sh   # nightly
+#
+# Both take space- or comma-separated suite names, and a name in either that
+# matches no suite is a hard failure before anything runs. That check is the
+# price of having lists again: a renamed suite must break the thing naming it
+# rather than quietly dropping out of the run. The glob guard in
+# platform-checks.yml closes the other half, by requiring every name skipped
+# there to be named in some workflow's OMI_DB_ONLY.
+#
 # WHAT CHANGED ON 14 DECEMBER, and why it matters more than it looks.
 #
 # This used to run every suite against whichever database the developer had,
@@ -40,15 +53,49 @@
 # Postgres client at all.
 #
 # Worth knowing: composition-batches runs twenty-six real renders through
-# ffmpeg and takes minutes rather than seconds. Measured at 447s on a four-core
-# dev container and 423s on a GitHub runner. The other sixteen come to thirteen
-# seconds between them. It is not stuck.
+# ffmpeg and takes minutes rather than seconds. Six runs came in at 412s, 421s,
+# 423s, 447s, 500s and 513s, two of them on a GitHub runner. The other sixteen
+# come to thirteen seconds between them, schema build included. It is not
+# stuck, and that is why it is in platform-nightly.yml rather than on a PR.
 set -u
 cd "$(dirname "$0")/.."
 
 TEMPLATE=${OMI_DB_TEMPLATE:-omi_dbtest_template}
+ONLY=$(echo "${OMI_DB_ONLY:-}" | tr ',' ' ')
+SKIP=$(echo "${OMI_DB_SKIP:-}" | tr ',' ' ')
 
 admin() { node tests/db-admin.js "$1"; }
+
+ALL=""
+for f in tests/*.db.test.js; do ALL="$ALL $(basename "$f" .db.test.js)"; done
+
+# A name that matches nothing is a typo or a rename, and either way the suite
+# it meant to pick out is now running nowhere. Checked before the schema is
+# built, so the run fails in two seconds rather than after the migrations.
+unknown=""
+for n in $ONLY $SKIP; do
+  case " $ALL " in *" $n "*) ;; *) unknown="$unknown $n" ;; esac
+done
+if [ -n "$unknown" ]; then
+  echo "No suite matches:$unknown"
+  echo "tests/ has:$ALL"
+  exit 1
+fi
+
+SUITES=""
+for n in $ALL; do
+  if [ -n "$ONLY" ]; then
+    case " $ONLY " in *" $n "*) ;; *) continue ;; esac
+  fi
+  case " $SKIP " in *" $n "*) continue ;; esac
+  SUITES="$SUITES $n"
+done
+if [ -z "$SUITES" ]; then
+  # Braced defaults, because set -u is on and only one of the two need be set.
+  echo "Nothing selected to run. OMI_DB_ONLY=${OMI_DB_ONLY:-} OMI_DB_SKIP=${OMI_DB_SKIP:-}"
+  exit 1
+fi
+[ -n "$ONLY$SKIP" ] && echo "Running:$SUITES"
 
 echo "Building the schema into $TEMPLATE…"
 admin "DROP DATABASE IF EXISTS $TEMPLATE" >/dev/null 2>&1
@@ -63,8 +110,8 @@ if ! DB_NAME="$TEMPLATE" node migrations/run.js >/tmp/omi-dbtest-migrate.log 2>&
 fi
 
 pass=0; fail=0; failed=()
-for f in tests/*.db.test.js; do
-  name=$(basename "$f" .db.test.js)
+for name in $SUITES; do
+  f="tests/$name.db.test.js"
   db="dbtest_${name//-/_}_$$"
   printf '%-26s ' "$name"
   # Its own copy of the schema. design-routes and time-tracking build their

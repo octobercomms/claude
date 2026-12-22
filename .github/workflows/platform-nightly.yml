@@ -1,0 +1,76 @@
+# The platform checks that are too slow to run on a pull request.
+#
+# Right now that is one suite. composition-batches puts twenty-six real
+# renders through ffmpeg: six runs came in between 412s and 513s, against
+# thirteen seconds for the other sixteen .db suites put together. Seven or
+# eight minutes on every platform PR, auto-merge included, bought one
+# assertion: that a batch of twenty-six drains unattended. Worth having, not
+# worth waiting for.
+#
+# The 45-minute timeout is a backstop for a hang, not a target. The suite's own
+# drain bound is twenty-five minutes, raised from eight after two runs came in
+# over 480s: a quarter of spread on identical renders means no wall-clock bound
+# inside that spread is testing anything but the box.
+#
+# The trade, stated plainly, because it is a real one. A failure here does not
+# block a merge. It arrives as a failed scheduled run and a GitHub email, which
+# is weaker than the thing it replaced, and the whole reason platform-checks.yml
+# exists is that nobody notices a check nobody is made to look at. If this job
+# goes red the change that broke it is already on main.
+#
+# What stops a suite falling between the two jobs: run-db-tests.sh refuses a
+# name in OMI_DB_ONLY or OMI_DB_SKIP that matches no suite, and the glob guard
+# in platform-checks.yml requires every name skipped there to be named in some
+# workflow's OMI_DB_ONLY here. So the split is two lists that have to agree,
+# and disagreeing fails a PR.
+
+name: Platform nightly
+
+on:
+  schedule:
+    # 03:17 UTC. Off the hour on purpose: scheduled runs bunch up at :00 and
+    # get queued behind everything else that asked for the same minute.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  db-slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: dev/platform/backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      # No DB_NAME. The runner creates one database per suite from a template
+      # and sets DB_NAME per run.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      # It renders for real. Stubbing ffmpeg here would leave the job fast and
+      # pointless, which is the state the suite was already in when it ran
+      # nowhere at all.
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: The slow .db suites
+        run: bash tests/run-db-tests.sh
+        env:
+          OMI_DB_ONLY: composition-batches
