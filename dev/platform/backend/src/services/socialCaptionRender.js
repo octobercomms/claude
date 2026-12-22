@@ -97,6 +97,18 @@ async function captionForPost({ post, source, templateId, formatId = 'vertical',
   // needs the word rather than the phrase, so segment-level SRT is no use here.
   let timed = Array.isArray(words) && words.length ? words : null;
   if (!timed) {
+    // A video with no audio stream cannot be transcribed, and ffmpeg's own
+    // failure for that is "Output file does not contain any stream", which
+    // tells an operator nothing. The same guard lives in captions.js for the
+    // sample clip. It earns its place here because remotion 4.0.551 stopped
+    // muxing a silent AAC track into the A/C/G renders: before that, every
+    // clip from this platform had a track to extract, even an empty one.
+    const hasAudio = await run(FFPROBE, ['-v', 'error', '-select_streams', 'a:0',
+      '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', input]);
+    if (!hasAudio.trim()) {
+      throw new Error('That clip has no audio track, so there is nothing to transcribe. '
+        + 'Supply the words to caption it, or caption a clip that has sound.');
+    }
     const key = (await getSetting('OPENAI_API_KEY')) || process.env.OPENAI_API_KEY;
     if (!key) throw new Error('No OpenAI key, so this video cannot be transcribed. Add one under Settings → AI.');
     const audio = `${outPath}.mp3`;

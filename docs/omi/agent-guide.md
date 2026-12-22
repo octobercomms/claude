@@ -3713,7 +3713,13 @@ claiming that a `.db` test protects anything.
 - **Remotion moved 4.0.481 → 4.0.551 on 22 December, and the clips it renders
   no longer carry a silent AAC track.** The video stream is unchanged, same
   bitrate and same crf 18, so the files being 61–84% smaller is the audio
-  going away and nothing else. Nothing in the codebase reads that track.
+  going away and nothing else. One path did read that track: captioning a clip
+  without supplying words extracts its audio for Whisper, and `ffmpeg -vn`
+  against a file with no audio stream fails with "Output file does not contain
+  any stream". `socialCaptionRender.js` now probes for a track first and
+  refuses a silent clip with a reason, the same guard `captions.js` already
+  had. If you add another consumer of a rendered clip, do not assume it has
+  sound.
   `@remotion/bundler` also switched webpack → rspack, which made bundling 3–4x
   slower: 1.0–4.7s before, 15.5–18.1s after, paid once per process by whoever
   renders first after a deploy. `tests/remotion-contract.test.js` guards the

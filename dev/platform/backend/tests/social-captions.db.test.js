@@ -134,6 +134,30 @@ async function main() {
   } catch (e) { refused = e.message; }
   ok(/not-a-template/.test(refused || ''), refused || 'it was not refused');
 
+  console.log('\nA silent clip is refused with a reason, not an ffmpeg error');
+  // The fixture above has no audio track, which is also what remotion has
+  // produced since 4.0.551: it stopped muxing a silent AAC track into the
+  // A/C/G renders. Without words to work from, this path extracts the audio
+  // for Whisper, and `ffmpeg -vn` against a file with no audio stream fails
+  // with "Output file does not contain any stream" — true, and useless to
+  // whoever clicked the button.
+  // A placeholder key, so this reaches the audio check rather than stopping at
+  // the missing-key guard above it. Nothing is sent anywhere: without the
+  // audio check, ffmpeg fails while extracting and Whisper is never called.
+  const hadKey = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = 'not-a-real-key-ffmpeg-fails-first';
+  let silent = null;
+  try {
+    await scr.captionForPost({ post, source, templateId: 'hormozi', words: null });
+  } catch (e) { silent = e.message; } finally {
+    if (hadKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = hadKey;
+  }
+  ok(/no audio track/.test(silent || ''), silent || 'a silent clip was not refused');
+  ok(!/does not contain any stream/.test(silent || ''),
+    'and the operator is not handed ffmpeg\'s wording');
+  ok(/supply the words/i.test(silent || ''), 'and is told what to do instead');
+
   console.log('\nA source that is not on disk fails clearly');
   let missing = null;
   try {

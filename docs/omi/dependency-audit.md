@@ -366,11 +366,30 @@ track going away.**
 The video stream is bit-for-bit the same rate and both encode at crf 18. The
 old renders muxed in a silent AAC track for compositions that have no audio,
 and that track is also why the container read 3.051s when the video was
-3.000s. **Nothing downstream needs it**: `renderQc` is called only from the
-ffmpeg Produce pipeline and from the reference analysers, never from this
-path, and it branches on `hasAudio` anyway; `brollRender` does not touch these
-files. The one thing to keep in mind is external — a clip an AM downloads and
-posts now has no audio track at all, where before it had a silent one.
+3.000s. **One thing downstream did need it, and the first version of this entry
+said nothing did.** `renderQc` is clear: it is called only from the ffmpeg
+Produce pipeline and the reference analysers, never from this path, and it
+branches on `hasAudio` anyway. `brollRender` does not touch these files. But
+`socialCaptionRender.captionForPost` does, and when it is given no words it
+extracts the audio for Whisper with `ffmpeg -vn`, which against a file with no
+audio stream fails with "Output file does not contain any stream". So
+captioning an A/C/G clip without supplying words went from transcribing a
+silent track to an ffmpeg error quoted at the operator.
+
+The gap predates the bump — any silent upload hit it — but remotion made
+silent clips the normal output, so it went from unlikely to likely. Fixed with
+the audio probe `captions.js` already had one file away, which now refuses a
+silent clip with a reason and tells the operator to supply the words. Guarded
+in `tests/social-captions.db.test.js`, which sets a placeholder key so it
+reaches the audio check rather than stopping at the missing-key guard above
+it; without the probe that test reports ffmpeg's own wording.
+
+Worth generalising from: "nothing downstream reads it" was checked by grepping
+for the obvious consumers and not by asking what every caller does with the
+file. The caller that cared did not mention audio anywhere near the call.
+
+The remaining consequence is external — a clip an AM downloads and posts now
+has no audio track at all, where before it had a silent one.
 
 **The cost: bundling is 3–4x slower.** Two runs each, and the ranges do not
 overlap: 1,030 ms and 4,653 ms on 4.0.481, against 15,509 ms and 18,078 ms on
