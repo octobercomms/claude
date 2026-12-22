@@ -252,6 +252,47 @@ function davidson_card_html(array $card): string
                 </form>
             </details>
         <?php endif; ?>
+
+        <?php if (get_current_user_id() !== $card['id']) : ?>
+            <?php
+            // Reporting is open to anyone, signed in or not. Someone who has
+            // been treated badly by a person on this board should not have to
+            // make an account to say so, and the person they would be
+            // reporting may be the reason they do not want one.
+            //
+            // Not on your own card, where it would only invite a mis-click.
+            $reported_here = (int) davidson_field_value('report_about', 0) === $card['id'];
+            ?>
+            <details class="board-card__report" <?php echo $reported_here ? 'open' : ''; ?>>
+                <?php
+                // txt-uppercase but not txt-medium, which the design sizes at
+                // 28.8px: that is the weight "Get in touch" carries, and this
+                // control should not match the card's primary action.
+                ?>
+                <summary class="txt-uppercase">Report this card</summary>
+                <form method="post" action="">
+                    <?php wp_nonce_field('davidson_report'); ?>
+                    <input type="hidden" name="davidson_action" value="report">
+                    <input type="hidden" name="about" value="<?php echo (int) $card['id']; ?>">
+                    <label>
+                        <span class="screen-reader-text">What is wrong with this card?</span>
+                        <textarea name="reason" rows="3" required
+                                  maxlength="600"
+                                  placeholder="A line is enough."><?php
+                            echo $reported_here ? esc_textarea((string) davidson_field_value('report_reason', '')) : '';
+                        ?></textarea>
+                    </label>
+                    <?php if (!davidson_is_collaborator()) : ?>
+                        <?php echo davidson_turnstile_field(); ?>
+                    <?php endif; ?>
+                    <p class="board-card__intro-note">
+                        This does not hide the card. It tells the people who run
+                        the board, and they decide.
+                    </p>
+                    <button type="submit">Send the report</button>
+                </form>
+            </details>
+        <?php endif; ?>
     </li>
     <?php
     return (string) ob_get_clean();

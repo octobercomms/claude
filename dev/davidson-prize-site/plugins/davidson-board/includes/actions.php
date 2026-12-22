@@ -365,16 +365,50 @@ function davidson_do_report(): void
     $about = (int) davidson_posted('about', 0);
     $reason = davidson_clean_multiline((string) davidson_posted('reason'), 600);
 
+    // What was typed, carried back on any failure below. A report is written
+    // by someone who has usually had a bad experience and may not write it
+    // twice.
+    $typed = ['report_about' => $about, 'report_reason' => $reason];
+
     if (!davidson_action_rate_ok('report', 10)) {
         wp_safe_redirect(davidson_flash($url, [
             'message' => 'Too many reports from this connection. Please try again later.',
             'kind'    => 'error',
+            'input'   => $typed,
+        ]));
+        exit;
+    }
+
+    // The form shows the spam check to anyone not signed in, so the handler
+    // has to make it, or the field is decoration.
+    if (!davidson_is_collaborator() && !davidson_turnstile_ok()) {
+        wp_safe_redirect(davidson_flash($url, [
+            'message' => 'That did not go through. Please try again.',
+            'kind'    => 'error',
+            'input'   => $typed,
+        ]));
+        exit;
+    }
+
+    // Saying nothing is not a report. This reveals nothing about whether the
+    // card exists, so it can be answered plainly rather than with the same
+    // reply as everything else.
+    if ($reason === '') {
+        wp_safe_redirect(davidson_flash($url, [
+            'message' => 'Tell us what is wrong with the card.',
+            'kind'    => 'error',
+            'errors'  => ['reason' => 'Tell us what is wrong with the card.'],
+            'input'   => $typed,
         ]));
         exit;
     }
 
     $card = davidson_get_card($about);
     if ($card && $reason !== '') {
+        // Stored, not only emailed. A report that exists in one inbox can be
+        // deleted by whoever opens it, and the link used to go to WordPress's
+        // user editor, which shows neither the card nor what was said.
+        davidson_add_report($about, $reason, get_current_user_id() ?: null);
         davidson_log('reported', $about);
         davidson_alert(
             'A card has been reported',
@@ -382,7 +416,7 @@ function davidson_do_report(): void
                 "A card on the collaborators board has been reported.\n\n"
                 . "Card: %s\nReview it: %s\n\nWhat was said:\n\n%s\n",
                 $card['name'],
-                admin_url('user-edit.php?user_id=' . $about),
+                admin_url('admin.php?page=' . DAVIDSON_MENU),
                 $reason
             )
         );
