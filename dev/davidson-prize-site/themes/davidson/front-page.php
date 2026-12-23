@@ -163,7 +163,15 @@ if ($has_theme || $has_judges || $home['feature_image']) :
 <?php endif; ?>
 
 <?php
-$stories = get_posts(['post_type' => 'post', 'numberposts' => 3]);
+// Ordered the way live orders its stories, which is held in menu_order
+// because Craft publishes no dates for them. See tools/import-order.php.
+// Falling back to the date keeps a story written in WordPress in a sensible
+// place: it gets menu_order 0 and so sorts above the imported ones.
+$stories = get_posts([
+    'post_type'   => 'post',
+    'numberposts' => 3,
+    'orderby'     => ['menu_order' => 'ASC', 'date' => 'DESC'],
+]);
 if ($stories) :
     ?>
     <section class="slant slant--stories">

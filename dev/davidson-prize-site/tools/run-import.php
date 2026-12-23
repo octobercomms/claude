@@ -29,12 +29,13 @@ header('Content-Type: text/plain; charset=utf-8');
 $jobs = [
     'home' => ['import-home.php', 'home.json'],
     'pages' => ['import-pages.php', 'pages.json'],
+    'cards' => ['import-cards.php', 'story-cards.json'],
 ];
 
 $job = (string) ($_GET['job'] ?? '');
 
 if (!isset($jobs[$job])) {
-    exit("Add &job=home or &job=pages to the address.\n");
+    exit("Add &job=home, &job=pages or &job=cards to the address.\n");
 }
 
 // The importers sit in a folder beside the web root, where they are not

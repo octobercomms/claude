@@ -144,6 +144,9 @@ function davidson_show_every_story(WP_Query $query): void
     }
 
     $query->set('posts_per_page', -1);
+    // Live's own order, held in menu_order because Craft publishes no dates.
+    // Without this the index runs in import order, which is arbitrary.
+    $query->set('orderby', ['menu_order' => 'ASC', 'date' => 'DESC']);
 }
 add_action('pre_get_posts', 'davidson_show_every_story');
 
