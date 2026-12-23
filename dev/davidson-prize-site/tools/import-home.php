@@ -260,6 +260,14 @@ foreach (['intro_button_url', 'about_button_url'] as $key) {
     $home[$key] = $path !== '' ? $path : $home[$key];
 }
 
+// Merged over what is already stored rather than written over it. The import
+// owns the keys it builds above and nothing else, and the settings screen has
+// fields this file never touches: the hero video, the footer's charity line.
+// Replacing the whole row wiped those every time anyone ran an import, so a
+// video chosen in the Customiser would vanish at the next content update with
+// nothing to say it had.
+$home = array_merge((array) get_option('davidson_home', []), $home);
+
 if (!$dryRun) {
     update_option('davidson_home', $home, false);
 }
