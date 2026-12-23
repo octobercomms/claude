@@ -94,6 +94,15 @@ app.use(cors({
 // signed.
 app.use(express.json({ limit: '10mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 
+// Health check. Registered HERE, ahead of every router and the global rate
+// limiter, because routes/assets.js mounts at '/api' and calls router.use(
+// authenticate) unconditionally — so anything under /api declared after it
+// gets a 401 before it is ever reached. This endpoint sat at the bottom of
+// this file and had been answering 401 to every caller as a result. It also
+// belongs in front of the limiter: a monitor polling every few minutes should
+// not eat into the dashboard's per-IP cap.
+app.get('/api/health', (req, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));
+
 // WordPress plugin ingest — called by client WP sites with per-request HMAC
 // auth (no platform session). Mounted before the global per-IP limiter so a
 // busy store's event stream isn't throttled by the dashboard cap; it has its
@@ -280,9 +289,6 @@ app.use('/pdfs', require('./middleware/auth').authenticate, express.static(path.
 // portal URL — so we can render these inside <iframe> previews on the
 // client-facing coverage report without forcing the client to log in.
 app.use('/coverage-attachments', express.static(path.join(__dirname, '../coverage-attachments')));
-
-// Health check
-app.get('/api/health', (req, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));
 
 // Start server, then load DB settings BEFORE registering cron jobs. The
 // scheduler registers crons (e.g. the 10am weekly-report run) on require, and

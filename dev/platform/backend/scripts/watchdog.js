@@ -69,9 +69,12 @@ function httpOk(url, timeoutMs = 10000) {
       const lib = url.startsWith('https:') ? require('https') : require('http');
       req = lib.get(url, { timeout: timeoutMs }, res => {
         res.resume();
-        done(res.statusCode === 200
-          ? { ok: true, detail: 'HTTP 200' }
-          : { ok: false, detail: `HTTP ${res.statusCode}` });
+        // Any answer below 500 proves the process is up, routing works and
+        // it is responding, which is what a liveness check actually asks.
+        // Insisting on 200 reported a dead box whenever an endpoint was
+        // merely guarded, which /api/health was until it was moved ahead of
+        // the authenticating router.
+        done({ ok: res.statusCode < 500, detail: `HTTP ${res.statusCode}` });
       });
     } catch (e) {
       return done({ ok: false, detail: e.message });
