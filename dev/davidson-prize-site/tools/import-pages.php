@@ -124,7 +124,11 @@ if (empty($locations['primary'])) {
             }
 
             $locations['primary'] = (int) $menuId;
-            $locations['footer'] = $locations['footer'] ?: (int) $menuId;
+            // ?: still reads the key, so on an install where no footer menu
+            // has ever been set this raised an undefined-key warning. It is
+            // only a notice, but it prints above the result and makes a clean
+            // run look like a failed one.
+            $locations['footer'] = ($locations['footer'] ?? 0) ?: (int) $menuId;
             set_theme_mod('nav_menu_locations', $locations);
 
             $count = count(wp_get_nav_menu_items((int) $menuId) ?: []);
