@@ -73,7 +73,10 @@ add_action('customize_register', 'davidson_customise_header');
  * The header's social list, or nothing at all when every address is empty, so
  * an unused block never prints an empty list.
  */
-function davidson_social_links(): string
+/**
+ * The list items shared by the header's social icons and the footer's.
+ */
+function davidson_social_items(): string
 {
     $items = '';
 
@@ -91,6 +94,12 @@ function davidson_social_links(): string
         );
     }
 
+    return $items;
+}
+
+function davidson_social_links(): string
+{
+    $items = davidson_social_items();
     if ($items === '') {
         return '';
     }
@@ -98,4 +107,17 @@ function davidson_social_links(): string
     return '<div class="nav__register-wrapper"><div class="nav__social">'
         . '<ul class="social-icons">' . $items . '</ul>'
         . '</div></div>';
+}
+
+/**
+ * The same icons as the header's, in the wrapper the footer's own rules name.
+ */
+function davidson_footer_social(): string
+{
+    $items = davidson_social_items();
+    if ($items === '') {
+        return '';
+    }
+
+    return '<div class="footer-social"><ul class="social-icons">' . $items . '</ul></div>';
 }

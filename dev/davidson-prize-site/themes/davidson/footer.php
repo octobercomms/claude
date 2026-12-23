@@ -1,24 +1,38 @@
 <?php
 /**
  * Site footer.
+ *
+ * Two sections, as on the live site. The first is the newsletter: a heading, two
+ * paragraphs and the signup form. The second is a three-column baseline row
+ * holding the logo and the creative partner credit, the list of standing links,
+ * and the social icons.
  */
 
 declare(strict_types=1);
 
-$partner = null;
+$home = davidson_home_content();
+
+// The creative partner is stored as a name and a URL on the prize year, which
+// is the shape the importer reads out of the live site. An earlier version of
+// this file read the same key as a post ID, so it was always 0 and the whole
+// credit was skipped without complaint, in the footer and in the theme band
+// both: one unread field, two holes in the page.
+$partner = '';
+$partner_url = '';
+$partner_logo = 0;
 $year = davidson_current_year();
 if ($year) {
-    $partner_id = (int) get_post_meta($year->ID, 'creative_partner', true);
-    $partner = $partner_id ? get_post($partner_id) : null;
+    $partner = (string) get_post_meta($year->ID, 'creative_partner', true);
+    $partner_url = (string) get_post_meta($year->ID, 'creative_partner_url', true);
+    $partner_logo = (int) get_post_meta($year->ID, 'creative_partner_logo', true);
 }
 ?>
 </main>
 
 <footer class="wrapper slant slant--footer">
-    <?php $home = davidson_home_content(); ?>
-    <section class="columns large-margin-bottom">
+    <section class="columns">
         <div class="reveal">
-            <h2 class="txt-large txt-uppercase small-margin-bottom">
+            <h3 class="txt-large txt-uppercase small-margin-bottom">
                 <?php
                 // Two wordings, as on the live site: the full "Sign up to The
                 // Davidson Prize Newsletter" on a wide screen, the shorter
@@ -34,14 +48,21 @@ if ($year) {
                 ?>
                 <span class="desktop-only"><?php echo davidson_heading($news_wide); ?></span>
                 <span class="mobile-only"><?php echo davidson_heading($news_narrow); ?></span>
-            </h2>
+            </h3>
         </div>
         <div class="txt-medium reveal">
-            <p>
+            <p class="margin-bottom">
                 <?php
                 echo esc_html($home['newsletter_blurb'] !== ''
                     ? $home['newsletter_blurb']
                     : __('Keep in the loop with news, stories and updates about the prize.', 'davidson'));
+                ?>
+            </p>
+            <p class="margin-bottom">
+                <?php
+                echo esc_html($home['footer_charity'] !== ''
+                    ? $home['footer_charity']
+                    : __('The Davidson Prize is organised by The Alan Davidson Foundation - Charity No 1160259', 'davidson'));
                 ?>
             </p>
             <?php
@@ -53,13 +74,28 @@ if ($year) {
             // footer has one and the page looks wrong without it, but the form
             // says so on submit rather than quietly dropping an address.
             $action = (string) get_option('davidson_mailchimp_action', '');
+            $placeholder = $home['newsletter_placeholder'] !== ''
+                ? $home['newsletter_placeholder']
+                : __('Email Address', 'davidson');
             ?>
-            <form class="form" action="<?php echo esc_url($action); ?>" method="post"
+            <form class="form large-margin-bottom" action="<?php echo esc_url($action); ?>" method="post"
                   <?php echo $action !== '' ? 'target="_blank"' : 'data-unconfigured="1"'; ?>>
-                <?php $placeholder = $home['newsletter_placeholder'] !== '' ? $home['newsletter_placeholder'] : __('Email Address', 'davidson'); ?>
                 <label class="screen-reader-text" for="mce-EMAIL"><?php echo esc_html($placeholder); ?></label>
-                <input class="form__input" id="mce-EMAIL" type="email" name="EMAIL"
+                <input class="form__input margin-bottom" id="mce-EMAIL" type="email" name="EMAIL"
                        placeholder="<?php echo esc_attr($placeholder); ?>" required>
+                <?php if ($home['newsletter_honeypot'] !== '') : ?>
+                    <?php
+                    // Mailchimp's own spam trap: a field a person never sees and
+                    // never fills in, so anything arriving with it filled is a
+                    // bot. The live form carries one and the name is particular
+                    // to the list, so it comes from the same setting as the
+                    // list URL rather than being written in here.
+                    ?>
+                    <div aria-hidden="true" style="position: absolute; left: -5000px;">
+                        <input type="text" tabindex="-1" value=""
+                               name="<?php echo esc_attr($home['newsletter_honeypot']); ?>">
+                    </div>
+                <?php endif; ?>
                 <button class="button" type="submit">
                     <?php echo esc_html($home['newsletter_submit'] !== '' ? $home['newsletter_submit'] : __('Submit', 'davidson')); ?>
                 </button>
@@ -71,21 +107,41 @@ if ($year) {
     </section>
 
     <section class="columns columns--align-baseline pos-relative">
-        <?php if ($partner) : ?>
-            <div>
-                <p class="txt-medium txt-uppercase">Creative partner</p>
+        <div>
+            <a class="footer__logo" href="<?php echo esc_url(home_url('/')); ?>" rel="home">
+                <span class="screen-reader-text"><?php echo esc_html(get_bloginfo('name')); ?></span>
+                <?php echo davidson_logo_mark(); // mark-up built in the function ?>
+            </a>
+
+            <?php if ($partner !== '') : ?>
                 <?php
-                $site = (string) get_post_meta($partner->ID, 'website', true);
-                $name = esc_html($partner->post_title);
-                echo $site !== ''
-                    ? '<p><a href="' . esc_url($site) . '">' . $name . '</a></p>'
-                    : '<p>' . $name . '</p>';
+                $credit = $partner_logo
+                    ? wp_get_attachment_image($partner_logo, 'medium', false, [
+                        'alt'     => sprintf(
+                            /* translators: %s: the creative partner's name. */
+                            __('%s, creative partner', 'davidson'),
+                            $partner
+                        ),
+                        'loading' => 'lazy',
+                    ])
+                    : '<span class="txt-medium txt-uppercase">' . esc_html($partner) . '</span>';
                 ?>
-            </div>
-        <?php endif; ?>
+                <?php if ($partner_url !== '') : ?>
+                    <a class="footer__partner" href="<?php echo esc_url($partner_url); ?>">
+                        <?php echo $credit; // either an image tag or escaped text ?>
+                    </a>
+                <?php else : ?>
+                    <span class="footer__partner"><?php echo $credit; ?></span>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
 
         <div>
             <?php
+            // The standing links: the contact address, the three policy pages
+            // and the agency credit. They are a menu rather than markup so the
+            // wording and the order can be changed without touching a file, and
+            // because two of the five point off the site.
             wp_nav_menu([
                 'theme_location' => 'footer',
                 'container'      => false,
@@ -94,11 +150,9 @@ if ($year) {
                 'fallback_cb'    => false,
             ]);
             ?>
-            <p class="txt-small">
-                The Alan Davidson Foundation is a registered charity in England and Wales,
-                number 1160259.
-            </p>
         </div>
+
+        <?php echo davidson_footer_social(); // escaped in the function ?>
     </section>
 </footer>
 
