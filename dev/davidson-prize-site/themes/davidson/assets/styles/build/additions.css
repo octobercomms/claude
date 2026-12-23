@@ -372,3 +372,29 @@ main {
     display: none;
   }
 }
+
+/* ------------------------------------------- the entry button stays clickable */
+
+/*
+ * The intro section's button sits close to the top edge of the purple band
+ * below it, and that band is later in the document, so where the button
+ * reaches the diagonal the band paints over it: the last word of "Take part in
+ * the 2027 prize" disappeared and that end of the link stopped answering the
+ * mouse (elementFromPoint returned the section, not the anchor).
+ *
+ * On the live site the button happens to clear the edge, but only because its
+ * own webfont fails to load there and the fallback face sets the paragraphs
+ * above it in fewer lines. That is luck, not layout, so the section is given a
+ * stacking context of its own rather than the button being nudged to suit one
+ * font.
+ */
+section.intro {
+  position: relative;
+  /*
+   * Above 1, not 1: the band below is itself position:relative with z-index 1,
+   * so at equal depth the later element in the document won and the diagonal
+   * still covered the button. The diagonal is a ::before that reaches above its
+   * own section's top edge, which is how it crossed into this one.
+   */
+  z-index: 2;
+}
