@@ -168,22 +168,63 @@
  * The live site has 9 to 13 tap targets under 24 px on every page. 44 px is
  * the size a finger actually hits.
  */
-.nav__list a,
 .footer__list a,
-.button,
-.header__menu-icon-wrapper {
+.button {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
 }
 
+/*
+ * The header menu is left at its own size. Its links are 32 px tall, already
+ * past the 24 px WCAG 2.5.8 asks for, and forcing 44 px here stretched the
+ * menu from 29 px line spacing to 44 and pushed the whole header 17 px taller
+ * than the design. Accessibility was not the reason the two sites looked
+ * different; this rule was.
+ */
+
+/* --------------------------------------------------------------- the grid */
+
+/*
+ * The site's column grid is written as `.columns > div`, so the second child
+ * gets half the width and a gutter. The primary navigation is a <nav> here,
+ * for the landmark a <div> does not give, and matched none of those rules: it
+ * collapsed to the width of its own text and dragged the social icons in
+ * beside the menu instead of leaving them at the right edge. These two rules
+ * give <nav> in that slot what a <div> in it already gets.
+ */
+@media (min-width: 768px) {
+  .columns > nav:nth-child(-1n + 2) {
+    width: calc(50% - 1.25vw);
+  }
+
+  .columns > nav:nth-child(2) {
+    margin-left: 2.5vw;
+  }
+}
+
+/*
+ * The menu button is sized but never given a display here. The site's own
+ * stylesheet hides it above 767px and shows it below, and an unconditional
+ * display on this selector overrides that and leaves a stray + in the corner
+ * of every desktop page, which is what it did until it was caught by putting
+ * the two sites side by side.
+ */
 .header__menu-icon-wrapper {
   min-width: 44px;
+  min-height: 44px;
+  align-items: center;
   justify-content: center;
   background: none;
   border: 0;
   cursor: pointer;
   color: inherit;
+}
+
+@media (max-width: 767px) {
+  .header__menu-icon-wrapper {
+    display: inline-flex;
+  }
 }
 
 /* -------------------------------------------------------- reduced motion */
