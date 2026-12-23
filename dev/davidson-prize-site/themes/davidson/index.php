@@ -27,38 +27,29 @@ get_header();
 <?php if (have_posts()) : ?>
     <section class="posts wrapper margin-bottom">
         <?php while (have_posts()) : the_post(); ?>
-            <article <?php post_class('post-item'); ?>>
-                <a class="post-item__link" href="<?php the_permalink(); ?>">
-                    <?php if (has_post_thumbnail()) : ?>
-                        <figure class="post-item__image">
-                            <?php
-                            the_post_thumbnail('large', [
-                                'alt'     => davidson_alt((int) get_post_thumbnail_id()),
-                                'loading' => 'lazy',
-                            ]);
-                            ?>
-                        </figure>
-                    <?php endif; ?>
-                    <h2 class="post-item__title txt-medium txt-uppercase"><?php the_title(); ?></h2>
-                    <p class="post-item__date txt-small"><?php echo esc_html(get_the_date('j F Y')); ?></p>
-                    <?php if (has_excerpt()) : ?>
-                        <p class="post-item__excerpt txt-small"><?php echo esc_html(get_the_excerpt()); ?></p>
-                    <?php endif; ?>
-                </a>
-            </article>
+            <?php
+            $story = get_post();
+            require get_theme_file_path('template-parts/card-story.php');
+            ?>
         <?php endwhile; ?>
     </section>
 
-    <nav class="pagination wrapper margin-bottom" aria-label="Stories">
-        <?php
-        // The live /stories page is one 20,798 px column of all 34 posts with
-        // no pagination at all.
-        echo wp_kses_post((string) paginate_links([
-            'prev_text' => 'Previous',
-            'next_text' => 'Next',
-        ]));
-        ?>
-    </nav>
+    <?php
+    // Live's /stories is one column of every post with no pagination, which is
+    // what the theme now serves. This is left here for the case where someone
+    // sets a page size in Settings: with one page paginate_links returns
+    // nothing, and an empty <nav> announced to a screen reader is worse than
+    // no <nav> at all, so the element only exists when there is something in it.
+    $pages = (string) paginate_links([
+        'prev_text' => 'Previous',
+        'next_text' => 'Next',
+    ]);
+    ?>
+    <?php if ($pages !== '') : ?>
+        <nav class="pagination wrapper margin-bottom" aria-label="Stories">
+            <?php echo wp_kses_post($pages); ?>
+        </nav>
+    <?php endif; ?>
 <?php else : ?>
     <section class="wrapper margin-bottom">
         <p class="txt-medium">Nothing found.</p>
