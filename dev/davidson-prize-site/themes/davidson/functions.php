@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/includes/header-settings.php';
 require_once __DIR__ . '/includes/patterns.php';
+require_once __DIR__ . '/includes/home.php';
 
 if (!defined('ABSPATH')) {
     exit;
@@ -310,6 +311,33 @@ add_filter('wp_nav_menu_items', 'davidson_nav_menu_label', 10, 2);
  * .termsConditions and .privacyPolicy, on specific pages. Add them by slug so
  * those rules keep working.
  */
+/**
+ * Whether any item in the primary menu stands for the page being viewed.
+ *
+ * Above 767px the design shows only the current item at rest, so a page that
+ * no menu item covers has an empty navigation and a header collapsed to the
+ * logo. That is every page of the collaborators board, which is not in the
+ * menu at all. Such a page gets `nav-shows-all` on the body and shows the
+ * whole menu, which is what the design already does on the home page and the
+ * policy pages.
+ */
+function davidson_menu_has_current(): bool
+{
+    $locations = get_theme_mod('nav_menu_locations', []);
+    $menu = is_array($locations) ? (int) ($locations['primary'] ?? 0) : 0;
+    if (!$menu) {
+        return false;
+    }
+
+    foreach ((array) wp_get_nav_menu_items($menu) as $item) {
+        if (davidson_menu_item_is_current($item)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 function davidson_body_classes(array $classes): array
 {
     // The design keys off a class on the body, one per page type, and
@@ -350,6 +378,11 @@ function davidson_body_classes(array $classes): array
             $classes[] = $map[$slug];
         }
     }
+
+    if (!davidson_menu_has_current()) {
+        $classes[] = 'nav-shows-all';
+    }
+
     return $classes;
 }
 add_filter('body_class', 'davidson_body_classes');
@@ -367,7 +400,7 @@ add_filter('body_class', 'davidson_body_classes');
  * off the attachment instead, so a portrait image is not stretched to a
  * landscape box.
  */
-function davidson_figure(int $attachment_id, string $size = 'davidson-hero', array $attr = []): void
+function davidson_figure(int $attachment_id, string $size = 'davidson-hero', array $attr = [], string $caption = ''): void
 {
     if (!$attachment_id) {
         return;
@@ -380,9 +413,11 @@ function davidson_figure(int $attachment_id, string $size = 'davidson-hero', arr
     // dimensions WordPress could not read falls back to.
     $ratio = ($width > 0 && $height > 0) ? ($height / $width) * 100 : 50.0;
 
-    $caption = wp_get_attachment_caption($attachment_id);
+    // A caption passed in wins, so a figure whose words live in the
+    // Customiser rather than on the attachment can still carry them.
+    $caption = $caption !== '' ? $caption : (string) wp_get_attachment_caption($attachment_id);
     ?>
-    <figure class="fullscreen-image wrapper block-margin-bottom reveal">
+    <figure class="fullscreen-image wrapper margin-bottom reveal">
         <picture class="img-wrapper" style="padding-bottom: <?php echo esc_attr(number_format($ratio, 4, '.', '')); ?>%">
             <?php
             echo wp_get_attachment_image($attachment_id, $size, false, array_merge([
@@ -393,7 +428,7 @@ function davidson_figure(int $attachment_id, string $size = 'davidson-hero', arr
             ?>
         </picture>
         <?php if ($caption) : ?>
-            <figcaption class="caption txt-small"><?php echo esc_html($caption); ?></figcaption>
+            <figcaption class="caption txt-small txt-uppercase"><p><?php echo esc_html($caption); ?></p></figcaption>
         <?php endif; ?>
     </figure>
     <?php

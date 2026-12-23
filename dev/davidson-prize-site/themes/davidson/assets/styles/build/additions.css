@@ -313,3 +313,62 @@ main {
     margin-left: 2.5vw;
   }
 }
+
+/* ------------------------------------------------------- judges on mobile */
+
+/*
+ * Above 767px a judge's photograph and biography are both shown. Below it the
+ * stylesheet hides them and `is-open` brings them back, so the chevron needs
+ * something to press. Live uses a bare svg with a click handler, which leaves
+ * keyboard users no way in; this is a real button stripped back to look the
+ * same.
+ */
+.judge__toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.judge__toggle .toggle {
+  transition: transform 0.3s ease;
+}
+
+.judge.is-open .judge__toggle .toggle {
+  transform: rotate(180deg);
+}
+
+@media (min-width: 768px) {
+  /* Both parts are open at this width, so the control has nothing to say. */
+  .judge__toggle { display: none; }
+}
+
+/* -------------------------------------------- menu on pages it does not list */
+
+/*
+ * The stylesheet shows only the current item at rest above 767px, and names
+ * the three pages that show the whole menu instead: the home page, the terms
+ * and the privacy policy. A page outside the menu altogether matches none of
+ * those rules, so every item stayed hidden and the header collapsed to the
+ * logo. That was every page of the collaborators board.
+ *
+ * Same treatment as the three the design already names.
+ */
+@media (min-width: 768px) {
+  .nav-shows-all:not(.is-scrolling) .nav__list li {
+    display: list-item;
+  }
+
+  .nav-shows-all:not(.is-scrolling) .nav__list .menu-item {
+    display: none;
+  }
+}

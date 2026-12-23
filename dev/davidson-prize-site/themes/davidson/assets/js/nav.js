@@ -89,6 +89,32 @@
     sections.forEach(function (s) { sectionObserver.observe(s.el); });
   }
 
+  // -------------------------------------------------------------- newsletter
+
+  // With no Mailchimp list set the form has nowhere to post, so say so rather
+  // than reload the page and look as though the address was taken.
+  Array.prototype.forEach.call(document.querySelectorAll('form[data-unconfigured]'), function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var msg = form.querySelector('.form__message');
+      if (msg) { msg.hidden = false; }
+    });
+  });
+
+  // ------------------------------------------------------------------ judges
+
+  // Below 768px a judge's photograph and biography are hidden and the chevron
+  // opens them. Above it both are shown and the control is hidden, so this
+  // listener simply never has anything to act on there.
+  Array.prototype.forEach.call(document.querySelectorAll('.judge__toggle'), function (btn) {
+    btn.addEventListener('click', function () {
+      var judge = btn.closest('.judge');
+      if (!judge) { return; }
+      var open = judge.classList.toggle('is-open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+
   // ------------------------------------------------------------------- slant
 
   // The angled dividers between the coloured bands. Each .slant draws a
