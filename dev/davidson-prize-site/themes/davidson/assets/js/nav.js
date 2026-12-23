@@ -194,6 +194,28 @@
     }
   }
 
+  // ------------------------------------------------------------------ hero
+  // A full-screen film starts playing the moment the page opens. Someone who
+  // has asked their system for less motion has asked for exactly this not to
+  // happen, so it is paused and wound back, and the controls are shown so it
+  // can still be watched on purpose. The rest of the theme already honours
+  // that setting in CSS; a video needs asking in script, because the autoplay
+  // attribute does not read it.
+  var heroVideo = document.querySelector('.header-intro video');
+  if (heroVideo && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    heroVideo.autoplay = false;
+    heroVideo.controls = true;
+    heroVideo.removeAttribute('aria-hidden');
+    heroVideo.pause();
+
+    // pause() before the file has its first frame is undone by the browser
+    // starting playback, so it is asked again once there is something to show.
+    heroVideo.addEventListener('loadeddata', function () {
+      heroVideo.pause();
+      heroVideo.currentTime = 0;
+    }, { once: true });
+  }
+
   // ------------------------------------------------------------------ reveal
 
   var reveals = document.querySelectorAll('.reveal');
