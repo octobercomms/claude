@@ -9,6 +9,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/includes/header-settings.php';
+
 if (!defined('ABSPATH')) {
     exit;
 }
