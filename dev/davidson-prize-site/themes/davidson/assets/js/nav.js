@@ -42,6 +42,17 @@
     document.fonts.ready.then(setHeaderHeight);
   }
 
+  // Watching the header covers every reason its height changes, which is what
+  // the two calls above were each guessing at. They are not enough on their
+  // own: once the face is cached, fonts.ready resolves before the menu has
+  // laid out, so the measurement came back 82px on a visit where it was 200px
+  // on the first. The page below then got an offset too small for the header
+  // above it and its heading sat behind the header, on whichever visits lost
+  // that race.
+  if (window.ResizeObserver && headerEl) {
+    new ResizeObserver(setHeaderHeight).observe(headerEl);
+  }
+
   // --------------------------------------------------------------- scrolling
 
   var scrolled = false;

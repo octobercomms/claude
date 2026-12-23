@@ -10,6 +10,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/includes/header-settings.php';
+require_once __DIR__ . '/includes/patterns.php';
 
 if (!defined('ABSPATH')) {
     exit;
@@ -173,6 +174,64 @@ add_action('pre_get_posts', 'davidson_project_order');
  * animate. WordPress does not produce that on its own, so the list item class
  * is filtered and the Menu item is prepended.
  */
+/**
+ * The section of the site a menu item stands for, or '' for none.
+ *
+ * Keyed on where the link points rather than on its label, so renaming an item
+ * in the admin does not quietly stop it matching.
+ */
+function davidson_menu_item_section($item): string
+{
+    $path = trim((string) parse_url((string) $item->url, PHP_URL_PATH), '/');
+
+    return $path === '' ? 'home' : basename($path);
+}
+
+/**
+ * Whether a menu item stands for the page being viewed.
+ *
+ * This is not WordPress's own current-item classes, for reasons in both
+ * directions.
+ *
+ * They are too narrow. Above 767px the design shows only the current item at
+ * rest and reveals the rest when the header is hovered, so a page with nothing
+ * marked has an empty navigation and a header that collapses to the logo. An
+ * exact-match-only rule left every project and every prize year in that state,
+ * because those sit under Results without being it.
+ *
+ * They are also too broad. WordPress puts `current_page_parent` on the
+ * posts-page item for singular views it does not own, which marked Stories
+ * while a prize year was on screen.
+ *
+ * So the section is worked out from the view itself.
+ */
+function davidson_menu_item_is_current($item): bool
+{
+    $section = davidson_menu_item_section($item);
+
+    if (is_front_page()) {
+        return $section === 'home';
+    }
+
+    if (is_home() || is_singular('post')) {
+        return $section === 'stories';
+    }
+
+    // A project and a prize year both live under Results, as does either
+    // archive, and the design gives them one colour between them.
+    if (is_singular(['project', 'prize_year'])
+        || is_post_type_archive(['project', 'prize_year'])
+        || is_tax(['prize_year', 'discipline'])) {
+        return in_array($section, ['results', 'awards'], true);
+    }
+
+    if (is_page()) {
+        return $section === get_post_field('post_name', get_queried_object_id());
+    }
+
+    return false;
+}
+
 function davidson_nav_item_class(array $classes, $item, $args): array
 {
     if (!isset($args->theme_location) || $args->theme_location !== 'primary') {
@@ -193,13 +252,9 @@ function davidson_nav_item_class(array $classes, $item, $args): array
     // `is-active` is the stylesheet's own name for the current page, which it
     // marks with a dot, so WordPress's current-item classes are translated
     // rather than passed through.
-    // Only an exact match earns the dot. WordPress also puts
-    // `current_page_parent` on the posts-page item for singular views it does
-    // not own, which put the marker against Stories while a prize year was on
-    // screen.
-    $current = array_intersect($classes, ['current-menu-item', 'current_page_item']);
-
-    return $current ? ['nav__list__item', 'is-active'] : ['nav__list__item'];
+    return davidson_menu_item_is_current($item)
+        ? ['nav__list__item', 'is-active']
+        : ['nav__list__item'];
 }
 add_filter('nav_menu_css_class', 'davidson_nav_item_class', 10, 3);
 
