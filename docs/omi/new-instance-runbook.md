@@ -383,6 +383,37 @@ in the low hundreds. On Caro's box on 23 December that was 213 tables in a
 **A count of zero is the failure this verification exists to catch**: the script
 connected, dumped nothing, exited 0 and wrote a valid empty gzip.
 
+## 13. Watchdog
+
+Each box checks itself and its peer every five minutes, and emails
+`ALERT_EMAIL` only when a check **changes** state. A box that has lost power
+cannot report its own death, which is why the boxes watch each other rather
+than only themselves. The local checks still earn their place: cron keeps
+running when pm2 has fallen over.
+
+It installs outside the git tree, at `/opt/omi-watchdog/`, because `update.sh`
+runs `git reset --hard` and would otherwise delete it mid-deploy. The
+canonical copy is `backend/scripts/watchdog.js`, and the box pulls it from the
+repo with the deploy key it already has, so there is no second copy to drift:
+
+```bash
+mkdir -p /opt/omi-watchdog
+cd /opt/october-source && git fetch -q origin main
+git show origin/main:dev/platform/backend/scripts/watchdog.js > /opt/omi-watchdog/watchdog.js
+```
+
+Then write `/opt/omi-watchdog/watchdog.env` naming this box and its peer, and
+add the cron entry. Checks: this instance's `/api/health`, the peer's, root
+filesystem under 90%, and newest dump under 26 hours old.
+
+**Run it once by hand after installing.** It prints every check and says
+plainly whether an alert could be sent. If `ALERT_EMAIL` is not in the
+backend's `.env`, every check can pass and nothing will ever reach you, which
+is the failure this step exists to catch.
+
+The first run records state without alerting, so installing it does not
+immediately mail about a condition that has existed for weeks.
+
 ## 13. Still missing
 
 **`platform.octobercomms.com` has no database backup.** Caro's box got one on
