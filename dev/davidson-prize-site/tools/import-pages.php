@@ -167,7 +167,17 @@ if (!$dry) {
 // five point off the site, which a menu handles and a page list does not.
 $footerMade = 'left alone';
 
-if (empty($locations['footer'])) {
+// Also when the footer location still points at the primary menu, which is
+// what an earlier run of this script set. On an install in that state the
+// location is not empty, so testing only for empty would have skipped the
+// whole block and left the footer showing a second copy of the main
+// navigation, which is the fault this is here to correct.
+$locations = get_nav_menu_locations();
+$footerIsPrimary = !empty($locations['footer'])
+    && !empty($locations['primary'])
+    && (int) $locations['footer'] === (int) $locations['primary'];
+
+if (empty($locations['footer']) || $footerIsPrimary) {
     $footerItems = [
         ['title' => 'hello@thedavidsonprize.com', 'url' => 'mailto:hello@thedavidsonprize.com'],
         ['title' => 'Terms & Conditions', 'slug' => 'terms-and-conditions'],
@@ -205,9 +215,10 @@ if (empty($locations['footer'])) {
             set_theme_mod('nav_menu_locations', $locations);
 
             $footerMade = sprintf(
-                '%s, %d items',
+                '%s, %d items%s',
                 $footerHas ? 'existing menu assigned' : 'created and assigned',
-                count(wp_get_nav_menu_items((int) $footerId) ?: [])
+                count(wp_get_nav_menu_items((int) $footerId) ?: []),
+                $footerIsPrimary ? ' (was showing the main navigation)' : ''
             );
         }
     } else {
