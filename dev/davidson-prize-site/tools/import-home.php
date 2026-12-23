@@ -209,6 +209,7 @@ $home = [
     'newsletter_heading_mobile' => (string) ($data['newsletter']['headingMobile'] ?? ''),
     'newsletter_blurb'   => (string) ($data['newsletter']['blurb'] ?? ''),
     'newsletter_placeholder' => (string) ($data['newsletter']['placeholder'] ?? 'Email Address'),
+    'newsletter_honeypot' => (string) ($data['newsletter']['honeypot'] ?? ''),
     'newsletter_submit'  => (string) ($data['newsletter']['submit'] ?? 'Submit'),
 ];
 
@@ -273,6 +274,14 @@ foreach ((array) ($data['judges'] ?? []) as $person) {
         wp_update_post(['ID' => $match, 'post_content' => $content]);
     }
     $bios++;
+}
+
+// The list the footer form posts to. It lives in its own option because the
+// board's settings screen reads it too, and it is stored only when it is not
+// already set, so a list entered by hand is never overwritten by an import.
+$action = (string) ($data['newsletter']['action'] ?? '');
+if ($action !== '' && (string) get_option('davidson_mailchimp_action', '') === '') {
+    update_option('davidson_mailchimp_action', esc_url_raw($action));
 }
 
 // Images already in the library are given their alt text too, since the

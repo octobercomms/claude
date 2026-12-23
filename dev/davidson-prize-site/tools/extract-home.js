@@ -106,11 +106,20 @@ const clean = s => (s || '').replace(/\s+/g, ' ').trim();
     const foot = document.querySelector('footer');
     const newsHeading = foot ? foot.querySelector('h2.txt-large, h3.txt-large, h2, h3') : null;
     const field = foot ? foot.querySelector('input[type=email]') : null;
+    const newsForm = foot ? foot.querySelector('form') : null;
+    // Mailchimp's spam trap is a field a person never sees, so anything
+    // arriving with it filled in is a bot. Its name is particular to the list,
+    // which is why it is read off the page rather than written in.
+    const trap = newsForm
+      ? [...newsForm.querySelectorAll('input[type=text]')].map(i => i.name).filter(n => /^b_/.test(n))[0] || ''
+      : '';
     out.newsletter = foot ? {
       heading: headingVariant(newsHeading, '.mobile-only') || heading(newsHeading),
       headingMobile: headingVariant(newsHeading, '.desktop-only'),
       blurb: txt(foot.querySelector('p')),
       placeholder: field ? (field.placeholder || '') : '',
+      action: newsForm ? (newsForm.getAttribute('action') || '') : '',
+      honeypot: trap,
       submit: txt(foot.querySelector('button, input[type=submit]')) || (foot.querySelector('input[type=submit]') || {}).value || ''
     } : null;
 

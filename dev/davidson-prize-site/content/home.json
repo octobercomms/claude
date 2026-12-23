@@ -127,6 +127,8 @@
   "headingMobile": "SUBSCRIBE TO OUR\nNEWSLETTER",
   "blurb": "Keep in the loop with news, stories and updates about the prize.",
   "placeholder": "Email Address",
+  "action": "https://thedavidsonprize.us17.list-manage.com/subscribe/post?u=8755052f79d10c86594dd7916&id=148286aed6&f_id=00e5e1e3f0",
+  "honeypot": "b_8755052f79d10c86594dd7916_148286aed6",
   "submit": "SUBMIT"
  },
  "storiesHeading": "LATEST\nSTORIES",
