@@ -26,9 +26,17 @@ importer fetches them on the server, straight from the live site.
 | Disk | ~1 GB for uploads once the images land |
 
 The plugin's SQL is plain parameterised ANSI through `dbDelta`, with nothing
-SQLite-specific anywhere in the theme, plugins or tools. That is reasoned from
-reading the code, not measured: there is no MySQL server in the build
-container, so the first MySQL run is on 20i. Phase 3 is where it would show.
+SQLite-specific anywhere in the theme, plugins or tools.
+
+**It did show, in phase 3, exactly where this said it would.** `wp_posts.guid`
+is `varchar(255)` and holds the whole upload URL. Two of the Prize's images
+carry studio credits long enough to pass that, at 272 and 258 characters, and
+`wp_insert_attachment` refused both with "Could not insert attachment into the
+database". SQLite does not enforce a varchar length, so all 284 imported
+cleanly against the development database and only MySQL rejected them. Fixed
+by capping the stored name; recorded here because the lesson generalises. A
+development database that is more permissive than the real one does not find
+this class of bug, and the only cure is to run against the real engine.
 
 ## Phase 1: the install
 
@@ -53,21 +61,47 @@ the board pages 404, deactivate and reactivate it.
 
 ## Phase 3: the content
 
-```
-scp davidson-import.zip user@ssh.stackcp.com:~/
-ssh user@ssh.stackcp.com
-unzip davidson-import.zip
-WP=/path/to/public_html
+**No SSH needed.** 20i's **Web Tools → Scheduled Tasks** runs a command on
+demand with a Test Command button that returns the output in the page, which
+is both easier than a terminal and easier to read. That is how the first real
+deploy was done.
 
-php tools/import.php       $WP content/content.json --dry-run
-php tools/import.php       $WP content/content.json
-php tools/import-years.php $WP content/years.json
-php tools/import-images.php $WP
-php tools/fix-alt-text.php $WP
+Two rules for that box. It runs without a shell, so `&&`, `>` and `2>&1`
+become arguments to the first command and it dies with "too many arguments":
+one command only, with every path absolute. And use **Test Command**, not Save
+Task, for anything that should happen once.
+
+Upload the bundle through the 20i File Manager to the home directory, the
+level that holds `public_html`, so the scrapers do not sit anywhere the web
+can reach. Then, one at a time:
+
+```
+php ~/davidson-import/tools/import.php ~/public_html ~/davidson-import/content/content.json --dry-run
+php ~/davidson-import/tools/import.php ~/public_html ~/davidson-import/content/content.json
+php ~/davidson-import/tools/import-years.php ~/public_html ~/davidson-import/content/years.json
+php ~/davidson-import/tools/fix-alt-text.php ~/public_html
 ```
 
-Expect, from the local run: 6 prize years, 96 projects, 34 stories, 284
-images, 318 attachments, 34 judges.
+Write out `~` in full: the box takes no shortcuts.
+
+Images are the exception and the one place Save Task earns its keep. 227
+downloads will outlast any dialog, so save this on **every 5 minutes** and let
+it work through the queue unattended, about an hour:
+
+```
+php ~/davidson-import/tools/import-images.php ~/public_html --limit=20
+```
+
+**Delete the task when the queue empties.** It is idempotent, so it does no
+harm, but it keeps running for nothing.
+
+A note for whoever watches it finish: the staging host returns **HTTP 429**
+if you poll it quickly. Pages that suddenly report no images are being
+throttled, not broken. Leave 15 to 20 seconds between requests.
+
+Expect, and this is what the first real deploy returned: 6 prize years, 96
+projects, 34 stories, 0 skipped, 227 project images queued, then 34 judges,
+33 jury seats, 1 advisor seat and 34 photos.
 
 `import-images.php` is the long one. It pulls ~447 MB from the live site and
 rebuilds every size as WebP. Run it inside `screen` or `tmux`, or in chunks
@@ -79,6 +113,21 @@ one that creates posts.
 
 Then delete the bundle: `rm -rf tools content davidson-import.zip`. It has no
 secrets in it, but there is no reason to leave scrapers on a web server.
+
+## Phase 3a: the settings the import does not touch
+
+Content alone leaves `/stories/` returning 404 and the front page rendering as
+the blog index, because the posts page and the static front page are
+configuration rather than content.
+
+1. **Pages → Add New**, title `Home`, publish. Leave it empty; the theme's
+   front page template fills it.
+2. **Pages → Add New**, title `Stories`, publish. Also empty.
+3. **Settings → Reading** → A static page → Homepage `Home`, Posts page
+   `Stories`.
+
+This was missing from the first version of this document and cost a round trip
+on the first real deploy.
 
 ## Phase 4: configuration
 
