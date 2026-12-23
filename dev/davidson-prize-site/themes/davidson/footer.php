@@ -20,10 +20,20 @@ if ($year) {
         <div class="reveal">
             <h2 class="txt-large txt-uppercase small-margin-bottom">
                 <?php
-                echo esc_html($home['newsletter_heading'] !== ''
+                // Two wordings, as on the live site: the full "Sign up to The
+                // Davidson Prize Newsletter" on a wide screen, the shorter
+                // "Subscribe to our Newsletter" on a phone, where the long one
+                // runs to five lines. Both are in the markup and the
+                // stylesheet shows one, so there is nothing to measure in JS.
+                $news_wide = $home['newsletter_heading'] !== ''
                     ? $home['newsletter_heading']
-                    : __('Sign up to the Davidson Prize newsletter', 'davidson'));
+                    : __("Sign up to The\nDavidson Prize\nNewsletter", 'davidson');
+                $news_narrow = $home['newsletter_heading_mobile'] !== ''
+                    ? $home['newsletter_heading_mobile']
+                    : __("Subscribe to our\nNewsletter", 'davidson');
                 ?>
+                <span class="desktop-only"><?php echo davidson_heading($news_wide); ?></span>
+                <span class="mobile-only"><?php echo davidson_heading($news_narrow); ?></span>
             </h2>
         </div>
         <div class="txt-medium reveal">
@@ -46,9 +56,10 @@ if ($year) {
             ?>
             <form class="form" action="<?php echo esc_url($action); ?>" method="post"
                   <?php echo $action !== '' ? 'target="_blank"' : 'data-unconfigured="1"'; ?>>
-                <label class="screen-reader-text" for="mce-EMAIL"><?php esc_html_e('Email address', 'davidson'); ?></label>
+                <?php $placeholder = $home['newsletter_placeholder'] !== '' ? $home['newsletter_placeholder'] : __('Email Address', 'davidson'); ?>
+                <label class="screen-reader-text" for="mce-EMAIL"><?php echo esc_html($placeholder); ?></label>
                 <input class="form__input" id="mce-EMAIL" type="email" name="EMAIL"
-                       placeholder="<?php esc_attr_e('Email address', 'davidson'); ?>" required>
+                       placeholder="<?php echo esc_attr($placeholder); ?>" required>
                 <button class="button" type="submit">
                     <?php echo esc_html($home['newsletter_submit'] !== '' ? $home['newsletter_submit'] : __('Submit', 'davidson')); ?>
                 </button>

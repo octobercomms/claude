@@ -11,6 +11,23 @@
 declare(strict_types=1);
 
 /**
+ * A heading with its line breaks kept.
+ *
+ * The design breaks its headings by hand rather than letting them flow:
+ * "Latest / Stories", "About the / Davidson / Prize". The same words at the
+ * same width sit on fewer lines without those breaks, which changes the height
+ * of the band each one heads, so an editor types the break as a new line and
+ * it is rendered as one.
+ */
+function davidson_heading(string $text): string
+{
+    $lines = preg_split('/\R/', trim($text)) ?: [];
+    $lines = array_filter(array_map('trim', $lines), static fn ($line): bool => $line !== '');
+
+    return implode('<br>', array_map('esc_html', $lines));
+}
+
+/**
  * Every home page field, with the stored values filled in.
  */
 function davidson_home_content(): array
@@ -35,7 +52,9 @@ function davidson_home_content(): array
         'about_image'        => 0,
         'about_caption'      => '',
         'newsletter_heading' => '',
+        'newsletter_heading_mobile' => '',
         'newsletter_blurb'   => '',
+        'newsletter_placeholder' => '',
         'newsletter_submit'  => '',
     ];
 
@@ -76,13 +95,17 @@ function davidson_home_fields(): array
         'intro_paragraphs'   => [__('Intro, one paragraph a line', 'davidson'), 'lines'],
         'intro_button_text'  => [__('Intro button text', 'davidson'), 'text'],
         'intro_button_url'   => [__('Intro button link', 'davidson'), 'url'],
-        'about_heading'      => [__('About heading', 'davidson'), 'text'],
+        'judges_heading'     => [__('Judges heading, one line break a line', 'davidson'), 'heading'],
+        'stories_heading'    => [__('Stories heading, one line break a line', 'davidson'), 'heading'],
+        'about_heading'      => [__('About heading, one line break a line', 'davidson'), 'heading'],
         'about_paragraphs'   => [__('About text, one paragraph a line', 'davidson'), 'lines'],
         'about_button_text'  => [__('About button text', 'davidson'), 'text'],
         'about_button_url'   => [__('About button link', 'davidson'), 'url'],
         'about_caption'      => [__('About image caption', 'davidson'), 'text'],
-        'newsletter_heading' => [__('Newsletter heading', 'davidson'), 'text'],
+        'newsletter_heading' => [__('Newsletter heading, one line break a line', 'davidson'), 'heading'],
+        'newsletter_heading_mobile' => [__('Newsletter heading on a phone', 'davidson'), 'heading'],
         'newsletter_blurb'   => [__('Newsletter blurb', 'davidson'), 'text'],
+        'newsletter_placeholder' => [__('Email field placeholder', 'davidson'), 'text'],
     ];
 }
 
@@ -134,17 +157,34 @@ function davidson_customise_home(WP_Customize_Manager $wp_customize): void
             'capability'        => 'edit_theme_options',
             'sanitize_callback' => $kind === 'url'
                 ? 'esc_url_raw'
-                : ($kind === 'lines' ? 'davidson_home_sanitise_lines' : 'wp_kses_post'),
+                : ($kind === 'lines' ? 'davidson_home_sanitise_lines'
+                    : ($kind === 'heading' ? 'davidson_home_sanitise_heading' : 'wp_kses_post')),
         ]);
 
         $wp_customize->add_control($setting, [
             'label'   => $label,
             'section' => 'davidson_home',
-            'type'    => $kind === 'lines' ? 'textarea' : ($kind === 'url' ? 'url' : 'text'),
+            'type'    => in_array($kind, ['lines', 'heading'], true)
+                ? 'textarea'
+                : ($kind === 'url' ? 'url' : 'text'),
         ]);
     }
 }
 add_action('customize_register', 'davidson_customise_home');
+
+/**
+ * A heading typed over several lines, kept as plain text with its breaks.
+ */
+function davidson_home_sanitise_heading($value): string
+{
+    $lines = preg_split('/\R/', (string) $value) ?: [];
+    $lines = array_filter(array_map(
+        static fn ($line): string => trim(sanitize_text_field($line)),
+        $lines
+    ), static fn ($line): bool => $line !== '');
+
+    return implode("\n", $lines);
+}
 
 /**
  * A textarea of paragraphs, cleaned and split on the line breaks.
