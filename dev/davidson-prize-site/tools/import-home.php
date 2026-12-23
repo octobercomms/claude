@@ -2,7 +2,7 @@
 /**
  * Imports the homepage's standing content from home.json.
  *
- * Usage: php import-home.php <wordpress-dir> <home.json> [--dry-run]
+ * Usage: php import-home.php [wordpress-dir] [home.json] [--dry-run]
  *
  * Three jobs, each idempotent:
  *
@@ -22,12 +22,41 @@ if (PHP_SAPI !== 'cli') {
     exit("CLI only\n");
 }
 
-$wpDir = $argv[1] ?? '';
-$jsonPath = $argv[2] ?? '';
+/**
+ * Both arguments are optional.
+ *
+ * Left out, the WordPress directory is taken to be public_html beside this
+ * script's own folder, and the JSON file to sit next to the script. That is
+ * exactly how this is deployed, and it matters because the control panel this
+ * is run from has one single-line field for the whole command: spelling out
+ * two absolute paths made it long enough to be awkward to check and to paste,
+ * and a typo in either only shows up as a usage message.
+ */
+function davidson_default_wp_dir(): string
+{
+    foreach ([dirname(__DIR__) . '/public_html', dirname(__DIR__)] as $candidate) {
+        if (is_file($candidate . '/wp-load.php')) {
+            return $candidate;
+        }
+    }
+
+    return '';
+}
+
+// Flags are filtered out first. Reading $argv[1] straight took "--dry-run" for
+// the WordPress directory as soon as the paths became optional, and the script
+// then looked for wp-load.php inside a flag.
+$positional = array_values(array_filter(
+    array_slice($argv, 1),
+    static fn (string $a): bool => $a !== '' && $a[0] !== '-'
+));
+
+$wpDir = $positional[0] ?? davidson_default_wp_dir();
+$jsonPath = $positional[1] ?? (__DIR__ . '/home.json');
 $dryRun = in_array('--dry-run', $argv, true);
 
 if ($wpDir === '' || $jsonPath === '') {
-    exit("Usage: php import-home.php <wordpress-dir> <home.json> [--dry-run]\n");
+    exit("Could not find WordPress. Pass its directory: php import-home.php <wordpress-dir>\n");
 }
 if (!is_file($wpDir . '/wp-load.php')) {
     exit("No wp-load.php in {$wpDir}\n");
