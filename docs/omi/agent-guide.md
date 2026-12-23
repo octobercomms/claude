@@ -282,6 +282,37 @@ looks; it is served from a box via pm2, not from Cloudflare Pages).
 - Triggers: on **push to `main`** touching `dev/platform/**`, **or**
   `workflow_dispatch` (manual).
 
+**There is now more than one box (23 Dec 2026).** A second OMI instance runs for
+the client Caro Communications on its own Hetzner server, built from this same
+`main` by this same `update.sh`. It has its own Postgres, its own
+`platform_settings` and therefore its own API keys, clients and data; nothing is
+shared with octobercomms but the code. `platform-deploy.yml` has a second job,
+`deploy-caro`, which skips itself while `CARO_DEPLOY_HOST` is unset.
+
+Three things follow, and the first is the one that will bite:
+
+Mail from these boxes goes out on port 587, never 465: Hetzner blocks 465
+outbound, and nodemailer's `service: 'gmail'` shortcut dials it, which fails as
+a timeout that looks like an auth problem. Cost an hour on 23 Dec. A fresh
+instance also has no `EMAIL_PROVIDER` in `platform_settings`, so it takes the
+Gmail branch rather than SES, and its email is broken until that is set.
+
+
+- **A platform change now reaches two clients.** Anything merged to `main` lands
+  on Caro's box within minutes, including changes only ever exercised against
+  octobercomms. Migrations run against Caro's database too.
+- `update.sh` copies `dev/platform/nginx/platform.conf` to
+  `/etc/nginx/sites-available/platform.octobercomms.com`. On Caro's box that
+  file is not symlinked into `sites-enabled`, so it lands inert and leaves that
+  box's own server block alone. Harmless, but do not be surprised by it.
+- Both instances still show October's branding. A Settings → Appearance panel
+  that lets each admin override it is **scoped, not built** — see
+  `docs/omi/new-instance-runbook.md`.
+
+How to stand up another one: `docs/omi/new-instance-runbook.md`, written from
+doing it, including the order that actually works and the two steps that waste
+an hour if you get them the wrong way round.
+
 **The deploy is dispatched for you, but verify it rather than assume it.**
 Merges made by the "Auto-merge Claude PRs" bot use `GITHUB_TOKEN`, and those
 **do not trigger `on: push` workflows** — which is why this section used to say

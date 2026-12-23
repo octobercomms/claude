@@ -10,6 +10,25 @@
 #   DEPLOY_SSH_KEY  — private key (one with passphrase or without; if with,
 #                     the matching public key must be authorised on the box)
 #
+# A second OMI instance runs for Caro Communications on its own box, from this
+# same main. It takes the same three secrets under a CARO_DEPLOY_ prefix:
+#   CARO_DEPLOY_HOST, CARO_DEPLOY_USER, CARO_DEPLOY_SSH_KEY
+#
+# Each box gets its own job naming its own secrets, rather than one job with a
+# matrix selecting them by name. The matrix form reads better but depends on
+# `secrets[format('{0}_HOST', prefix)]` resolving; if that expression came back
+# empty the host would be empty too and the LIVE box would stop deploying with
+# no error worth noticing. Two jobs and one duplicated step cost less than that
+# failure mode. Revisit if a third or fourth client box appears.
+#
+# Caro's job skips itself while CARO_DEPLOY_HOST is unset, so this workflow
+# keeps passing between landing here and the secrets being added.
+#
+# Worth knowing operationally: once Caro's secrets are in, a bad merge reaches
+# two clients rather than one, and Caro's box takes every platform change the
+# moment it lands on main — including changes only ever exercised against
+# octobercomms.
+#
 # Concurrency: only one deploy at a time. If two PRs merge in quick
 # succession, the second runs after the first finishes — avoids partial-
 # state where one deploy is mid-rsync while another fetches.
@@ -67,4 +86,35 @@ jobs:
           # the whole run over the edge mid-build ("Run Command Timeout").
           # 30m leaves generous headroom while still flagging a truly stuck
           # process.
+          command_timeout: 30m
+
+  # ─── Caro Communications' box ──────────────────────────────────────────
+  # Same script, same main, a different machine. Runs alongside the job above
+  # rather than after it: neither client should wait on the other, and one
+  # box being unreachable must not stop the other from updating.
+  deploy-caro:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Is Caro's box configured?
+        id: configured
+        env:
+          CARO_HOST: ${{ secrets.CARO_DEPLOY_HOST }}
+        run: |
+          if [ -n "$CARO_HOST" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CARO_DEPLOY_HOST is not set — skipping Caro's box."
+          fi
+
+      - name: SSH into Caro's box and run update.sh
+        if: steps.configured.outputs.ready == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.CARO_DEPLOY_HOST }}
+          username: ${{ secrets.CARO_DEPLOY_USER }}
+          key: ${{ secrets.CARO_DEPLOY_SSH_KEY }}
+          script: |
+            set -e
+            bash /opt/october-source/dev/platform/update.sh
           command_timeout: 30m
