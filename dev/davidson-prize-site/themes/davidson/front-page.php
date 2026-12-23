@@ -159,42 +159,7 @@ if ($stories) :
             </div>
             <div>
                 <?php foreach ($stories as $story) : ?>
-                    <div class="post-item margin-bottom reveal">
-                        <a href="<?php echo esc_url(get_permalink($story)); ?>">
-                            <h4 class="txt-medium txt-uppercase"><?php echo esc_html($story->post_title); ?></h4>
-                            <p class="txt-small"><?php echo esc_html(get_the_date('j F Y', $story)); ?></p>
-                            <?php if (has_post_thumbnail($story)) : ?>
-                                <?php
-                                $story_image = (int) get_post_thumbnail_id($story);
-                                $meta = wp_get_attachment_metadata($story_image);
-                                $ratio = (!empty($meta['width']) && !empty($meta['height']))
-                                    ? ($meta['height'] / $meta['width']) * 100
-                                    : 66.6667;
-                                ?>
-                                <picture class="img-wrapper" style="padding-bottom: <?php echo esc_attr(number_format($ratio, 4, '.', '')); ?>%">
-                                    <?php
-                                    echo wp_get_attachment_image($story_image, 'davidson-wide', false, [
-                                        'alt'     => davidson_alt($story_image),
-                                        'loading' => 'lazy',
-                                    ]);
-                                    ?>
-                                </picture>
-                            <?php endif; ?>
-                        </a>
-                        <?php
-                        // Not has_excerpt(): none of the imported stories has
-                        // one written by hand, and gating on that left every
-                        // card on the home page with no summary at all, where
-                        // the live site shows a paragraph under each. WordPress
-                        // makes one from the opening of the story.
-                        $summary = trim((string) get_the_excerpt($story));
-                        ?>
-                        <?php if ($summary !== '') : ?>
-                            <div class="post-item__summary txt-medium">
-                                <p><?php echo esc_html($summary); ?></p>
-                            </div>
-                        <?php endif; ?>
-                    </div>
+                    <?php require get_theme_file_path('template-parts/card-story.php'); ?>
                 <?php endforeach; ?>
             </div>
         </div>

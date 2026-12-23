@@ -187,6 +187,28 @@ if (!$dry) {
 // down there and left out everything the live footer actually carries: the
 // contact address, the three policy pages and the agency credit. Two of the
 // five point off the site, which a menu handles and a page list does not.
+// WordPress ships a sample post, and it shows up on the stories index as a
+// card among the real ones. It is only moved to the trash, and only while it
+// still looks untouched: same slug, same title, and never edited since it was
+// created. Anyone who has written over it keeps their work, and anyone who
+// wanted it back can take it out of the trash.
+$sample = get_page_by_path('hello-world', OBJECT, 'post');
+$sampleGone = 'not found';
+
+if ($sample instanceof WP_Post) {
+    $untouched = $sample->post_title === 'Hello world!'
+        && $sample->post_status === 'publish'
+        && $sample->post_modified_gmt === $sample->post_date_gmt;
+
+    if (!$untouched) {
+        $sampleGone = 'left alone, it has been edited';
+    } elseif ($dry) {
+        $sampleGone = 'would be trashed';
+    } else {
+        $sampleGone = wp_trash_post($sample->ID) ? 'trashed' : 'could not be trashed';
+    }
+}
+
 $footerMade = 'left alone';
 
 // Also when the footer location still points at the primary menu, which is
@@ -249,11 +271,12 @@ if (empty($locations['footer']) || $footerIsPrimary) {
 }
 
 printf(
-    "%s  pages created %d  updated %d  menu: %s  footer menu: %s  reading: %s\n",
+    "%s  pages created %d  updated %d  menu: %s  footer menu: %s  reading: %s  sample post: %s\n",
     $dry ? 'DRY RUN' : 'DONE',
     $made,
     $updated,
     $menuMade,
     $footerMade,
-    $reading
+    $reading,
+    $sampleGone
 );

@@ -121,6 +121,41 @@ function davidson_current_year(): ?WP_Post
  * site name, which is what the header shows too. Uploading the real mark under
  * Appearance then Customise then Site Identity puts it in both places.
  */
+/**
+ * Live's arrow, copied from its markup rather than redrawn.
+ *
+ * It sits inside the title block of every story card, which is positioned, and
+ * the stylesheet parks it at the top right of that block. The stroke colour is
+ * live's own near-black rather than currentColor, because live hard-codes it.
+ */
+/**
+ * The stories index shows every story, as live's does.
+ *
+ * Live's /stories is one column of all 34 posts with no pagination at all. The
+ * template said so in a comment but still paginated, so the rebuild showed ten
+ * where live shows every one. The pagination markup is left in place and only
+ * renders when there is more than one page, so setting a page size in Settings
+ * brings it back without editing a file.
+ */
+function davidson_show_every_story(WP_Query $query): void
+{
+    if (is_admin() || !$query->is_main_query() || !$query->is_home()) {
+        return;
+    }
+
+    $query->set('posts_per_page', -1);
+}
+add_action('pre_get_posts', 'davidson_show_every_story');
+
+function davidson_arrow(): string
+{
+    return '<svg class="arrow-icon" width="30" height="20" viewBox="0 0 30 20" '
+        . 'xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">'
+        . '<g stroke="#1D1D1B" stroke-width="2" fill="none" fill-rule="evenodd">'
+        . '<path d="M20 19l8.0526316-9L20 1M0 10.05263158h27.7368421"></path>'
+        . '</g></svg>';
+}
+
 function davidson_logo_mark(): string
 {
     $logo_id = (int) get_theme_mod('custom_logo');
