@@ -1,14 +1,16 @@
 # Backend dependency audit
 
-**Where it stands (22 Dec 2026): zero findings of any severity in the
-production tree, and zero in the whole tree including dev.** It was 59 —
-1 critical, 53 high, 5 moderate — on the morning of the Node 22 upgrade, zero
-high or critical from 31 October, back to 8 in production on 2 December as new
-advisories landed on versions already installed, zero again, and back to 7 on
-22 December the same way. Both of those regressions arrived without anything
-being installed, on a lockfile nobody had touched. That is the normal failure
-mode of this page, not an unusual one: the versions stand still and the
-advisories move.
+**Where it stands (23 Dec 2026): five HIGH in the production tree, all one
+root cause, and the check is red.** They are `cheerio` and its parsing stack,
+blocked on a `domutils` fix that cheerio has not released against; see
+"Accepted, not fixed" below. It was 59 — 1 critical, 53 high, 5 moderate — on
+the morning of the Node 22 upgrade, zero high or critical from 31 October,
+back to 8 in production on 2 December as new advisories landed on versions
+already installed, zero again, back to 7 on 22 December the same way, and 8 on
+23 December when six `domutils` advisories published at once. Every one of
+those regressions arrived without anything being installed, on a lockfile
+nobody had touched. That is the normal failure mode of this page, not an
+unusual one: the versions stand still and the advisories move.
 
 ```bash
 cd /opt/october-source/dev/platform/backend
@@ -112,8 +114,20 @@ report of success.
 
 ## Accepted, not fixed
 
-Nothing, as of 2 December. `nodemon` and its `minimatch` lived here until then;
-that entry and why it moved are in the 2 December section below.
+**Five, as of 23 December 2026, and the check is red because of them.**
+`cheerio`, `cheerio-select`, `css-select`, `domutils` and `htmlparser2`, all
+HIGH, all one root cause. Six `domutils` advisories cover every version up to
+and including 4.0.2; the tree carries 3.2.2. The patched 4.1.2 exists and
+cannot be taken: `cheerio@1.2.0` is the current release and still declares
+`domutils ^3.2.2`, and forcing the override breaks cheerio outright. Proven,
+not assumed — see the 23 December section. The other four are flagged purely
+as dependents of `domutils`, so one upstream cheerio release clears all five.
+
+Re-check whenever cheerio publishes. Nothing else needs doing in the meantime,
+and nothing should be bolted onto `audit-check.js` to make this green.
+
+`nodemon` and its `minimatch` lived here until 2 December; that entry and why
+it moved are in the 2 December section below.
 
 Nothing else is excused. `audit-check.js` has no allowlist on purpose — the
 moment a finding is permanently waved through in code, the check stops meaning
@@ -439,6 +453,63 @@ consumes the comma the next key needs as a delimiter, so it finds every other
 key; and a per-line parse misses `{ serveUrl, id, inputProps }` on one line.
 Hence the length assertion at each call site. A parser that silently finds
 fewer keys than the code passes is worse than no test.
+
+## 23 December 2026: a dead dependency, and a fix that was not one
+
+Six `domutils` advisories published at once — excessive CPU in
+`removeSubsets()`, quadratic `find()`/`findAll()`, call-stack overflow in text
+extraction and in `findOne()`/`existsOne()`/`getElementById()`, quadratic node
+position comparison, and multiplied media objects in `getFeed()`. All cover
+`>=1.x <=4.0.2`. The tree carried 3.2.2, so it was in range, and the count went
+from zero to 8: seven HIGH and the `postcss-selector-parser` MODERATE.
+
+Only `domutils` and `postcss-selector-parser` carried advisories of their own.
+`cheerio`, `cheerio-select`, `css-select`, `htmlparser2`, `html-to-vdom` and
+`html-to-docx` were all flagged as dependents.
+
+**`html-to-docx` was a dependency nothing imported.** `chatExport.js` carries a
+comment saying two attempts with it produced files Word reported as corrupt and
+that the DOCX path was rewritten against the `docx` library instead. The
+rewrite happened; the dependency was never removed. Deleting it took out
+`html-to-docx`, `html-to-vdom`, the nested `domutils@1.7.0` that no upgrade
+could ever reach (html-to-vdom's last publish was June 2022 and it stops at
+0.7.0), and 46 packages in total — `virtual-dom`, `xmlbuilder2`, the
+`@oozcitak` tree. It also orphaned the `image-size` override, which only ever
+existed to pin html-to-docx's transitive copy, so that came out too.
+
+`postcss-selector-parser` went 7.1.7 to 7.2.1 by override. Minor, no drama.
+
+**The `domutils` override looked right and was wrong.** `domutils@4.1.2` is
+published and out of advisory range. With `html-to-docx` gone, the nested 1.7.0
+that had been the obvious objection was gone too, so an override to `^4.1.2`
+looked like the answer: `audit-check.js --all` went to **zero findings in both
+trees**, the lockfile moved exactly two versions, and nothing outside the
+parsing stack shifted.
+
+Then `tests/cheerio-parse5-contract.test.js` failed all seven checks with
+`adapter.isTag is not a function`. **cheerio 1.2.0 does not work with domutils
+4**: the parse5 tree adapter calls an API that version removed. A clean audit
+and broken HTML parsing in all 19 services that use cheerio. Reverted.
+
+That test was written in the 22 December work to guard the domhandler 5/6 seam
+and it caught a different break the next day. The rule it enforces is the one
+written at the bottom of this page: check the overridden package still works
+with its consumer. The audit going to zero is not that check.
+
+What remains is five HIGH, all `domutils@3.2.2` and its dependents, and there
+is no action available: `cheerio@1.2.0` is the current release and declares
+`domutils ^3.2.2`, `cheerio-select@2.1.0` likewise. `htmlparser2@12` and
+`css-select@7` have moved to `^4.0.2`, but those are not the majors cheerio
+depends on, which is why npm reports `fixAvailable: false`. One cheerio release
+clears all five.
+
+Worth noting while it is red: these are CPU-exhaustion and stack-overflow
+conditions on deeply nested or wide documents, not RCE, and the realistic
+impact is a pinned cron rather than anything a client sees. Separately,
+`src/services/opencalls/http.js` sets a timeout and `maxRedirects` but neither
+`maxContentLength` nor `maxBodyLength`, so nothing bounds how large a fetched
+page can be before it is parsed. That cap is worth adding on its own merits and
+is tracked as separate work; it is not a substitute for the version fix.
 
 ## If a new finding appears
 
