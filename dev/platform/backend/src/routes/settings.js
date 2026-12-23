@@ -494,8 +494,16 @@ function buildTransporter() {
       auth: { user: process.env.SES_SMTP_USER, pass: process.env.SES_SMTP_PASS },
     });
   }
+  // Explicit host and port, not nodemailer's `service: 'gmail'` shortcut.
+  // The shortcut dials 465, which Hetzner blocks outbound on these boxes
+  // while 587 is open, so it fails as a connection timeout that reads like a
+  // credentials problem. Found on a fresh instance: its settings table has no
+  // EMAIL_PROVIDER yet, so it takes this branch and cannot send at all. Same
+  // account and credentials either way, only a port that works.
   return nodemailer.createTransport({
-    service: 'gmail',
+    host: 'smtp.gmail.com',
+    port: 587,
+    secure: false,
     auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
   });
 }

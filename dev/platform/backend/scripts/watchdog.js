@@ -18,6 +18,9 @@
 //   PEER_NAME   label for the other box, e.g. "Caro"
 //   PEER_URL    its health endpoint, e.g. https://carotemp.octobercomms.com/api/health
 //   SELF_NAME   label for this box, used in the subject line
+//   ALERT_EMAIL where alerts go, if not already in the backend's .env
+//   WATCHDOG_SMTP_HOST / _PORT / _USER / _PASS   optional, and preferred:
+//               alerting that does not depend on the app's own settings
 // Mail credentials and ALERT_EMAIL are read from the backend's own .env, so
 // there is one place to rotate them.
 
@@ -128,19 +131,33 @@ async function sendMail(subject, lines) {
     console.error('nodemailer unavailable:', e.message);
     return false;
   }
-  const transporter = env.EMAIL_PROVIDER === 'ses'
-    ? nodemailer.createTransport({
-        host: `email-smtp.${env.SES_REGION || 'eu-west-1'}.amazonaws.com`,
-        port: 587, secure: false,
-        auth: { user: env.SES_SMTP_USER, pass: env.SES_SMTP_PASS },
-      })
-    : nodemailer.createTransport({
-        service: 'gmail',
-        auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD },
-      });
-  const from = env.EMAIL_PROVIDER === 'ses'
-    ? (env.SES_FROM_EMAIL || env.GMAIL_USER)
-    : `"OMI watchdog" <${env.GMAIL_USER}>`;
+  // Explicit host and port, never nodemailer's `service: 'gmail'` shortcut.
+  // That shortcut dials 465, which Hetzner blocks outbound on these boxes
+  // while 587 is open, so it fails as a connection timeout that looks like a
+  // credentials problem. 587 with STARTTLS works on both Gmail and SES.
+  //
+  // Settings come from watchdog.env first and the app's .env only as a
+  // fallback. The app resolves most of its configuration from the encrypted
+  // settings table at runtime, which this script cannot read and should not
+  // try to: a monitor that needs the database up in order to report that the
+  // database is down is no monitor at all.
+  const host = env.WATCHDOG_SMTP_HOST
+    || (env.EMAIL_PROVIDER === 'ses' ? `email-smtp.${env.SES_REGION || 'eu-west-1'}.amazonaws.com` : 'smtp.gmail.com');
+  const port = Number(env.WATCHDOG_SMTP_PORT || 587);
+  const user = env.WATCHDOG_SMTP_USER || (env.EMAIL_PROVIDER === 'ses' ? env.SES_SMTP_USER : env.GMAIL_USER);
+  const pass = env.WATCHDOG_SMTP_PASS || (env.EMAIL_PROVIDER === 'ses' ? env.SES_SMTP_PASS : env.GMAIL_APP_PASSWORD);
+
+  if (!user || !pass) {
+    console.error(`no SMTP credentials for ${host}: set WATCHDOG_SMTP_USER and WATCHDOG_SMTP_PASS in watchdog.env`);
+    return false;
+  }
+
+  const transporter = nodemailer.createTransport({
+    host, port, secure: port === 465,
+    auth: { user, pass },
+    connectionTimeout: 15000, greetingTimeout: 15000,
+  });
+  const from = env.WATCHDOG_FROM || env.SES_FROM_EMAIL || `"OMI watchdog" <${user}>`;
   await transporter.sendMail({
     from, to: ALERT_EMAIL, subject,
     text: lines.join('\n') + `\n\nChecked at ${new Date().toISOString()} from ${SELF_NAME}.\n`,
