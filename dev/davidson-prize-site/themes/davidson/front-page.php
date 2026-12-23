@@ -89,7 +89,13 @@ if ($has_theme || $has_judges || $home['feature_image']) :
             <div class="columns wrapper large-margin-bottom">
                 <div class="is-sticky reveal">
                     <h3 class="txt-large txt-uppercase small-margin-bottom">
-                        <?php echo esc_html(trim($label . ' theme: ' . $theme_title, ' :')); ?>
+                        <?php
+                        // The break after the colon is the design's, not the
+                        // browser's: live writes "2026 Theme: <br> Changing
+                        // the Game", and the words flow onto fewer lines
+                        // without it.
+                        echo davidson_heading(trim($label . " theme:\n" . $theme_title, " :\n"));
+                        ?>
                     </h3>
                     <?php if ($year_id) : ?>
                         <a class="button" href="<?php echo esc_url(get_permalink($year_id)); ?>">
@@ -122,7 +128,7 @@ if ($has_theme || $has_judges || $home['feature_image']) :
             <div class="columns wrapper large-margin-bottom">
                 <div class="is-sticky reveal">
                     <h3 class="txt-large txt-uppercase small-margin-bottom">
-                        <?php echo esc_html($home['judges_heading'] !== '' ? $home['judges_heading'] : __('Judges', 'davidson')); ?>
+                        <?php echo davidson_heading($home['judges_heading'] !== '' ? $home['judges_heading'] : __('Judges', 'davidson')); ?>
                     </h3>
                 </div>
                 <div>
@@ -145,7 +151,7 @@ if ($stories) :
         <div class="columns wrapper large-margin-bottom">
             <div class="is-sticky reveal">
                 <h3 class="txt-large txt-uppercase small-margin-bottom">
-                    <?php echo esc_html($home['stories_heading'] !== '' ? $home['stories_heading'] : __('Latest stories', 'davidson')); ?>
+                    <?php echo davidson_heading($home['stories_heading'] !== '' ? $home['stories_heading'] : __("Latest\nstories", 'davidson')); ?>
                 </h3>
                 <a class="button" href="<?php echo esc_url(get_permalink(get_option('page_for_posts')) ?: home_url('/stories/')); ?>">
                     <?php esc_html_e('Read more', 'davidson'); ?>
@@ -205,7 +211,7 @@ if ($stories) :
         <div class="columns wrapper large-margin-bottom">
             <div class="reveal">
                 <?php if ($home['about_heading'] !== '') : ?>
-                    <h3 class="txt-large txt-uppercase small-margin-bottom"><?php echo esc_html($home['about_heading']); ?></h3>
+                    <h3 class="txt-large txt-uppercase small-margin-bottom"><?php echo davidson_heading($home['about_heading']); ?></h3>
                 <?php endif; ?>
                 <?php if ($home['about_button_text'] !== '' && $home['about_button_url'] !== '') : ?>
                     <a class="button" href="<?php echo esc_url($home['about_button_url']); ?>">

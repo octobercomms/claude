@@ -14,7 +14,7 @@
   }
  },
  "theme": {
-  "heading": "2026 THEME: CHANGING THE GAME: BUILDING PLAY INTO HOUSING",
+  "heading": "2026 THEME:\nCHANGING THE GAME: BUILDING PLAY INTO HOUSING",
   "button": {
    "text": "READ MORE",
    "href": "https://www.thedavidsonprize.com/the-prize"
@@ -112,7 +112,7 @@
    "alt": "",
    "caption": "ALAN DAVIDSON'S SKETCH"
   },
-  "heading": "ABOUT THE DAVIDSON PRIZE",
+  "heading": "ABOUT THE\nDAVIDSON\nPRIZE",
   "button": {
    "text": "READ MORE",
    "href": "https://thedavidsonprize.com/about-alan"
@@ -123,12 +123,13 @@
   ]
  },
  "newsletter": {
-  "heading": "SIGN UP TO THE DAVIDSON PRIZE NEWSLETTER",
+  "heading": "SIGN UP TO THE\nDAVIDSON PRIZE\nNEWSLETTER",
+  "headingMobile": "SUBSCRIBE TO OUR\nNEWSLETTER",
   "blurb": "Keep in the loop with news, stories and updates about the prize.",
-  "fieldLabel": "",
+  "placeholder": "Email Address",
   "submit": "SUBMIT"
  },
- "storiesHeading": "LATEST STORIES",
+ "storiesHeading": "LATEST\nSTORIES",
  "storiesButton": {
   "text": "READ MORE",
   "href": "https://www.thedavidsonprize.com/stories"

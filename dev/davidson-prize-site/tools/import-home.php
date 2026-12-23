@@ -182,7 +182,9 @@ $home = [
     'about_image'        => $aboutImage,
     'about_caption'      => (string) ($data['about']['image']['caption'] ?? ''),
     'newsletter_heading' => (string) ($data['newsletter']['heading'] ?? ''),
+    'newsletter_heading_mobile' => (string) ($data['newsletter']['headingMobile'] ?? ''),
     'newsletter_blurb'   => (string) ($data['newsletter']['blurb'] ?? ''),
+    'newsletter_placeholder' => (string) ($data['newsletter']['placeholder'] ?? 'Email Address'),
     'newsletter_submit'  => (string) ($data['newsletter']['submit'] ?? 'Submit'),
 ];
 

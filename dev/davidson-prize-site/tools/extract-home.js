@@ -20,6 +20,32 @@ const clean = s => (s || '').replace(/\s+/g, ' ').trim();
 
   const data = await p.evaluate(() => {
     const txt = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '';
+
+    // Headings keep their line breaks. The live site writes them in by hand
+    // ("Latest <br> Stories", "About the <br> Davidson <br> Prize"), and
+    // without them the same words at the same width sit on fewer lines, which
+    // changes the shape of every band they head.
+    const heading = e => e
+      ? e.innerText.split(/\n+/).map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n')
+      : '';
+
+    // The newsletter heading says one thing above 767px and another below it,
+    // through two sets of spans in the same element.
+    const headingVariant = (e, drop) => {
+      if (!e) { return ''; }
+      const copy = e.cloneNode(true);
+      copy.querySelectorAll(drop).forEach(n => n.remove());
+      // The spans that are left still carry the class that hides them at this
+      // width, and innerText skips what is not displayed, so the mobile
+      // wording came back as "TO NEWSLETTER" with its own words missing.
+      copy.querySelectorAll('.mobile-only, .desktop-only').forEach(n => {
+        n.classList.remove('mobile-only', 'desktop-only');
+      });
+      document.body.appendChild(copy);
+      const value = heading(copy);
+      copy.remove();
+      return value;
+    };
     const paras = root => root ? [...root.querySelectorAll('p')].map(x => x.innerHTML.trim()).filter(Boolean) : [];
     const src = img => img ? (img.currentSrc || img.src || '') : '';
 
@@ -37,7 +63,7 @@ const clean = s => (s || '').replace(/\s+/g, ' ').trim();
     const awards = document.querySelector('section.slant--awards');
     const firstCol = awards && awards.querySelector('.columns');
     out.theme = {
-      heading: txt(firstCol && firstCol.querySelector('h3')),
+      heading: heading(firstCol && firstCol.querySelector('h3')),
       button: firstCol && firstCol.querySelector('a.button') ? { text: txt(firstCol.querySelector('a.button')), href: firstCol.querySelector('a.button').href } : null,
       paragraphs: paras(firstCol && firstCol.querySelector('.txt-medium'))
     };
@@ -46,7 +72,7 @@ const clean = s => (s || '').replace(/\s+/g, ' ').trim();
     out.heroImage = fig ? { src: src(fig.querySelector('img')), alt: (fig.querySelector('img') || {}).alt || '', caption: txt(fig.querySelector('figcaption')) } : null;
 
     const judgeWrap = awards ? [...awards.querySelectorAll('.columns')][1] : null;
-    out.judgesHeading = txt(judgeWrap && judgeWrap.querySelector('h3'));
+    out.judgesHeading = heading(judgeWrap && judgeWrap.querySelector('h3'));
     // The profile is three optional parts, not a run of lines: some judges
     // have no role line at all, so splitting innerText mislabelled the
     // practice as the role.
@@ -72,21 +98,24 @@ const clean = s => (s || '').replace(/\s+/g, ' ').trim();
     const aboutCols = about && about.querySelector('.columns');
     out.about = about ? {
       image: aboutFig ? { src: src(aboutFig.querySelector('img')), alt: (aboutFig.querySelector('img') || {}).alt || '', caption: txt(aboutFig.querySelector('figcaption')) } : null,
-      heading: txt(aboutCols && aboutCols.querySelector('h3')),
+      heading: heading(aboutCols && aboutCols.querySelector('h3')),
       button: aboutCols && aboutCols.querySelector('a.button') ? { text: txt(aboutCols.querySelector('a.button')), href: aboutCols.querySelector('a.button').href } : null,
       paragraphs: paras(aboutCols && aboutCols.querySelector('.txt-medium'))
     } : null;
 
     const foot = document.querySelector('footer');
+    const newsHeading = foot ? foot.querySelector('h2.txt-large, h3.txt-large, h2, h3') : null;
+    const field = foot ? foot.querySelector('input[type=email]') : null;
     out.newsletter = foot ? {
-      heading: txt(foot.querySelector('h2,h3')),
+      heading: headingVariant(newsHeading, '.mobile-only') || heading(newsHeading),
+      headingMobile: headingVariant(newsHeading, '.desktop-only'),
       blurb: txt(foot.querySelector('p')),
-      fieldLabel: (foot.querySelector('label') || {}).innerText || '',
+      placeholder: field ? (field.placeholder || '') : '',
       submit: txt(foot.querySelector('button, input[type=submit]')) || (foot.querySelector('input[type=submit]') || {}).value || ''
     } : null;
 
     const stories = document.querySelector('section.slant--stories');
-    out.storiesHeading = txt(stories && stories.querySelector('h3'));
+    out.storiesHeading = heading(stories && stories.querySelector('h3'));
     out.storiesButton = stories && stories.querySelector('a.button') ? { text: txt(stories.querySelector('a.button')), href: stories.querySelector('a.button').href } : null;
 
     return out;
