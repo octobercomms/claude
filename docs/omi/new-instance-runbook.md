@@ -414,6 +414,35 @@ is the failure this step exists to catch.
 The first run records state without alerting, so installing it does not
 immediately mail about a condition that has existed for weeks.
 
+**Prove the alerting, do not assume it.** `node /opt/omi-watchdog/watchdog.js
+--test` sends one mail and exits. Do this on every new box. On 23 Dec both
+boxes passed all eight checks while neither could deliver anything, and a
+healthy box has nothing to send, so the broken path is invisible until the day
+it matters.
+
+Two causes were behind that, and both will recur on a new box:
+
+- **Hetzner blocks outbound port 465**; 587 is open. Nodemailer's
+  `service: 'gmail'` shortcut dials 465, so it fails as a connection timeout
+  that reads exactly like bad credentials. Both the watchdog and the app's
+  `buildTransporter` now set host and port explicitly. If mail ever times out
+  on a box, check the port before you touch the credentials.
+- **A fresh instance has an empty `platform_settings`**, so `EMAIL_PROVIDER` is
+  unset and the app takes its Gmail branch rather than SES. October has the
+  setting and sends through SES, which is why its mail worked and only the
+  watchdog failed. Set `EMAIL_PROVIDER` on a new box, or expect the Gmail path.
+
+Give the watchdog its own `WATCHDOG_SMTP_HOST`, `_PORT`, `_USER` and `_PASS` in
+`watchdog.env` rather than leaning on the app's `.env`. The app resolves most
+settings from the encrypted table at runtime, which the watchdog cannot read,
+and a monitor that needs the database up in order to report that the database
+is down is not a monitor.
+
+An undelivered alert leaves state unsaved, so the next run tries again. That
+matters more than it sounds: committing state first meant a box could fail
+while mail was broken, the failure alert was lost, and the only thing ever
+delivered was a RECOVERED for an outage nobody heard about.
+
 ## 13. Still missing
 
 **`platform.octobercomms.com` has no database backup.** Caro's box got one on

@@ -291,6 +291,13 @@ shared with octobercomms but the code. `platform-deploy.yml` has a second job,
 
 Three things follow, and the first is the one that will bite:
 
+Mail from these boxes goes out on port 587, never 465: Hetzner blocks 465
+outbound, and nodemailer's `service: 'gmail'` shortcut dials it, which fails as
+a timeout that looks like an auth problem. Cost an hour on 23 Dec. A fresh
+instance also has no `EMAIL_PROVIDER` in `platform_settings`, so it takes the
+Gmail branch rather than SES, and its email is broken until that is set.
+
+
 - **A platform change now reaches two clients.** Anything merged to `main` lands
   on Caro's box within minutes, including changes only ever exercised against
   octobercomms. Migrations run against Caro's database too.
