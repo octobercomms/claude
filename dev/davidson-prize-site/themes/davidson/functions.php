@@ -191,13 +191,11 @@ function davidson_nav_item_class(array $classes, $item, $args): array
     // `is-active` is the stylesheet's own name for the current page, which it
     // marks with a dot, so WordPress's current-item classes are translated
     // rather than passed through.
-    $current = array_intersect($classes, [
-        'current-menu-item',
-        'current-menu-parent',
-        'current-menu-ancestor',
-        'current_page_item',
-        'current_page_parent',
-    ]);
+    // Only an exact match earns the dot. WordPress also puts
+    // `current_page_parent` on the posts-page item for singular views it does
+    // not own, which put the marker against Stories while a prize year was on
+    // screen.
+    $current = array_intersect($classes, ['current-menu-item', 'current_page_item']);
 
     return $current ? ['nav__list__item', 'is-active'] : ['nav__list__item'];
 }
