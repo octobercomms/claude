@@ -18,7 +18,7 @@
 
 declare(strict_types=1);
 
-if (PHP_SAPI !== 'cli') {
+if (PHP_SAPI !== 'cli' && !defined('DAVIDSON_IMPORT_RUNNER')) {
     exit("CLI only\n");
 }
 
