@@ -3,7 +3,7 @@
 /**
  * Create the standing pages, and the primary menu that links to them.
  *
- * Usage: php import-pages.php <wordpress-dir> <pages.json> [--dry-run]
+ * Usage: php import-pages.php [wordpress-dir] [pages.json] [--dry-run]
  *
  * Two gaps on the first real deploy sat here. The pages outside the project
  * and story listings were never imported, so the brief, the FAQ, the
@@ -26,15 +26,37 @@ if (PHP_SAPI !== 'cli') {
     exit("This script runs on the command line only.\n");
 }
 
+/**
+ * Both arguments are optional.
+ *
+ * Left out, the WordPress directory is taken to be public_html beside this
+ * script's own folder, and the JSON file to sit next to the script. That is
+ * exactly how this is deployed, and it matters because the control panel this
+ * is run from has one single-line field for the whole command: spelling out
+ * two absolute paths made it long enough to be awkward to check and to paste,
+ * and a typo in either only shows up as a usage message.
+ */
+function davidson_default_wp_dir(): string
+{
+    foreach ([dirname(__DIR__) . '/public_html', dirname(__DIR__)] as $candidate) {
+        if (is_file($candidate . '/wp-load.php')) {
+            return $candidate;
+        }
+    }
+
+    return '';
+}
+
 $argv = $_SERVER['argv'];
 $dry = in_array('--dry-run', $argv, true);
 $args = array_values(array_filter(array_slice($argv, 1), static fn($a) => $a[0] !== '-'));
 
-if (count($args) < 2) {
-    exit("usage: php import-pages.php <wordpress-dir> <pages.json> [--dry-run]\n");
-}
+$wpPath = $args[0] ?? davidson_default_wp_dir();
+$jsonPath = $args[1] ?? (__DIR__ . '/pages.json');
 
-[$wpPath, $jsonPath] = $args;
+if ($wpPath === '') {
+    exit("Could not find WordPress. Pass its directory: php import-pages.php <wordpress-dir>\n");
+}
 
 require_once "$wpPath/wp-load.php";
 
