@@ -56,6 +56,54 @@ function davidson_existing_attachment(string $url): ?int
 }
 
 /**
+ * The name to store an image under, short enough for MySQL.
+ *
+ * wp_posts.guid is varchar(255) and holds the full upload URL: the site
+ * address, the /wp-content/uploads/YYYY/MM/ path and this name. Two of the
+ * Prize's images carry studio credits long enough to pass that, and
+ * wp_insert_attachment then fails with "Could not insert attachment into the
+ * database", which is a truncation refused rather than anything about the
+ * file.
+ *
+ * It took a real host to find. SQLite does not enforce a varchar length, so
+ * every one of these imported cleanly against the development database and
+ * only MySQL rejected them.
+ *
+ * The cap is on the name alone rather than the whole URL because the URL is
+ * not knowable here: the same library gets served from a staging subdomain
+ * now and the live domain later, and a name that just fits one would fail on
+ * the other. 100 bytes leaves room for the longest host this is likely to
+ * meet, and for the -2048x1021.webp that the generated sizes append.
+ *
+ * Truncation can make two names in one project identical, so a short hash of
+ * the source URL goes on the end. wp_unique_filename would otherwise add -1
+ * and -2 in whatever order the queue happened to run, which would mean the
+ * same image landing under a different name on a reimport.
+ */
+function davidson_upload_name(string $slug, string $name): string
+{
+    $cap = 100;
+    $full = $slug . '-' . $name;
+    if (strlen($full) <= $cap) {
+        return $full;
+    }
+
+    $ext = pathinfo($name, PATHINFO_EXTENSION);
+    $tail = ($ext !== '' ? '.' . $ext : '');
+    $mark = '-' . substr(hash('sha256', $name), 0, 6);
+    $keep = $cap - strlen($slug) - 1 - strlen($mark) - strlen($tail);
+
+    // A slug long enough to leave no room is kept whole and simply marked:
+    // better an over-long name than one that says nothing about its project.
+    if ($keep < 8) {
+        return $slug . $mark . $tail;
+    }
+
+    $stem = pathinfo($name, PATHINFO_FILENAME);
+    return $slug . '-' . substr($stem, 0, $keep) . $mark . $tail;
+}
+
+/**
  * Fetch one image into the media library and attach it to $post_id.
  *
  * @return int|WP_Error attachment id
@@ -77,7 +125,7 @@ function davidson_sideload(string $url, int $post_id, string $alt)
     // with the project slug to keep uploads distinct.
     $slug = get_post_field('post_name', $post_id);
     $name = basename(parse_url($url, PHP_URL_PATH) ?: 'image');
-    $file = ['name' => $slug . '-' . $name, 'tmp_name' => $tmp];
+    $file = ['name' => davidson_upload_name($slug, $name), 'tmp_name' => $tmp];
 
     $id = media_handle_sideload($file, $post_id, null);
     if (is_wp_error($id)) {
