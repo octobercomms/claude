@@ -184,13 +184,15 @@ function saveState(state) {
     if (was === undefined && !r.ok) broke.push(`FAILING  ${name} — ${r.detail}`);
   }
 
-  saveState(next);
-
   for (const [name, r] of Object.entries(results)) {
     console.log(`${r.ok ? 'ok  ' : 'FAIL'}  ${name} — ${r.detail}`);
   }
 
-  if (!broke.length && !fixed.length) return;
+  // Commit state only once there is nothing to say, or the alert about it
+  // actually went out. Saving first meant a failed send silently consumed the
+  // transition: a box could go down while mail was broken, and the only thing
+  // ever delivered would be a RECOVERED for a failure nobody heard about.
+  if (!broke.length && !fixed.length) { saveState(next); return; }
 
   const subject = broke.length
     ? `OMI: ${broke.length} check${broke.length > 1 ? 's' : ''} failing (seen from ${SELF_NAME})`
@@ -200,8 +202,17 @@ function saveState(state) {
 
   // Never claim an alert went out when it did not: a watchdog that lies
   // about alerting is worse than no watchdog at all.
-  try {
-    if (await sendMail(subject, body)) { console.log('alert sent'); }
-    else { console.error('alert NOT sent — see the reason above'); process.exitCode = 1; }
-  } catch (e) { console.error('alert failed:', e.message); process.exitCode = 1; }
+  let delivered = false;
+  try { delivered = await sendMail(subject, body); }
+  catch (e) { console.error('alert failed:', e.message); }
+
+  if (delivered) {
+    saveState(next);
+    console.log('alert sent');
+  } else {
+    // State deliberately left alone, so the next run tries again rather than
+    // treating an undelivered alert as a job done.
+    console.error('alert NOT delivered — state not saved, will retry next run');
+    process.exitCode = 1;
+  }
 })();
