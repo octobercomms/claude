@@ -89,6 +89,40 @@
     sections.forEach(function (s) { sectionObserver.observe(s.el); });
   }
 
+  // ------------------------------------------------------------------- slant
+
+  // The angled dividers between the coloured bands. Each .slant draws a
+  // half-height pseudo-element behind itself, skewed a few degrees, and the
+  // stylesheet gives `is-active` a steeper angle with a 0.8s eased transition
+  // on the transform. Nothing was adding that class, so the dividers sat at
+  // their resting angle and the footer stayed flat at 0deg instead of tilting
+  // to 12deg.
+  //
+  // Measured on the live site: it fires when the section's top reaches 82% of
+  // the viewport height, and once on it stays on, including when you scroll
+  // back to the top. Hence -18% at the bottom and unobserving on the way out.
+  var slants = document.querySelectorAll('.slant');
+  if (slants.length) {
+    if (!('IntersectionObserver' in window)) {
+      Array.prototype.forEach.call(slants, function (el) {
+        el.classList.add('is-active');
+      });
+    } else {
+      var slantObserver = new IntersectionObserver(function (entries, observer) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-active');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: '0px 0px -18% 0px' });
+
+      Array.prototype.forEach.call(slants, function (el) {
+        slantObserver.observe(el);
+      });
+    }
+  }
+
   // ------------------------------------------------------------------ reveal
 
   var reveals = document.querySelectorAll('.reveal');
