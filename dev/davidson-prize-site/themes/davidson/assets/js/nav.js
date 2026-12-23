@@ -120,9 +120,19 @@
   if (toggle && nav) {
     toggle.setAttribute('aria-expanded', 'false');
 
+    // menu-is-open is the stylesheet's own name for this state, and the only
+    // one it reads:
+    //
+    //     .menu-is-open .nav { clip-path: inset(0 0 0 0); pointer-events: all }
+    //     .menu-is-open .header__menu-icon-wrapper svg { transform: rotate(45deg) }
+    //
+    // An earlier version of this file invented nav--open and nav-is-open, which
+    // appear nowhere in the CSS, so the button set classes nothing listened for
+    // and the menu stayed clipped. On a phone that left the site with no
+    // navigation at all, and it went unnoticed because the links are present in
+    // the DOM and a check that only asks whether they exist passes.
     function setOpen(open) {
-      nav.classList.toggle('nav--open', open);
-      body.classList.toggle('nav-is-open', open);
+      body.classList.toggle('menu-is-open', open);
       // Hover and tap drive the same rules, so the open menu looks the same
       // either way.
       body.classList.toggle('nav-is-hovered', open);
@@ -130,11 +140,11 @@
     }
 
     toggle.addEventListener('click', function () {
-      setOpen(!nav.classList.contains('nav--open'));
+      setOpen(!body.classList.contains('menu-is-open'));
     });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && nav.classList.contains('nav--open')) {
+      if (e.key === 'Escape' && body.classList.contains('menu-is-open')) {
         setOpen(false);
         toggle.focus();
       }

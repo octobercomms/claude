@@ -173,12 +173,64 @@ add_action('pre_get_posts', 'davidson_project_order');
  */
 function davidson_nav_item_class(array $classes, $item, $args): array
 {
-    if (isset($args->theme_location) && $args->theme_location === 'primary') {
-        $classes[] = 'nav__list__item';
+    if (!isset($args->theme_location) || $args->theme_location !== 'primary') {
+        return $classes;
     }
-    return $classes;
+
+    // The class list is replaced, not added to. WordPress puts `menu-item` on
+    // every item it renders, and the stylesheet reserves that name for the one
+    // collapsed "Menu" label it hides above 767px:
+    //
+    //     .nav__list li.menu-item { display: none }
+    //
+    // Appending left that class in place, so the rule hid the whole menu and
+    // every desktop page showed a bare + in the corner with no links at all.
+    // It survived the build because the markup checks only looked for the
+    // items in the DOM, where they were present the whole time.
+    //
+    // `is-active` is the stylesheet's own name for the current page, which it
+    // marks with a dot, so WordPress's current-item classes are translated
+    // rather than passed through.
+    $current = array_intersect($classes, [
+        'current-menu-item',
+        'current-menu-parent',
+        'current-menu-ancestor',
+        'current_page_item',
+        'current_page_parent',
+    ]);
+
+    return $current ? ['nav__list__item', 'is-active'] : ['nav__list__item'];
 }
 add_filter('nav_menu_css_class', 'davidson_nav_item_class', 10, 3);
+
+/**
+ * Each link carries the background colour of the page it points at, which the
+ * header reads on hover. Keyed on the link's own slug so a menu rebuilt in the
+ * admin keeps its colours without anyone editing the theme.
+ */
+function davidson_nav_link_attributes(array $atts, $item, $args): array
+{
+    if (!isset($args->theme_location) || $args->theme_location !== 'primary') {
+        return $atts;
+    }
+
+    $colours = [
+        'the-prize'  => '#d9d9d9',
+        'results'    => '#685bc7',
+        'awards'     => '#685bc7',
+        'stories'    => '#00bf6f',
+        'about-alan' => '#f2a900',
+    ];
+
+    $path = trim((string) parse_url((string) ($atts['href'] ?? ''), PHP_URL_PATH), '/');
+    $slug = $path === '' ? '' : basename($path);
+
+    $atts['class']       = trim(($atts['class'] ?? '') . ' nav-item');
+    $atts['data-colour'] = $colours[$slug] ?? '#78e6d0';
+
+    return $atts;
+}
+add_filter('nav_menu_link_attributes', 'davidson_nav_link_attributes', 10, 3);
 
 function davidson_nav_item_span(string $item_output, $item, $depth, $args): string
 {
