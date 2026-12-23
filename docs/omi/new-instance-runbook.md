@@ -24,10 +24,10 @@ thing shared with `platform.octobercomms.com` is the code on `main`.
 | TLS | Let's Encrypt certificate issued for `carotemp.octobercomms.com` |
 | Hostname | `carotemp.octobercomms.com`, a deliberately temporary name on October's own domain |
 | Final hostname | `platform.carocommunications.com`, waiting on Caro to add the A record |
-| ffmpeg | **not installed** — video and audio features will fail until it is |
+| ffmpeg | n8.1.4 at `/opt/ffmpeg`, with `FFMPEG_PATH`/`FFPROBE_PATH` in `backend/.env` |
 | Automatic deploys | **not wired** — `CARO_DEPLOY_*` secrets not yet set |
 | Hetzner backups | **unconfirmed** |
-| Database backup | **none** |
+| Database backup | nightly `pg_dump` at 03:17, 14 days kept in `/var/backups/omi` |
 | API keys | **not added** — the `.env` covers only what the backend needs to boot |
 | Branding | October's. The Appearance panel is scoped, not built (see the end of this file) |
 
@@ -343,11 +343,55 @@ encrypted with that instance's own `ENCRYPTION_KEY`, which is why nothing
 carries over from another box and why `.env` only needs the seven boot
 variables.
 
-## 12. Still missing from every instance
+## 12. Database backup
 
-**A database backup.** Hetzner's snapshots cover the disk, not a consistent
-dump, and nothing on these boxes runs `pg_dump`. For an instance holding a
-client's contact data that is the first gap worth closing.
+Hetzner's snapshots image the disk. They do not give a consistent dump, and
+they do not help against the failure that actually happens, which is a bad
+migration or a mistaken delete. The two are not substitutes: snapshots cover
+losing the machine, this covers losing the data on it.
+
+```bash
+mkdir -p /var/backups/omi
+cat > /usr/local/bin/omi-backup.sh <<'SH'
+#!/bin/bash
+set -e
+cd /opt/october-source/dev/platform/backend
+export $(grep -E '^DB_(NAME|USER|PASSWORD|HOST|PORT)=' .env | xargs)
+PGPASSWORD="$DB_PASSWORD" pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" \
+  | gzip > "/var/backups/omi/omi-$(date +%F).sql.gz"
+find /var/backups/omi -name 'omi-*.sql.gz' -mtime +14 -delete
+SH
+chmod +x /usr/local/bin/omi-backup.sh
+echo '17 3 * * * root /usr/local/bin/omi-backup.sh' > /etc/cron.d/omi-backup
+/usr/local/bin/omi-backup.sh && ls -lh /var/backups/omi/
+```
+
+The `export $(grep ... | xargs)` only holds because the database password is
+hex, as step 5 generates it. A password with spaces or quotes in it would need
+reading differently.
+
+Then prove the dump is a dump, because an unverified backup is not one:
+
+```bash
+F=/var/backups/omi/omi-$(date +%F).sql.gz
+gzip -t "$F" && zcat "$F" | head -4 && zcat "$F" | grep -c "CREATE TABLE"
+```
+
+Expect an intact gzip, a `PostgreSQL database dump` header, and a table count
+in the low hundreds. On Caro's box on 23 December that was 213 tables in a
+133 KB file, which is about right for a schema with almost no data in it yet.
+**A count of zero is the failure this verification exists to catch**: the script
+connected, dumped nothing, exited 0 and wrote a valid empty gzip.
+
+## 13. Still missing
+
+**`platform.octobercomms.com` has no database backup.** Caro's box got one on
+23 December and the production box, which holds far more, still has none. The
+script above is not instance-specific; it needs running there too.
+
+**The dump sits on the same disk as the database it came from**, so it is no
+help if the disk goes. That is what the Hetzner backup tick covers, and on
+Caro's box that tick is still unconfirmed.
 
 ---
 

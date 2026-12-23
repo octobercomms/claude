@@ -4,6 +4,15 @@
 > the build and `backend/.env` carries `FFMPEG_PATH` / `FFPROBE_PATH`. Check
 > before you start:
 >
+> **23 December 2026, two things changed.** `platform.octobercomms.com` had its
+> `/opt/ffmpeg` overwritten with an `n8.1.4-43` snapshot, and it went straight
+> from install to switch without step 2 below. That proving step has not been
+> run against the build now serving there, which matters because the Cues work
+> was sensitive to exactly this. `node scripts/ffmpeg-check.js` is the quickest
+> way to close it. A duplicate `FFMPEG_PATH` pair may also have been appended
+> to that box's `.env`; dotenv takes the last and the values match, so it is
+> cosmetic. Caro's box was set up the same day, on the same build, from scratch.
+>
 > ```bash
 > grep -n 'FFMPEG_PATH\|FFPROBE_PATH' /opt/october-source/dev/platform/backend/.env
 > stat -c '%n modified %y' /opt/ffmpeg /opt/ffmpeg/ffmpeg
@@ -91,7 +100,11 @@ That gave `ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz`:
 ```bash
 VER=ffmpeg-n8.1-latest-linux64-gpl-8.1        # whatever you picked, minus .tar.xz
 cd /tmp
-curl -LO "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$VER.tar.xz"
+# Take the owner from the URL the listing above printed, not from this line.
+# On 23 Dec 2026 the listing returned FFmpeg-Builds/FFmpeg-Builds, not BtbN:
+# the project moved. GitHub still redirects the old path, but the listing is
+# the authority and this line is a copy of it that can go stale again.
+curl -LO "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/$VER.tar.xz"
 tar xf "$VER.tar.xz"
 sudo mkdir -p /opt/ffmpeg
 sudo cp "$VER/bin/ffmpeg" "$VER/bin/ffprobe" /opt/ffmpeg/
