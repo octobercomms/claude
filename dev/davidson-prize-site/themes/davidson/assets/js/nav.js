@@ -64,6 +64,37 @@
     }
   }
   window.addEventListener('scroll', onScroll, { passive: true });
+
+  // ------------------------------------------------- the header's colour
+  //
+  // Three states on the home page, matching the live site measured at 1440px:
+  //
+  //   at the very top      no class        transparent
+  //   once the page moves  .home-scroll    amber #fdc843
+  //   hero behind the head .background-inherit   the colour of the band
+  //
+  // The switch to the third happens when the top section has risen far enough
+  // that its bottom edge meets the bottom of the header, which on live is
+  // scrollY 700: a 900px viewport, a 200px header and a full-height hero.
+  // Measuring it rather than hard-coding 700 keeps it right on a page whose
+  // hero is a different height, and on any other viewport.
+  if (headerEl && body.classList.contains('home')) {
+    var top = document.querySelector('.header-intro');
+
+    var stageHeader = function () {
+      var moved = window.scrollY > 10;
+      var cleared = top
+        ? top.getBoundingClientRect().bottom <= headerEl.offsetHeight
+        : moved;
+
+      headerEl.classList.toggle('home-scroll', moved && !cleared);
+      headerEl.classList.toggle('background-inherit', cleared);
+    };
+
+    stageHeader();
+    window.addEventListener('scroll', stageHeader, { passive: true });
+    window.addEventListener('resize', stageHeader, { passive: true });
+  }
   onScroll();
 
   // ---------------------------------------------------------- active section
@@ -77,12 +108,26 @@
   }).filter(function (s) { return s.el; });
 
   if (sections.length && 'IntersectionObserver' in window) {
+    // The class for the band on screen is set and the others cleared, so the
+    // last band entered keeps the header its colour even once it has gone by.
+    // Clearing it instead dropped the header back to the page's default teal
+    // over the footer, where the live site stays on the About band's amber:
+    // the stylesheet names rules for awards, stories and about only, and the
+    // footer has none of its own.
     var sectionObserver = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        var match = sections.filter(function (s) { return s.el === entry.target; })[0];
-        if (match) {
-          body.classList.toggle(match.cls, entry.isIntersecting);
+        if (!entry.isIntersecting) {
+          return;
         }
+
+        var match = sections.filter(function (s) { return s.el === entry.target; })[0];
+        if (!match) {
+          return;
+        }
+
+        sections.forEach(function (s) {
+          body.classList.toggle(s.cls, s === match);
+        });
       });
     }, { rootMargin: '-50% 0px -50% 0px' });
 
@@ -176,8 +221,13 @@
 
   // ------------------------------------------------------------- navigation
 
+  // Only where there is a real pointer. Bound unguarded, a phone fired a
+  // synthetic mouseenter at first paint and the body kept nav-is-hovered for
+  // the rest of the visit, a state the live site never enters. The class
+  // suppresses the rules that colour the header per band, so it also left the
+  // header the wrong colour.
   var header = document.querySelector('.header');
-  if (header) {
+  if (header && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
     header.addEventListener('mouseenter', function () {
       body.classList.add('nav-is-hovered');
     });

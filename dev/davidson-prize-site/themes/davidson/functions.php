@@ -122,7 +122,12 @@ function davidson_alt(int $attachment_id): string
     if (!$post) {
         return '';
     }
-    return (string) ($post->post_excerpt ?: $post->post_title);
+
+    // The caption, but never the title: for anything sideloaded the title is
+    // the upload's own name, so this read out "home-feature" and "home-about".
+    // An image with neither is left with an empty alt, which a screen reader
+    // passes over, rather than being given a slug to announce.
+    return (string) $post->post_excerpt;
 }
 
 /**
@@ -406,12 +411,12 @@ function davidson_figure(int $attachment_id, string $size = 'davidson-hero', arr
         return;
     }
 
-    $meta = wp_get_attachment_metadata($attachment_id);
-    $width = (int) ($meta['width'] ?? 0);
-    $height = (int) ($meta['height'] ?? 0);
-    // 50% matches the design's own default, and is what an image whose
-    // dimensions WordPress could not read falls back to.
-    $ratio = ($width > 0 && $height > 0) ? ($height / $width) * 100 : 50.0;
+    // 56.25% is 16:9, which is what the live site sets on every one of these
+    // figures whatever shape the file itself is: the picture is cropped to the
+    // band rather than the band stretched to the picture. Deriving the ratio
+    // from the file instead made the two home page images 178px and 224px
+    // taller than they are on live.
+    $ratio = 56.25;
 
     // A caption passed in wins, so a figure whose words live in the
     // Customiser rather than on the attachment can still carry them.

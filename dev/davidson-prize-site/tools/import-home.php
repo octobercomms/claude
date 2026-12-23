@@ -68,6 +68,26 @@ function davidson_name_key(string $name): string
  * long original name fails to insert on the real host while passing on SQLite,
  * which does not enforce the width.
  */
+/**
+ * Give an attachment its alt text, where the live page offers one.
+ *
+ * Without this the theme fell back to the stored title, which for anything
+ * sideloaded is the upload's own name, so a screen reader read out
+ * "home-feature" and "home-about" for the two largest images on the page.
+ * An image the live page gives no words for keeps an empty alt, which is
+ * passed over, rather than being handed a field slug to announce.
+ */
+function davidson_set_alt(int $attachment_id, string $alt): void
+{
+    $alt = trim(wp_strip_all_tags($alt));
+    if ($attachment_id <= 0 || $alt === '') {
+        return;
+    }
+
+    update_post_meta($attachment_id, '_wp_attachment_image_alt', $alt);
+    wp_update_post(['ID' => $attachment_id, 'post_excerpt' => $alt]);
+}
+
 function davidson_home_upload_name(string $prefix, string $name): string
 {
     $cap = 100;
@@ -126,6 +146,10 @@ function davidson_sideload(string $url, string $prefix, string $alt, bool $dryRu
         null,
         ['post_title' => $alt !== '' ? $alt : $prefix]
     );
+
+    if (!is_wp_error($id)) {
+        davidson_set_alt((int) $id, $alt);
+    }
 
     if (is_wp_error($id)) {
         @unlink($tmp);
@@ -190,7 +214,18 @@ $home = [
 
 // A button on live points at the live domain. Keep only the path, so the link
 // stays inside whichever host this install is served from.
+// A link to a page of this site is reduced to its path, so it keeps working
+// on whichever host serves the install: staging, production, or a local copy.
+// A link anywhere else is left whole. Stripping the host off every link sent
+// the home page's main call to action, which points at a Mailchimp signup, to
+// a path on the prize's own domain, where it answered with a 404.
+$own_hosts = ['thedavidsonprize.com', 'www.thedavidsonprize.com'];
 foreach (['intro_button_url', 'about_button_url'] as $key) {
+    $host = strtolower((string) parse_url($home[$key], PHP_URL_HOST));
+    if ($host !== '' && !in_array($host, $own_hosts, true)) {
+        continue;
+    }
+
     $path = (string) parse_url($home[$key], PHP_URL_PATH);
     $home[$key] = $path !== '' ? $path : $home[$key];
 }
@@ -238,6 +273,12 @@ foreach ((array) ($data['judges'] ?? []) as $person) {
         wp_update_post(['ID' => $match, 'post_content' => $content]);
     }
     $bios++;
+}
+
+// Images already in the library are given their alt text too, since the
+// sideload above is skipped once they are there.
+foreach ([['feature_image', 'feature_caption'], ['about_image', 'about_caption']] as [$image_key, $caption_key]) {
+    davidson_set_alt((int) ($home[$image_key] ?? 0), (string) ($home[$caption_key] ?? ''));
 }
 
 printf(
