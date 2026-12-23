@@ -279,3 +279,37 @@ main {
     hyphens: auto;
   }
 }
+
+/* ------------------------------------------------- blocks and the grid */
+
+/*
+ * The group block wraps its children in .wp-block-group__inner-container, so
+ * a section built from blocks has one child where the grid expects two, and
+ * `.columns > div:nth-child(-1n+2)` sizes the wrapper instead of the columns
+ * inside it. A page assembled from patterns then put its heading and its
+ * prose in a single half-width stack against the right edge.
+ *
+ * display: contents takes the wrapper out of the layout and leaves its
+ * children as the section's own flex items, so the grid sees what it was
+ * written for. The wrapper carries no semantics, so nothing is lost from the
+ * accessibility tree with it.
+ */
+.columns > .wp-block-group__inner-container {
+  display: contents;
+}
+
+/*
+ * display: contents hides the wrapper from layout but not from the selector,
+ * so `.columns > div` still matches the wrapper and never the columns inside
+ * it. Without these the two halves fall back to sizing on their own content,
+ * which came out 587px against 624px instead of an even split.
+ */
+@media (min-width: 768px) {
+  .columns > .wp-block-group__inner-container > div:nth-child(-1n + 2) {
+    width: calc(50% - 1.25vw);
+  }
+
+  .columns > .wp-block-group__inner-container > div:nth-child(2) {
+    margin-left: 2.5vw;
+  }
+}
