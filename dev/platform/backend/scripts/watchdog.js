@@ -180,6 +180,22 @@ function saveState(state) {
 
 // ─── MAIN ─────────────────────────────────────────────────────────────────
 (async () => {
+  // `--test` sends one mail and exits. Without it the only way to prove
+  // alerting works is to break something and wait, and an alerting path that
+  // has never been exercised is an assumption, not a safety net.
+  if (process.argv.includes('--test')) {
+    let sent = false;
+    try {
+      sent = await sendMail(`OMI watchdog test from ${SELF_NAME}`, [
+        'This is a test alert. Nothing is wrong.',
+        'It confirms this box can reach its mail server and that ALERT_EMAIL is right.',
+      ]);
+    } catch (e) { console.error('test alert failed:', e.message); }
+    console.log(sent ? 'test alert sent' : 'test alert NOT sent');
+    process.exitCode = sent ? 0 : 1;
+    return;
+  }
+
   const results = {};
   results[`${SELF_NAME} app`] = await httpOk(LOCAL_URL);
   results[`${SELF_NAME} disk`] = diskCheck();
