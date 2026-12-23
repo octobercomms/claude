@@ -36,6 +36,25 @@ $hero_heading = $home['hero_heading'] !== ''
 
 <section class="header-intro wrapper">
     <?php
+    // The stylesheet already carries the rule for this: .home .header-intro
+    // video is positioned, full height, object-fit cover and behind the
+    // headline at z-index -1. Nothing here needs its own styling.
+    //
+    // muted and autoplay are what live sets. playsinline is added: without it
+    // an iPhone refuses to play a video inline at all, so live's hero simply
+    // does not run there. There is no loop, which is live's choice, and no
+    // controls, because it carries no sound and nothing to hear.
+    $hero_video = (int) ($home['hero_video'] ?? 0);
+    $hero_video_src = $hero_video ? (string) wp_get_attachment_url($hero_video) : '';
+
+    if ($hero_video_src !== '') :
+        ?>
+        <video muted autoplay playsinline preload="auto" aria-hidden="true">
+            <source src="<?php echo esc_url($hero_video_src); ?>" type="<?php echo esc_attr((string) get_post_mime_type($hero_video)); ?>">
+        </video>
+    <?php endif; ?>
+
+    <?php
     $hero_id = $year_id ? (int) get_post_thumbnail_id($year_id) : 0;
     if ($hero_id) :
         ?>

@@ -94,6 +94,7 @@ function davidson_home_fields(): array
 {
     return [
         'hero_heading'       => [__('Hero headline', 'davidson'), 'text'],
+        'hero_video'         => [__('Hero video', 'davidson'), 'video'],
         'intro_paragraphs'   => [__('Intro, one paragraph a line', 'davidson'), 'lines'],
         'intro_button_text'  => [__('Intro button text', 'davidson'), 'text'],
         'intro_button_url'   => [__('Intro button link', 'davidson'), 'url'],
@@ -161,9 +162,25 @@ function davidson_customise_home(WP_Customize_Manager $wp_customize): void
             'capability'        => 'edit_theme_options',
             'sanitize_callback' => $kind === 'url'
                 ? 'esc_url_raw'
-                : ($kind === 'lines' ? 'davidson_home_sanitise_lines'
-                    : ($kind === 'heading' ? 'davidson_home_sanitise_heading' : 'wp_kses_post')),
+                : ($kind === 'video' ? 'absint'
+                    : ($kind === 'lines' ? 'davidson_home_sanitise_lines'
+                        : ($kind === 'heading' ? 'davidson_home_sanitise_heading' : 'wp_kses_post'))),
         ]);
+
+        if ($kind === 'video') {
+            // A media control rather than a box to paste a URL into: it picks
+            // from the library and stores the attachment's id, so the video
+            // keeps working when the site moves to another domain, which a
+            // stored URL would not.
+            $wp_customize->add_control(new WP_Customize_Media_Control($wp_customize, $setting, [
+                'label'       => $label,
+                'section'     => 'davidson_home',
+                'mime_type'   => 'video',
+                'description' => __('Plays full screen behind the headline, muted. Leave it empty for no video.', 'davidson'),
+            ]));
+
+            continue;
+        }
 
         $wp_customize->add_control($setting, [
             'label'   => $label,
