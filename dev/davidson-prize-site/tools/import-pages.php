@@ -124,11 +124,6 @@ if (empty($locations['primary'])) {
             }
 
             $locations['primary'] = (int) $menuId;
-            // ?: still reads the key, so on an install where no footer menu
-            // has ever been set this raised an undefined-key warning. It is
-            // only a notice, but it prints above the result and makes a clean
-            // run look like a failed one.
-            $locations['footer'] = ($locations['footer'] ?? 0) ?: (int) $menuId;
             set_theme_mod('nav_menu_locations', $locations);
 
             $count = count(wp_get_nav_menu_items((int) $menuId) ?: []);
@@ -164,11 +159,68 @@ if (!$dry) {
     flush_rewrite_rules(false);
 }
 
+
+// The footer's own menu. Pointing the footer location at the primary menu, as
+// an earlier version of this did, put a second copy of the main navigation
+// down there and left out everything the live footer actually carries: the
+// contact address, the three policy pages and the agency credit. Two of the
+// five point off the site, which a menu handles and a page list does not.
+$footerMade = 'left alone';
+
+if (empty($locations['footer'])) {
+    $footerItems = [
+        ['title' => 'hello@thedavidsonprize.com', 'url' => 'mailto:hello@thedavidsonprize.com'],
+        ['title' => 'Terms & Conditions', 'slug' => 'terms-and-conditions'],
+        ['title' => 'FAQ',                'slug' => 'faq'],
+        ['title' => 'Privacy Policy',     'slug' => 'privacy-policy'],
+        ['title' => 'Website by DNCO',    'url'  => 'https://dnco.com'],
+    ];
+
+    if (!$dry) {
+        $existingFooter = wp_get_nav_menu_object('Footer');
+        $footerId = $existingFooter ? $existingFooter->term_id : wp_create_nav_menu('Footer');
+
+        if (is_wp_error($footerId)) {
+            $footerMade = 'could not be created: ' . $footerId->get_error_message();
+        } else {
+            $footerHas = (bool) wp_get_nav_menu_items((int) $footerId);
+            foreach ($footerHas ? [] : $footerItems as $item) {
+                $args = ['menu-item-title' => $item['title'], 'menu-item-status' => 'publish'];
+                $pageId = $ids[$item['slug'] ?? ''] ?? 0;
+
+                if ($pageId) {
+                    $args['menu-item-object']    = 'page';
+                    $args['menu-item-object-id'] = $pageId;
+                    $args['menu-item-type']      = 'post_type';
+                } else {
+                    $args['menu-item-url']  = $item['url'];
+                    $args['menu-item-type'] = 'custom';
+                }
+
+                wp_update_nav_menu_item((int) $footerId, 0, $args);
+            }
+
+            $locations = get_nav_menu_locations();
+            $locations['footer'] = (int) $footerId;
+            set_theme_mod('nav_menu_locations', $locations);
+
+            $footerMade = sprintf(
+                '%s, %d items',
+                $footerHas ? 'existing menu assigned' : 'created and assigned',
+                count(wp_get_nav_menu_items((int) $footerId) ?: [])
+            );
+        }
+    } else {
+        $footerMade = 'would create and assign';
+    }
+}
+
 printf(
-    "%s  pages created %d  updated %d  menu: %s  reading: %s\n",
+    "%s  pages created %d  updated %d  menu: %s  footer menu: %s  reading: %s\n",
     $dry ? 'DRY RUN' : 'DONE',
     $made,
     $updated,
     $menuMade,
+    $footerMade,
     $reading
 );

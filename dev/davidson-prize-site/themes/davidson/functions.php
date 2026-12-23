@@ -22,6 +22,7 @@ const DAVIDSON_THEME_VERSION = '0.1.0';
 function davidson_setup(): void
 {
     add_theme_support('title-tag');
+    add_theme_support('custom-logo', ['height' => 123, 'width' => 120, 'flex-height' => true, 'flex-width' => true]);
     add_theme_support('post-thumbnails');
     add_theme_support('html5', ['search-form', 'gallery', 'caption', 'style', 'script']);
     add_theme_support('responsive-embeds');
@@ -112,6 +113,29 @@ function davidson_current_year(): ?WP_Post
  * for the best description the media library holds and the editor can see what
  * is missing.
  */
+/**
+ * The mark used as the logo in the footer.
+ *
+ * The live site draws an SVG here. This theme has no copy of that file, so it
+ * uses whatever logo has been uploaded in the Customiser and falls back to the
+ * site name, which is what the header shows too. Uploading the real mark under
+ * Appearance then Customise then Site Identity puts it in both places.
+ */
+function davidson_logo_mark(): string
+{
+    $logo_id = (int) get_theme_mod('custom_logo');
+    if ($logo_id) {
+        return wp_get_attachment_image($logo_id, 'medium', false, [
+            'alt'     => '',
+            'loading' => 'lazy',
+        ]);
+    }
+
+    return '<span class="txt-large txt-uppercase">'
+        . esc_html(get_bloginfo('name'))
+        . '</span>';
+}
+
 function davidson_alt(int $attachment_id): string
 {
     $alt = (string) get_post_meta($attachment_id, '_wp_attachment_image_alt', true);

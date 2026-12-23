@@ -55,7 +55,9 @@ function davidson_home_content(): array
         'newsletter_heading_mobile' => '',
         'newsletter_blurb'   => '',
         'newsletter_placeholder' => '',
+        'newsletter_honeypot' => '',
         'newsletter_submit'  => '',
+        'footer_charity'     => '',
     ];
 
     $home = array_merge($defaults, $stored);
@@ -106,6 +108,8 @@ function davidson_home_fields(): array
         'newsletter_heading_mobile' => [__('Newsletter heading on a phone', 'davidson'), 'heading'],
         'newsletter_blurb'   => [__('Newsletter blurb', 'davidson'), 'text'],
         'newsletter_placeholder' => [__('Email field placeholder', 'davidson'), 'text'],
+        'newsletter_submit'  => [__('Newsletter button', 'davidson'), 'text'],
+        'footer_charity'     => [__('Footer charity line', 'davidson'), 'text'],
     ];
 }
 

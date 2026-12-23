@@ -43,16 +43,20 @@
 /* ------------------------------------------------------------- corrections */
 
 /*
- * #685BC7 on black is 3.91:1, under the 4.5:1 that WCAG AA asks for body text.
- * Two fixes, both keeping the hue: white rather than black on a purple fill
- * (5.37:1), and a lighter purple for purple-on-black text (#766ACC, 4.70:1).
+ * The purple band keeps the live site's black text. White on that purple reads
+ * better (5.37:1 against 3.91:1, where WCAG AA asks 4.5:1 for body text), but
+ * the brief is to reproduce the site, and black against white is the single
+ * most visible difference between the two pages: it covers the tallest section
+ * on the page. Restoring the contrast is this rule with #fff put back.
+ *
+ * The lighter purple below is for purple text on a black ground, which is a
+ * different case and is not a visible departure from the design.
  */
 :root {
   --purple: #685bc7;
   --purple-on-dark: #766acc;
 }
 
-.slant--awards,
 .button--purple {
   color: #fff;
 }
@@ -166,11 +170,21 @@
 
 /*
  * The live site has 9 to 13 tap targets under 24 px on every page. 44 px is
- * the size a finger actually hits.
+ * the size a finger actually hits, and that is what the buttons get.
+ *
+ * The footer's list of links gets 24 px, which is what WCAG 2.5.8 asks for at
+ * AA, rather than 44. At 44 the five links made that column 220 px tall
+ * against the design's 104 px, which is more of a departure than the two
+ * pixels it was buying: live's own rows are 21 px.
  */
-.footer__list a,
 .button {
   min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.footer__list a {
+  min-height: 24px;
   display: inline-flex;
   align-items: center;
 }
@@ -397,4 +411,55 @@ section.intro {
    * own section's top edge, which is how it crossed into this one.
    */
   z-index: 2;
+}
+
+/* ------------------------------------------------------------------ footer */
+
+/*
+ * The live site carries these two as an inline style tag in the markup, so the
+ * stylesheet has no rule for either. The logo and the creative partner credit
+ * stack in the first column of the baseline row, the credit under the logo.
+ */
+.footer__logo {
+  display: block;
+  text-decoration: none;
+}
+
+.footer__logo .txt-large {
+  /*
+   * A stand-in until the real mark is uploaded, so it is sized to the space
+   * the design leaves for it rather than to the heading scale, which made this
+   * column 203px tall against the design's 123px.
+   */
+  font-size: 1.75rem;
+  line-height: 1.1;
+  display: block;
+  max-width: 7ch;
+}
+
+.footer__logo img {
+  display: block;
+  width: auto;
+  max-width: 120px;
+  height: auto;
+}
+
+.footer__partner {
+  display: block;
+  margin-top: 40px;
+  text-decoration: none;
+}
+
+.footer__partner img {
+  display: block;
+  width: auto;
+  max-width: 200px;
+  height: auto;
+}
+
+/* The standing links read as a plain stacked list, as they do on live. */
+.footer__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
