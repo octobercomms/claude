@@ -22,7 +22,7 @@
 
 declare(strict_types=1);
 
-if (PHP_SAPI !== 'cli') {
+if (PHP_SAPI !== 'cli' && !defined('DAVIDSON_IMPORT_RUNNER')) {
     exit("This script runs on the command line only.\n");
 }
 
