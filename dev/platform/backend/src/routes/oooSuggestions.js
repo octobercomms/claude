@@ -7,6 +7,7 @@
 // /api/outreach/ooo/* routes.
 
 const express = require('express');
+const { runForMailflowIngest } = require('../tenantScope');
 const crypto = require('crypto');
 const { getSetting } = require('../utils/settings');
 const ooo = require('../services/oooSuggestions');
@@ -35,6 +36,10 @@ router.post('/suggestions', async (req, res) => {
   if (ok === null) return res.status(503).json({ error: 'Ingest not configured (MAILFLOW_INGEST_TOKEN unset).' });
   if (!ok) return res.status(401).json({ error: 'Unauthorized' });
 
+  // The ingest authenticates with one platform-wide secret and names no
+  // tenant, so migration 277 records whose outreach it feeds. Wrapped after
+  // the token check so an unauthenticated call never reaches a tenant at all.
+  return runForMailflowIngest(async () => {
   const body = req.body || {};
   const suggestions = Array.isArray(body.suggestions) ? body.suggestions : null;
   if (!suggestions) return res.status(400).json({ error: 'suggestions array required' });
@@ -49,6 +54,7 @@ router.post('/suggestions', async (req, res) => {
     }
   }
   res.json({ results });
+  });
 });
 
 module.exports = router;

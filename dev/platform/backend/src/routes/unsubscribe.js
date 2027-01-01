@@ -9,7 +9,7 @@
 // Legacy links without a client_id fall back to marking every membership.
 
 const express = require('express');
-const { runForClient } = require('../tenantScope');
+const { runForClient, clientsForContact, forEachClientOf } = require('../tenantScope');
 const crypto = require('crypto');
 const pool = require('../db');
 
@@ -62,25 +62,6 @@ function verifySig(contactId, clientId, sig, exp) {
 // to every reader, the identity escape included, because `NULL IN (...)` is
 // never true. Those rows are what migration 274's backfill and the pending
 // NOT NULL are for; until then this route can only refuse to pretend.
-async function clientsForContact(contactId) {
-  if (!contactId) return [];
-  const { rows } = await pool.identityQuery(
-    `SELECT client_id FROM outreach_contact_clients WHERE contact_id = $1
-      UNION
-     SELECT client_id FROM outreach_contacts WHERE id = $1 AND client_id IS NOT NULL`,
-    [contactId]
-  );
-  return rows.map((r) => r.client_id).filter(Boolean);
-}
-
-// Runs fn once inside each tenant holding the contact. A global unsubscribe
-// genuinely spans clients, so this is a loop rather than a single context.
-async function forEachClientOf(contactId, fn) {
-  const clients = await clientsForContact(contactId);
-  for (const clientId of clients) await runForClient(clientId, () => fn(clientId));
-  return clients.length;
-}
-
 async function markUnsubscribed(contactId, clientId) {
   if (clientId) {
     // Per-client unsubscribe — flip the membership timestamp and cancel

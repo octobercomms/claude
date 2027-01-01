@@ -9,6 +9,7 @@
 // the service, the existing SSRF guard, and optional Cloudflare Turnstile.
 
 const express = require('express');
+const { runForPublicFunnel } = require('../tenantScope');
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
@@ -87,6 +88,23 @@ function taste(lead, { full }) {
 }
 
 // ── Create a snapshot from a URL ────────────────────────────────────────────
+// Every data route here is reached by a visitor with no login and no token, so
+// none of them carries a tenant and each would be refused by row-level security
+// (snapshot_leads and bookings carry organisation_id directly, so an insert
+// with no tenant gets NULL and WITH CHECK rejects it). This funnel is October's
+// own lead generation, settled 1 Jan 2027, and migration 277 records which
+// tenant owns it. One middleware covers every route below it, the same shape as
+// wpConnect's verifySignature.
+//
+// /embed and /embed.js serve a static snippet and touch no table, so they are
+// skipped: serving an embed should not start failing because a setting is
+// missing. They are registered after this middleware, hence the explicit skip
+// rather than ordering.
+router.use((req, res, next) => {
+  if (req.path === '/embed' || req.path === '/embed.js') return next();
+  runForPublicFunnel(() => next()).catch(next);
+});
+
 router.post('/', createLimiter, express.json(), async (req, res) => {
   try {
     if (!(await turnstileOk(req))) return res.status(400).json({ error: 'Please complete the verification and try again.' });

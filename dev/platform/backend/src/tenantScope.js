@@ -86,6 +86,98 @@ async function runForToken(sql, token, fn) {
   return true;
 }
 
+// Run fn as the tenant named by a platform setting.
+//
+// Some requests name no tenant at all and no amount of resolving finds one:
+// a visitor submitting the snapshot form has no login and no token, and the
+// mailflow ingest authenticates with a single platform-wide secret. For those,
+// the owning tenant is a fact about this install, recorded as a setting rather
+// than written into the code, because October is a tenant of Corbel in the same
+// way a licensee is.
+//
+// Keyed rather than hardcoded to one setting, because these are different
+// questions that happen to share an answer today. Whose lead is an anonymous
+// snapshot submission, and whose outreach does the mailflow ingest feed, can
+// diverge the moment a licensee gets either of their own, and a single shared
+// constant would hide that.
+//
+// Both platform_settings and organisations have RLS off, so this reads with no
+// tenant established and needs no identity escape.
+//
+// Throws rather than falling back to any organisation it can find. A wrong
+// tenant here silently files someone's enquiry in another agency's pipeline,
+// which is worse than the request returning an error, and these settings are
+// written by migration, so absence means something is genuinely wrong.
+const SETTING_ORGS = new Map();
+
+async function organisationFromSetting(key) {
+  if (SETTING_ORGS.has(key)) return SETTING_ORGS.get(key);
+  const { rows } = await db.query(
+    `SELECT o.id FROM platform_settings s
+       JOIN organisations o ON o.id = s.value::uuid
+      WHERE s.key = $1 AND o.is_active = TRUE`, [key]);
+  if (!rows.length) {
+    throw new Error(
+      `No ${key} set, or it names no active organisation. Migration 277 sets it; ` +
+      'requests that name no tenant of their own cannot be filed without it.');
+  }
+  SETTING_ORGS.set(key, rows[0].id);
+  return rows[0].id;
+}
+
+function runForSettingOrganisation(key, fn) {
+  return organisationFromSetting(key)
+    .then((organisationId) => requestContext.runWith({ organisationId }, fn));
+}
+
+// The two callers, named so a route reads as what it is rather than as a key.
+const runForPublicFunnel = (fn) =>
+  runForSettingOrganisation('PUBLIC_FUNNEL_ORGANISATION', fn);
+const runForMailflowIngest = (fn) =>
+  runForSettingOrganisation('MAILFLOW_INGEST_ORGANISATION', fn);
+
+// Tests and the settings screen need to drop the cache after changing a value.
+function forgetSettingOrganisations() { SETTING_ORGS.clear(); }
+
+// Every client holding a contact, and a loop over them.
+//
+// A contact identified only by an email address or a bounced message can sit in
+// more than one tenant: the same journalist is on two agencies' lists. An
+// unsubscribe and a hard bounce both mean "stop emailing this person", which
+// genuinely spans clients, so these are a loop rather than one context.
+//
+// Shared by the unsubscribe route and the SES bounce handler because it is the
+// same question asked twice. outreach_contact_clients reaches its tenant
+// through clients, so it inherits the SELECT-only escape from migration 276.
+//
+// Note the IS NOT NULL: a contact whose client_id is NULL is invisible to every
+// reader, escape included, because NULL IN (...) is never true. Those rows
+// cannot be unsubscribed or suppressed at all, which is why backfilling them is
+// a prerequisite and not tidying.
+async function clientsForContact(contactId) {
+  if (!contactId) return [];
+  const { rows } = await db.identityQuery(
+    `SELECT client_id FROM outreach_contact_clients WHERE contact_id = $1
+      UNION
+     SELECT client_id FROM outreach_contacts WHERE id = $1 AND client_id IS NOT NULL`,
+    [contactId]
+  );
+  return rows.map((r) => r.client_id).filter(Boolean);
+}
+
+// Runs fn once inside each tenant holding the contact. Returns how many ran, so
+// a caller can tell "suppressed everywhere" from "suppressed nowhere" — the
+// difference between a job done and a person who keeps getting the email.
+async function forEachClientOf(contactId, fn) {
+  const clients = await clientsForContact(contactId);
+  for (const clientId of clients) await runForClient(clientId, () => fn(clientId));
+  return clients.length;
+}
+
 module.exports = {
-  runForClient, runForOrganisation, runForToken, activeOrganisations, inFirstTenantYielding,
+  runForClient, runForOrganisation, runForToken,
+  runForPublicFunnel, runForMailflowIngest, runForSettingOrganisation,
+  organisationFromSetting, forgetSettingOrganisations,
+  activeOrganisations, inFirstTenantYielding,
+  clientsForContact, forEachClientOf,
 };

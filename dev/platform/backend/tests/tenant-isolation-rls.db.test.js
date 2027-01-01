@@ -275,7 +275,49 @@ const count = async (c, table) => +(await c.query(`SELECT count(*) n FROM ${tabl
     });
   });
 
+  // The anonymous public funnel. A visitor has no login and no token, so these
+  // inserts arrive with no tenant unless a route establishes one (migration 277
+  // names the tenant that owns them). Both halves matter: the insert must be
+  // refused rather than filed nowhere, and the lead must not be readable by the
+  // tenant that did not take it.
+  await ok('a public lead insert with no tenant is refused', async () => {
+    await asTenant(tenant, null, async (c) => {
+      await assert.rejects(
+        () => c.query(
+          'INSERT INTO snapshot_leads (url, public_token) VALUES ($1, $2)',
+          ['https://rls-funnel-none.test', 'rls-tok-none']),
+        /row-level security/i,
+        'a submission with no tenant was accepted');
+    });
+  });
+
+  await ok('a public lead belongs only to the tenant that took it', async () => {
+    // Seeded through the admin pool, as the rest of this suite does: asTenant
+    // rolls back, so a row written inside one block is gone by the next. The
+    // insert path is covered by the refusal case above; this is about who can
+    // read the row once it exists.
+    const owner = seeded.a.org;
+    const other = seeded.b.org;
+    await admin.query(
+      `INSERT INTO snapshot_leads (url, public_token, organisation_id)
+       VALUES ($1, $2, $3)`,
+      ['https://rls-funnel-owned.test', 'rls-tok-owned', owner]);
+
+    await asTenant(tenant, owner, async (c) => {
+      const { rows } = await c.query(
+        'SELECT 1 FROM snapshot_leads WHERE url = $1', ['https://rls-funnel-owned.test']);
+      assert.strictEqual(rows.length, 1, 'the owning tenant cannot see its own lead');
+    });
+    await asTenant(tenant, other, async (c) => {
+      const { rows } = await c.query(
+        'SELECT 1 FROM snapshot_leads WHERE url = $1', ['https://rls-funnel-owned.test']);
+      assert.strictEqual(rows.length, 0, 'another tenant can read this lead');
+    });
+  });
+
   console.log(`\n${pass} passed, ${fail} failed\n`);
+  await admin.query(
+    "DELETE FROM snapshot_leads WHERE url LIKE 'https://rls-funnel-%'");
   await tenant.end();
   await dropRole(admin);
   await admin.end();

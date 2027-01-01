@@ -5698,31 +5698,49 @@ cron shadow and the claim, because two copies of "which tenants count" drift.
 unsubscribe, watchPublic, videoWorker, publicProposal, prospectingOptout.
 `integrations` needs nothing: it serves files, not rows.
 
-**Not converted, and not because they were skipped.** Five requests name no
-tenant at all, so no amount of resolving finds one:
+**All converted as of 1 Jan 2027.** The five that named no tenant were settled
+by asking Daniel rather than guessing, because guessing wrong is silent:
 
-- `publicSnapshot POST /` — an anonymous visitor submits a URL; nothing says whose lead it is
-- `publicBooking POST /` and `/slots` — same, for a booking
-- `oooSuggestions POST /suggestions` — shared-secret batch ingest; `body.user` is a label, not a foreign key
-- `dmWebhook`, `sesWebhook` — may be resolvable from the page id or bounced address; not yet checked
+| route | how it finds a tenant |
+|---|---|
+| `publicSnapshot`, `publicBooking` | `runForPublicFunnel` — a setting, via migration 277 |
+| `oooSuggestions` | `runForMailflowIngest` — its own setting, same migration |
+| `dmWebhook` | the IG account id resolves the client, per webhook entry |
+| `sesWebhook` | the SES message id or bounced address resolves the contact, then every tenant holding it |
 
-`snapshot_leads` and `bookings` carry `organisation_id` directly with the GUC
-default from 274, so an insert with no tenant gets NULL and `WITH CHECK`
-**refuses it**. That is loud rather than silent, which is the right failure, but
-it still means a visitor filling in the form gets an error.
+Daniel's answer: the public snapshot and booking funnel is October's own lead
+generation, not a per-licensee feature. The code already agreed before he said
+so, which is why it was worth asking: `snapshot_leads` carries no `client_id`
+anywhere and every `bookings` query was unscoped, i.e. one calendar and one lead
+list.
 
-Deciding these needs a rule for which tenant owns an anonymous public
-submission. The obvious candidate is the request host, since the plan is for
-licensees to get microsite subdomains, but `organisations` has no domain column
-and inventing the mapping is not a patch-level call. **This is Daniel's
-decision and it blocks deploying 275.** Do not guess it: defaulting anonymous
-leads to October silently puts a licensee's enquiries in our pipeline.
+It is stored as a setting and not written into the code, because October is a
+tenant of Corbel in the same way a licensee is. Which tenant owns the funnel is
+a fact about this install. The resolver is keyed (`runForSettingOrganisation`)
+rather than hardcoded to one setting, because "whose lead is an anonymous
+submission" and "whose outreach does the mailflow ingest feed" are different
+questions that share an answer only while October is the only install.
+
+Two traps worth knowing in `dmWebhook` and `sesWebhook`, both of which are the
+same shape: the lookup that identifies the subject runs BEFORE the tenant is
+known, so it needs `identityQuery`. In `dmWebhook` this is load-bearing beyond
+the obvious: `alreadySeen(mid)` reads `social_dm_events`, so with no tenant it
+returns nothing, every message looks new, and Meta's retries get processed
+again. That is why the client is resolved once per entry in `handleWebhook`
+rather than inside `handleDm`.
+
+`sesWebhook` marks a bounce in every tenant holding the contact, via
+`forEachClientOf`, which now lives in `tenantScope` because the unsubscribe
+route asks the identical question. A hard bounce means the address is dead,
+which is true for whoever is mailing it, so suppressing it in one tenant and
+not another leaves the other sending to a dead address. `markBounced` returns
+how many tenants were written and the webhook logs a warning on zero, because a
+contact with no client cannot be suppressed at all.
 
 Note that extending 276's escape to `snapshot_leads` or `bookings` is the wrong
 fix even though it would work. The escape is justified by those tables being
 identity tables; widening it to content means any path that sets the flag reads
-every tenant's leads. Per-tenant iteration is tighter, which is why the token
-routes on those two tables should use `inFirstTenantYielding`, not a new policy.
+every tenant's leads. The setting costs nothing and keeps the escape narrow.
 
 ## Never hard-kill a run that includes a mutation suite (1 Jan 2027)
 
