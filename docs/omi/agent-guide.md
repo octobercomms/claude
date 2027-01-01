@@ -4046,12 +4046,23 @@ claiming that a `.db` test protects anything.
   depth.** Cheerio on the installed stack throws
   `RangeError: Maximum call stack size exceeded` on a **55 KB** page nested
   5,000 deep, which is 0.6% of the 8 MiB cap. Six `domutils` advisories are
-  open in this tree as of 1 January 2027 and a brief asserted they had been
-  cleared on 23 December; they had not, and nothing here ever moved
-  `domutils`. Before repeating either claim, run
-  `node scripts/audit-check.js --all` — and read **node's** exit code, not
-  `tail`'s, which is what a pipe gives you. `docs/omi/dependency-audit.md`
-  has the six and the remedy.
+  open and **accepted, not fixed**: `domutils@4.1.2` is patched and cannot be
+  taken, because `cheerio@1.2.0`'s parse5 tree adapter calls an API it removed
+  (`adapter.isTag is not a function`, all seven checks of
+  `cheerio-parse5-contract.test.js`). Tried and reverted on 23 December. **Do
+  not try the override again** — one upstream cheerio release clears all five
+  packages. Before repeating any claim here, run
+  `node scripts/audit-check.js --all` and read **node's** exit code, not
+  `tail`'s. `docs/omi/dependency-audit.md` has the six and the state.
+- **A red `audit` step silences most of the `backend` job.** `audit-check.js` is
+  step 55 of 187 with no `continue-on-error`, so while it fails the job runs 56
+  steps and **skips 130** — every guard added after it, including new ones. It
+  has been red since 23 December. A guard with a step is not a guard that ran:
+  check the run before you claim a change is protected.
+- **The 23 December audit work is in open PR #2222, not on `main`.** That is
+  why `main` still reads "zero findings" and carries `html-to-docx`, a
+  dependency nothing imports. Expect the audit numbers in a doc to disagree
+  with the ones you measure until it merges.
 - L1 masthead stays **big** (display title + kicker), matching Settings.
 - One "Leads" screen now: Biz dev→Leads, and it stays a table. The client-side
   one is Convert→Outreach→Prospects, renamed off the collision.

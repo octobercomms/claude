@@ -1,10 +1,20 @@
 # Backend dependency audit
 
 **Where it stands (1 Jan 2027): eighteen findings in the production tree —
-11 high, 7 moderate — so `audit-check.js` exits 1 and the `audit` job is red.
-Six of them are the `domutils` advisories an earlier brief believed had been
-cleared on 23 December. They were not; nothing in this repo ever moved
-`domutils`. See the 1 January entry for the list and the remedy.**
+11 high, 7 moderate — so `audit-check.js` exits 1 and the `backend` job is red,
+as it has been since 23 December.** Six are the `domutils` advisories, which
+are **accepted, not fixed**: the patched `domutils@4.1.2` cannot be taken,
+because `cheerio@1.2.0` breaks against it (tried and reverted on 23 December;
+see that entry). The other thirteen largely go when
+[#2222](https://github.com/octobercomms/claude/pull/2222) merges, which is open
+and carries the 23 December work. That PR takes it to five HIGH, and five is
+the floor until cheerio publishes.
+
+**A red audit step does not just fail the job, it silences most of it.** The
+step sits mid-job at number 55 of 187 with no `continue-on-error`, so on every
+PR since 23 December the `backend` job has run 56 steps, failed 1 and **skipped
+130** — including every guard added since. Check a new guard actually ran before
+believing it guards anything.
 
 It was zero on 22 December, and the regression since arrived the usual way:
 the versions stood still and the advisories moved. It was 59 —
@@ -459,9 +469,9 @@ was requested as a follow-on to "six `domutils` advisories cleared on 23
 December by moving to the patched 4.1.x line", on the understanding that those
 advisories were already closed and this was belt-and-braces on top.
 
-**There is no 23 December entry, and those six advisories are open right now.**
-`npm audit` in `dev/platform/backend` reports `domutils <=4.0.2` with exactly
-the six the brief described:
+**They are open, and the 4.1.x move is the one thing already proven not to
+work.** `npm audit` in `dev/platform/backend` reports `domutils <=4.0.2` with
+exactly the six the brief described:
 
 | Advisory | Severity | What it is |
 |---|---|---|
@@ -474,18 +484,48 @@ the six the brief described:
 
 The tree has `domutils 3.2.2` under cheerio and `domutils 1.7.0` under
 `html-to-docx → html-to-vdom → htmlparser2@3`. There is no `domutils` entry in
-`overrides`, no commit mentions it, and `npm audit` reports
-`fixAvailable: false` for it because cheerio pins `domutils ^3`. The brief's
-diagnosis and its remedy are both right — 4.1.x is the patched line and it
-exists — the work simply never landed here. Clearing it means an `overrides`
-entry to `^4.1.2`, the same pattern as the parse5 one above, with the same
-major-mismatch seam to check against `domhandler`. The same brief also put the
-exposure at "10 of the 19 cheerio consumers in `src/services/`"; counted here,
-**all nineteen fetch what they parse**, every one from a source somebody else
-controls — arbitrary client and competitor sites, the design press, government
-portals, and in `mediaAssistant.js` any public URL a user pastes. There is no
-half of this surface that only reads documents we produced. **That is a separate piece
-of work and this entry does not do it.**
+`overrides` on `main`, no merged commit mentions it, and `npm audit` reports
+`fixAvailable: false`.
+
+**Correcting two things this entry first said, on the same day.** It said there
+was no 23 December entry and that the remedy was an `overrides` entry to
+`^4.1.2`. Both are wrong, and the second is the dangerous one.
+
+The 23 December entry exists. It is in
+[#2222](https://github.com/octobercomms/claude/pull/2222), **open and
+unmerged**, which is why none of it is on `main` — not because the work never
+happened. And that entry's conclusion is the opposite of the brief's: **the
+`^4.1.2` override was tried on 23 December and it breaks cheerio.** The audit
+went to zero findings in both trees and the lockfile moved two versions, then
+`tests/cheerio-parse5-contract.test.js` failed all seven checks with
+`adapter.isTag is not a function`, because `cheerio@1.2.0`'s parse5 tree adapter
+calls an API `domutils@4` removed. A clean audit and broken HTML parsing in all
+nineteen services. Reverted there, and **do not try it again here**: the five
+are recorded under "Accepted, not fixed" precisely because there is no action
+available while `cheerio@1.2.0` declares `domutils ^3.2.2`. One upstream cheerio
+release clears all five. `htmlparser2@12` and `css-select@7` have moved to
+`^4.0.2`, but those are not the majors cheerio depends on, which is what
+`fixAvailable: false` is reporting.
+
+So the brief's diagnosis was right and its remedy was not. The size cap was
+already named in that same 23 December entry as worth adding on its own merits
+and explicitly "not a substitute for the version fix", which is this change and
+this framing.
+
+**Eighteen here against their five** is not a thirteen-finding regression: #2222
+is what takes it to five. It deletes `html-to-docx`, a dependency nothing
+imports — `chatExport.js` was rewritten against `docx` and the package was never
+removed — which takes `html-to-vdom`, `htmlparser2@3`, the unreachable nested
+`domutils@1.7.0` and 46 packages with it, and it bumps
+`postcss-selector-parser`. None of that is on `main`. **Merging #2222 is the
+available work here; the override is not.**
+
+The same brief also put the exposure at "10 of the 19 cheerio consumers in
+`src/services/`"; counted here, **all nineteen fetch what they parse**, every
+one from a source somebody else controls — arbitrary client and competitor
+sites, the design press, government portals, and in `mediaAssistant.js` any
+public URL a user pastes. There is no half of this surface that only reads
+documents we produced.
 
 **The size cap is not a mitigation for any of those six, and the gap is wider
 than "partial".** Depth is not size. Measured here, cheerio on the installed
@@ -612,10 +652,25 @@ and no code here sets a slash-only `baseURL`. Not taken in this change, because
 bumping the library these caps are measured against belongs in its own PR with
 `tests/response-size-cap.test.js` run against the new version.
 
-**The `audit` job is red as of this entry and was red before it.** Eighteen
-findings in the production tree, nothing here touches `package.json` or the
-lockfile. Do not read a red `audit` on this PR as this PR's doing, and do not
-read the other jobs' green as the audit passing.
+### And the guard does not actually run yet
+
+There is no separate `audit` job: `audit-check.js` is **step 55 of the
+`backend` job**, and `response-size-cap` is step 59. So on the PR that added it
+the audit step failed and the new guard was **skipped**, along with 129 other
+steps. Confirmed on run 53163099488: 56 success, 1 failure, 130 skipped.
+
+It is wired in correctly — the suite-coverage loop at the end of the job is
+satisfied, and the suite passes locally, 13 checks, against a real axios — but
+"has a step" and "runs" are different claims, and only the first is true while
+the audit gate is red ahead of it. **Do not count this guard as protecting
+anything on a PR until the `backend` job gets past step 55.** That takes
+#2222 merging plus a cheerio release, or moving the audit step to the end of
+the job so a red gate fails the job without silencing the 130 steps behind it.
+The second is a change to what a red `backend` means on every PR, so it is not
+taken here.
+
+This is the same shape as §22 of the agent guide, "A feature can be fully built
+and still never run", arriving in the job that is supposed to catch it.
 
 ## If a new finding appears
 
