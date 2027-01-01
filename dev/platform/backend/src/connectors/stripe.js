@@ -8,7 +8,7 @@
 // Daniel's first instinct was to have the cart expose an API for OMI to call.
 // That would be a second system to keep alive serving data Stripe already
 // publishes. What the cart does need to do is set metadata — see
-// docs/omi/stripe-connector.md — so a charge can say what was sold.
+// docs/corbel/stripe-connector.md — so a charge can say what was sold.
 //
 // On the key: a restricted key (rk_live_…) with read access to Charges and
 // Customers is enough, and is what should be used. A full secret key would
@@ -170,7 +170,7 @@ function countsAsRevenue(c) {
 // Stripe charges carry no line items — that lives on Checkout Sessions or
 // Invoices, which a custom cart may not create at all. So the product name
 // comes from metadata the cart sets, and when the cart does not set it this
-// is honestly empty rather than invented. docs/omi/stripe-connector.md is the
+// is honestly empty rather than invented. docs/corbel/stripe-connector.md is the
 // brief for making it non-empty.
 function topProducts(charges) {
   const byName = new Map();

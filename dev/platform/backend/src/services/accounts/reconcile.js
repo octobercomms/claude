@@ -333,7 +333,7 @@ async function writeBackToXero() {
   return {
     written: 0,
     message: 'OMI is read-only against Xero. Write-back is frozen, not gated. '
-      + 'See docs/omi/briefs/xero-write-freeze.md.',
+      + 'See docs/corbel/briefs/xero-write-freeze.md.',
   };
   /* eslint-disable no-unreachable */
 

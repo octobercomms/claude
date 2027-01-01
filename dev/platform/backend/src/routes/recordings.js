@@ -2,7 +2,7 @@
 // the recorded blob, finalize, list "my recordings", and delete. Public playback
 // + view analytics live in routes/watchPublic.js. Storage goes through
 // services/mediaStore (disk today, Cloudflare R2 once configured).
-// See docs/omi/loom-replacement-plan.md.
+// See docs/corbel/loom-replacement-plan.md.
 
 const express = require('express');
 const crypto = require('crypto');

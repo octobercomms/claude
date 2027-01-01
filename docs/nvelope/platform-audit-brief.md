@@ -2,8 +2,8 @@
 
 For Claude in Chrome, run while logged into the nvelope.co WordPress admin.
 
-The output comes back to the OMI build session, which is scoping how to drive
-nvelope.co from inside OMI: launching a client's landing page, generating and
+The output comes back to the Corbel build session, which is scoping how to drive
+nvelope.co from inside Corbel: launching a client's landing page, generating and
 attaching branded PDFs, and running the ad optimisation loop against it. The
 code in git (`dev/oc-forms`, `docs/nvelope/*`) covers the forms plugin and the
 campaign strategy. Everything else lives in the WordPress database and plugin
@@ -122,7 +122,7 @@ exact identifiers over prose. End with:
 
 ## What to do with the output
 
-Paste it back into the OMI session. It feeds three things already scoped:
+Paste it back into the Corbel session. It feeds three things already scoped:
 
 1. The two-way connector, replacing today's read-only one-directional pull.
 2. Branded PDF generation from `brand_assets`, published to the advice hub.

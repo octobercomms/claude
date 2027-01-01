@@ -45,13 +45,24 @@ The **Hillcroft Garden Designer** WordPress plugin lives in `dev/hillcroft-garde
 Releases are tagged `hgd-v<version>` and built by a GitHub Action into a release
 zip that the plugin's built-in self-updater installs.
 
-**October Marketing Intelligence (OMI)** is the product name for the October
-Performance Marketing Platform; its code lives in `dev/platform` (backend +
-frontend) and its strategy/marketing docs live in `docs/omi/`. Do **not** brand
-the platform "nvelope", and don't introduce new "nvelope" references into OMI.
+**Corbel** is the product. It was called OMI, and before that October
+Marketing Intelligence, until 1 January 2027; anything still carrying those
+names is stale, not a second product. Its code lives in `dev/platform` (backend
++ frontend) and all of its documentation, developer and strategic alike, lives
+in `docs/corbel/`. There is no longer a separate `docs/platform/`.
 
-> **Working on OMI? Read `docs/omi/agent-guide.md` first.** It is the handover
-> between sessions: how OMI is deployed, how to run and test it locally, the
+Always **Corbel**, one word, never "Corbel Plus" even though the domain is
+`corbel.plus`, and never "nvelope". That holds in contracts, invoice lines and
+generated report footers as much as in the interface.
+
+Corbel is one hosted platform with many logins, not copies installed on
+licensees' servers. **October Communications is a tenant of Corbel in exactly
+the same way a licensee is**, which is the line that decides most naming
+questions: if a string would be wrong on a licensee's screen or in their
+client's inbox, it belongs to a tenant record, not to the code.
+
+> **Working on Corbel? Read `docs/corbel/agent-guide.md` first.** It is the handover
+> between sessions: how Corbel is deployed, how to run and test it locally, the
 > design system, the biz dev pipeline, and the gotchas that have already cost
 > earlier agents time. It also asks you to leave it truer than you found it, by
 > correcting whatever your change made wrong and recording only what the next
@@ -59,11 +70,11 @@ the platform "nvelope", and don't introduce new "nvelope" references into OMI.
 > file is not loaded automatically, so a wrong line in it once survived six
 > sessions unnoticed.
 
-**nvelope.co** is a separate lead-gen platform (not OMI). Its own assets stay as
+**nvelope.co** is a separate lead-gen platform (not Corbel). Its own assets stay as
 they are: its marketing/strategy docs live in `docs/nvelope/`, its ad-integration
 code in `dev/meta-ads`, and its funnel plugins (`dev/oc-forms`, `dev/brevo-widgets`)
 legitimately reference the `nvelope.co` domain and keep their existing
-identifiers. Leave those alone; just don't let nvelope branding back into OMI.
+identifiers. Leave those alone; just don't let nvelope branding back into Corbel.
 
 ---
 

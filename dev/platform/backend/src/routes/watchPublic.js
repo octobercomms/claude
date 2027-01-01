@@ -2,7 +2,7 @@
 // an unguessable public_token share link. Metadata, video streaming (HTTP range
 // so the player can seek), and a view/progress ping for "did they watch it".
 // Mounted before auth like the other public portals. See routes/recordings.js
-// and docs/omi/loom-replacement-plan.md.
+// and docs/corbel/loom-replacement-plan.md.
 
 const express = require('express');
 const crypto = require('crypto');

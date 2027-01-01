@@ -1,12 +1,12 @@
-# October Proposals — Design system (copies OMI)
+# October Proposals — Design system (copies Corbel)
 
-**Decision:** the plugin's default design tokens **are the OMI design system**
+**Decision:** the plugin's default design tokens **are the Corbel design system**
 (`dev/platform/frontend`), so every proposal — web page, pricing table, PDF, admin — matches
-OMI out of the box. Daniel can still override fonts/colours in Settings, but the defaults are
+Corbel out of the box. Daniel can still override fonts/colours in Settings, but the defaults are
 these. This is the "I only want to change fonts and colours" requirement, pre-answered by
 adopting a system you already own and ship.
 
-## Tokens (lifted verbatim from OMI `src/index.css`)
+## Tokens (lifted verbatim from Corbel `src/index.css`)
 
 | Token | Value | Use |
 |-------|-------|-----|
@@ -41,7 +41,7 @@ adopting a system you already own and ship.
 
 ## How it reaches each surface
 
-- **Web proposal + admin:** reuse OMI's class-based system (`.btn/.card/.chip` + the CSS
+- **Web proposal + admin:** reuse Corbel's class-based system (`.btn/.card/.chip` + the CSS
   variables) directly, or the Tailwind layer that reads the same vars.
 - **PDF (mPDF):** the same token *values* baked into the mPDF-safe template; **bundle the
   Brockmann font files** in the plugin (mPDF embeds fonts from disk — same mechanism
@@ -60,7 +60,7 @@ as a worked example.
 
 The plugin **backend** now follows the October Design System via a portable
 snapshot, `dev/oc-proposals/assets/css/october-ui.css` (tokens + primitives +
-the depth/polish layer), derived from the canonical OMI source
+the depth/polish layer), derived from the canonical Corbel source
 (`dev/platform/frontend/src/index.css`). It's enqueued before `admin.css`, which
 restyles the admin to the house look: a warm canvas wash (scoped to this
 plugin's screens), soft elevation on cards, a hover lift on clickable cards,

@@ -13,7 +13,7 @@
 // It deliberately has no allowlist. The production tree is at zero, and the
 // moment something is permanently excused here, the check stops meaning
 // anything. If a finding genuinely cannot be fixed, that belongs in
-// docs/omi/dependency-audit.md as a stated decision with a date, and this
+// docs/corbel/dependency-audit.md as a stated decision with a date, and this
 // check goes red until someone makes it.
 
 const { execFileSync } = require('child_process');
@@ -25,7 +25,7 @@ const BACKEND = path.join(__dirname, '..');
 // 2 Dec 2026 the Settings → Security G1 finding was critical 1, high 5,
 // moderate 2, and the two moderates (glob GHSA-qxr8-q827-836c and a terser
 // sourcemap leak) were ones this check would have printed and then exited 0 on.
-// docs/omi/dependency-audit.md has always stated the standard as zero findings
+// docs/corbel/dependency-audit.md has always stated the standard as zero findings
 // of any severity in the production tree; this is the line that enforces it.
 // The dev tree is unchanged — reported under --all, never failed on.
 const FAIL_AT = ['critical', 'high', 'moderate', 'low'];
@@ -93,7 +93,7 @@ function main() {
     console.log('Start with `npm audit fix` (never --force: its "fix" is sometimes a');
     console.log('downgrade that breaks the API you call). Where a fix needs a major');
     console.log('bump, upgrade it deliberately and exercise the code that uses it.');
-    console.log('See docs/omi/dependency-audit.md.');
+    console.log('See docs/corbel/dependency-audit.md.');
     process.exit(1);
   }
 

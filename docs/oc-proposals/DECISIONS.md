@@ -5,7 +5,7 @@ open product questions. Supersedes the "open decisions" in `PLUGIN-SCOPE.md §9`
 
 ---
 
-> **Design (round 4):** the plugin **copies the OMI design system** by default (Brockmann
+> **Design (round 4):** the plugin **copies the Corbel design system** by default (Brockmann
 > font, `#faf9f5` page, thick 2px borders, gold `#E7CD41` accent). Full tokens in
 > **[DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)**; the pricing mockup is re-skinned to it.
 > Round-4 also locks the **public-builder abuse controls (§I)** and **terms-signing +

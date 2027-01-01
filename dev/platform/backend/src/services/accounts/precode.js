@@ -43,7 +43,7 @@ async function createSpendTransaction(token, params) {
     'OMI does not write to Xero. createSpendTransaction is frozen: this is the '
     + 'function that wrote 236 fictional transactions into the live org between '
     + '11 Nov and 2 Dec 2026. Pre-coding belongs in OMI as a suggestion, or in '
-    + 'Xero as a Bank Rule set up by hand. See docs/omi/briefs/xero-write-freeze.md.'
+    + 'Xero as a Bank Rule set up by hand. See docs/corbel/briefs/xero-write-freeze.md.'
   );
   err.code = 'XERO_WRITE_FROZEN';
   throw err;

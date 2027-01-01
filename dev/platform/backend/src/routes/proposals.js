@@ -1,4 +1,4 @@
-// Sales pipeline admin routes (docs/omi/sales-pipeline.md). Admin-only, same
+// Sales pipeline admin routes (docs/corbel/sales-pipeline.md). Admin-only, same
 // as Snapshot Studio: prospects are not clients.
 
 const express = require('express');

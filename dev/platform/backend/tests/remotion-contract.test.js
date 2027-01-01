@@ -17,7 +17,7 @@
 // here for free.
 //
 // What this does NOT cover: an actual render. That needs a browser and about
-// fifty seconds, and it is a manual step — docs/omi/dependency-audit.md has
+// fifty seconds, and it is a manual step — docs/corbel/dependency-audit.md has
 // the probe and the measured before/after. This file is the cheap half that
 // runs on every PR.
 //

@@ -1,6 +1,6 @@
 # October Accounting Support — Build Brief (v2)
 
-Status: approved for Phase 1 build. Integrated into OMI, not standalone.
+Status: approved for Phase 1 build. Integrated into Corbel, not standalone.
 
 Owner: Daniel Nelson. Accountant: Beany. Entity: UK limited company, VAT
 registered (returns filed by Beany through Xero). Currencies: GBP, USD, EUR,
@@ -11,7 +11,7 @@ CAD.
 ## 1. What it is, and what it is not
 
 A decision-support and extraction layer on top of Xero, built as the
-**Accounts** section inside OMI. It reconciles more accurately than manual
+**Accounts** section inside Corbel. It reconciles more accurately than manual
 sorting does, learns the correct allocation once and remembers it, attaches
 invoices from Google Drive into Xero automatically, and produces the two
 documents the accountant needs: a VAT-ready pack each quarter and a year-end
@@ -30,16 +30,16 @@ The line: everything up to the point of filing. Nothing across it.
 
 ---
 
-## 2. Decision: integrate into OMI
+## 2. Decision: integrate into Corbel
 
 The earlier brief proposed a standalone app in `dev/october-accounting-support/`.
-That is replaced. The accounts module lives inside OMI (`dev/platform/`) as a
+That is replaced. The accounts module lives inside Corbel (`dev/platform/`) as a
 new top-level section, for these reasons:
 
-- OMI already has the Claude integration, the connections architecture, the
+- Corbel already has the Claude integration, the connections architecture, the
   encrypted credentials store, the scheduler, and Google Drive connected.
 - Single-user tool. No multi-tenant isolation needed.
-- If OMI ever launches for other users, the accounts section can be separated
+- If Corbel ever launches for other users, the accounts section can be separated
   at that point. No point building for a split that may never happen.
 - One deployment to manage, one database to back up.
 
@@ -80,7 +80,7 @@ only integrations needed to start.
 | Source | Integration | Phase |
 |--------|-------------|-------|
 | Xero | OAuth2 app (granular scopes, rotating refresh token) | 1 |
-| Google Drive | Already connected in OMI. Scan invoice folders, match to transactions | 1 |
+| Google Drive | Already connected in Corbel. Scan invoice folders, match to transactions | 1 |
 | Stripe | Read-only restricted key. Splits a bundled net payout back to invoices and books the fee | 2 |
 | GoCardless | Only if the Xero feed loses the payout split | Later |
 | Wise | Not needed; feeds Xero already. Four currencies: GBP, USD, EUR, CAD | N/A |
@@ -92,7 +92,7 @@ only integrations needed to start.
 Inside `dev/platform/`: new routes in `backend/src/routes/accounts.js`, new
 services in `backend/src/services/accounts/`, new migration(s), new frontend
 page `frontend/src/pages/AccountsPage.jsx`. Follows the same patterns as
-every other OMI section.
+every other Corbel section.
 
 ### Xero API specifics (researched November 2026)
 
@@ -195,7 +195,7 @@ This is the part that carries the highest correctness risk.
 
 ## 7. Google Drive invoice matching
 
-OMI already has Google Drive connected. The invoice workflow:
+Corbel already has Google Drive connected. The invoice workflow:
 
 1. **Scan** designated invoice folder(s) in Google Drive on each weekly run.
 2. **Index** new files: extract filename, date modified, and (where possible)
@@ -250,7 +250,7 @@ because the director signs the filed numbers.
 
 ### Interactive
 
-- **Review queue** (the Accounts section in OMI): unreconciled transactions with
+- **Review queue** (the Accounts section in Corbel): unreconciled transactions with
   suggested codes, confidence indicators, approve/edit/reject actions, missing
   invoice flags. The primary working surface.
 - **Dashboard** at the top of the Accounts section: reconciliation status,
@@ -260,7 +260,7 @@ because the director signs the filed numbers.
 
 - **Weekly digest** (email, or in-app notification): reconciliation summary,
   items needing attention, missing invoices, upcoming deadlines. Runs on the
-  OMI scheduler (same pattern as the Monday strategist email).
+  Corbel scheduler (same pattern as the Monday strategist email).
 - **VAT-ready pack** (quarterly): PDF or spreadsheet summary plus exception
   list, emailed with a download link.
 - **Year-end handover pack** (1 January): categorised P&L / trial balance,
@@ -272,7 +272,7 @@ because the director signs the filed numbers.
 
 ## 11. Design
 
-October / OMI brand throughout (see `OCT_brand-style-guide.md` and
+October / Corbel brand throughout (see `OCT_brand-style-guide.md` and
 `.claude/skills/october-design-system`). Warm off-white page `#FAF9F5`, white
 cards, near-black text `#1A1A1A`, single yellow accent `#E7CD41` for the one
 thing that matters per view. Green / red / amber only for positive / negative /
@@ -280,13 +280,13 @@ warning, which suits a reconciliation and P&L tool well. Brockmann, 2px borders,
 chunky radii, bento cards, soft depth.
 
 The Accounts section follows the same section-panel navigation as the rest of
-OMI: a left rail with rows, content on the right.
+Corbel: a left rail with rows, content on the right.
 
 ---
 
-## 12. Data model (OMI tables, prefixed `acct_`)
+## 12. Data model (Corbel tables, prefixed `acct_`)
 
-All tables prefixed `acct_` to avoid collisions with existing OMI schema.
+All tables prefixed `acct_` to avoid collisions with existing Corbel schema.
 
 ```sql
 -- Xero connection (one row; encrypted tokens)
@@ -351,7 +351,7 @@ acct_digest_log
 
 | Phase | Scope | Effort |
 |-------|-------|--------|
-| **1a** | Xero OAuth in OMI connections. Pull unreconciled lines. Rules + AI classify. Read-only review queue. Writes nothing to Xero. Proves match quality on real books at zero risk. | ~1 week |
+| **1a** | Xero OAuth in Corbel connections. Pull unreconciled lines. Rules + AI classify. Read-only review queue. Writes nothing to Xero. Proves match quality on real books at zero risk. | ~1 week |
 | **1b** | Google Drive invoice scanning. Match files to transactions. Missing invoice tracker with amber/red flags. | ~3 days |
 | **2** | Confirmations become rules. Approved lines create coded transactions in Xero. Attach matched invoices to Xero. The reconcile click stays with the human. | ~1 week |
 | **3** | Weekly automated reconciliation via scheduler. Weekly digest email. Tax deadline tracker. | ~3 days |
@@ -364,23 +364,23 @@ acct_digest_log
 ## 14. What is needed to start Phase 1
 
 1. Register a Xero app at developer.xero.com (client ID and secret). Web app
-   type. Redirect URI must match the OMI callback URL.
+   type. Redirect URI must match the Corbel callback URL.
 2. Confirm the Xero org is on the multi-currency (Established) plan.
 3. Identify the Google Drive folder(s) where invoices are stored.
 4. Decision already made: read-only first (Phase 1a writes nothing to Xero).
-5. Decision already made: web review queue in OMI (not email-based).
+5. Decision already made: web review queue in Corbel (not email-based).
 
 ---
 
 ## 15. Security notes
 
-- Xero tokens encrypted at rest using OMI's existing `ENCRYPTION_KEY`
+- Xero tokens encrypted at rest using Corbel's existing `ENCRYPTION_KEY`
   (AES-256-GCM), same as all other connector credentials.
 - Refresh token rotates on every use. Always store the newest one before
   using the new access token.
 - The Xero client ID and secret go into `platform_settings` (encrypted),
   not into `.env` or committed files.
-- Google Drive access uses OMI's existing OAuth connection.
+- Google Drive access uses Corbel's existing OAuth connection.
 - Review against the `october-security` skill before exposing any new
   endpoints publicly.
 - `WRITE_BACK_ENABLED` flag controls whether approved lines are written to

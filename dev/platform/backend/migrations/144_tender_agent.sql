@@ -2,7 +2,7 @@
 -- portal feeds, deduplicated and normalised into a decision-ready store.
 -- Org-level: October bids for itself, so there is no client_id (a nullable
 -- owner column can be added later if this ever goes multi-tenant).
--- See docs/platform/tender-agent/STACK.md for the full plan and build order.
+-- See docs/corbel/tender-agent/STACK.md for the full plan and build order.
 
 -- Where notices come from. One row per feed/endpoint; `config` carries the
 -- per-source detail (RSS paths, CPV codes, whether an API key is required).

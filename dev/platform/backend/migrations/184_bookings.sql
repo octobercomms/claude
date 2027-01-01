@@ -1,4 +1,4 @@
--- Book-a-call (docs/omi/booking.md). October's own booking widget on
+-- Book-a-call (docs/corbel/booking.md). October's own booking widget on
 -- octobercomms.com: live availability from Daniel's Google Calendar, a Google
 -- Meet event created on booking, and the booking written straight onto the
 -- pipeline lead so the call brief is ready before the call.

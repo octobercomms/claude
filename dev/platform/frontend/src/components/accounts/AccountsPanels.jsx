@@ -3192,7 +3192,7 @@ export function ExtensionPanel() {
 // extension puts the same suggestion beside each bank line on
 // go.xero.com, which is where reconciliation actually happens.
 //
-// docs/omi/briefs/xero-write-freeze.md records what a Suggestions panel
+// docs/corbel/briefs/xero-write-freeze.md records what a Suggestions panel
 // would look like if one is ever wanted, and the better idea that came out
 // of the same review: flag the recurring suppliers worth ten minutes of
 // Xero Bank Rules, which retires the work instead of assisting it weekly.

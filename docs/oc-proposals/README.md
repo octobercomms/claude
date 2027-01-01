@@ -16,12 +16,12 @@ Code lives in `dev/oc-proposals/` (not yet started). Docs:
   subscription pause.
 - **[AI-PERSONALISATION-AND-ANALYTICS.md](AI-PERSONALISATION-AND-ANALYTICS.md)** — round-3:
   Claude per-proposal rewriting, case-study library from file uploads, two-tier current-state
-  diagnostics (DataForSEO + OMI API), and engagement analytics (Clarity + Loom events) with a
+  diagnostics (DataForSEO + Corbel API), and engagement analytics (Clarity + Loom events) with a
   Claude monthly/annual feedback report.
-- **[DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)** — the plugin copies the **OMI design system** by
+- **[DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)** — the plugin copies the **Corbel design system** by
   default (Brockmann, warm off-white, thick borders, gold accent) — full token table.
 - **[mockups/pricing-table.html](mockups/pricing-table.html)** — clearer pricing-table concept,
-  re-skinned to the OMI design system
+  re-skinned to the Corbel design system
   (Plan-of-Work rail + two buckets + ROI anchor + pause note). Open in a browser; prints A4
   landscape.
 

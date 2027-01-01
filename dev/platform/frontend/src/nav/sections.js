@@ -406,7 +406,7 @@ export const SECTIONS = {
       // Make holds the four screens that originate something. Studio is first
       // and is named for what it is, because the row that is the video editor
       // spent a week labelled "Video" in a list of five equals, which is how
-      // the agreed studio consolidation (docs/omi/briefs/produce-studio.md)
+      // the agreed studio consolidation (docs/corbel/briefs/produce-studio.md)
       // came to be read as six co-equal doors. Transcribe and Audio are not
       // in that list: both operate on a file that already exists, which is
       // Media's job, and the per-clip versions of both already live inside

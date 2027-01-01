@@ -22,17 +22,17 @@ are **single-use** (`shopifyApp.js` sets `used_at` on first `/install`) and
 - Review often takes **longer than 7 days**, so a token minted at submission
   can expire before the reviewer opens it.
 
-**The fix:** give the reviewer a **demo OMI login** so they can self-mint fresh
+**The fix:** give the reviewer a **demo Corbel login** so they can self-mint fresh
 tokens whenever one burns or expires, plus a starter token to get going
 immediately. This is also exactly the platform-credentials option Shopify
 offered, so it cannot be "not enough."
 
 ## What to provision before resubmitting
 
-1. **A demo client** in OMI named e.g. `Shopify Review — Demo Store`. Do **not**
+1. **A demo client** in Corbel named e.g. `Shopify Review — Demo Store`. Do **not**
    use a real client — the connected state deep-links to
    `platform.octobercomms.com/clients/{id}` with that client's live data.
-2. **A throwaway OMI user** scoped to *only* that demo client. This is the login
+2. **A throwaway Corbel user** scoped to *only* that demo client. This is the login
    you hand the reviewer. Never give them a real agency account.
 3. **A fresh starter pairing token** for that demo client, generated **right
    before you hit Submit** (so the 7-day clock starts as late as possible):
@@ -49,13 +49,13 @@ test-credentials fields). Fill in the four `<…>` placeholders.
 ```
 TEST CREDENTIALS
 
-October Marketing Intelligence is a read-only connector that links a Shopify
-store to a marketing agency's OMI account. After install, the embedded admin
-asks for a 24-character pairing token generated in the OMI dashboard. We have
-set up a demo OMI account so you can complete the full flow and re-test as
+Corbel is a read-only connector that links a Shopify
+store to a marketing agency's Corbel account. After install, the embedded admin
+asks for a 24-character pairing token generated in the Corbel dashboard. We have
+set up a demo Corbel account so you can complete the full flow and re-test as
 needed.
 
-OMI demo dashboard (to generate pairing tokens):
+Corbel demo dashboard (to generate pairing tokens):
   URL:      https://platform.octobercomms.com/login
   Email:    <demo-reviewer@octobercomms.com>
   Password: <password>
@@ -72,7 +72,7 @@ TESTING STEPS
 3. Paste the starter pairing token above and click "Pair store."
    → The admin flips to "Connected to Shopify Review — Demo Store" with a green
      Live badge, a last-sync time, and an events-this-week count.
-4. To re-pair (tokens are single-use): log in to the OMI demo dashboard above,
+4. To re-pair (tokens are single-use): log in to the Corbel demo dashboard above,
    go to Settings → Integrations → the demo client → "Generate Shopify pairing
    token", copy the new 24-character token, and repeat step 3.
 5. Optional: create or cancel an order, or add a product, to see store activity

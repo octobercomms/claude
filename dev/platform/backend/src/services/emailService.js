@@ -1281,7 +1281,7 @@ async function sendCertExpiryAlert({ problems = [], alertDays = 14 }) {
 }
 
 
-// ── Sales pipeline (docs/omi/sales-pipeline.md) ─────────────────────────────
+// ── Sales pipeline (docs/corbel/sales-pipeline.md) ─────────────────────────────
 const pipeEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // Who a prospect sees a proposal or a nudge come from.
 //

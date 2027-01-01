@@ -73,7 +73,7 @@ cron.schedule('35 6 * * 1', async () => { // weekly (Monday) — it's the only p
 });
 
 // Opportunity Radar — awards, open calls and submission deadlines.
-// See docs/omi/briefs/opportunity-radar.md, which outranks any plan.
+// See docs/corbel/briefs/opportunity-radar.md, which outranks any plan.
 //
 // 07:10 daily: sweep what has closed, poll every active source, extract the
 // fields from anything new, score it against each client profile, alert the
@@ -112,7 +112,7 @@ cron.schedule('20 8 * * *', async () => {
 // keeps sending human-paced (never round-the-clock bursts) while respecting each
 // campaign's daily cap. Nothing here sends anything that wasn't approved by a
 // human; the compliance gates all live in services/prospecting/send.js.
-// Sales pipeline (docs/omi/sales-pipeline.md): proposal decay alerts to
+// Sales pipeline (docs/corbel/sales-pipeline.md): proposal decay alerts to
 // Daniel (unopened / opened-no-reply / cooling) and the single Stage 2 report
 // nudge. Every 15 min so an alert lands close to its threshold.
 cron.schedule('*/15 * * * *', async () => {
@@ -164,7 +164,7 @@ cron.schedule('30 2 * * *', async () => {
     // 25, not 150. This is a backlog drain that has been running every night
     // as if it were a daily need: each outlet costs an AI call, and the
     // queue converges either way — it just converges six times cheaper.
-    // ~$5/month of the October 2026 bill. See docs/omi/ai-cost.md.
+    // ~$5/month of the October 2026 bill. See docs/corbel/ai-cost.md.
     const res = await require('./outletResolve').sweepMissing({ limit: 25, log: (m) => console.log('[Scheduler]', m) });
     console.log(`[Scheduler] Feed coverage: discover ${disc.found}/${disc.checked} feeds; resolve ${res.websites} websites, ${res.feeds} feeds from ${res.checked} unknown-site outlets`);
   } catch (e) { console.error('[Scheduler] Feed coverage sweep failed:', e.message); }
@@ -1109,7 +1109,7 @@ cron.schedule('0 21 * * 0', async () => {
 // What the operator actually wanted from it is pre-coding advice at the
 // moment of reconciliation, which Xero does natively with Bank Rules and
 // which has no API to create. OMI's job is to say which rules are worth
-// making. See docs/omi/briefs/xero-write-freeze.md.
+// making. See docs/corbel/briefs/xero-write-freeze.md.
 
 // Accounts weekly digest: Friday 07:30. Builds the digest and emails it.
 // Lands at the end of the working week so anything flagged can be triaged

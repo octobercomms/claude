@@ -38,12 +38,12 @@ on:
       # dev/platform/ nor this file, so without this path the guard would not
       # run on the one change that breaks the pairing it exists to protect.
       - '.github/workflows/platform-nightly.yml'
-      # The briefs guard reads docs/omi/ and the root CLAUDE.md, so a change
+      # The briefs guard reads docs/corbel/ and the root CLAUDE.md, so a change
       # that only touches those is exactly the change that breaks it: deleting
       # the pointer out of agent-guide.md, or adding a brief and not indexing
       # it, is a docs-only commit. Without these paths the guard never runs on
       # the one kind of PR it exists to catch.
-      - 'docs/omi/**'
+      - 'docs/corbel/**'
       - 'CLAUDE.md'
       # The same guard pins .claude/agents/ux-critic.md, the standing design
       # authority. Editing or deleting an agent definition touches neither
@@ -363,7 +363,7 @@ jobs:
         run: node src/services/prCoverageExtract.test.js
       # The box installs with --omit=dev, so this asks about that tree only.
       # It replaced 59 findings (1 critical) on 31 Oct 2026; see
-      # docs/omi/dependency-audit.md for what was fixed and what is accepted.
+      # docs/corbel/dependency-audit.md for what was fixed and what is accepted.
       - name: Guard — no known-vulnerable production dependencies
         run: node scripts/audit-check.js --all
       # `archiver` went in at ^8.0.0 with the extension-download route. That
@@ -391,7 +391,7 @@ jobs:
       # This reads the options the service actually passes out of its own
       # source and checks the installed renderer still takes each one. It
       # does not render: that needs a browser and ~50s, and the measured
-      # before/after is in docs/omi/dependency-audit.md.
+      # before/after is in docs/corbel/dependency-audit.md.
       - name: Guard — the remotion API the render service calls still exists
         run: node tests/remotion-contract.test.js
       - name: Guard — a library clip the editor can open is not refused
@@ -878,7 +878,7 @@ jobs:
       # so every future way into a composition reproduces the fault without it.
       - name: Guard — the editor can see the media it owns
         run: node tests/asset-file-route.test.js
-      # A brief is what was agreed before a build started, and docs/omi/briefs/
+      # A brief is what was agreed before a build started, and docs/corbel/briefs/
       # exists because one that lived only as a chat link was lost: the Produce
       # studio layout was agreed, mocked, and then production shipped six
       # separate nav rows against it for four sessions. Nothing loads briefs/

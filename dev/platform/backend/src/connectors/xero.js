@@ -205,7 +205,7 @@ async function xeroGet(path, token, params = {}) {
 // fictional Spend Money transactions totalling GBP 78,407.20 into the live
 // org for October Communications Ltd. Four identical runs of 59 records, at
 // 20:00 on four consecutive Wednesdays, each one approved on creation and
-// posted straight to the ledger. See docs/omi/briefs/xero-write-freeze.md.
+// posted straight to the ledger. See docs/corbel/briefs/xero-write-freeze.md.
 //
 // The refusal lives here rather than only at the call sites because the call
 // sites are the part that keeps getting added. A guard on
@@ -221,7 +221,7 @@ const WRITE_FREEZE = [
   'OMI is read-only against Xero.',
   'A write was attempted at %s. Nothing was sent.',
   'Reason: the pre-coding job wrote 236 fictional transactions into the live org',
-  'between 11 Nov and 2 Dec 2026. See docs/omi/briefs/xero-write-freeze.md for',
+  'between 11 Nov and 2 Dec 2026. See docs/corbel/briefs/xero-write-freeze.md for',
   'what is allowed instead (suggest in OMI, or a DRAFT ACCPAY Invoice).',
 ].join(' ');
 
@@ -492,7 +492,7 @@ async function attachFile(token, entityType, entityId, filename, buffer, content
   if ('BankTransactions' !== entityType) {
     const err = new Error(
       `OMI attaches files to bank transactions only, not to ${entityType}. `
-      + 'See docs/omi/briefs/xero-write-freeze.md.'
+      + 'See docs/corbel/briefs/xero-write-freeze.md.'
     );
     err.code = 'XERO_WRITE_FROZEN';
     throw err;

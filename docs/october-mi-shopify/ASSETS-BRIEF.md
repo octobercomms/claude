@@ -71,7 +71,7 @@ The screen that asks for the 24-character pairing token. Source: your dev-store 
 
 **How to get it:**
 
-1. In your existing dev store, navigate to **Apps → October Marketing Intelligence**
+1. In your existing dev store, navigate to **Apps → Corbel**
 2. The pairing screen shows. (If you've already paired, uninstall and re-install for a fresh copy.)
 3. Screenshot the browser content area at 1600×900
 
@@ -83,7 +83,7 @@ The "Connected to October Communications · Live" screen — the one you saw tod
 
 **How to get it:**
 
-1. Stay logged into the dev store, **Apps → October Marketing Intelligence**
+1. Stay logged into the dev store, **Apps → Corbel**
 2. Should show the green "Connected" card with **Last sync** and **Events synced this week** tiles
 3. Screenshot at 1600×900
 

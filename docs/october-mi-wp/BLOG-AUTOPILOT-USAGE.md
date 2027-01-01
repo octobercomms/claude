@@ -2,8 +2,8 @@
 
 How to run the Blog Autopilot capability of the **October Marketing Platform** plugin
 (`dev/october-mi-wp`). This covers the standalone (own-key) flow; connected mode adds
-central oversight and platform-run research once the OMI side is built
-(`OMI-CONNECTION-BRIEF.md`).
+central oversight and platform-run research once the Corbel side is built
+(`Corbel-CONNECTION-BRIEF.md`).
 
 ## 1. Install & enable
 
@@ -271,4 +271,4 @@ author + `FAQPage`).
 Tick **Settings → Platform connection** and pair with a token to let October oversee the
 site centrally, use a **managed key** (never stored on the site, revocable from the
 dashboard), and pull heavier research. Requires the platform-side endpoints in
-`OMI-CONNECTION-BRIEF.md`.
+`Corbel-CONNECTION-BRIEF.md`.

@@ -2,7 +2,7 @@
  * Sharing a finished reel with a client, on the approval machinery that was
  * already there.
  *
- * `docs/omi/briefs/produce-studio.md` decision 9 said a share link "is a
+ * `docs/corbel/briefs/produce-studio.md` decision 9 said a share link "is a
  * backend story. Do not ship the button ahead of the thing." That was wrong
  * on the facts: `027_video_audio_approval.sql` is named for this, and
  * `routes/approvals.js` has been serving token-gated per-item approvals to

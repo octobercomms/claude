@@ -153,7 +153,7 @@ fi
 #
 # A worker on a DIFFERENT box is not reached by this and cannot be: there is
 # no `.env` here to find. That box needs its own deploy, and
-# `docs/omi/video-worker.md` says so rather than leaving it to be discovered.
+# `docs/corbel/video-worker.md` says so rather than leaving it to be discovered.
 WORKER_DIR="$SOURCE_DIR/dev/platform/worker"
 if [ -f "$WORKER_DIR/.env" ]; then
   echo "==> Installing video worker dependencies..."

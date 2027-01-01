@@ -1,5 +1,5 @@
 {
-  "attribution": "E‑E‑A‑T + CITE content-quality rubric adapted from the MIT-licensed AgriciDaniel/claude-seo (E‑E‑A‑T audit, QRG-aligned) and seranking/seo-skills (60-item E‑E‑A‑T + 30-item CITE content audit). Scoped to signals extractable from a single fetched page plus Claude's per-factor judgement. See docs/omi/seo-skills-integration-plan.md, Integration A.",
+  "attribution": "E‑E‑A‑T + CITE content-quality rubric adapted from the MIT-licensed AgriciDaniel/claude-seo (E‑E‑A‑T audit, QRG-aligned) and seranking/seo-skills (60-item E‑E‑A‑T + 30-item CITE content audit). Scoped to signals extractable from a single fetched page plus Claude's per-factor judgement. See docs/corbel/seo-skills-integration-plan.md, Integration A.",
   "grade_bands": [
     { "min": 90, "grade": "A" },
     { "min": 80, "grade": "B+" },

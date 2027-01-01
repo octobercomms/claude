@@ -202,12 +202,12 @@ async function resolveSupplierFolder(folderId, supplierName) {
 //
 // If email invoices should be attachable, give them the same treatment the
 // Drive ones have: a route triggered per row, from a table that shows what
-// matched what. See docs/omi/briefs/xero-write-freeze.md.
+// matched what. See docs/corbel/briefs/xero-write-freeze.md.
 async function attachAndFile(matchId, attachment, folderId) {
   const err = new Error(
     'Attaching email invoices is not wired up. OMI attaches per row, from a '
     + 'table where the match is visible, because the match is inferred. '
-    + 'See docs/omi/briefs/xero-write-freeze.md.'
+    + 'See docs/corbel/briefs/xero-write-freeze.md.'
   );
   err.code = 'XERO_WRITE_FROZEN';
   throw err;

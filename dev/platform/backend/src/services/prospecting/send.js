@@ -3,7 +3,7 @@
 // an approval can be hours old and the world may have changed (a fresh opt-out,
 // a revoked identity). Nothing here can send without: an approved human action,
 // an authenticated sending identity (SPF/DKIM/DMARC verified), a suppression
-// re-check, and the daily cap. See docs/platform/outreach/PLAN.md.
+// re-check, and the daily cap. See docs/corbel/outreach/PLAN.md.
 
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');

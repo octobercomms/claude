@@ -3,7 +3,7 @@
 // shape. TED's field model is broad and versioned, so parsing is defensive:
 // anything we can't map cleanly is left null (and flagged for manual check when
 // it's the deadline). Live field names should be confirmed against the API on
-// first deploy — see docs/platform/tender-agent/STACK.md.
+// first deploy — see docs/corbel/tender-agent/STACK.md.
 
 const http = require('../http');
 const { resolveClosing, parseAmount, cpvList } = require('../normalise');

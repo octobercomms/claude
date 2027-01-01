@@ -18,7 +18,7 @@
 -- Nothing here calls an AI model. The backfill in services/contactCountry.js
 -- derives from data already held (the outlet's country, the email TLD, the
 -- location text). Enriching 20,000 contacts with a model is what cost £24 a week
--- in September; see docs/omi/ai-budgets.md.
+-- in September; see docs/corbel/ai-budgets.md.
 
 ALTER TABLE outreach_contacts
   ADD COLUMN IF NOT EXISTS country        TEXT,

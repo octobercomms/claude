@@ -18,7 +18,7 @@ const batchActions = [];
 // It imports the real adsCurrency resolver rather than a hand-written copy,
 // so a drive checks the shipped rule and not a convenient version of it.
 //
-// See docs/omi/browser-drives.md for why these exist and how to write one.
+// See docs/corbel/browser-drives.md for why these exist and how to write one.
 
 const http = require('http');
 let LAST_SOCIAL_EXPORT = null;

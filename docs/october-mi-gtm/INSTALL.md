@@ -1,7 +1,7 @@
 # October MI GTM container — installation guide
 
 This guide is for the October account manager (AM) installing the October
-Marketing Intelligence (OMI) tracking container into a client's existing Google
+Marketing Intelligence (Corbel) tracking container into a client's existing Google
 Tag Manager (GTM) **web** container.
 
 The container is shipped as a single export file, `october-mi-v1.json`. It
@@ -28,11 +28,11 @@ once after import.
 2. Go to **Admin → Import Container**.
 3. **Choose container file** and upload `october-mi-v1.json`.
 4. **Choose workspace** — select an existing workspace or create a new one
-   (e.g. "OMI install").
+   (e.g. "Corbel install").
 5. **Choose an import option**:
    - Select **Merge** (not Overwrite).
    - Select **Rename conflicting tags, triggers and variables**.
-   - **Merge** preserves everything the client already has and only adds the OMI
+   - **Merge** preserves everything the client already has and only adds the Corbel
      items. **Overwrite** would wipe the client's existing setup — never use it.
 6. Review the preview of what will be added, then click **Confirm**.
 
@@ -48,7 +48,7 @@ real value. Save each one.
 | `Meta Pixel ID` | Constant | `000000000000000` | Meta Events Manager → Data Sources → (the pixel) → the 15–16 digit **Pixel ID**. |
 | `TikTok Pixel ID` | Constant | `XXXXXXXXXXXXXXXXXXXX` | TikTok Ads Manager → Tools → Events → Web Events → (the pixel) → **Pixel ID**. |
 | `LinkedIn Partner ID` | Constant | `0000000` | LinkedIn Campaign Manager → Analyze → Insight Tag → **Partner ID** (numeric). |
-| `OMI Client ID` | Constant | `omi-client-xxxx` | October platform → client record → **OMI Client ID**. Ask the platform team if unsure. |
+| `Corbel Client ID` | Constant | `omi-client-xxxx` | October platform → client record → **Corbel Client ID**. Ask the platform team if unsure. |
 
 Leave the Data Layer Variables (`DLV - ...`) and built-in variables untouched —
 they read from the client's dataLayer and need no configuration.
@@ -68,14 +68,14 @@ they read from the client's dataLayer and need no configuration.
    `value`, `currency` and `items` are populated (not `undefined`). If they are
    empty, the site's dataLayer is not pushing the expected `ecommerce` object —
    go back to the developer.
-4. Confirm the OMI pixel request hit `platform.octobercomms.com/api/mi-pixel`
+4. Confirm the Corbel pixel request hit `platform.octobercomms.com/api/mi-pixel`
    with the correct `client_id` (browser DevTools → Network, filter `mi-pixel`).
 
 ## Step 4 — Publish
 
 1. Exit preview.
 2. Click **Submit** (top right).
-3. Give the version a clear name, e.g. `OMI v1 install — <client name>`.
+3. Give the version a clear name, e.g. `Corbel v1 install — <client name>`.
 4. **Publish**.
 
 ## Updating to a later version

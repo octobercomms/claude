@@ -2,7 +2,7 @@
 
 A versioned Google Tag Manager (GTM) **web** container export that an October
 account manager imports into a client's GTM workspace to stand up the standard
-October Marketing Intelligence (OMI) tracking stack in one go.
+Corbel tracking stack in one go.
 
 One container template fits every client. All client-specific IDs are
 parameterised as User-Defined **constant** variables, so the only per-client work
@@ -25,7 +25,7 @@ Fill these in after import. Until set, they hold harmless placeholder values.
 | `Meta Pixel ID` | `000000000000000` | Meta (Facebook) Pixel ID |
 | `TikTok Pixel ID` | `XXXXXXXXXXXXXXXXXXXX` | TikTok Pixel ID |
 | `LinkedIn Partner ID` | `0000000` | LinkedIn Insight Tag partner ID |
-| `OMI Client ID` | `omi-client-xxxx` | October platform client identifier for attribution |
+| `Corbel Client ID` | `omi-client-xxxx` | October platform client identifier for attribution |
 
 ### Tags
 
@@ -101,7 +101,7 @@ Expected query parameters:
 
 | Param | All Pages tag | Purchase tag | Source |
 |-------|:-------------:|:------------:|--------|
-| `client_id` | yes | yes | `{{OMI Client ID}}` |
+| `client_id` | yes | yes | `{{Corbel Client ID}}` |
 | `event` | `page_view` | `purchase` | constant per tag |
 | `page_url` | yes | yes | `{{Page URL}}` |
 | `page_path` | yes | — | `{{Page Path}}` |

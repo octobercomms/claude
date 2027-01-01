@@ -1,4 +1,4 @@
-// Sales pipeline + proposal engine (docs/omi/sales-pipeline.md).
+// Sales pipeline + proposal engine (docs/corbel/sales-pipeline.md).
 //
 //   callBrief(leadId)        → pre-call talking points from the snapshot + notes
 //   generate(leadId, opts)   → draft a personalised proposal in the ROAR

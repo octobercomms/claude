@@ -1,5 +1,5 @@
 -- Visualise — OMI's generic image generation + surgical-refinement studio.
--- New Workspace module (docs/omi/visualise-studio.md). Generic engine + presets:
+-- New Workspace module (docs/corbel/visualise-studio.md). Generic engine + presets:
 -- Project → Variant → Step tree, with corrections as masked inpaint child steps,
 -- lock, then faithful 4K export. Files live on local disk per client (like
 -- brand_assets); these rows hold the served URLs + metadata.

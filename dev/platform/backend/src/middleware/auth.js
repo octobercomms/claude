@@ -53,7 +53,7 @@ async function authenticate(req, res, next) {
   // non-GET requests for this role is a single, auditable guarantee. Auth
   // self-service (login/logout/change-password/me) is exempt — none of it
   // spends anything. GET/HEAD/OPTIONS pass through (OPTIONS is CORS preflight).
-  // Scoped carve-out: the Visualise module (docs/omi/visualise-studio.md §6) is
+  // Scoped carve-out: the Visualise module (docs/corbel/visualise-studio.md §6) is
   // the one place a 'client' may write — creating projects, generating,
   // correcting, locking, exporting — but ONLY when granted can_use_visualise,
   // and ONLY on /api/visualise/*. Everything else stays read-only for clients.

@@ -450,7 +450,7 @@ const robotsSrc = read('src/services/opencalls/robots.js');
 ok(!/camofox|stealth|puppeteer-extra/i.test(robotsSrc + httpSrc + read('src/services/opencalls/parse/page.js')),
   'nothing here spoofs a browser fingerprint to get past a refusal');
 
-const brief = fs.readFileSync(path.join(root, '../../../docs/omi/briefs/opportunity-radar.md'), 'utf8');
+const brief = fs.readFileSync(path.join(root, '../../../docs/corbel/briefs/opportunity-radar.md'), 'utf8');
 ok(/this file wins/i.test(brief), 'the brief states that it outranks an implementation plan');
 ok(/RIBA Journal/.test(brief), 'and records which source refuses us, and why');
 

@@ -5,17 +5,17 @@ Phase 1 backbone. Code lives in `dev/october-accounting-support/`
 
 ## Hosting
 
-Co-locate on the OMI Hetzner box, as its own service with its own database.
+Co-locate on the Corbel Hetzner box, as its own service with its own database.
 
-- Runs the same stack as OMI (Node, Postgres, a cron worker), so no new runtime.
+- Runs the same stack as Corbel (Node, Postgres, a cron worker), so no new runtime.
 - Load is trivial: one user, polling every 15 minutes.
 - Isolation on shared hardware: a **separate Postgres database** with its own
-  credentials, and secrets in a separate `.env` the OMI app cannot read.
+  credentials, and secrets in a separate `.env` the Corbel app cannot read.
 - Do not use 20i shared hosting: it does not run a long-lived Node process with
   a background worker, and its isolation is too weak for credentials that reach
   live books and bank data.
 - A dedicated €5/mo Hetzner box is an optional upgrade if you want the financial
-  credentials physically walled off from OMI.
+  credentials physically walled off from Corbel.
 
 ## Prerequisites
 

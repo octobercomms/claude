@@ -3,7 +3,7 @@
 -- Why this exists: RIBA announced an Architecture in India showcase and Studio
 -- Saar, a Caro client, was not in it. The open call went to RIBA members and
 -- never reached the account team, so the opportunity was lost without anyone
--- knowing it existed. The brief is docs/omi/briefs/opportunity-radar.md and it
+-- knowing it existed. The brief is docs/corbel/briefs/opportunity-radar.md and it
 -- outranks any plan that disagrees with it.
 --
 -- A source is a URL plus a parsing rule plus a frequency, held in a row, so

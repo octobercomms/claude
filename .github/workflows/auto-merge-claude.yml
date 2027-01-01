@@ -135,7 +135,7 @@ jobs:
             if printf '%s\n' "$files" | grep -q '^dev/october-mi-wp/'; then
               required="$required plugin"
             fi
-            # The briefs guard runs in the backend job and reads docs/omi/, the
+            # The briefs guard runs in the backend job and reads docs/corbel/, the
             # root CLAUDE.md and .claude/agents/. platform-checks lists those
             # paths precisely because deleting the pointer out of
             # agent-guide.md is a docs-only commit — but the gate required
@@ -145,7 +145,7 @@ jobs:
             # against platform-deploy.yml's paths, so a second one here would
             # silently become the thing it checks.
             needs_backend=false
-            printf '%s\n' "$files" | grep -q '^docs/omi/' && needs_backend=true
+            printf '%s\n' "$files" | grep -q '^docs/corbel/' && needs_backend=true
             printf '%s\n' "$files" | grep -q '^CLAUDE.md$' && needs_backend=true
             printf '%s\n' "$files" | grep -q '^.claude/agents/' && needs_backend=true
             if [ "$needs_backend" = true ]; then

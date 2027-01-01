@@ -1,11 +1,11 @@
-# October Marketing Intelligence — Shopify app
+# Corbel — Shopify app
 
 An embedded Shopify admin app that connects a merchant's store to their
-**October Marketing Intelligence** (OMI) account and streams real-time commerce
+**Corbel** (Corbel) account and streams real-time commerce
 signals — orders, refunds, customers, products, inventory, theme publishes and
 abandoned checkouts — to the October platform.
 
-This is **Surface 2** of OMI (the Shopify equivalent of the WordPress lead
+This is **Surface 2** of Corbel (the Shopify equivalent of the WordPress lead
 capture plugin). The code lives in `dev/october-mi-shopify/`; these docs live in
 `docs/october-mi-shopify/`.
 
@@ -15,7 +15,7 @@ capture plugin). The code lives in `dev/october-mi-shopify/`; these docs live in
   template (Remix + Polaris + App Bridge).
 - **Read-only**: it requests only read scopes and never writes to the store.
 - **Pairing-based**: after install, the merchant pastes a 24-character pairing
-  token from their October dashboard — the same uniform UX as the OMI WordPress
+  token from their October dashboard — the same uniform UX as the Corbel WordPress
   plugin — to link the store to their client account.
 - **Webhook-driven**: store activity is forwarded to the platform in real time
   via HMAC-verified webhooks.
@@ -135,7 +135,7 @@ data-request/redact are primarily relays; `shop/redact` performs local cleanup.
   unverified requests. A standalone, auditable implementation also lives in
   `app/utils/hmac.server.js` (`verifyShopifyHmac`) for any raw/custom endpoint.
 - Outgoing forwards to the platform: signed with HMAC-SHA256 over the request
-  body using `OMI_FORWARD_SECRET` and sent as `X-OMI-Signature` so the platform
+  body using `OMI_FORWARD_SECRET` and sent as `X-Corbel-Signature` so the platform
   can trust the source. See `API.md`.
 
 ## Deployment target

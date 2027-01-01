@@ -7,7 +7,7 @@ producing premium, SEO- and AI-optimised blog posts on a weekly cadence.**
 > October Marketing Platform plugin** (`dev/october-mi-wp`), not a separate standalone
 > plugin. The plugin is standalone-or-connected, modular, and uses Claude directly on the
 > client site. See **`PLATFORM-PLUGIN-ARCHITECTURE.md`** for the authoritative architecture
-> (module system, key/revocation model, OMI-side brief, security/speed posture). This
+> (module system, key/revocation model, Corbel-side brief, security/speed posture). This
 > document remains the reference for the **content pipeline and editorial method**; where
 > it describes a standalone plugin scaffold, defer to the architecture doc.
 

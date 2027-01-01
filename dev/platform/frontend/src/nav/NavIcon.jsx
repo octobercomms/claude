@@ -9,7 +9,7 @@ import React from 'react';
  * and panel to icons on this screen."
  *
  * The style is taken from the Studio mockup rather than invented beside it —
- * `docs/omi/briefs/produce-studio-mockup.html` draws its eight library tabs
+ * `docs/corbel/briefs/produce-studio-mockup.html` draws its eight library tabs
  * as 24-unit line glyphs at 1.5 stroke with no fill, and seven of the names
  * below are its own paths. The rest are drawn to match, so the two cannot
  * drift into two vocabularies.

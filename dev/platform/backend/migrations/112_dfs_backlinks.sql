@@ -1,7 +1,7 @@
 -- Phase E1 — Backlinks raw data pull (per client, every 3 days).
 --
 -- DataForSEO's Backlinks API went pay-as-you-go for everyone on 1 July 2026
--- (see docs/omi/dataforseo-july-2026.md). This lands the storage for the
+-- (see docs/corbel/dataforseo-july-2026.md). This lands the storage for the
 -- 3-day sweep: each cycle writes a fresh snapshot row-set stamped with a
 -- shared captured_at, so later phases (E2 summary panel, E3 new/lost diff,
 -- E4 press→backlink attribution) can trend over time and diff snapshots.

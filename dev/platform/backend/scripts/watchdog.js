@@ -12,7 +12,7 @@
 //
 // It deliberately lives OUTSIDE the git tree at /opt/omi-watchdog/, because
 // update.sh runs `git reset --hard` and would otherwise delete it mid-deploy.
-// This file is the canonical copy; see docs/omi/new-instance-runbook.md.
+// This file is the canonical copy; see docs/corbel/new-instance-runbook.md.
 //
 // Env (set in /opt/omi-watchdog/watchdog.env):
 //   SELF_NAME   label for this box, used in the subject line

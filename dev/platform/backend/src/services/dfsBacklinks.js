@@ -9,7 +9,7 @@
 // GATING: the DFS Backlinks API went pay-as-you-go for everyone on
 // 1 July 2026. Before then isUnlocked() is false and this throws a friendly
 // 503 instead of a billing error. Post-cutover it's a no-op guard.
-// See docs/omi/dataforseo-july-2026.md.
+// See docs/corbel/dataforseo-july-2026.md.
 
 const pool = require('../db');
 const dataForSEO = require('../connectors/dataforseo');

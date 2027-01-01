@@ -1,6 +1,6 @@
-# October Marketing Intelligence — WordPress plugin
+# Corbel — WordPress plugin
 
-`october-mi-wp` is **Surface 1** of the October Marketing Intelligence (OMI)
+`october-mi-wp` is **Surface 1** of the Corbel
 platform — the WordPress/WooCommerce plugin a client installs on their site.
 
 - **Code:** `dev/october-mi-wp/`
@@ -29,7 +29,7 @@ The only inbound surface is one narrowly-scoped REST route used to receive a
 
 1. Build a zip (`bin/build-zip.sh`) or download a release asset, then upload it
    under **Plugins → Add New → Upload Plugin**. Activate it.
-2. Go to **Tools → October Marketing Intelligence**.
+2. Go to **Tools → Corbel**.
 3. Paste the **24-character pairing token** from the October dashboard and click
    **Connect**.
 4. (Optional) Paste a GitHub fine-grained token (Contents: read on
@@ -92,17 +92,17 @@ Every outbound push carries:
 |---|---|
 | `X-Signature` | hex `HMAC-SHA256(raw_body, refresh_secret)` |
 | `X-Timestamp` | Unix seconds at send time (lets the platform reject replays) |
-| `X-OMI-Client` | the `client_id` issued at pairing |
-| `X-OMI-Version` | the plugin version |
+| `X-Corbel-Client` | the `client_id` issued at pairing |
+| `X-Corbel-Version` | the plugin version |
 | `Content-Type` | `application/json` |
 
 The platform recomputes the HMAC over the exact raw body and compares it (constant
 time) against `X-Signature`, checks `X-Timestamp` is within an acceptable window,
-and looks up the secret by `X-OMI-Client`.
+and looks up the secret by `X-Corbel-Client`.
 
 ## Admin UI
 
-**Tools → October Marketing Intelligence** shows:
+**Tools → Corbel** shows:
 
 - "Connected to: [client name]"
 - Last sync (relative time)

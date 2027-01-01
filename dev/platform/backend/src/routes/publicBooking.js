@@ -1,4 +1,4 @@
-// Public book-a-call endpoints (docs/omi/booking.md). No auth. Embedded on
+// Public book-a-call endpoints (docs/corbel/booking.md). No auth. Embedded on
 // octobercomms.com via a one-line loader, like the Growth Snapshot widget.
 //   GET  /slots                  → open times (ISO, UTC) + form options
 //   POST /                       → book: creates the Google Meet event

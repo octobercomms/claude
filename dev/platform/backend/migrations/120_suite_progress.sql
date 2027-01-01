@@ -1,5 +1,5 @@
 -- Process Rails — per-client manual completion overrides for the stepped
--- process navigation (see docs/omi/process-rails-plan.md). Status is
+-- process navigation (see docs/corbel/process-rails-plan.md). Status is
 -- derived-first from real data; this table only stores manual "mark done"
 -- overrides for steps that have no data signal to derive from.
 

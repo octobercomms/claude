@@ -1,5 +1,5 @@
 -- Video Studio — the auto-edit pipeline's data model (slice 1: platform side).
--- See docs/omi/video-autoedit-plan.md.
+-- See docs/corbel/video-autoedit-plan.md.
 --
 -- A project is one edit job: its raw clips, the chosen brand style preset, and
 -- the pipeline state. The actual editing runs on a DEDICATED WORKER box that

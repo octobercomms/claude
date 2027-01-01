@@ -3,7 +3,7 @@
 // The platform creates projects, takes clip uploads, and enqueues a pipeline
 // run. A dedicated worker box drains `video_jobs`. The claim/complete helpers
 // below are the contract that worker uses — kept here so the queue semantics
-// live in one place. See docs/omi/video-autoedit-plan.md.
+// live in one place. See docs/corbel/video-autoedit-plan.md.
 
 const pool = require('../db');
 const assets = require('./assets');

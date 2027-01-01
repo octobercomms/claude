@@ -277,7 +277,7 @@ const threw = async (fn) => {
 
   // --- the brief it all points at exists ----------------------------------
   const brief = path.join(root, '..', '..', '..', 'docs', 'omi', 'briefs', 'xero-write-freeze.md');
-  ok(fs.existsSync(brief), 'docs/omi/briefs/xero-write-freeze.md exists', brief);
+  ok(fs.existsSync(brief), 'docs/corbel/briefs/xero-write-freeze.md exists', brief);
   if (fs.existsSync(brief)) {
     const text = fs.readFileSync(brief, 'utf8');
     ok(/78,407\.20/.test(text), 'and records the amount');

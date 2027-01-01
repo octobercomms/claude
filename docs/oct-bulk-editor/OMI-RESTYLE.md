@@ -2,9 +2,9 @@
 
 The bulk editor grew to 21 columns and several stacked control bars, and the
 team found it hard to navigate. This pass restyles it to October's house design
-language (OMI) and reorganises the column controls.
+language (Corbel) and reorganises the column controls.
 
-## Design language (OMI)
+## Design language (Corbel)
 `assets/css/bulk-editor.css` now defines the October tokens **scoped to
 `.wbe-wrap`** (so nothing leaks into the rest of wp-admin) and uses them
 throughout:

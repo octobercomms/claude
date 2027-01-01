@@ -5,7 +5,7 @@
 // Why a script and not a migration: this moves bytes, not schema. It takes as
 // long as the uplink takes, it has to be resumable, and it has to run
 // repeatedly while the platform stays up on the disk store. Nothing about the
-// switch is automatic — docs/omi/loom-replacement-plan.md has the order.
+// switch is automatic — docs/corbel/loom-replacement-plan.md has the order.
 //
 //   node scripts/media-to-r2.js                     # dry run: what would be copied
 //   node scripts/media-to-r2.js --commit            # copy, verifying every object

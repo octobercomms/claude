@@ -199,7 +199,7 @@ The deliberate, staged, reversible switch from adoption mode to native.
 - **Retire the staff SPA** (`dev/october-platform`): remove the dashboard
   "Platform" link (`platform_url`) and CORS origin (`platform_origins`), redirect
   the domain, archive (do not delete), after confirming nothing one-of-a-kind is
-  lost. **Do not touch `dev/platform` (OMI).**
+  lost. **Do not touch `dev/platform` (Corbel).**
 - **Retire Check & Log Email**: add the global `wp_mail` capture + an "Email log"
   admin screen (browse / search / resend) on the existing `Mail/EmailLog.php`
   engine; keep retention/prune and access control on.

@@ -1,4 +1,4 @@
-// Book-a-call for October (docs/omi/booking.md).
+// Book-a-call for October (docs/corbel/booking.md).
 //
 //   slots()            → open start times from the availability rules minus
 //                        Google Calendar busy blocks and existing bookings

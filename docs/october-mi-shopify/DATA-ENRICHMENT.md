@@ -1,6 +1,6 @@
 # Shopify data enrichment — platform-side plan
 
-How much of a connected Shopify store's data OMI actually *uses*, and the
+How much of a connected Shopify store's data Corbel actually *uses*, and the
 staged plan for widening it. This is the platform-side companion to the app
 docs in this folder: the app (Surface 2) streams the signals; this note is
 about what the platform does with them on the Data page and in reports.
@@ -14,7 +14,7 @@ shape so everything downstream treats them the same:
   connector (aggregates HMAC-verified webhook events from
   `shopify_app_events`).
 
-**Advisory-first.** Every tier below is read-only. OMI reads store data and
+**Advisory-first.** Every tier below is read-only. Corbel reads store data and
 turns it into insight; it never writes back to Shopify. Write-back (tagging
 customers, drafting products, editing inventory) is a deferred, explicit
 opt-in — see *Deferred* at the end — and would require new scopes and a
@@ -83,7 +83,7 @@ Each is a read-only *skill* the analyst can run; none writes to the store.
 
 Anything that mutates the store — customer tagging, draft products, inventory
 edits, price changes — stays out of scope. It would need new write scopes, a
-per-client consent step surfaced in the connector UI, and an audit trail. OMI
+per-client consent step surfaced in the connector UI, and an audit trail. Corbel
 stays advisory unless the client explicitly turns a specific write action on.
 
 ## Files

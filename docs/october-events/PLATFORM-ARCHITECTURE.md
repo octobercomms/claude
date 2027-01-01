@@ -1,9 +1,9 @@
 # Unified festival platform — architecture and build spec
 
 > **PARKED (2026-10-11).** This describes a standalone, non-WordPress,
-> multi-tenant application that also merges OMI. Both premises now conflict with
+> multi-tenant application that also merges Corbel. Both premises now conflict with
 > the committed direction: **productize in place, do not fork** (the plugin is
-> the product, the festival is tenant one), and **OMI stays a separate live
+> the product, the festival is tenant one), and **Corbel stays a separate live
 > product** (no merge, per `../../CLAUDE.md` and the owner's decision). Kept for
 > reference as a future aspiration only. It is **not** an active plan. The live
 > productization path is `PRODUCTISATION-PLAN.md` / `GO-TO-MARKET.md`, tenant
@@ -28,12 +28,12 @@ one slice. The unified product is the "why this and not five tools" answer.
 - **October Events** (`dev/october-events`): listings, submission and approval,
   ticketing, volunteers with shifts and reminders, membership, check-in, the
   self-serve organiser engine from `SELF-SERVE-PLATFORM-2027.md`.
-- **OMI marketing tools** (from `dev/platform`): the marketing intelligence
+- **Corbel marketing tools** (from `dev/platform`): the marketing intelligence
   capability, lifted into this product as modules.
 
 ### How the merge is done (decided: composition, not fusion)
 
-- **Two codebases, one composed product.** October Events and OMI stay as
+- **Two codebases, one composed product.** October Events and Corbel stay as
   separate engines, each maintainable on its own. A **front-end app composes them
   into a single product** the customer experiences as one: one website, one
   signup, one login, one price. This suits running two engines that already work
@@ -43,8 +43,8 @@ one slice. The unified product is the "why this and not five tools" answer.
   events engine's contact record, the joined-up promise (and the segmentation
   being sold) breaks. This shared spine, not the front end alone, is what makes
   two codebases behave as one product.
-- **Do not destabilise the live engines.** The existing OMI (`dev/platform`) keeps
-  its own users and roadmap. Respect the `CLAUDE.md` rule keeping OMI and nvelope
+- **Do not destabilise the live engines.** The existing Corbel (`dev/platform`) keeps
+  its own users and roadmap. Respect the `CLAUDE.md` rule keeping Corbel and nvelope
   branding separate: the composed product carries neither brand by default, brand
   is per tenant.
 
@@ -80,7 +80,7 @@ One codebase, clear seams:
 | Volunteers | Opportunities, shifts, signups, reminders |
 | Membership | Tiers, renewal, member rates, entitlement checks |
 | Contacts (CRM spine) | One person record, tagged by role (section 6) |
-| Marketing intelligence | The OMI capability, ported |
+| Marketing intelligence | The Corbel capability, ported |
 | Comms | Email and SMS sending through a provider pipe |
 | Billing | October's subscription fee (section 5) |
 | Admin + config | Per-tenant brand, module flags, settings |
@@ -178,7 +178,7 @@ conversations do.
    the isolation test suite. Nothing else is safe to build until this holds.
 3. **Core modules:** listings/submission, ticketing, volunteers, membership,
    comms. The MVP a festival can actually run on.
-4. **Marketing intelligence:** port the OMI capability as modules.
+4. **Marketing intelligence:** port the Corbel capability as modules.
 5. **Security review, then open to market** with the first client already live as
    a reference.
 
@@ -190,7 +190,7 @@ than to a guess.
 1. Tenancy model: shared DB with row scoping (recommended) vs DB-per-tenant.
 2. The new product's name and its repo home (`dev/<name>` + `docs/<name>` per the
    two-folder rule).
-3. Which OMI modules make the launch MVP vs a later phase.
+3. Which Corbel modules make the launch MVP vs a later phase.
 4. Stack choice for the standalone app (language, framework, hosting).
 5. The three named prospect festivals (still open from `PRODUCTISATION-PLAN.md`),
    which set the MVP module list.

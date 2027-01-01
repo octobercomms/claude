@@ -41,7 +41,7 @@ The child theme is not cosmetic. It carries the per-studio tracking injection, t
 - `StackCache` — Stack CP host cache wrapper. **Caching.**
 - `zz-ocf-flush.php` — no version or author header. Name suggests an October Comms Forms cache flush. Contents not readable from the admin UI.
 
-**Caching note:** StackCache sits at host level. Anything OMI writes into the site will need a cache flush path, and `zz-ocf-flush.php` is probably already doing that for forms.
+**Caching note:** StackCache sits at host level. Anything Corbel writes into the site will need a cache flush path, and `zz-ocf-flush.php` is probably already doing that for forms.
 
 ---
 
@@ -226,7 +226,7 @@ URL pattern is `/studio/{post_slug}/`. All seven studios are published.
 
 **Defined but effectively dead:** every `panel_*`, `about_heading_1`, `about_text_*`, `how_we_work_*`, `project_*_heading`, `project_*_text`, `call_to_action_*`, `quiz_button_text`, `learn_button_text`, `learn_button_text_2`, and the whole `qualified`, `not_ready` and `out_of_scope` tabs. Empty on all three samples. The copy you see on the live pages for those sections is coming from the template, not from these fields.
 
-That last group is 30-odd of the 91 fields. For OMI, the write surface that actually changes a page is roughly 25 fields, not 91.
+That last group is 30-odd of the 91 fields. For Corbel, the write surface that actually changes a page is roughly 25 fields, not 91.
 
 ---
 
@@ -331,7 +331,7 @@ Seven steps, 11 questions. Form JSON version 1, mode `standard`.
 | 6 | Contact | `s_smr46gui` | `q_edgde32s` short_text; `q_q2lueupm` email; `q_k8j9a9ni` address |
 | 7 | Source | `s_821voty8` | `q_dm6dyxpa` short_text |
 
-Question IDs are generated slugs, not semantic keys. Useful detail: because the client forms were duplicated from one master, the IDs are **stable across forms** — `q_edgde32s` is the first-name field in both 1944 and 1945. That gives OMI a usable contract, as long as nobody rebuilds a form from scratch.
+Question IDs are generated slugs, not semantic keys. Useful detail: because the client forms were duplicated from one master, the IDs are **stable across forms** — `q_edgde32s` is the first-name field in both 1944 and 1945. That gives Corbel a usable contract, as long as nobody rebuilds a form from scratch.
 
 ### Where submissions go
 
@@ -453,7 +453,7 @@ In order, to launch one new client:
 - Forms are duplicated, so an edit to the master never reaches the copies.
 - Nothing stops publishing a studio with no form, no pixels, no Brevo list or no PDFs. Three clients are live in exactly that state.
 
-### Where OMI gets the most leverage
+### Where Corbel gets the most leverage
 
 PDF generation and upload with the correct filename convention, plus writing the studio meta in one transaction so the Brevo ID, the form shortcode and the hub slug cannot drift. Steps 2, 4, 6, 9, 11 and 13 are the whole job.
 
@@ -465,7 +465,7 @@ PDF generation and upload with the correct filename convention, plus writing the
 2. **Elementor template display conditions.** The Layout Builder reports Single, Archive and Footer as "No Instance", which contradicts what the live pages do. I did not open the Elementor editor to check, because that risks a write.
 3. **Whether Site Kit injects a GA4 tag.** It reports Analytics connected, but no GA4 config call appears in the source of the pages I checked. If GA4 is genuinely not firing, the measurement gap is larger than the empty `ga4_id` fields suggest.
 4. **`zz-ocf-flush.php`.** A must-use plugin with no header, running on every request. Name suggests an October Forms cache flush. Contents not readable from the admin UI.
-5. **Whether any of the dead landing fields are read by the template as fallbacks.** Thirty-odd fields are empty on all three studios sampled. They may be genuinely unused, or they may be optional overrides on template defaults. That changes whether OMI should write them.
+5. **Whether any of the dead landing fields are read by the template as fallbacks.** Thirty-odd fields are empty on all three studios sampled. They may be genuinely unused, or they may be optional overrides on template defaults. That changes whether Corbel should write them.
 
 Smaller uncertainty: I sampled three studios of seven. Andrew Paine, S G / D, nvelope Architects and Manolo were only checked for their form embed.
 
@@ -483,7 +483,7 @@ Smaller uncertainty: I sampled three studios of seven. Andrew Paine, S G / D, nv
 - **LOLO's `studio_calendar_embed` holds both a Google Calendar iframe and a Calendly widget.** Calendly's script also loads on studio pages that do not use it.
 - **The Studio post type has "Delete metadata" switched on.** Removing a field definition deletes its stored data.
 - **Four pages exist outside the client structure:** Ads, Documents, Onboarding, Cost Calculator. Worth confirming whether any are publicly reachable.
-- **JetEngine has an MCP Server tab** in its dashboard. If that is a native MCP endpoint, it may be a faster route for OMI than a custom connector.
+- **JetEngine has an MCP Server tab** in its dashboard. If that is a native MCP endpoint, it may be a faster route for Corbel than a custom connector.
 - **JetEngine needs an update** and is flagged as such in the plugins list.
 - **A typo is live on every advice hub:** "Want answers tailored to your proiect?"
 - The advice hub CTA cites "what 106 homeowners said they value" on every client's hub, identically.

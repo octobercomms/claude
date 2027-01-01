@@ -7,7 +7,7 @@
 //   2. Loom's (undocumented) transcoded-url endpoint — a fallback that only
 //      works when the video has downloads enabled.
 // Either way, a per-link failure surfaces the real reason so the caller can fall
-// back to a manual file upload. See docs/omi/loom-replacement-plan.md.
+// back to a manual file upload. See docs/corbel/loom-replacement-plan.md.
 
 const axios = require('axios');
 const { spawn } = require('child_process');

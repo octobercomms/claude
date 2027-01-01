@@ -2,7 +2,7 @@
  * The outcomes loop end to end, against a real database.
  *
  * Not in CI: the runner has no Postgres, and a test that SKIPs is a test that
- * is not running. Run it locally per docs/omi/agent-guide.md §3:
+ * is not running. Run it locally per docs/corbel/agent-guide.md §3:
  *
  *   DB_HOST=localhost DB_NAME=omi DB_USER=omi DB_PASSWORD=omi \
  *     node tests/reel-outcomes.db.test.js

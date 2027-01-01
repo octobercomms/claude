@@ -25,7 +25,7 @@ const axios = require('axios');
 // Honest and specific. Never a browser string and never a named AI crawler:
 // several of these sites disallow ClaudeBot, GPTBot and the rest by name, and
 // claiming to be a browser to get past a refusal is out of bounds (hard rule 5
-// in docs/omi/briefs/opportunity-radar.md). A source that genuinely needs a
+// in docs/corbel/briefs/opportunity-radar.md). A source that genuinely needs a
 // different UA carries one in parser_config.user_agent, set by a person.
 const USER_AGENT = 'OctoberOMI-OpportunityRadar/1.0 (+https://octobercomms.com)';
 

@@ -1,4 +1,4 @@
--- Sales pipeline + proposal engine (docs/omi/sales-pipeline.md).
+-- Sales pipeline + proposal engine (docs/corbel/sales-pipeline.md).
 -- Builds on Snapshot Studio: a snapshot_lead is the pipeline record from the
 -- homepage report through to sign-up. Proposals hang off a lead; the proof
 -- library feeds per-prospect matching; views give section-level engagement

@@ -5,7 +5,7 @@
 **Author:** scoping pass, 2026-06-09
 
 This document scopes a new **PR (Public Relations)** capability for the
-October Outreach plugin (the "October Marketing Intelligence" app).
+October Outreach plugin (the "Corbel" app).
 
 ### Build status
 - ✅ **Phase 0–1** (merged): `segment` split, gated PR menu, `oo_editorial_log`
@@ -24,7 +24,7 @@ October Outreach plugin (the "October Marketing Intelligence" app).
   (per-client scoping, search) and per-journalist drill-down with coverage
   history.
 - ❌ **Notion API sync — dropped.** October is retiring Notion for this; the
-  one-time CSV import is the migration, OMI is the sole system of record.
+  one-time CSV import is the migration, Corbel is the sole system of record.
 - ✅ **Phase 4a** (merged): `oo_clients` (name, unguessable token, alert
   email, cadence) + Clients admin page; public **token portal** (`/?oo_pr=…`)
   showing Published + positive pipeline, never internal notes, with CSV
@@ -49,7 +49,7 @@ October Outreach plugin (the "October Marketing Intelligence" app).
 - ✅ **Phase 8 — REST API** (this branch): `OO_REST` exposes the PR data on
   `oo/v1` (stats, editorial-log [GET+POST], journalists [+detail], outlets,
   clients), authed by a logged-in admin **or** an `X-OO-Key` header matching the
-  Settings key. The shared gateway for the OMI front-end **and** the Gmail
+  Settings key. The shared gateway for the Corbel front-end **and** the Gmail
   add-on. Settings card to view/regenerate the key.
 - ✅ **Phase 9 — press-release wizard (authoring + sign-off)** (this branch):
   Press Releases under the PR menu; brief → `OO_Claude::write_press_release_draft`
@@ -80,8 +80,8 @@ October Outreach plugin (the "October Marketing Intelligence" app).
   REST endpoints `GET /lookup` + `POST /contacts`. Deploy docs in
   `docs/oo-gmail-addon`. (Plugin v3.19.0.)
 - ✅ **All plugin-side dev complete.**
-- ✅ **Phase 14 — OMI front-end (read-first)** (merged): backend proxy
-  (`/api/pr/*`, keeps the OMI key server-side) over the plugin's REST API.
+- ✅ **Phase 14 — Corbel front-end (read-first)** (merged): backend proxy
+  (`/api/pr/*`, keeps the Corbel key server-side) over the plugin's REST API.
 - ✅ **Phase 15 — PR as a per-client tab** (merged): PR is a tab inside a client
   (`/clients/:id/pr`).
 
@@ -89,17 +89,17 @@ October Outreach plugin (the "October Marketing Intelligence" app).
 
 The platform was depending on the WordPress plugin (proxying its REST API, with a
 manual API-key handoff) — awkward, and it meant the platform couldn't run PR on
-its own. **Decision: build PR natively in OMI (Postgres + Node), keep the
+its own. **Decision: build PR natively in Corbel (Postgres + Node), keep the
 WordPress plugin running in parallel.** The platform becomes a second, independent
 system of record (linked to clients by FK, not a free-text name), and the
-OMI proxy/key are gone.
+Corbel proxy/key are gone.
 
 - ✅ **Native Phase 1** (this branch): Postgres schema (`pr_outlets`,
   `pr_contacts`, `pr_editorial_log` — migration `070`); native `/api/pr/clients/:id/*`
   endpoints (stats, editorial-log, journalist analytics) with the platform's
   auth/client-access middleware; CSV import of the editorial log (same parser
   behaviour as the plugin, validated on the real 4,371-row export); the client
-  PR tab now reads native endpoints + has an import button. Removed the OMI
+  PR tab now reads native endpoints + has an import button. Removed the Corbel
   proxy and its Settings fields.
 - ✅ **Native Phase 2–4** (merged): AI outlet dedup, journalist/outlet profile
   pages (notes, availability/return date, photo, Claude beats/summary), and the
@@ -124,20 +124,20 @@ OMI proxy/key are gone.
 - ⬜ Native next (optional): distribution hand-off (approved release → pitch
   campaign) and a Gmail add-on against the native API.
 
-### Architecture: dual-surface (plugin + OMI) — confirmed direction
+### Architecture: dual-surface (plugin + Corbel) — confirmed direction
 
 The PR module should be usable in **both** the WordPress plugin **and**
-platform.octobercomms.com (OMI). To avoid duplicating business logic:
+platform.octobercomms.com (Corbel). To avoid duplicating business logic:
 
 - **WordPress plugin = single source of truth + backend** (all data, dedup,
   analytics, portal, reports, monitor — already built here).
 - **Plugin exposes a REST API** (`/wp-json/oo/v1/…`, authenticated) — the same
   API the Gmail add-on needs.
-- **OMI consumes that API** and renders the PR module inside the platform
+- **Corbel consumes that API** and renders the PR module inside the platform
   UI. Same data, two front-ends, no logic duplication.
 
 Workstream order: keep completing backend features in the plugin → stand up the
-REST API → build the OMI front-end against it. (New dedicated track.)
+REST API → build the Corbel front-end against it. (New dedicated track.)
 
 > **This is an AI-powered *Smart PR system*, not a database.** A database is
 > something you maintain; a smart system does the work *for* you — it watches for
@@ -196,7 +196,7 @@ to the right people.
   cheap/instant sources land first and paid sources follow. **Print/magazine
   (Cafeyn/Readly) is a separate later track** — see §6 for why (no self-serve
   API; DRM/ToS rule out browser scraping).
-- **Editorial log: OMI is the system of record** (not Notion) — so journalist
+- **Editorial log: Corbel is the system of record** (not Notion) — so journalist
   contacts and coverage live together and can be joined for analytics. A one-time
   **CSV import** migrates the existing 4,371-row log in (Notion is being retired
   for this — no ongoing API sync); clients get self-serve **token URLs +
@@ -204,7 +204,7 @@ to the right people.
 - **Profiles + Gmail capture:** dedicated outlet & journalist profile pages
   (coverage history, Claude summary/tags, notes, maternity/availability, photo —
   §5.2), and a **Gmail "log this thread" button** so real conversations reach the
-  log (a separate Workspace Add-on talking to a new OMI REST API — §6).
+  log (a separate Workspace Add-on talking to a new Corbel REST API — §6).
 - **Master import + AI dedup:** import October's two Notion master databases
   (**1,581 publications**, **2,181 press contacts** with bylines) and clean the
   heavy duplication (`Dezeen`/`Dezeen.com`/`Dazeen`, `DO NOT USE` flags, etc.)
@@ -418,7 +418,7 @@ Its columns map almost 1:1 onto the model already proposed here — crucially,
 **Press Contact** and **Publication name** are relations, i.e. the media database
 and the log are already entangled. That is the key decision driver (below).
 
-### Decision: OMI is the system of record (not Notion)
+### Decision: Corbel is the system of record (not Notion)
 
 The team currently keeps this log in Notion, deliberately separate from the app.
 But the value October actually wants — *"which journalists cover us most, when
@@ -426,12 +426,12 @@ did X last feature this client, who's gone quiet"* — is a **join between conta
 and coverage**. That join only exists if coverage lives in the same database as
 the contacts. Syncing a flattened copy to Notion (or vice-versa) throws it away.
 
-**So coverage/the editorial log moves into OMI, with `contact_id` and `outlet_id`
+**So coverage/the editorial log moves into Corbel, with `contact_id` and `outlet_id`
 as first-class foreign keys.** Migration is a **one-time CSV import** of the
 exported log — each row resolves its `Press Contact` → an `oo_contacts` row
 (`segment = media`, created if missing) and its `Publication` → an `oo_outlets`
 row, by name. **October is retiring Notion for this workflow**, so there is *no*
-ongoing Notion API sync — OMI is the sole home (decision confirmed; the
+ongoing Notion API sync — Corbel is the sole home (decision confirmed; the
 earlier Notion-API option is dropped).
 
 > The exported log columns (`Story Title, Client, Country, Interview Date,
@@ -545,7 +545,7 @@ log. We close that gap so the log reflects *what's actually happening*, not just
 outcomes. Three routes, in build order:
 
 1. **⚡ Gmail Add-on — contextual sidebar (recommended v1).** A Google Workspace
-   Add-on ("OMI for Gmail", Apps Script/CardService) that opens a **right-hand
+   Add-on ("Corbel for Gmail", Apps Script/CardService) that opens a **right-hand
    sidebar in context**. Gmail's `onGmailMessageOpen` trigger hands the add-on the
    sender/subject/thread when you open a message; the card then shows, at a glance:
    - **Journalist panel** — photo, outlet, beats, **availability (incl. the
@@ -554,7 +554,7 @@ outcomes. Three routes, in build order:
    - **Publication panel** — Claude summary, topic tags, recent coverage with this
      client.
    - **Edit in place** — quick-edit notes, availability/maternity toggle, beats
-     (CardService form inputs → callback → OMI REST update). Deeper edits deep-link
+     (CardService form inputs → callback → Corbel REST update). Deeper edits deep-link
      to the full profile (§5.2).
    - **Log this thread** — one tap: Claude reads the thread and pre-fills client +
      status + one-line outcome (reusing `OO_Claude::classify_reply()`); confirm
@@ -577,7 +577,7 @@ outcomes. Three routes, in build order:
      This makes the always-open sidebar the **shared capture surface for the whole
      contacts DB** — both the Email/Outreach and PR modules — reinforcing the
      media/commercial split in §4.
-   - All via a new **authenticated OMI REST endpoint**
+   - All via a new **authenticated Corbel REST endpoint**
      (`/wp-json/oo/v1/...`); journalist matched by email (alias-aware).
    - Separate deployable per the two-folder rule: `dev/oo-gmail-addon/` (+
      `docs/oo-gmail-addon/`). Minimal Gmail scope — only the open message, **not**
@@ -596,9 +596,9 @@ outcomes. Three routes, in build order:
    needs the Gmail-API watch/push in route 3.)*
 2. **Forward / BCC ingest address (zero-friction fallback).** A dedicated mailbox
    (e.g. `log@inbox.octobercomms.com`); forward a thread or BCC it when pitching.
-   OMI ingests it (REST relay or IMAP poll), Claude parses + matches + logs.
+   Corbel ingests it (REST relay or IMAP poll), Claude parses + matches + logs.
    Works from **any client incl. mobile**, no add-on install — good for "on the go".
-3. **Gmail API OAuth sync (later, heavier).** OMI connects to the account and,
+3. **Gmail API OAuth sync (later, heavier).** Corbel connects to the account and,
    via `users.watch` + Pub/Sub push, gets notified when a **linked thread** gets a
    new reply — re-classifying and advancing status **in the background**, with no
    need to open the email. This is what makes "it auto-updates by itself" fully
@@ -824,11 +824,11 @@ include `user_id bigint NOT NULL DEFAULT 0` from day one to avoid reworking them
 | **6** | Move press-release flow into PR + authoring/sign-off wizard | 4–6 days |
 | **6b** | Outlet & journalist **profile pages** (coverage history, Claude summary/tags, notes, maternity/availability, photo) | 4–6 days |
 | **7** | Journalist Finder (media variant of contact finder) + extend byline catalogue + Claude beat tagging | 5–8 days |
-| **8** | **Gmail Add-on**: OMI REST API + contextual sidebar (journalist/publication summary, edit-in-place), "log thread" + living-link status auto-advance on open, **add unknown senders into media/commercial segment**; forward/BCC fallback | 9–13 days |
+| **8** | **Gmail Add-on**: Corbel REST API + contextual sidebar (journalist/publication summary, edit-in-place), "log thread" + living-link status auto-advance on open, **add unknown senders into media/commercial segment**; forward/BCC fallback | 9–13 days |
 | **8b** | Gmail API OAuth sync — background status auto-advance via watch/push (heavier — Google verification) | 6–9 days |
 
 Phases are independently shippable. Phase 0 unblocks everything; **Phases 1–4 are
-the new priority spine** — getting October's existing log into OMI and giving
+the new priority spine** — getting October's existing log into Corbel and giving
 clients self-serve access is the highest-value, lowest-risk slice. Press-release
 authoring and live monitoring (5–7) build on top once the log + media graph exist.
 
@@ -839,7 +839,7 @@ authoring and live monitoring (5–7) build on top once the log + media graph ex
 ### Resolved (from scoping Q&A)
 - **Media database:** build our own, reuse existing infra. *(no 3rd-party licence in v1)*
 - **Coverage sources:** all of them, phased; print/magazine is a separate later track.
-- **Editorial log source of truth:** **OMI**, not Notion — to keep the
+- **Editorial log source of truth:** **Corbel**, not Notion — to keep the
   contacts↔coverage join. Migration is a one-time CSV import; **Notion is being
   retired for this, no API sync.**
 - **Client public view:** **Published + pipeline, no internal notes.**

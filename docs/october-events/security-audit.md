@@ -2,7 +2,7 @@
 
 **Scope:** the `october-events` WordPress plugin (`dev/october-events`) and its
 companion platform SPA (`dev/october-platform`). Read-only audit, run with the
-`october-security` skill (same playbook as the OMI audit). Evidence is given as
+`october-security` skill (same playbook as the Corbel audit). Evidence is given as
 `file:line`. Verdicts: ✅ pass · ⚠️ gap/risk · ❌ vulnerability.
 
 **Bottom line.** The money paths and customer data-isolation are solid — server-side
