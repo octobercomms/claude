@@ -109,6 +109,17 @@ if ! DB_NAME="$TEMPLATE" node migrations/run.js >/tmp/omi-dbtest-migrate.log 2>&
   exit 1
 fi
 
+# organisation_id is NOT NULL with no default, so that production refuses a row
+# with no tenant. Test suites are not about tenancy and should not each carry
+# tenancy boilerplate, so the template gets a default; production never does.
+# tenant-isolation.db.test.js sets organisations explicitly and is the suite
+# that actually proves separation.
+if ! DB_NAME="$TEMPLATE" node tests/apply-test-defaults.js >/tmp/omi-dbtest-defaults.log 2>&1; then
+  echo "Could not apply the test-only organisation defaults. Last lines:"
+  tail -5 /tmp/omi-dbtest-defaults.log
+  exit 1
+fi
+
 pass=0; fail=0; failed=()
 for name in $SUITES; do
   f="tests/$name.db.test.js"

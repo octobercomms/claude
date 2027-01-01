@@ -48,8 +48,11 @@ ALTER TABLE clients ADD COLUMN IF NOT EXISTS organisation_id UUID REFERENCES org
 ALTER TABLE users   ADD COLUMN IF NOT EXISTS organisation_id UUID REFERENCES organisations(id);
 
 -- Backfill: everything that exists today belongs to October.
-INSERT INTO organisations (name, slug, is_active)
-VALUES ('October Communications', 'october', TRUE)
+-- October's id is fixed rather than generated. Fixtures, seeds and the
+-- super-admin tooling all need to name the first organisation, and a known
+-- constant beats each of them running a subquery to find out which row it is.
+INSERT INTO organisations (id, name, slug, is_active)
+VALUES ('0c70be40-0000-4000-8000-000000000001', 'October Communications', 'october', TRUE)
 ON CONFLICT (slug) DO NOTHING;
 
 UPDATE clients SET organisation_id = (SELECT id FROM organisations WHERE slug = 'october')

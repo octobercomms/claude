@@ -201,6 +201,14 @@ jobs:
             exit 1
           fi
           tail -1 /tmp/second-run.log
+      # organisation_id is NOT NULL with no default, so production refuses a row
+      # with no tenant. The plain tests below insert clients and users and are
+      # not about tenancy, so this job's database gets the same test-only
+      # default that tests/run-db-tests.sh applies to its template. Production
+      # never gets it: the helper is under tests/ and is called from nowhere
+      # else, so it cannot reach a real database by accident.
+      - name: Test-only organisation defaults
+        run: node tests/apply-test-defaults.js
       - name: Press segments
         run: node tests/press-segments.test.js
       - name: Press audience routes
