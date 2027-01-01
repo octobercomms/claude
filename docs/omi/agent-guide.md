@@ -5520,3 +5520,33 @@ untested and the six db suites always failed here with ECONNREFUSED.
 Test a migration that backfills against **populated** tables, not just a fresh
 database. On an empty one a backfill plus `SET NOT NULL` passes trivially and
 tells you nothing about the database it will actually run on.
+
+## An error message can send you to the wrong place entirely (1 Jan 2027)
+
+Two reels sat in the Swipe file marked Failed, and the message told the
+operator to refresh their Instagram session cookie. That advice could never
+have worked. Both were `/share/` links, and yt-dlp has no extractor for them:
+its Instagram pattern requires a `/p/`, `/reel/` or `/tv/` segment, so
+extraction fails before the cookie is read. Nothing about the session was
+wrong.
+
+The classifier in `swipeProcessor.js` maps a broad set of yt-dlp noise to the
+login-required message, and an unsupported URL lands in it. So the app
+confidently named a cause that had nothing to do with the failure, and the
+obvious next step — refresh the cookie, hit Retry — fails the same way forever.
+
+Two things worth carrying forward. First, what changed was outside the app:
+Instagram's mobile share sheet now hands out short `/share/` links where
+copying the address still gives `/reel/<id>/`. The operator's habit had not
+changed, so nothing told them anything had. When a pipeline depends on another
+company's URL format, that format is an input that can change without warning,
+and the failure will look like a bug in your own code.
+
+Second, check the claim before you act on the message. Reading yt-dlp's actual
+`_VALID_URL` pattern settled it in one command, and ruled out the upgrade that
+looked like the obvious fix: the current release has no share extractor either.
+
+`resolveShareUrl()` now normalises these before yt-dlp sees them, and
+`tests/swipe-share-links.test.js` pins yt-dlp's real pattern and asserts that
+every rewrite is something that pattern accepts. If yt-dlp changes it, that
+test fails rather than a reel quietly failing months later.

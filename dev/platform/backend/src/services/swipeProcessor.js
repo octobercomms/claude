@@ -45,6 +45,48 @@ function cookieArgs(dir, sessionId) {
   return ['--cookies', file];
 }
 
+// Instagram's mobile share sheet hands out short /share/ links, and yt-dlp has
+// no extractor for them — its Instagram pattern requires a /p/, /reel/ or /tv/
+// segment, so a share link fails before the session cookie is ever consulted.
+// Resolving it here also future-proofs the next short form Instagram invents.
+//
+// Two shapes, and only one of them needs the network:
+//   /share/reel/<id>  → rewrite in place
+//   /share/<token>    → follow the redirect Instagram serves
+const SHARE_TYPED = /^https?:\/\/(?:www\.)?instagram\.com\/share\/(p|tv|reels?)\/([^/?#&]+)/i;
+const SHARE_SHORT = /^https?:\/\/(?:www\.)?instagram\.com\/share\/[^/?#&]+/i;
+const CANONICAL = /\/(p|tv|reels?)\/[^/?#&]+/i;
+
+async function resolveShareUrl(url, sessionId) {
+  const typed = SHARE_TYPED.exec(url || '');
+  if (typed) return `https://www.instagram.com/${typed[1].toLowerCase()}/${typed[2]}/`;
+  if (!SHARE_SHORT.test(url || '')) return url;
+
+  // redirect:'manual' rather than 'follow' so we stop at the canonical address
+  // instead of pulling down a page we never read.
+  let current = url;
+  for (let hop = 0; hop < 5; hop++) {
+    let res;
+    try {
+      res = await fetch(current, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          // Instagram serves the redirect to something that looks like a phone;
+          // a bare fetch gets the login wall instead.
+          'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+          ...(sessionId ? { cookie: `sessionid=${String(sessionId).trim()}` } : {}),
+        },
+      });
+    } catch (e) { throw Object.assign(new Error(`share link unresolved: ${e.message}`), { shareLink: true }); }
+    const next = res.headers.get('location');
+    if (!next) break;
+    current = new URL(next, current).toString();
+    if (CANONICAL.test(current)) return current.split('?')[0];
+  }
+  throw Object.assign(new Error('share link unresolved'), { shareLink: true });
+}
+
 // Best-effort title + duration (seconds) in one metadata call.
 async function fetchMeta(url, extra = []) {
   try {
@@ -111,6 +153,8 @@ function friendlyError(raw) {
     return 'Couldn’t pull the audio from this video — it may have no sound or use an unusual format. Try Retry; if it keeps failing, the reel is likely audio-less.';
   if (/private|age.?restricted|sign in to confirm/.test(m))
     return 'This post is private or age-restricted, so it can’t be downloaded.';
+  if (/share link unresolved/.test(m))
+    return 'Instagram’s share link couldn’t be opened. Open the reel in Instagram and copy the address from the browser (it looks like instagram.com/reel/…), then save that instead.';
   if (/no speech/.test(m)) return String(raw);   // already clear
   return 'Couldn’t process this video. ' + String(raw || '').replace(/\s+/g, ' ').slice(0, 160);
 }
@@ -145,13 +189,14 @@ async function transcribe(audioPath, apiKey) {
 
 async function processOne(item, apiKey) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `swipe-${item.id}-`));
-  let cookies = [], title = null;
+  let cookies = [], title = null, url = item.url;
   try {
     const sid = (await getSetting('IG_SESSIONID')) || process.env.IG_SESSIONID;
     cookies = cookieArgs(dir, sid);
-    const meta = await fetchMeta(item.url, cookies);
+    url = await resolveShareUrl(item.url, sid);
+    const meta = await fetchMeta(url, cookies);
     title = meta.title;
-    const audioPath = await downloadAudio(item.url, cookies, dir);
+    const audioPath = await downloadAudio(url, cookies, dir);
     if (!fs.existsSync(audioPath)) throw new Error('Could not fetch this video (private, age-gated, or login required).');
     const transcript = await transcribe(audioPath, apiKey);
     if (!transcript) throw new Error('No speech could be transcribed from this video.');
@@ -166,7 +211,7 @@ async function processOne(item, apiKey) {
     const noMedia = err.audioLess || /no video formats|there is no video|not a video|no video could be found/i.test(err.message);
     if (noMedia) {
       try {
-        const caption = await fetchCaption(item.url, cookies);
+        const caption = await fetchCaption(url, cookies);
         if (caption && caption.replace(/\s+/g, ' ').trim().length >= 20) {
           await swipeFile.saveTranscript(item.id, { transcript: caption, title, source: 'caption' });
           console.log(`[swipe] ✓ item ${item.id} idea card from caption (${caption.length} chars)`);
@@ -207,4 +252,4 @@ async function processQueue() {
 // Fire-and-forget kick (used right after an item is created, for responsiveness).
 function kick() { processQueue().catch(() => {}); }
 
-module.exports = { processQueue, kick };
+module.exports = { processQueue, kick, resolveShareUrl };

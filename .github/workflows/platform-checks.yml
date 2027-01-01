@@ -288,6 +288,8 @@ jobs:
         run: node tests/design-studio.test.js
       - name: Guard — the type scale editor reaches every token, and offers no weight the font lacks
         run: node tests/type-scale.test.js
+      - name: Guard — an Instagram share link resolves to something yt-dlp accepts
+        run: node tests/swipe-share-links.test.js
       - name: Guard — the content autopilot drafts to WordPress and can never publish
         run: node tests/content-autopilot.test.js
       - name: Guard — drafts are written to Yoast's own thresholds, and the right page type
