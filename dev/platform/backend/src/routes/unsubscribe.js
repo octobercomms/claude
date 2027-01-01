@@ -9,6 +9,7 @@
 // Legacy links without a client_id fall back to marking every membership.
 
 const express = require('express');
+const { runForClient } = require('../tenantScope');
 const crypto = require('crypto');
 const pool = require('../db');
 
@@ -43,41 +44,85 @@ function verifySig(contactId, clientId, sig, exp) {
   catch { return false; }
 }
 
+// ── tenancy ─────────────────────────────────────────────────────────────────
+//
+// Nothing here is a logged-in request: the link itself is the credential, so
+// there is no user to read a tenant from, and under row-level security a write
+// with no tenant updates nothing at all.
+//
+// That matters more on this route than on any other. An unsubscribe that
+// silently changes nothing and still returns "you won't hear from us again" is
+// the worst outcome available on a path whose entire job is to stop email. So
+// every write below runs inside a tenant, and a contact that resolves to none
+// is reported rather than thanked.
+//
+// The membership table is the reliable route to those tenants: both its
+// columns are NOT NULL, where outreach_contacts.client_id is nullable. A
+// contact whose client_id is NULL and which has no membership row is invisible
+// to every reader, the identity escape included, because `NULL IN (...)` is
+// never true. Those rows are what migration 274's backfill and the pending
+// NOT NULL are for; until then this route can only refuse to pretend.
+async function clientsForContact(contactId) {
+  if (!contactId) return [];
+  const { rows } = await pool.identityQuery(
+    `SELECT client_id FROM outreach_contact_clients WHERE contact_id = $1
+      UNION
+     SELECT client_id FROM outreach_contacts WHERE id = $1 AND client_id IS NOT NULL`,
+    [contactId]
+  );
+  return rows.map((r) => r.client_id).filter(Boolean);
+}
+
+// Runs fn once inside each tenant holding the contact. A global unsubscribe
+// genuinely spans clients, so this is a loop rather than a single context.
+async function forEachClientOf(contactId, fn) {
+  const clients = await clientsForContact(contactId);
+  for (const clientId of clients) await runForClient(clientId, () => fn(clientId));
+  return clients.length;
+}
+
 async function markUnsubscribed(contactId, clientId) {
   if (clientId) {
     // Per-client unsubscribe — flip the membership timestamp and cancel
-    // only the pending sends queued for this client's campaigns.
+    // only the pending sends queued for this client's campaigns. The client id
+    // came out of the signed link, so it is authenticated before it is used
+    // as a tenant.
+    return runForClient(clientId, async () => {
+      await pool.query(
+        `INSERT INTO outreach_contact_clients (contact_id, client_id, unsubscribed_at)
+           VALUES ($1, $2, NOW())
+         ON CONFLICT (contact_id, client_id)
+           DO UPDATE SET unsubscribed_at = COALESCE(outreach_contact_clients.unsubscribed_at, NOW())`,
+        [contactId, clientId]
+      );
+      await pool.query(
+        `UPDATE outreach_sends s SET status = 'cancelled'
+           FROM outreach_campaigns c
+          WHERE s.campaign_id = c.id
+            AND c.client_id = $1
+            AND s.contact_id = $2
+            AND s.status = 'pending'`,
+        [clientId, contactId]
+      );
+    });
+  }
+  // Legacy link (no client_id encoded) — unsubscribe from every client
+  // the contact is attached to and cancel all pending sends globally.
+  return forEachClientOf(contactId, async (cid) => {
     await pool.query(
-      `INSERT INTO outreach_contact_clients (contact_id, client_id, unsubscribed_at)
-         VALUES ($1, $2, NOW())
-       ON CONFLICT (contact_id, client_id)
-         DO UPDATE SET unsubscribed_at = COALESCE(outreach_contact_clients.unsubscribed_at, NOW())`,
-      [contactId, clientId]
+      `UPDATE outreach_contact_clients
+          SET unsubscribed_at = COALESCE(unsubscribed_at, NOW())
+        WHERE contact_id = $1 AND client_id = $2`,
+      [contactId, cid]
     );
     await pool.query(
       `UPDATE outreach_sends s SET status = 'cancelled'
          FROM outreach_campaigns c
-        WHERE s.campaign_id = c.id
-          AND c.client_id = $1
-          AND s.contact_id = $2
-          AND s.status = 'pending'`,
-      [clientId, contactId]
+        WHERE s.campaign_id = c.id AND c.client_id = $2
+          AND s.contact_id = $1 AND s.status = 'pending'`,
+      [contactId, cid]
     );
-    return;
-  }
-  // Legacy link (no client_id encoded) — unsubscribe from every client
-  // the contact is attached to and cancel all pending sends globally.
-  await pool.query(
-    `UPDATE outreach_contact_clients
-        SET unsubscribed_at = COALESCE(unsubscribed_at, NOW())
-      WHERE contact_id = $1`,
-    [contactId]
-  );
-  await pool.query(
-    `UPDATE outreach_sends SET status = 'cancelled'
-     WHERE contact_id = $1 AND status = 'pending'`,
-    [contactId]
-  );
+  });
 }
 
 // Parse form posts from the preference centre (and the RFC 8058 one-click body).
@@ -92,27 +137,47 @@ function prefQuery(q) {
 // Update the journalist's own details — this feeds straight back into the media
 // database (a contact correcting their own record is the best data we get).
 async function updateDetails(contactId, body) {
-  const sets = []; const params = [contactId];
-  const add = (col, val) => { const v = (val || '').trim(); if (v) { params.push(col === 'email' ? v.toLowerCase() : v); sets.push(`${col} = $${params.length}`); } };
-  add('name', body.name); add('email', body.email); add('company', body.company);
-  if (!sets.length) return;
-  await pool.query(`UPDATE outreach_contacts SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $1`, params);
+  const sets = [];
+  const params = [contactId];
+  for (const [col, val] of Object.entries(prefQuery(body))) {
+    params.push(val);
+    sets.push(col + ' = $' + params.length);
+  }
+  if (!sets.length) return 0;
+  // The contact row belongs to one client, so one tenant is enough, but which
+  // one is not known here. The loop settles it and ends up being one update.
+  return forEachClientOf(contactId, () => pool.query(
+    'UPDATE outreach_contacts SET ' + sets.join(', ') + ', updated_at = NOW() WHERE id = $1',
+    params));
 }
 
-// Opt out of everything from October, permanently.
 async function markGlobalDoNotContact(contactId) {
-  await pool.query("UPDATE outreach_contacts SET status = 'do_not_contact' WHERE id = $1", [contactId]);
-  await pool.query("UPDATE outreach_contact_clients SET unsubscribed_at = COALESCE(unsubscribed_at, NOW()) WHERE contact_id = $1", [contactId]);
-  await pool.query("UPDATE outreach_sends SET status = 'cancelled' WHERE contact_id = $1 AND status = 'pending'", [contactId]);
+  return forEachClientOf(contactId, async (cid) => {
+    await pool.query("UPDATE outreach_contacts SET status = 'do_not_contact' WHERE id = $1", [contactId]);
+    await pool.query(
+      "UPDATE outreach_contact_clients SET unsubscribed_at = COALESCE(unsubscribed_at, NOW()) WHERE contact_id = $1 AND client_id = $2",
+      [contactId, cid]);
+    await pool.query(
+      `UPDATE outreach_sends s SET status = 'cancelled'
+         FROM outreach_campaigns c
+        WHERE s.campaign_id = c.id AND c.client_id = $2
+          AND s.contact_id = $1 AND s.status = 'pending'`,
+      [contactId, cid]);
+  });
 }
 
-// Opt out of just this one campaign/story.
 async function unsubscribeCampaign(contactId, campaignId) {
-  await pool.query("UPDATE outreach_sends SET status = 'cancelled' WHERE contact_id = $1 AND campaign_id = $2 AND status = 'pending'", [contactId, campaignId]);
+  // The campaign names its own client, and that is the tenant its send rows
+  // live in. Resolved through the contact, so a campaign id pasted into the
+  // query string cannot reach another tenant's sends.
+  return forEachClientOf(contactId, (cid) => pool.query(
+    `UPDATE outreach_sends s SET status = 'cancelled'
+       FROM outreach_campaigns c
+      WHERE s.campaign_id = c.id AND c.client_id = $3
+        AND s.contact_id = $1 AND s.campaign_id = $2 AND s.status = 'pending'`,
+    [contactId, campaignId, cid]));
 }
 
-// GET — the preference centre. A person, not a mass unsubscribe: update your
-// details, or step out of this story / this sender / everything.
 router.get('/', async (req, res) => {
   const { c, s, cl, e } = req.query;
   if (!verifySig(c, cl, s, e)) {
@@ -120,7 +185,13 @@ router.get('/', async (req, res) => {
       'This link is not valid or has expired. If you\'d rather not be emailed, just reply to the message you received and we\'ll take you off.'));
   }
   try {
-    const { rows } = await pool.query('SELECT name, email, company FROM outreach_contacts WHERE id = $1', [c]);
+    // Reading the contact needs a tenant like everything else here. The first
+    // client holding it is enough: the row belongs to one of them.
+    const clients = await clientsForContact(c);
+    const rows = clients.length
+      ? (await runForClient(clients[0], () => pool.query(
+          'SELECT name, email, company FROM outreach_contacts WHERE id = $1', [c]))).rows
+      : [];
     if (!rows.length) return res.status(404).type('html').send(page('Not found', 'We couldn\'t find this contact — it may already have been removed.'));
     res.type('html').send(prefPage(rows[0], req.query));
   } catch (err) {
@@ -138,20 +209,33 @@ router.post('/', async (req, res) => {
     return action ? res.status(400).type('html').send(page('Link not recognised', 'This link is not valid or has expired.')) : res.status(400).end();
   }
   try {
+    // Every helper below reports how many tenants it actually wrote in. Zero
+    // means the contact resolved to no client and nothing changed, and saying
+    // "you won't hear from us again" to that is the one answer this route must
+    // never give. It reads as a failure so it reaches somebody, rather than
+    // closing the loop on an opt-out that never happened.
+    const nothingChanged = () => (action
+      ? res.status(500).type('html').send(page('We could not complete that',
+          'Your request reached us but we could not apply it automatically. Please reply to the message you received and we will take you off by hand.'))
+      : res.status(500).end());
+
     if (action === 'update') {
-      await updateDetails(c, req.body || {});
+      if (!(await updateDetails(c, req.body || {}))) return nothingChanged();
       return res.type('html').send(page('Thanks — your details are updated', 'Your details have been corrected in our records. You can close this page.'));
     }
     if (action === 'all') {
-      await markGlobalDoNotContact(c);
+      if (!(await markGlobalDoNotContact(c))) return nothingChanged();
       return res.type('html').send(page('Done — you won\'t hear from us again', 'You\'ve been removed from all October Communications email. Sorry for the interruption.'));
     }
     if (action === 'campaign' && cm) {
-      await unsubscribeCampaign(c, cm);
+      if (!(await unsubscribeCampaign(c, cm))) return nothingChanged();
       return res.type('html').send(page('Done — removed from this story', 'You won\'t get further emails about this particular release.'));
     }
-    // Default: sender-scope opt-out (the one-click path sends no action).
-    await markUnsubscribed(c, cl);
+    // Default: sender-scope opt-out (the one-click path sends no action). The
+    // per-client branch returns undefined rather than a count, so only the
+    // global branch is checked here.
+    const wrote = await markUnsubscribed(c, cl);
+    if (!cl && !wrote) return nothingChanged();
     if (action) return res.type('html').send(page('Done — you\'ve been removed', 'You won\'t receive further emails from this sender. Reply to a past email if you change your mind.'));
     return res.status(200).end();
   } catch (err) {

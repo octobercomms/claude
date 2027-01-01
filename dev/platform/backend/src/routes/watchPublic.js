@@ -5,6 +5,7 @@
 // and docs/corbel/loom-replacement-plan.md.
 
 const express = require('express');
+const { runForClient } = require('../tenantScope');
 const crypto = require('crypto');
 const pool = require('../db');
 const mediaStore = require('../services/mediaStore');
@@ -20,7 +21,12 @@ function ipHash(req) {
 }
 
 async function loadReady(token) {
-  const { rows } = await pool.query(
+  // The unguessable token in the URL is the credential, so finding the
+  // recording it names is the identity lookup for this route: there is no user
+  // and so no tenant yet. recordings reaches its tenant through clients, so it
+  // inherits the SELECT-only escape in migration 276, and client_id comes back
+  // with the row so the view counter below can write inside that tenant.
+  const { rows } = await pool.identityQuery(
     `SELECT * FROM recordings WHERE public_token = $1 AND status = 'ready'`, [token]);
   return rows[0] || null;
 }
@@ -101,19 +107,22 @@ router.post('/:token/view', express.json(), async (req, res) => {
     const watch = Math.max(0, Math.round(Number(req.body?.watch_seconds) || 0));
     const viewId = req.body?.view_id;
 
-    if (viewId) {
+    // Counting a view is a write, so it runs inside the recording's own tenant.
+    return runForClient(rec.client_id, async () => {
+      if (viewId) {
+        const { rows } = await pool.query(
+          `UPDATE recording_views SET watch_seconds = GREATEST(watch_seconds, $1)
+           WHERE id = $2 AND recording_id = $3 RETURNING id`,
+          [watch, viewId, rec.id]);
+        if (rows.length) return res.json({ view_id: rows[0].id });
+        // Fall through to insert if the id didn't match this recording.
+      }
       const { rows } = await pool.query(
-        `UPDATE recording_views SET watch_seconds = GREATEST(watch_seconds, $1)
-         WHERE id = $2 AND recording_id = $3 RETURNING id`,
-        [watch, viewId, rec.id]);
-      if (rows.length) return res.json({ view_id: rows[0].id });
-      // Fall through to insert if the id didn't match this recording.
-    }
-    const { rows } = await pool.query(
-      `INSERT INTO recording_views (recording_id, watch_seconds, ip_hash, referrer)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
-      [rec.id, watch, ipHash(req), String(req.get('referer') || '').slice(0, 300) || null]);
-    res.json({ view_id: rows[0].id });
+        `INSERT INTO recording_views (recording_id, watch_seconds, ip_hash, referrer)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [rec.id, watch, ipHash(req), String(req.get('referer') || '').slice(0, 300) || null]);
+      res.json({ view_id: rows[0].id });
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -7,6 +7,7 @@
 // docs/october-mi-shopify/API.md.
 
 const express = require('express');
+const { runForOrganisation, runForClient } = require('../tenantScope');
 const { compatHeader } = require('../utils/compatHeader');
 const crypto = require('crypto');
 const pool = require('../db');
@@ -51,13 +52,37 @@ async function clientForShop(shopDomain) {
   // before any tenant is known. connectors reaches its tenant through clients,
   // so it inherits the escape in migration 276.
   const { rows } = await pool.identityQuery(
-    `SELECT id, client_id, credentials FROM connectors WHERE connector_type = 'shopify_app' LIMIT 200`
+    `SELECT n.id, n.client_id, n.credentials, c.organisation_id
+       FROM connectors n JOIN clients c ON c.id = n.client_id
+      WHERE n.connector_type = 'shopify_app' LIMIT 200`
   );
   for (const row of rows) {
     const creds = (row.credentials && decrypt(row.credentials)) || {};
-    if (creds.shop_domain === shopDomain) return { connectorId: row.id, clientId: row.client_id };
+    if (creds.shop_domain === shopDomain) {
+      return { connectorId: row.id, clientId: row.client_id, organisationId: row.organisation_id };
+    }
   }
   return null;
+}
+
+// Every client holding data for this shop, not only the one paired right now.
+// A redact can arrive after the connector is gone, and the stored events
+// outlive it, so resolving the tenant from the connector alone would record the
+// request as handled having deleted nothing.
+//
+// shopify_app_events reaches its tenant through clients, so identityQuery sees
+// every client's rows here. The deletes that follow do not: each runs inside
+// one tenant, because the escape in migration 276 is SELECT-only.
+async function clientsHoldingShop(shopDomain) {
+  const { rows } = await pool.identityQuery(
+    `SELECT DISTINCT client_id FROM shopify_app_events
+      WHERE shop_domain = $1 AND client_id IS NOT NULL`,
+    [shopDomain]
+  );
+  const ids = new Set(rows.map((r) => r.client_id));
+  const pairing = await clientForShop(shopDomain);
+  if (pairing) ids.add(pairing.clientId);
+  return [...ids];
 }
 
 // ─── INSTALL / PAIRING ───────────────────────────────────────────────────────
@@ -68,8 +93,10 @@ router.post('/install', verifyForwardSignature, async (req, res) => {
       return res.status(422).json({ ok: false, message: 'Missing shop domain or pairing token.' });
     }
 
-    const { rows } = await pool.query(
-      `SELECT t.client_id, t.used_at, t.expires_at, c.name AS client_name
+    // identityQuery: the pairing token is the credential and there is no tenant
+    // yet to scope by. The organisation comes back with it for the writes below.
+    const { rows } = await pool.identityQuery(
+      `SELECT t.client_id, t.used_at, t.expires_at, c.name AS client_name, c.organisation_id
          FROM pairing_tokens t
          JOIN clients c ON c.id = t.client_id
         WHERE t.token = $1 AND t.surface = 'shopify'`,
@@ -80,29 +107,33 @@ router.post('/install', verifyForwardSignature, async (req, res) => {
     }
 
     const clientId = rows[0].client_id;
-    const creds = { shop_domain, access_token: access_token || null };
 
-    // Upsert the shopify_app connector for this client + shop. store_label is
-    // the shop domain so a client with multiple stores gets one row each.
-    const existing = await pool.query(
-      `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'shopify_app' AND store_label = $2 LIMIT 1`,
-      [clientId, shop_domain]
-    );
-    if (existing.rows.length) {
-      await pool.query(
-        `UPDATE connectors SET credentials = $1, status = 'active', error_message = NULL, last_checked = NOW(), updated_at = NOW() WHERE id = $2`,
-        [JSON.stringify(encrypt(creds)), existing.rows[0].id]
-      );
-    } else {
-      await pool.query(
-        `INSERT INTO connectors (client_id, connector_type, credentials, status, store_label, last_checked)
-         VALUES ($1, 'shopify_app', $2, 'active', $3, NOW())`,
-        [clientId, JSON.stringify(encrypt(creds)), shop_domain]
-      );
-    }
+    // From here on it writes, so it needs a tenant or WITH CHECK refuses it.
+    return runForOrganisation(rows[0].organisation_id, async () => {
+      const creds = { shop_domain, access_token: access_token || null };
 
-    await pool.query(`UPDATE pairing_tokens SET used_at = NOW() WHERE token = $1`, [pairing_token]);
-    return res.json({ ok: true, client_id: clientId, client_name: rows[0].client_name });
+      // Upsert the shopify_app connector for this client + shop. store_label is
+      // the shop domain so a client with multiple stores gets one row each.
+      const existing = await pool.query(
+        `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'shopify_app' AND store_label = $2 LIMIT 1`,
+        [clientId, shop_domain]
+      );
+      if (existing.rows.length) {
+        await pool.query(
+          `UPDATE connectors SET credentials = $1, status = 'active', error_message = NULL, last_checked = NOW(), updated_at = NOW() WHERE id = $2`,
+          [JSON.stringify(encrypt(creds)), existing.rows[0].id]
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO connectors (client_id, connector_type, credentials, status, store_label, last_checked)
+           VALUES ($1, 'shopify_app', $2, 'active', $3, NOW())`,
+          [clientId, JSON.stringify(encrypt(creds)), shop_domain]
+        );
+      }
+
+      await pool.query(`UPDATE pairing_tokens SET used_at = NOW() WHERE token = $1`, [pairing_token]);
+      return res.json({ ok: true, client_id: clientId, client_name: rows[0].client_name });
+    });
   } catch (err) {
     console.error('[shopify-app] install failed:', err.message);
     return res.status(500).json({ ok: false, message: 'Install failed — please try again.' });
@@ -128,25 +159,32 @@ router.post('/webhook', verifyForwardSignature, async (req, res) => {
       return res.json({ ok: true, ignored: 'shop not paired' });
     }
 
-    if (topic === 'APP_UNINSTALLED') {
-      await pool.query(
-        `UPDATE connectors SET status = 'disconnected', error_message = 'App uninstalled in Shopify', updated_at = NOW() WHERE id = $1`,
-        [pairing.connectorId]
-      );
-      return res.json({ ok: true });
-    }
+    // Everything below writes, and the organisation came back with the pairing.
+    return runForOrganisation(pairing.organisationId, async () => {
+      if (topic === 'APP_UNINSTALLED') {
+        await pool.query(
+          `UPDATE connectors SET status = 'disconnected', error_message = 'App uninstalled in Shopify', updated_at = NOW() WHERE id = $1`,
+          [pairing.connectorId]
+        );
+        return res.json({ ok: true });
+      }
 
-    // The raw event is the durable record — the app returns 200 to Shopify
-    // regardless, so retry past a momentary DB blip rather than drop it.
-    await withDbRetry(() => pool.query(
-      `INSERT INTO shopify_app_events (client_id, shop_domain, topic, payload) VALUES ($1, $2, $3, $4)`,
-      [pairing.clientId, shop_domain, topic, JSON.stringify(payload || {})]
-    ));
-    pool.query(
-      `UPDATE connectors SET status = 'active', error_message = NULL, last_checked = NOW() WHERE id = $1`,
-      [pairing.connectorId]
-    ).catch(() => {});
-    return res.json({ ok: true });
+      // The raw event is the durable record — the app returns 200 to Shopify
+      // regardless, so retry past a momentary DB blip rather than drop it.
+      await withDbRetry(() => pool.query(
+        `INSERT INTO shopify_app_events (client_id, shop_domain, topic, payload) VALUES ($1, $2, $3, $4)`,
+        [pairing.clientId, shop_domain, topic, JSON.stringify(payload || {})]
+      ));
+      // Deliberately not awaited, and it still carries the tenant: the context
+      // is captured where the call starts, not where it settles, so a promise
+      // begun inside this block keeps the tenant even though the block returns
+      // first. Checked rather than assumed.
+      pool.query(
+        `UPDATE connectors SET status = 'active', error_message = NULL, last_checked = NOW() WHERE id = $1`,
+        [pairing.connectorId]
+      ).catch(() => {});
+      return res.json({ ok: true });
+    });
   } catch (err) {
     console.error('[shopify-app] webhook failed:', err.message);
     return res.status(500).json({ message: 'Failed to record event.' });
@@ -160,25 +198,38 @@ async function handleGdpr(shopDomain, topic, payload) {
     [shopDomain, topic, JSON.stringify(payload)]
   );
   if (topic === 'SHOP_REDACT') {
-    // Purge the shop's stored events and disconnect its connector.
+    // Purge the shop's stored events and disconnect its connector, once per
+    // tenant holding anything for it. A delete outside a tenant removes nothing
+    // under row-level security, so doing this without the loop would mark the
+    // request handled and leave the data where it was.
     const pairing = await clientForShop(shopDomain);
-    await pool.query(`DELETE FROM shopify_app_events WHERE shop_domain = $1`, [shopDomain]);
-    if (pairing) {
-      await pool.query(
-        `UPDATE connectors SET status = 'disconnected', credentials = '{}'::jsonb, error_message = 'Shop data redacted (GDPR)', updated_at = NOW() WHERE id = $1`,
-        [pairing.connectorId]
-      );
+    for (const clientId of await clientsHoldingShop(shopDomain)) {
+      await runForClient(clientId, async () => {
+        await pool.query(
+          `DELETE FROM shopify_app_events WHERE shop_domain = $1 AND client_id = $2`,
+          [shopDomain, clientId]
+        );
+        if (pairing && pairing.clientId === clientId) {
+          await pool.query(
+            `UPDATE connectors SET status = 'disconnected', credentials = '{}'::jsonb, error_message = 'Shop data redacted (GDPR)', updated_at = NOW() WHERE id = $1`,
+            [pairing.connectorId]
+          );
+        }
+      });
     }
   } else if (topic === 'CUSTOMERS_REDACT') {
-    // Best-effort: drop stored order/customer events for the named customer.
+    // Best-effort: drop stored order/customer events for the named customer,
+    // again once per tenant holding them, for the same reason.
     const customerId = payload?.customer?.id != null ? String(payload.customer.id) : null;
     if (customerId) {
-      await pool.query(
-        `DELETE FROM shopify_app_events
-          WHERE shop_domain = $1
-            AND (payload->'customer'->>'id' = $2 OR payload->>'customer_id' = $2)`,
-        [shopDomain, customerId]
-      );
+      for (const clientId of await clientsHoldingShop(shopDomain)) {
+        await runForClient(clientId, () => pool.query(
+          `DELETE FROM shopify_app_events
+            WHERE shop_domain = $1 AND client_id = $3
+              AND (payload->'customer'->>'id' = $2 OR payload->>'customer_id' = $2)`,
+          [shopDomain, customerId, clientId]
+        ));
+      }
     }
   }
   // CUSTOMERS_DATA_REQUEST: audited above; the platform is the system of record

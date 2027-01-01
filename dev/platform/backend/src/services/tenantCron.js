@@ -21,6 +21,7 @@
 // sixty real cron jobs and booting half the application to do it.
 'use strict';
 const requestContext = require('../requestContext');
+const { activeOrganisations } = require('../tenantScope');
 
 // Tenants run one after another rather than together. Sixty jobs times a
 // growing number of tenants, all at once, would exhaust a pool of ten and hit
@@ -31,9 +32,9 @@ async function runForEachTenant(pool, fn, label) {
   try {
     // organisations carries no policy of its own, so this reads without a
     // tenant. If it could not, nothing below would ever run.
-    const { rows } = await pool.query(
-      'SELECT id, slug FROM organisations WHERE is_active = TRUE ORDER BY created_at');
-    organisations = rows;
+    // One definition of "which tenants count", shared with tenantScope, so the
+    // crons and the work-queue claim cannot drift apart on it.
+    organisations = await activeOrganisations(pool);
   } catch (err) {
     console.error(`[Scheduler] could not list organisations for "${label}":`, err.message);
     return { ran: 0, failed: 0 };

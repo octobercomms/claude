@@ -5674,8 +5674,82 @@ Never pass `runForClient` an id straight from a request body. Authenticate the
 caller first and pass the id that came out of that, or anyone can name any
 client and act as their tenant.
 
-Only `wpConnect /pair` and `shopifyApp`'s `clientForShop` are converted. The
-rest are listed on the open task and every one of them blocks deploying 275.
+There are now four ways in, and which one a route needs is decided by what the
+request actually names, not by preference:
+
+| the request names | use | who does it |
+|---|---|---|
+| a client or organisation, post-authentication | `runForClient` / `runForOrganisation` | wpConnect, shopifyApp, unsubscribe |
+| an entity whose table chains to `clients` | resolve the owner through the escape, then `runForClient` | videoWorker, watchPublic |
+| an unguessable token on a table chaining to `clients` | `runForToken(sql, token, fn)` | publicProposal, prospectingOptout |
+| nothing — the queue decides | `inFirstTenantYielding(fn)` | videoWorker's two claim endpoints |
+
+`inFirstTenantYielding` exists for work queues. The render worker asks for the
+next queued job without knowing whose it is, so there is no tenant to hand it,
+and `FOR UPDATE SKIP LOCKED` over no tenant claims nothing: the worker would
+poll a full queue forever and report itself idle. It tries tenants in creation
+order, so a busy early tenant can starve a later one. That is fine for one
+worker taking one job at a time and is worth revisiting if that changes.
+
+`activeOrganisations` is defined once in `tenantScope.js` and used by both the
+cron shadow and the claim, because two copies of "which tenants count" drift.
+
+**Converted:** wpConnect (all 11 routes, through `verifySignature`), shopifyApp,
+unsubscribe, watchPublic, videoWorker, publicProposal, prospectingOptout.
+`integrations` needs nothing: it serves files, not rows.
+
+**Not converted, and not because they were skipped.** Five requests name no
+tenant at all, so no amount of resolving finds one:
+
+- `publicSnapshot POST /` — an anonymous visitor submits a URL; nothing says whose lead it is
+- `publicBooking POST /` and `/slots` — same, for a booking
+- `oooSuggestions POST /suggestions` — shared-secret batch ingest; `body.user` is a label, not a foreign key
+- `dmWebhook`, `sesWebhook` — may be resolvable from the page id or bounced address; not yet checked
+
+`snapshot_leads` and `bookings` carry `organisation_id` directly with the GUC
+default from 274, so an insert with no tenant gets NULL and `WITH CHECK`
+**refuses it**. That is loud rather than silent, which is the right failure, but
+it still means a visitor filling in the form gets an error.
+
+Deciding these needs a rule for which tenant owns an anonymous public
+submission. The obvious candidate is the request host, since the plan is for
+licensees to get microsite subdomains, but `organisations` has no domain column
+and inventing the mapping is not a patch-level call. **This is Daniel's
+decision and it blocks deploying 275.** Do not guess it: defaulting anonymous
+leads to October silently puts a licensee's enquiries in our pipeline.
+
+Note that extending 276's escape to `snapshot_leads` or `bookings` is the wrong
+fix even though it would work. The escape is justified by those tables being
+identity tables; widening it to content means any path that sets the flag reads
+every tenant's leads. Per-tenant iteration is tighter, which is why the token
+routes on those two tables should use `inFirstTenantYielding`, not a new policy.
+
+## Never hard-kill a run that includes a mutation suite (1 Jan 2027)
+
+`composition-fx-mutations.test.js` and `composition-playback-mutations.test.js`
+do mutation testing by **writing mutations into the real source file**
+(`shared/compositionFx.mjs`) and restoring it in a `finally`, with
+`_restoreOnExit` covering SIGTERM as well. Neither survives SIGKILL.
+
+Kill a background test run mid-mutation and the mutation stays in the file. The
+next run then fails `composition-fx-agreement` with around 10 of 50, and the
+mutation suite itself reports survivors, neither of which points at the cause.
+It reads exactly like a real regression in code you did not touch, and it
+outlives the session that caused it because the file looks like ordinary
+uncommitted work.
+
+That happened here: a `TaskStop` on a full-suite run left `radius: R` mutated to
+`radius: 1`, and a later interruption added `min(1,...)` to `min(0.2,...)`.
+
+If you find an unexplained edit to `shared/compositionFx.mjs`, check it against
+HEAD before assuming it is someone's work in progress. `git checkout HEAD --`
+on that one file is the fix. The test to run is `composition-fx-agreement`: it
+passes 50 of 50 on a clean file, so it tells you straight away.
+
+Two real fixes to that same file were found uncommitted earlier the same day
+(`ceebd68`, `c60ba87`), so the file genuinely does collect stray edits. Tell
+them apart by measurement, not by provenance: a leftover mutation makes tests
+fail, and `c60ba87` was kept because reverting it fails 9 of 50.
 
 ## The backend job's audit guard must stay last (1 Jan 2027)
 

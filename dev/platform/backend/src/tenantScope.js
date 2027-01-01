@@ -39,4 +39,53 @@ function runForOrganisation(organisationId, fn) {
   return requestContext.runWith({ organisationId }, fn);
 }
 
-module.exports = { runForClient, runForOrganisation };
+// Every active tenant, oldest first. One definition, used by the cron shadow in
+// services/tenantCron.js and by the work-queue claim below, because two copies
+// of "which tenants count" is the kind of thing that drifts apart quietly.
+async function activeOrganisations(poolish) {
+  const { rows } = await (poolish || db).query(
+    'SELECT id, slug FROM organisations WHERE is_active = TRUE ORDER BY created_at');
+  return rows;
+}
+
+// Tries fn in each tenant and stops at the first that returns something.
+//
+// For queues that are platform-wide by nature. The render worker asks for the
+// next queued job without knowing whose it is, so there is no tenant to hand
+// it up front, and `FOR UPDATE SKIP LOCKED` over no tenant at all claims
+// nothing: the worker would poll forever against a full queue and report
+// itself idle. Per tenant, the skip-locked behaviour is unchanged.
+//
+// Tenants are tried in creation order, so an older tenant is served first when
+// both have work. That is a deliberate bias and worth knowing about: a busy
+// first tenant can starve a later one. It holds only while one worker polls
+// one job at a time, which is the current shape.
+async function inFirstTenantYielding(fn) {
+  for (const org of await activeOrganisations()) {
+    const got = await requestContext.runWith({ organisationId: org.id }, () => fn(org));
+    if (got) return got;
+  }
+  return null;
+}
+
+// Resolve a tenant from an unguessable token in a URL.
+//
+// On the public share and opt-out routes the token IS the credential, so the
+// query that finds the row it names is the identity lookup, exactly as a
+// username is on the login path. The caller supplies the SQL because only it
+// knows which table holds its tokens; the query must return one client_id
+// column and is run through the SELECT-only escape in migration 276.
+//
+// Returns false when the token resolves to nothing, so a route can answer 404
+// rather than 500. A stale or mistyped share link is an ordinary outcome.
+async function runForToken(sql, token, fn) {
+  if (!token) return false;
+  const { rows } = await db.identityQuery(sql, [token]);
+  if (!rows.length || !rows[0].client_id) return false;
+  await runForClient(rows[0].client_id, fn);
+  return true;
+}
+
+module.exports = {
+  runForClient, runForOrganisation, runForToken, activeOrganisations, inFirstTenantYielding,
+};

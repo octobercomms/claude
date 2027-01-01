@@ -113,8 +113,14 @@ async function verifySignature(req, res, next) {
       return res.status(401).json({ message: 'Timestamp outside the acceptable window.' });
     }
 
-    const { rows } = await pool.query(
-      `SELECT id, status, credentials FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
+    // identityQuery, and it has to come before the signature check: the secret
+    // being checked is the one stored on this row. The client id is still
+    // unauthenticated at this point, which is why nothing below acts on it
+    // until the HMAC has matched.
+    const { rows } = await pool.identityQuery(
+      `SELECT n.id, n.status, n.credentials, c.organisation_id
+         FROM connectors n JOIN clients c ON c.id = n.client_id
+        WHERE n.client_id = $1 AND n.connector_type = 'wordpress_plugin' LIMIT 1`,
       [clientId]
     );
     if (!rows.length) return res.status(404).json({ message: 'Site not paired.' });
@@ -140,11 +146,20 @@ async function verifySignature(req, res, next) {
     req.omiConnectorId = rows[0].id;
     req.omiConnectorStatus = rows[0].status;
     req.omiMonthlyCap = Number(creds.monthly_cap_usd) > 0 ? Number(creds.monthly_cap_usd) : null;
-    // Every signed push carries what the site is running. Recorded here, after
-    // the signature has been checked, so an unauthenticated caller cannot
-    // write a version into a client's row.
-    noteRuntime(rows[0].id, req.body, compatHeader(req, 'X-Corbel-Version', 'X-OMI-Version'));
-    next();
+
+    // The signature has matched, so the client id is now trustworthy and the
+    // tenant can be established. Every route behind this middleware runs
+    // inside it, the same way middleware/auth.js does it for logged-in
+    // requests, which is what keeps those routes from having to know about
+    // tenancy at all.
+    return runForOrganisation(rows[0].organisation_id, () => {
+      // Every signed push carries what the site is running. Recorded here,
+      // after the signature has been checked, so an unauthenticated caller
+      // cannot write a version into a client's row. Fire and forget, and it
+      // keeps this tenant: the context follows the call, not the await.
+      noteRuntime(rows[0].id, req.body, compatHeader(req, 'X-Corbel-Version', 'X-OMI-Version'));
+      next();
+    });
   } catch (err) {
     console.error('[wp-connect] signature check failed:', err.message);
     return res.status(500).json({ message: 'Signature verification failed.' });
