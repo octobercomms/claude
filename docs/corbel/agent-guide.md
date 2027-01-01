@@ -5928,3 +5928,41 @@ The tenant picker. `GET /api/platform/organisations` returns what one needs
 (the list, the home id, the current target). **Run ux-critic before building
 that screen**, and treat "which tenant am I in" as the hard part: an admin who
 forgets they are inside a licensee will eventually write something there.
+
+## No suite runs the stack as a non-superuser. Do it by hand (1 Jan 2027)
+
+Every db suite connects as `postgres`, which bypasses row-level security even
+on a FORCED table, and the isolation suite is the only thing that creates a
+plain role. So a whole class of bug passes CI: anything that writes with no
+tenant context. The policies are fine; the *callers* are not, and the tests
+cannot see it.
+
+That is not hypothetical. `seedAdminIfMissing`, which creates the bootstrap
+admin from `app.listen`, broke twice over under RLS and passed every suite:
+its existence check read nothing without a tenant, so every boot believed there
+was no admin, and its insert carried no `organisation_id`, so the policy
+refused it. A fresh install could not create an admin at all, which means
+nobody could log in. Measured: **0 admins created** as a plain role before the
+fix, created and logging in after. In test databases it passes either way,
+because `apply-test-defaults` supplies October as a column default.
+
+So after any change to policies, to `db.js`, or to anything that writes outside
+a request, run the real stack as a plain role:
+
+```bash
+psql -c "CREATE ROLE app_rls LOGIN PASSWORD 'app_rls';" \
+     -c "GRANT USAGE ON SCHEMA public TO app_rls;" \
+     -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rls;" \
+     -c "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_rls;"
+```
+
+Then boot with `DB_USER=app_rls DB_PASSWORD=app_rls` and read the log. Grep it
+for `policy`, `denied` and `permission`: a tenantless write shows up there and
+nowhere else.
+
+Doing this proved three things no unit test had: login works under RLS as a
+plain role, so the migration 276 identity escape does its job in the real
+stack; act-as shows exactly one tenant's clients at a time through real HTTP;
+and the admin seed was broken. **Still not surveyed this way:** the
+`setInterval` reaper at `services/compositionRenderRunner.js:419`, the rest of
+`src/index.js` boot, and the standalone scripts. Expect more of these.
