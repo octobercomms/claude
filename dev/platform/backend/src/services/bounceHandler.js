@@ -13,7 +13,7 @@
 // A soft bounce is logged but not suppressed (the scheduler will retry).
 
 const pool = require('../db');
-const { forEachClientOf } = require('../tenantScope');
+const { forEachClientOf, inFirstTenantYielding } = require('../tenantScope');
 
 // SES bounce categorisation. Permanent.* and undetermined-with-known-DSN-codes
 // count as hard; everything else is soft.
@@ -87,11 +87,17 @@ async function contactForSesMessage(sesMessageId, fallbackEmail) {
     if (rows.length) return rows[0].contact_id;
   }
   if (fallbackEmail) {
-    const { rows } = await pool.identityQuery(
-      'SELECT id AS contact_id FROM outreach_contacts WHERE LOWER(email) = LOWER($1) LIMIT 1',
-      [fallbackEmail]
-    );
-    if (rows.length) return rows[0].contact_id;
+    // outreach_contacts belongs to the organisation since 278, so the identity
+    // escape does not reach it. A bounce is rare and tenants are few, so asking
+    // each in turn is cheaper than widening the escape to contact data.
+    const contactId = await inFirstTenantYielding(async () => {
+      const { rows } = await pool.query(
+        'SELECT id FROM outreach_contacts WHERE LOWER(email) = LOWER($1) LIMIT 1',
+        [fallbackEmail]
+      );
+      return rows.length ? rows[0].id : null;
+    });
+    if (contactId) return contactId;
   }
   return null;
 }

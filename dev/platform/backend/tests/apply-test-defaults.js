@@ -18,10 +18,25 @@
 const pool = require('../src/db');
 const OCTOBER = '0c70be40-0000-4000-8000-000000000001';
 
+// Migration 279 made organisation_id NOT NULL on all 44 tables that carry it,
+// so the two names this used to list are no longer the only ones that bite. A
+// suite inserting a press contact or an opportunity source outside a request
+// context now fails on the constraint rather than quietly writing a row no
+// policy matches. Four suites did exactly that the first time 279 ran.
+//
+// Rather than name the tables, every table carrying the column gets the
+// default, so a table added by a later migration is covered without anyone
+// remembering this file. The production default stays what the migrations set
+// it to: the tenant read off the connection, which is NULL outside a request
+// and therefore refused.
 (async () => {
-  for (const table of ['clients', 'users']) {
+  const { rows } = await pool.query(
+    `SELECT table_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND column_name = 'organisation_id'
+      ORDER BY table_name`);
+  for (const { table_name: table } of rows) {
     await pool.query(`ALTER TABLE ${table} ALTER COLUMN organisation_id SET DEFAULT '${OCTOBER}'`);
   }
   await pool.end();
-  console.log('test-only organisation defaults applied');
+  console.log(`test-only organisation defaults applied to ${rows.length} tables`);
 })().catch(err => { console.error(err.message); process.exit(1); });

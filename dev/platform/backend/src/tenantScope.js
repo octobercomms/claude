@@ -156,13 +156,24 @@ function forgetSettingOrganisations() { SETTING_ORGS.clear(); }
 // a prerequisite and not tidying.
 async function clientsForContact(contactId) {
   if (!contactId) return [];
+  // The join table still chains to clients, so the identity escape reaches it.
   const { rows } = await db.identityQuery(
-    `SELECT client_id FROM outreach_contact_clients WHERE contact_id = $1
-      UNION
-     SELECT client_id FROM outreach_contacts WHERE id = $1 AND client_id IS NOT NULL`,
+    'SELECT client_id FROM outreach_contact_clients WHERE contact_id = $1',
     [contactId]
   );
-  return rows.map((r) => r.client_id).filter(Boolean);
+  const found = new Set(rows.map((r) => r.client_id).filter(Boolean));
+  // outreach_contacts has belonged to the organisation since migration 278, so
+  // the escape no longer reaches it. Ask each tenant for its own row instead of
+  // widening the escape to carry contact data.
+  const own = await inFirstTenantYielding(async () => {
+    const { rows: mine } = await db.query(
+      'SELECT client_id FROM outreach_contacts WHERE id = $1 AND client_id IS NOT NULL',
+      [contactId]
+    );
+    return mine.length ? mine[0].client_id : null;
+  });
+  if (own) found.add(own);
+  return [...found];
 }
 
 // Runs fn once inside each tenant holding the contact. Returns how many ran, so

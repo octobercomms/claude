@@ -377,13 +377,18 @@ stack runs end to end, which means you can exercise real routes against a real
 database and screenshot real screens rather than guessing from a build.
 
 ```bash
-# 1. Database
+# 1. Database. CREATEDB, never SUPERUSER: a superuser bypasses row-level
+#    security even on a FORCED table, so isolation checks run as one pass
+#    while proving nothing. This said SUPERUSER until 1 Jan 2027.
 service postgresql start
-su postgres -c "psql -c \"CREATE USER omi WITH PASSWORD 'omi' SUPERUSER;\" \
-                     -c 'CREATE DATABASE omi OWNER omi;'"
+su postgres -c "psql -c \"CREATE USER corbel WITH PASSWORD 'corbel' CREATEDB;\" \
+                     -c 'CREATE DATABASE corbel OWNER corbel;' \
+                     -c 'GRANT CREATE, USAGE ON SCHEMA public TO corbel;'"
 
 # 2. Env. ENCRYPTION_KEY must be exactly 64 hex chars or the backend exits.
-export DB_HOST=localhost DB_PORT=5432 DB_NAME=omi DB_USER=omi DB_PASSWORD=omi
+#    PLATFORM_URL is needed too, or the press-unsubscribe suite fails.
+export DB_HOST=localhost DB_PORT=5432 DB_NAME=corbel DB_USER=corbel DB_PASSWORD=corbel
+export PLATFORM_URL=https://platform.example.test
 export JWT_SECRET=testsecret_testsecret_testsecret_1234
 export ENCRYPTION_KEY=$(openssl rand -hex 32)
 export GMAIL_USER=x@y.com ADMIN_USERNAME=admin ADMIN_PASSWORD=adminpass123
@@ -5789,3 +5794,66 @@ anyone editing that file will look.
 The wider point is worth keeping: a red job is not the same as a job that has
 told you what it knows. When a check has been failing for a while, count what
 still runs before trusting "nothing else is broken".
+
+## The press list belongs to the agency, not to a client (1 Jan 2027)
+
+Nineteen tables reached their tenant through a nullable column, which meant a
+row with nothing in that column matched no policy and was visible to nobody,
+its own owner included. The instinct is to backfill all nineteen. Checking the
+insert paths first changed the answer, and the check is three minutes of work:
+count the insert sites per table and see how many omit the parent column.
+
+Eighteen of them always supply it, so anything NULL there is historical. One,
+`outreach_contacts`, omits `client_id` at five of its ten sites: `pressImport`,
+`mediaAssistant`, `pr`, `oooSuggestions` and `prAddon`. That is not a defect. A
+journalist belongs to the agency's press list, and the same journalist gets
+pitched for several clients over time, which is what `outreach_contact_clients`
+records. Backfilling a client onto every journalist would have invented a fact
+and the next import would have produced a fresh dark row within the hour.
+
+Migration 278 gave that table its own `organisation_id` and moved its policy
+onto it. `client_id` stays as an attribution, which is what it always was.
+
+Two consequences worth knowing before you touch this:
+
+- The three `pr_*` children reach their tenant through `contact_id` into this
+  table and needed no change, because their policy reads
+  `contact_id IN (SELECT id FROM outreach_contacts)` and that subquery returns
+  whatever the current tenant can see, under any rule.
+- Two readers look a contact up before a tenant is known and broke, because the
+  identity escape in 276 reaches only `users` and `clients`. Both now iterate
+  tenants instead: `clientsForContact` in `tenantScope.js` and
+  `contactForSesMessage` in `bounceHandler.js`. The escape was deliberately not
+  widened to carry contact data: it exists to find out who is calling, and a
+  press database is not identity.
+
+`scripts/rls-null-parents.sql` now checks the remaining 18. Run it against
+production read-only before deploying. A non-zero count there cannot be fixed
+by SQL, because nothing in such a row records which client it belonged to; the
+choice per table is its own `organisation_id`, the way 278 did it, or accepting
+the loss.
+
+## NOT NULL landed, and it moves where test fixtures break (1 Jan 2027)
+
+274 left `organisation_id` nullable on purpose and said the constraint would
+land "in Phase C, with the crons". Phase C is done, so migration 279 backfills
+every tenantless row to the install's organisation and sets NOT NULL on all 44
+columns. The backfill is only safe while one tenant has data, which is true
+today and is the reason to do it now rather than later.
+
+It breaks test fixtures, and that is the expected outcome rather than a
+surprise: four db suites failed on the first run, in `outreach_contacts` and
+`opp_sources`. `tests/apply-test-defaults.js` exists for exactly this and used
+to name `clients` and `users`. It now covers every table carrying the column,
+read from `information_schema`, so a table added by a later migration is
+handled without anyone remembering the file.
+
+One trap that follows. With a literal October default in test databases, a
+suite that is *about* tenancy must pass `organisation_id` explicitly or it
+seeds the second tenant's rows as October's, then compares one mistake against
+another and passes. `tenant-isolation-rls` hit this on its client-linked
+contact. If you add a tenancy assertion, seed it explicitly.
+
+The suite now asserts no table carries a nullable `organisation_id`, as a
+property rather than a count, so a later migration that adds the column and
+forgets the constraint is caught rather than silently reopening the hole.

@@ -37,8 +37,12 @@ const ORG_B = '0c70be40-0000-4000-8000-0000000000b2';   // the licensee
 const OWNED_BY = [
   ['clients', 'SELECT count(*) n FROM clients WHERE organisation_id = $1'],
   ['pr_outlets', 'SELECT count(*) n FROM pr_outlets WHERE organisation_id = $1'],
+  // Owned by the organisation since migration 278, not by a client. The join
+  // this used to do would silently drop every clientless journalist, which is
+  // most of a press database, and then agree with an RLS rule that dropped
+  // them too. Both wrong, identically, is how that kind of pair passes.
   ['outreach_contacts',
-   'SELECT count(*) n FROM outreach_contacts oc JOIN clients c ON c.id = oc.client_id WHERE c.organisation_id = $1'],
+   'SELECT count(*) n FROM outreach_contacts WHERE organisation_id = $1'],
   ['outreach_campaigns',
    'SELECT count(*) n FROM outreach_campaigns ca JOIN clients c ON c.id = ca.client_id WHERE c.organisation_id = $1'],
   ['outreach_tasks',
@@ -116,15 +120,27 @@ const count = async (c, table) => +(await c.query(`SELECT count(*) n FROM ${tabl
     await admin.query(
       `INSERT INTO users (username, password_hash, role, organisation_id) VALUES ($1,'x','admin',$2)`,
       [`rls-user-${label}`, org]);
+    // organisation_id passed explicitly, not left to the default. Test
+    // databases default it to October (tests/apply-test-defaults.js), which is
+    // fine for the suites that are not about tenancy and wrong for this one:
+    // tenant b's contact would be seeded as October's and the ownership counts
+    // would compare one mistake against another.
     const contact = (await admin.query(
-      `INSERT INTO outreach_contacts (client_id) VALUES ($1) RETURNING id`, [cl])).rows[0].id;
+      `INSERT INTO outreach_contacts (client_id, organisation_id) VALUES ($1,$2) RETURNING id`,
+      [cl, org])).rows[0].id;
     const camp = (await admin.query(
       `INSERT INTO outreach_campaigns (client_id, name) VALUES ($1,$2) RETURNING id`,
       [cl, `campaign ${label}`])).rows[0].id;
     await admin.query(
       `INSERT INTO outreach_tasks (campaign_id, contact_id, channel, task_type)
        VALUES ($1,$2,'email','follow_up')`, [camp, contact]);
-    seeded[label] = { client: cl, contact, campaign: camp, org };
+    // A journalist belonging to the agency and to none of its clients: the
+    // shape five insert sites actually produce, and the shape that went dark
+    // under the old client-chained policy.
+    const journo = (await admin.query(
+      `INSERT INTO outreach_contacts (email, organisation_id) VALUES ($1,$2) RETURNING id`,
+      [`rls-journo-${label}@x.test`, org])).rows[0].id;
+    seeded[label] = { client: cl, contact, campaign: camp, org, journo };
   }
 
   const tenant = new Pool({ ...ADMIN, user: ROLE, password: 'rls_test' });
@@ -152,6 +168,20 @@ const count = async (c, table) => +(await c.query(`SELECT count(*) n FROM ${tabl
     assert.strictEqual(bad.length, 0,
       `${bad.length} table(s) outside the gate: ${bad.slice(0, 5).map(r => r.relname).join(', ')}`);
     assert.ok(rows.length > 200, `expected the whole schema, saw ${rows.length} tables`);
+  });
+
+  await ok('no table carries a nullable organisation_id', async () => {
+    // Migration 279 made all 44 NOT NULL. This guards the reason rather than
+    // the count: a NULL here matches no policy, so the row is invisible to its
+    // own owner with nothing logged and no error raised. A later migration that
+    // adds the column and forgets the constraint reopens that silently, which
+    // is why this asserts the property instead of a number.
+    const { rows } = await tenant.query(
+      `SELECT table_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND column_name = 'organisation_id'
+          AND is_nullable = 'YES' ORDER BY table_name`);
+    assert.strictEqual(rows.length, 0,
+      `nullable organisation_id on: ${rows.map(r => r.table_name).join(', ')}`);
   });
 
   for (const [label, other] of [['a', 'b'], ['b', 'a']]) {
@@ -291,6 +321,35 @@ const count = async (c, table) => +(await c.query(`SELECT count(*) n FROM ${tabl
     });
   });
 
+  await ok('a journalist with no client is visible to the agency that holds them', async () => {
+    // The whole point of migration 278. Under the old policy this row matched
+    // client_id IN (SELECT id FROM clients) with client_id NULL, which is NULL
+    // and not true, so it was visible to nobody at all: not to another tenant,
+    // which is right, and not to its owner either, which is the bug. Nothing
+    // errored and nothing appeared in a log. The press list just got shorter.
+    for (const label of ['a', 'b']) {
+      await asTenant(tenant, seeded[label].org, async (c) => {
+        const { rows } = await c.query(
+          'SELECT 1 FROM outreach_contacts WHERE id = $1', [seeded[label].journo]);
+        assert.strictEqual(rows.length, 1,
+          `tenant ${label} cannot see a journalist it owns`);
+      });
+    }
+  });
+
+  await ok('a journalist with no client is still invisible to another agency', async () => {
+    // The other half. Giving the row an owner must not have given it to
+    // everyone: a press list is a real asset and the reason a licensee pays.
+    for (const [label, other] of [['a', 'b'], ['b', 'a']]) {
+      await asTenant(tenant, seeded[other].org, async (c) => {
+        const { rows } = await c.query(
+          'SELECT 1 FROM outreach_contacts WHERE id = $1', [seeded[label].journo]);
+        assert.strictEqual(rows.length, 0,
+          `tenant ${other} can read tenant ${label}'s press contact`);
+      });
+    }
+  });
+
   await ok('a public lead belongs only to the tenant that took it', async () => {
     // Seeded through the admin pool, as the rest of this suite does: asTenant
     // rolls back, so a row written inside one block is gone by the next. The
@@ -318,6 +377,8 @@ const count = async (c, table) => +(await c.query(`SELECT count(*) n FROM ${tabl
   console.log(`\n${pass} passed, ${fail} failed\n`);
   await admin.query(
     "DELETE FROM snapshot_leads WHERE url LIKE 'https://rls-funnel-%'");
+  await admin.query(
+    "DELETE FROM outreach_contacts WHERE email LIKE 'rls-journo-%@x.test'");
   await tenant.end();
   await dropRole(admin);
   await admin.end();
