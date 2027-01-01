@@ -7,6 +7,7 @@
 // secret issued at pairing. The contract is docs/october-mi-wp/API.md.
 
 const express = require('express');
+const { compatHeader } = require('../utils/compatHeader');
 const crypto = require('crypto');
 const pool = require('../db');
 const { encrypt, decrypt } = require('../utils/encryption');
@@ -90,7 +91,7 @@ router.post('/pair', async (req, res) => {
 // ─── SIGNATURE VERIFICATION ──────────────────────────────────────────────────
 async function verifySignature(req, res, next) {
   try {
-    const clientId = req.get('X-Corbel-Client');
+    const clientId = compatHeader(req, 'X-Corbel-Client', 'X-OMI-Client');
     const signature = req.get('X-Signature');
     const timestamp = req.get('X-Timestamp');
     if (!clientId || !signature || !timestamp) {
@@ -132,7 +133,7 @@ async function verifySignature(req, res, next) {
     // Every signed push carries what the site is running. Recorded here, after
     // the signature has been checked, so an unauthenticated caller cannot
     // write a version into a client's row.
-    noteRuntime(rows[0].id, req.body, req.get('X-Corbel-Version'));
+    noteRuntime(rows[0].id, req.body, compatHeader(req, 'X-Corbel-Version', 'X-OMI-Version'));
     next();
   } catch (err) {
     console.error('[wp-connect] signature check failed:', err.message);

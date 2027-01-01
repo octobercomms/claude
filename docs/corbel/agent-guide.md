@@ -5550,3 +5550,32 @@ looked like the obvious fix: the current release has no share extractor either.
 `tests/swipe-share-links.test.js` pins yt-dlp's real pattern and asserts that
 every rewrite is something that pattern accepts. If yt-dlp changes it, that
 test fails rather than a reel quietly failing months later.
+
+## Searching for one literal is not searching for the pattern (1 Jan 2027)
+
+Before renaming OMI to Corbel I checked which external systems would break,
+grepped for `X-OMI-Key`, found the Gmail add-on, and concluded that was the
+only consumer. It was the only consumer *of that header*. The pattern was
+`X-OMI-*`, and there were four more: `X-OMI-Client` and `X-OMI-Version` from
+the WordPress plugin, `X-OMI-Signature` and friends from the Shopify app.
+
+All of them cross a deployment boundary, and the boundary is asymmetric. The
+platform deploys in one go. The WordPress plugin updates one client site at a
+time, whenever each site gets round to it. So renaming both sides in one commit
+leaves every site still on the old plugin talking to a server that no longer
+recognises it, for as long as that takes. For the Shopify signature that is not
+a degraded feature, it is a 401 on every request.
+
+The plugin's release guard caught it, but for the wrong reason: it objected
+that shipping code had changed without a version bump. Had that guard not
+existed, or had the sweep left the version alone, this would have reached
+production looking like a clean rename.
+
+Two things worth keeping. A rename is safe only where both sides deploy
+together, so the first question about any identifier is not "what is it called"
+but "who else says it, and when do they find out". And when checking what a
+change might break, search for the shape of the thing, not one example of it.
+
+`src/utils/compatHeader.js` reads both names, and
+`tests/compat-headers.test.js` fails if a fallback is dropped. Dropping one is
+a decision to make by looking at what is still calling, not by picking a date.
