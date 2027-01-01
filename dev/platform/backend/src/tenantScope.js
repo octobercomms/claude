@@ -43,8 +43,10 @@ function runForOrganisation(organisationId, fn) {
 // services/tenantCron.js and by the work-queue claim below, because two copies
 // of "which tenants count" is the kind of thing that drifts apart quietly.
 async function activeOrganisations(poolish) {
+  // features comes back with the row so a per-tenant cron can skip a switched
+  // off feature without a second query per tenant per job.
   const { rows } = await (poolish || db).query(
-    'SELECT id, slug FROM organisations WHERE is_active = TRUE ORDER BY created_at');
+    'SELECT id, slug, features FROM organisations WHERE is_active = TRUE ORDER BY created_at');
   return rows;
 }
 

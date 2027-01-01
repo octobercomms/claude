@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { hasFeature } from '../utils/features';
 import { Outlet, NavLink, useNavigate, useMatch, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
@@ -354,7 +355,7 @@ export default function Layout() {
               <NavLink to="/biz-dev" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="bizdev" />Biz dev</NavLink>
             </li>
           )}
-          {/* Admin-only, like Database, Biz dev and Accounts. The API admits
+          {/* Admin-only, like Database and Biz dev. The API admits
               any non-client role, and the account leads who receive these
               alerts may be viewers, so letting them in is a deliberate
               decision rather than a default: the routes do not scope by
@@ -367,7 +368,12 @@ export default function Layout() {
           <li>
             <NavLink to="/time" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="time" />Time</NavLink>
           </li>
-          {user?.role === 'admin' && (
+          {/* Accounts is switched off for every tenant (backend/src/features.js),
+              so this renders for nobody today. Gated rather than deleted: Daniel
+              asked to revisit it another day, and the gate is one registry line
+              to reverse. hasFeature returns false while /me is in flight, so it
+              never flashes into the menu on load. */}
+          {user?.role === 'admin' && hasFeature(user, 'accounts') && (
             <li>
               <NavLink to="/accounts" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="accounts" />Accounts</NavLink>
             </li>

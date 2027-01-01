@@ -1,4 +1,5 @@
 import React, { Suspense } from 'react';
+import { hasFeature } from './utils/features';
 // Not React.lazy directly. Every one of these is a separate chunk whose
 // filename changes on each deploy, and a tab open across a deploy asks for
 // the old name and gets a 404 — six of those in the error digest for
@@ -63,6 +64,16 @@ function ProtectedRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
   if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: 'var(--s10)', color: 'var(--text-muted)' }}>Loading…</div>;
   return isAuthenticated ? children : <Navigate to="/login" replace />;
+}
+
+// Renders its children only while the tenant has the feature, and sends them
+// to the client list otherwise. Waits for `loading` so a reload of a gated URL
+// does not bounce before /me has answered, which would look like a bug to
+// anyone who does have the feature.
+function FeatureGate({ feature, children }) {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  return hasFeature(user, feature) ? children : <Navigate to="/clients" replace />;
 }
 
 // The public front door: the marketing page when signed out, the client list
@@ -148,7 +159,15 @@ export default function App() {
             <Route path="biz-dev/:screen?" element={<SettingsPage />} />
             <Route path="open-calls/:screen?" element={<OpenCallsPage />} />
             <Route path="time/:screen?" element={<TimePage />} />
-            <Route path="accounts/:screen?" element={<SettingsPage />} />
+            {/* Accounts is off for every tenant (backend/src/features.js), so
+                this sends anyone who still has the URL back to their clients
+                rather than rendering a Settings shell against an API that
+                404s. Gated here and not in the route table above because the
+                table lives inside App(), which cannot read the AuthProvider it
+                is itself rendering. */}
+            <Route path="accounts/:screen?" element={
+              <FeatureGate feature="accounts"><SettingsPage /></FeatureGate>
+            } />
 
             {/* Client screens outside the panel. `data` is the read-only
                 numbers page a client login lands on.

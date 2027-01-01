@@ -1,0 +1,22 @@
+-- Per-tenant feature switches.
+--
+-- Answers two questions with one mechanism: switch a section off for October
+-- (Accounts, today) and keep October-only sections away from licensees. They
+-- are the same question, so they should not get two schemes.
+--
+-- The column holds only overrides. Defaults live in src/features.js, which is
+-- what lets a feature be switched off for everyone by changing one line rather
+-- than by writing a row per tenant and remembering to write another for the
+-- next tenant created. A key absent here falls back to that default, and a key
+-- in neither is off.
+--
+-- Shape: {"accounts": true} turns Accounts on for that tenant. Nothing is
+-- written by this migration, so Accounts is off everywhere from the moment it
+-- deploys, which is what was asked for.
+--
+-- Not to be confused with users.is_platform_admin from 280. That is a power of
+-- the person operating the platform. This is a property of the tenant. Keeping
+-- the two apart is what stops "Daniel can cross tenants" from becoming "every
+-- October employee can".
+
+ALTER TABLE organisations ADD COLUMN IF NOT EXISTS features JSONB NOT NULL DEFAULT '{}'::jsonb;

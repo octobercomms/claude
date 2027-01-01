@@ -5966,3 +5966,67 @@ stack; act-as shows exactly one tenant's clients at a time through real HTTP;
 and the admin seed was broken. **Still not surveyed this way:** the
 `setInterval` reaper at `services/compositionRenderRunner.js:419`, the rest of
 `src/index.js` boot, and the standalone scripts. Expect more of these.
+
+## Accounts is switched off, and that is how features work now (1 Jan 2027)
+
+Daniel: "deactivate and hide the accounts section, its never really worked and
+its alerting me all the time." The nagging one was the tax deadline alert at
+08:15 every weekday; there is also a Friday 07:30 digest and a Sunday 21:00
+reconciliation.
+
+It is off behind a **capability flag**, not deleted, because he asked to
+revisit it. The same mechanism is what keeps October-only sections away from
+licensees, so those two jobs share one answer instead of getting a flag now and
+a different scheme later.
+
+- **Defaults** live in `backend/src/features.js`. `accounts` defaults to
+  `false`, so it is off for every tenant including October from the moment 281
+  deploys. No rows needed.
+- **Overrides** live in `organisations.features` (JSONB, migration 281).
+  `{"accounts": true}` turns it on for that tenant.
+- **Anything in neither is off.** An unknown key is far likelier a typo than a
+  deliberate grant, and the two mistakes do not cost the same.
+
+What a flag reaches, which is the part worth copying for the next feature:
+
+| Surface | How |
+|---|---|
+| Cron jobs | `cron.schedule(expr, fn, { feature: 'accounts' })`; skipped per tenant |
+| Authenticated routes | `requireFeature('accounts')` at the mount, 404 not 403 |
+| Self-authenticating routes | `requireFeatureAnywhere('accounts')` (the Xero extension has no `req.user`) |
+| Nav | `hasFeature(user, 'accounts')` in `Layout.jsx` |
+| Route | `<FeatureGate feature="accounts">` in `App.jsx` |
+| Global search, mobile nav, section panel | `feature` on the section in `nav/sections.js`; `allScreens` skips it |
+| Settings keys | `feature` on the group and the category in `settings/catalogue.js` |
+
+**The two that are easy to miss.** Global search reads `nav/sections.js`
+directly, so a section with no menu entry is still searchable unless the
+section itself carries the flag. And `settingsEntries()` offers the API keys by
+name, so searching "xero" would still have found them. Daniel asked for no
+evidence on the front end; both of those are evidence.
+
+`/api/auth/me` sends the ENABLED list, not the raw overrides, so defaults are
+not mirrored in the client where they would drift. An absent list reads as off,
+which is what stops a gated section flashing into the menu while `/me` is in
+flight. `login()` in `AuthContext` re-fetches `/me` because the login response
+carries identity only.
+
+**A platform-scoped cron cannot be feature-gated** and throws at registration if
+you try: features belong to tenants, and a job that runs once for the install
+has no tenant whose switch to read. Better a loud error at boot than a
+switched-off feature still emailing.
+
+Proved end to end as a non-superuser, not just in tests: with the flag off
+`/api/accounts/xero/status` and `/api/accounts/rules` return 404 and
+`/api/auth/me` reports `features: []`; with it on they return 200 and the list
+reads `['accounts']`. The extension route returns 404 when off and its own 401
+when on. `/api/clients` stayed 200 throughout as a control.
+
+**One caveat on the Xero history.** `scheduler.js` carries a long note against
+flag-gating, written after a deleted pre-coding job wrote 236 fake Xero
+transactions totalling GBP 78,407.20 over four runs, and it is right: the
+version of that job gated behind an environment variable survived precisely
+because the gate made it look handled. That argument is about a WRITE path.
+That job is deleted and the write primitives in `connectors/xero.js` refuse, so
+what is gated here is reads, digests and alerts. Do not read this flag as
+permission to gate a write back into existence.

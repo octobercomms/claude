@@ -3,6 +3,7 @@ const { authenticate } = require('../middleware/auth');
 const users = require('../services/users');
 
 const { issueToken, tokenCookieOptions, TOKEN_TTL_SECONDS } = require('../authToken');
+const { enabledList } = require('../features');
 
 const router = express.Router();
 
@@ -77,6 +78,15 @@ router.get('/me', authenticate, async (req, res) => {
     id: req.user.id,
     username: req.user.username,
     role: req.user.role,
+    // The tenant's switched-on features, as a plain list. The enabled set is
+    // sent rather than the raw overrides so the defaults live in one place
+    // (src/features.js) instead of being mirrored in the client, where they
+    // would drift. A feature missing from this list is off, which is what
+    // makes an unloaded session hide a section rather than flash it.
+    features: enabledList(req.user.features),
+    // Platform operator, for the tenant picker. Absent for everyone else.
+    is_platform_admin: !!req.user.is_platform_admin,
+    acting_as: req.user.acting_as ? req.user.organisation_id : null,
     can_use_visualise: !!req.user.can_use_visualise,
     composition_editor: !!req.user.composition_editor,
     client_id,

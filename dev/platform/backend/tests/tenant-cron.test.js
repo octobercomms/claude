@@ -47,6 +47,9 @@ const quiet = async (fn) => {              // these paths log on purpose
   try { return await fn(); } finally { console.error = e; console.warn = w; }
 };
 
+// `skipped` joined the return shape when feature gating landed: a job belonging
+// to a switched-off feature does not run for that tenant, and a silent skip
+// would be indistinguishable from a job that ran and found nothing to do.
 (async () => {
   console.log('\nTenant-scoped crons\n');
 
@@ -55,7 +58,7 @@ const quiet = async (fn) => {              // these paths log on purpose
     const out = await runForEachTenant(poolOf([{ id: ORG_A, slug: 'october' },
                                                { id: ORG_B, slug: 'licensee-two' }]), r.fn, 'test');
     assert.deepStrictEqual(r.seen, [ORG_A, ORG_B], 'wrong tenants, or wrong order');
-    assert.deepStrictEqual(out, { ran: 2, failed: 0 });
+    assert.deepStrictEqual(out, { ran: 2, failed: 0, skipped: 0 });
   });
 
   await ok('only active organisations are asked for', async () => {
@@ -83,7 +86,7 @@ const quiet = async (fn) => {              // these paths log on purpose
       async () => { seen.push(ctx.organisationId()); if (seen.length === 1) throw new Error('boom'); },
       'test'));
     assert.deepStrictEqual(seen, [ORG_A, ORG_B], 'the second tenant was skipped');
-    assert.deepStrictEqual(out, { ran: 1, failed: 1 });
+    assert.deepStrictEqual(out, { ran: 1, failed: 1, skipped: 0 });
   });
 
   await ok('no tenant leaks past the job', async () => {
@@ -93,14 +96,14 @@ const quiet = async (fn) => {              // these paths log on purpose
 
   await ok('a database failure skips the run instead of throwing', async () => {
     const out = await quiet(() => runForEachTenant(failingPool(), recorder().fn, 'test'));
-    assert.deepStrictEqual(out, { ran: 0, failed: 0 });
+    assert.deepStrictEqual(out, { ran: 0, failed: 0, skipped: 0 });
   });
 
   await ok('no organisations skips the run instead of throwing', async () => {
     const r = recorder();
     const out = await quiet(() => runForEachTenant(poolOf([]), r.fn, 'test'));
     assert.deepStrictEqual(r.seen, []);
-    assert.deepStrictEqual(out, { ran: 0, failed: 0 });
+    assert.deepStrictEqual(out, { ran: 0, failed: 0, skipped: 0 });
   });
 
   // --- what makeScheduler hands to node-cron -------------------------------

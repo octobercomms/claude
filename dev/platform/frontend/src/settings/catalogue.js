@@ -367,9 +367,14 @@ export const KEY_GROUPS = [
       { key: 'REPORT_FOOTER_LINE_3', label: 'Footer line 3', placeholder: '85 Great Portland Street, First Floor, London W1W 7LT · www.octobercomms.com', type: 'text' },
     ],
   },
+  // The three Accounts groups carry feature: 'accounts', so they drop out of
+  // Settings entirely while that feature is off. Without this the section is
+  // gone from the menu but its API keys are still on the Settings page, which
+  // is exactly the "no evidence on the front end" Daniel asked against.
   {
     title: 'Xero',
     category: 'Accounts',
+    feature: 'accounts',
     test: 'xero',
     hint: 'OAuth2 app for the Accounts module. Register at developer.xero.com (web app type). The redirect URI must match your platform URL + /api/accounts/xero/callback exactly.',
     keys: [
@@ -381,6 +386,7 @@ export const KEY_GROUPS = [
   {
     title: 'Accounts Email',
     category: 'Accounts',
+    feature: 'accounts',
     test: 'accounts_email',
     hint: 'Email recipient for weekly account digests. Falls back to ALERT_EMAIL if not set.',
     keys: [
@@ -390,6 +396,7 @@ export const KEY_GROUPS = [
   {
     title: 'Invoice Folder',
     category: 'Accounts',
+    feature: 'accounts',
     test: 'accounts_drive',
     hint: 'Google Drive folder containing invoices and receipts. Share the folder with the platform service account. The scanner matches files to Xero transactions by amount, payee and date.',
     keys: [
@@ -413,7 +420,7 @@ export const CATEGORIES = [
   { title: 'Integrations', description: 'Handing data to something else on this stack.' },
   { title: 'Reports', description: 'What every report PDF prints at the bottom of the page.' },
   { title: 'Alerts', description: 'Who the platform tells when a connector fails or a token expires.' },
-  { title: 'Accounts', description: 'Xero credentials for the bookkeeping and reconciliation module.' },
+  { title: 'Accounts', description: 'Xero credentials for the bookkeeping and reconciliation module.', feature: 'accounts' },
 ];
 
 // Sub-tab → which CATEGORIES of provider-key groups it shows.

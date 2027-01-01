@@ -687,6 +687,12 @@ export const SECTIONS = {
     key: 'accounts',
     leaf: 'accounts',
     title: 'Accounts',
+    // Switched off for every tenant (backend/src/features.js). Declared on the
+    // section so the one flag reaches the nav, the mobile nav, the section
+    // panel and global search together: Daniel asked for no evidence on the
+    // front end, and a searchable screen for a section with no menu entry is
+    // exactly the trace that gets missed.
+    feature: 'accounts',
     scope: 'global',
     base: () => '/accounts',
     defaultTab: 'reconcile',
@@ -850,6 +856,11 @@ export function tabsOf(section) {
 export function allScreens(ctx = {}) {
   const out = [];
   for (const section of Object.values(SECTIONS)) {
+    // A section gated on a feature the tenant does not have contributes no
+    // searchable screens. ctx.features is the enabled list from /api/auth/me;
+    // absent, it reads as empty, so a gated section stays out while that
+    // request is in flight rather than flashing into the results.
+    if (section.feature && !(ctx.features || []).includes(section.feature)) continue;
     for (const group of visibleGroups(section, ctx)) {
       for (const row of group.rows) {
         out.push({

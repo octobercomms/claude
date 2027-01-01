@@ -34,6 +34,7 @@ import { DashboardPanel, ReconcilePanel, RulesPanel, InvoicesPanel, DeadlinesPan
 import ReportsPage from './ReportsPage';
 import CheckerBenchPage from './CheckerBenchPage';
 import { KEY_GROUPS, CATEGORIES, SUBTAB_CATS } from '../settings/catalogue';
+import { hasFeature } from '../utils/features';
 import RecordTools from '../components/database/RecordTools';
 import DatabaseToolsPage from './ContactCleanupPage';
 import StatStrip from '../components/shells/StatStrip';
@@ -138,7 +139,7 @@ const MAINTENANCE_PATH = `${SECTIONS_NAV.database.base()}/${slugForTab(SECTIONS_
 
 export default function SettingsPage() {
   useDocumentTitle('Settings');
-  const { readOnly } = useAuth();
+  const { readOnly, user } = useAuth();
   const [values, setValues] = useState({});
   const [revealed, setRevealed] = useState(false);
   const [visibleKeys, setVisibleKeys] = useState({});
@@ -412,8 +413,13 @@ export default function SettingsPage() {
         <input type="password" name="password" style={{ display: 'none' }} autoComplete="current-password" readOnly />
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 'var(--s4)', alignItems: 'start' }}>
-          {CATEGORIES.filter(cat => SUBTAB_CATS[tab].includes(cat.title)).map(cat => {
-            const groupsInCat = KEY_GROUPS.filter(g => g.category === cat.title);
+          {/* A category or group carrying `feature` drops out while that feature
+              is off for this tenant, so a switched-off section leaves no API
+              keys behind on the Settings page. */}
+          {CATEGORIES.filter(cat => SUBTAB_CATS[tab].includes(cat.title))
+                     .filter(cat => !cat.feature || hasFeature(user, cat.feature)).map(cat => {
+            const groupsInCat = KEY_GROUPS.filter(g => g.category === cat.title)
+                                          .filter(g => !g.feature || hasFeature(user, g.feature));
             const configuredCount = groupsInCat.filter(g => g.keys.some(k => values[k.key] === '••••••••')).length;
 
             // No accordion, and no card around the category. A sub-tab

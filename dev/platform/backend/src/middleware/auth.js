@@ -44,7 +44,15 @@ async function authenticate(req, res, next) {
     const value = payload.id || payload.username;
     // identityQuery, not query: this runs before the context exists, and is
     // the lookup that establishes it. See migration 276.
-    const { rows } = await pool.identityQuery(`SELECT id, username, role, organisation_id, can_use_visualise, composition_editor, is_platform_admin FROM users WHERE ${where}`, [value]);
+    // Joined rather than a second query: the tenant's feature switches are
+    // needed on every request (to leave a switched-off section out of the
+    // interface) and organisations carries no policy, so this costs nothing.
+    const { rows } = await pool.identityQuery(
+      `SELECT u.id, u.username, u.role, u.organisation_id, u.can_use_visualise,
+              u.composition_editor, u.is_platform_admin,
+              COALESCE(o.features, '{}'::jsonb) AS features
+         FROM users u LEFT JOIN organisations o ON o.id = u.organisation_id
+        WHERE u.${where}`, [value]);
     if (!rows[0]) return res.status(401).json({ error: 'User no longer exists' });
 
     // Act-as. A platform admin can run a request inside another tenant, one
@@ -61,10 +69,15 @@ async function authenticate(req, res, next) {
     // is_platform_admin is re-read here on every request, like role above, so
     // revoking it takes effect at once instead of when the token expires.
     let actingAs = null;
+    let actingFeatures = null;
     if (payload.act_as && rows[0].is_platform_admin) {
       const { rows: target } = await pool.identityQuery(
-        'SELECT id FROM organisations WHERE id = $1 AND is_active = TRUE', [payload.act_as]);
-      if (target.length) actingAs = target[0].id;
+        'SELECT id, features FROM organisations WHERE id = $1 AND is_active = TRUE',
+        [payload.act_as]);
+      // The borrowed tenant's switches travel with it. An admin inspecting a
+      // licensee should see the licensee's Corbel, not their own: if Accounts
+      // is off there it is off for that session too.
+      if (target.length) { actingAs = target[0].id; actingFeatures = target[0].features; }
     }
 
     // organisation_id is set to the tenant actually in force, not the admin's
@@ -82,6 +95,7 @@ async function authenticate(req, res, next) {
       home_organisation_id: rows[0].organisation_id,
       is_platform_admin: rows[0].is_platform_admin,
       acting_as: !!actingAs,
+      features: actingFeatures || rows[0].features || {},
       can_use_visualise: rows[0].can_use_visualise,
       composition_editor: rows[0].composition_editor,
     };

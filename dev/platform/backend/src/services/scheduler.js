@@ -1090,7 +1090,7 @@ cron.schedule('0 21 * * 0', async () => {
       if (inferred.inferred) console.log(`[Accounts] Deadline inference: ${inferred.inferred} of ${inferred.checked} marked as filed`);
     } catch (dlErr) { console.warn('[Accounts] Deadline inference skipped:', dlErr.message); }
   } catch (e) { console.error('[Accounts] reconcile failed:', e.message); }
-});
+}, { feature: 'accounts' });
 
 // Accounts pre-coding ran here, at Wednesday 20:00, and is DELETED.
 //
@@ -1124,7 +1124,7 @@ cron.schedule('30 7 * * 5', async () => {
     const r = await accounts.digest.buildAndSend();
     console.log(`[Accounts] weekly digest built: ${r.summary.reconciliation.confirmedThisWeek} confirmed, ${r.summary.invoices.missing} missing invoices, emailed: ${r.emailed}`);
   } catch (e) { console.error('[Accounts] weekly digest failed:', e.message); }
-});
+}, { feature: 'accounts' });
 
 // Tax deadline alerts: weekday mornings. Emails a reminder when a filing or
 // payment deadline falls within the next 14 days. Runs daily rather than
@@ -1135,7 +1135,7 @@ cron.schedule('15 8 * * 1-5', async () => {
     const r = await accounts.deadlines.sendAlerts(14);
     if (r.sent) console.log(`[Accounts] deadline alert: ${r.count} due, emailed ${r.to}`);
   } catch (e) { console.error('[Accounts] deadline alert failed:', e.message); }
-}, { timezone: 'Europe/London' });
+}, { timezone: 'Europe/London', feature: 'accounts' });
 
 // GTM Brain Phase 0 — weekly baseline snapshot of stale crucial items per
 // client. Runs after the strategist briefing so the snapshot reflects the

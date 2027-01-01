@@ -243,8 +243,14 @@ app.use('/api/search', require('./routes/search'));
 app.use('/api/transcripts', require('./routes/transcripts'));
 app.use('/api/audio', require('./routes/audio'));
 app.use('/api/compose', require('./routes/compose'));
-app.use('/api/accounts/brain', require('./routes/brain'));
-app.use('/api/accounts', require('./routes/accounts'));
+// Accounts is switched off for every tenant (src/features.js). Both mounts are
+// gated rather than removed, so turning it back on is one registry line and not
+// an archaeology exercise. brain carries its own extension token and has no
+// req.user, hence the other guard. 404 not 403: Daniel asked for no evidence of
+// the section on the front end, and that includes the API admitting it exists.
+const { requireFeature, requireFeatureAnywhere } = require('./features');
+app.use('/api/accounts/brain', requireFeatureAnywhere('accounts'), require('./routes/brain'));
+app.use('/api/accounts', require('./middleware/auth').authenticate, requireFeature('accounts'), require('./routes/accounts'));
 app.use('/api/strategist', require('./routes/strategist'));
 app.use('/api/october-forms', require('./routes/octoberForms'));
 app.use('/api/waitlist', require('./routes/waitlist'));
