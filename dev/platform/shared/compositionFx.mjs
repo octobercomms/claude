@@ -124,7 +124,7 @@ export const FX = {
       return `255*${x(p.strength)}*min(1,max(0,(Y-H*${x(p.start)})/(H*${x(span)})))`;
     },
     alphaAt: (p, xf, yf) => {
-      const span = Math.max(0.02, 1 - p.start);
+      const span = Math.max(0.02, p.full - p.start);
       return p.strength * Math.min(1, Math.max(0, (yf - p.start) / span));
     },
     paint: (p) => ({
