@@ -5676,3 +5676,24 @@ client and act as their tenant.
 
 Only `wpConnect /pair` and `shopifyApp`'s `clientForShop` are converted. The
 rest are listed on the open task and every one of them blocks deploying 275.
+
+## The backend job's audit guard must stay last (1 Jan 2027)
+
+`backend` in `platform-checks.yml` runs 185 steps. The dependency audit is an
+ordinary `run:` step, so while it failed from its old position at step 60, every
+step after it was skipped: the job ran 59 of 189 and reported red, which was
+read as "red on the audit, fine otherwise". It had no way to know that. Skipped
+with the rest were the composition, fx and render guards and the cheerio parse5
+guard that exists to catch the upstream breakage the audit is waiting on.
+
+Moved to last in `947bb81`. Measured either side: 59 ran / 129 skipped before,
+187 ran / 1 skipped after, the one skip being `Post Run actions/setup-node`,
+which skips after any failure.
+
+So do not add a step after it. A new guard goes above, or it goes back behind
+the same wall. The step's own comment says this too, which is the first place
+anyone editing that file will look.
+
+The wider point is worth keeping: a red job is not the same as a job that has
+told you what it knows. When a check has been failing for a while, count what
+still runs before trusting "nothing else is broken".
