@@ -5498,3 +5498,25 @@ step. Two things about it:
   pattern anchored to a step line (`^ *run: bash tests/run-db-tests\.sh *$`).
   Unanchored, the check matches its own grep line and passes with the job
   deleted. Tested both ways.
+
+## You can run a real Postgres in the container (1 Jan 2027)
+
+The cloud container has no Postgres service, but it ships the Postgres 16
+server binaries, so db-backed work does not have to go untested. The server
+refuses to run as root and could not reach the scratchpad, so use an
+unprivileged user's home:
+
+```bash
+U=pgtest; useradd -m $U 2>/dev/null; H=$(getent passwd $U | cut -d: -f6)
+su $U -c "/usr/lib/postgresql/16/bin/initdb -D $H/pgdata -U postgres --auth=trust"
+su $U -c "/usr/lib/postgresql/16/bin/pg_ctl -D $H/pgdata -o '-p 5432 -k /tmp' -l $H/pgdata/server.log start"
+```
+
+It comes up as 16.16, matching production. `DB_HOST=127.0.0.1 DB_PORT=5432
+DB_USER=postgres DB_PASSWORD= DB_NAME=<db> node migrations/run.js` then runs
+the real migration set end to end. Before this, migrations went to CI
+untested and the six db suites always failed here with ECONNREFUSED.
+
+Test a migration that backfills against **populated** tables, not just a fresh
+database. On an empty one a backfill plus `SET NOT NULL` passes trivially and
+tells you nothing about the database it will actually run on.
