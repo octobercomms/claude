@@ -12,10 +12,14 @@
 //    fall back to the original axios result, so behaviour degrades to exactly
 //    today's rather than breaking the caller.
 //  - Always reports which path served the response via `via`.
+//  - Bounded response size: a page over the cap in utils/httpLimits.js comes
+//    back as a soft failure carrying `tooLarge`, so a caller files it as a
+//    page it could not read rather than parsing it or dying on it.
 
 const axios = require('axios');
 const flaresolverr = require('../services/flaresolverr');
 const { needsStealthFetch } = require('./challengeDetect');
+const { MAX_RESPONSE_BYTES, isResponseTooLarge, tooLargeReason } = require('./httpLimits');
 
 const DEFAULT_UA =
   'Mozilla/5.0 (compatible; OctoberMarketingIntelligence/1.0; +https://platform.octobercomms.com)';
@@ -27,6 +31,11 @@ async function tryAxios(url, opts) {
       timeout: opts.timeout || 12000,
       maxRedirects: opts.maxRedirects != null ? opts.maxRedirects : 5,
       validateStatus: () => true,
+      // Bounds bytes into memory. Note that `validateStatus: () => true` does
+      // not suppress an over-cap response: axios throws it, and the catch
+      // below turns it into this function's usual soft failure.
+      maxContentLength: opts.maxBytes || MAX_RESPONSE_BYTES,
+      maxBodyLength: opts.maxBytes || MAX_RESPONSE_BYTES,
       headers: {
         'User-Agent': opts.userAgent || DEFAULT_UA,
         Accept: 'text/html,application/xhtml+xml',
@@ -42,6 +51,20 @@ async function tryAxios(url, opts) {
       retryAfter: res.headers['retry-after'] || null,
     };
   } catch (err) {
+    // An over-cap page is a page we chose not to read, which is not the same
+    // as a host that would not answer. Flag it so a caller can say which, and
+    // so the stealth fallback below does not fetch the same oversized document
+    // a second time through the sidecar.
+    if (isResponseTooLarge(err)) {
+      return {
+        status: 0,
+        html: '',
+        contentType: '',
+        responseMs: Date.now() - start,
+        error: tooLargeReason(url, opts.maxBytes || MAX_RESPONSE_BYTES),
+        tooLarge: true,
+      };
+    }
     return { status: 0, html: '', contentType: '', responseMs: Date.now() - start, error: err.message };
   }
 }
@@ -78,6 +101,13 @@ async function fetchRenderedHtml(url, opts = {}) {
 
   if (!needsStealthFetch(axiosResult)) {
     return { ...axiosResult, via: 'axios' };
+  }
+
+  // A page refused for size must not be retried through the solver. The
+  // sidecar would fetch the same oversized document, render it, and hand back
+  // something at least as large — spending the fetch to defeat our own cap.
+  if (axiosResult.tooLarge) {
+    return { ...axiosResult, via: 'axios', fallbackSkipped: 'response_too_large' };
   }
 
   // Fallback only makes sense if a FlareSolverr instance is actually configured.

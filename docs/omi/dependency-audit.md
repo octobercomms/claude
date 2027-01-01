@@ -1,7 +1,13 @@
 # Backend dependency audit
 
-**Where it stands (22 Dec 2026): zero findings of any severity in the
-production tree, and zero in the whole tree including dev.** It was 59 —
+**Where it stands (1 Jan 2027): eighteen findings in the production tree —
+11 high, 7 moderate — so `audit-check.js` exits 1 and the `audit` job is red.
+Six of them are the `domutils` advisories an earlier brief believed had been
+cleared on 23 December. They were not; nothing in this repo ever moved
+`domutils`. See the 1 January entry for the list and the remedy.**
+
+It was zero on 22 December, and the regression since arrived the usual way:
+the versions stood still and the advisories moved. It was 59 —
 1 critical, 53 high, 5 moderate — on the morning of the Node 22 upgrade, zero
 high or critical from 31 October, back to 8 in production on 2 December as new
 advisories landed on versions already installed, zero again, and back to 7 on
@@ -439,6 +445,177 @@ consumes the comma the next key needs as a delimiter, so it finds every other
 key; and a per-line parse misses `{ serveUrl, id, inputProps }` on one line.
 Hence the length assertion at each call site. A parser that silently finds
 fewer keys than the code passes is worse than no test.
+
+## 1 January 2027: a size cap on every remote response
+
+Every scraper here reads an externally controlled document into a string and
+hands it to cheerio. A timeout bounds how **long** a fetch takes. Nothing
+bounded how **big** it was, so one source could decide how much of a 4 GB
+Hetzner CX23 a single poll used. `src/utils/httpLimits.js` now holds one cap,
+the measurement behind it, and the predicate that classifies an over-cap error.
+
+**Start here, because the brief that asked for this work had it wrong.** This
+was requested as a follow-on to "six `domutils` advisories cleared on 23
+December by moving to the patched 4.1.x line", on the understanding that those
+advisories were already closed and this was belt-and-braces on top.
+
+**There is no 23 December entry, and those six advisories are open right now.**
+`npm audit` in `dev/platform/backend` reports `domutils <=4.0.2` with exactly
+the six the brief described:
+
+| Advisory | Severity | What it is |
+|---|---|---|
+| [GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) | high | `removeSubsets()` burns CPU on many nodes from deep or wide documents |
+| [GHSA-67qx-9g9r-35qr](https://github.com/advisories/GHSA-67qx-9g9r-35qr) | high | nested feed items multiply media objects in `getFeed()` |
+| [GHSA-qx47-vpjg-465w](https://github.com/advisories/GHSA-qx47-vpjg-465w) | moderate | `find()` / `findAll()` go quadratic on depth |
+| [GHSA-f3vc-4w2g-4762](https://github.com/advisories/GHSA-f3vc-4w2g-4762) | moderate | text extraction overflows the call stack |
+| [GHSA-5pwf-qwq7-cwxj](https://github.com/advisories/GHSA-5pwf-qwq7-cwxj) | moderate | `findOne()` / `existsOne()` / `getElementById()` overflow it too |
+| [GHSA-pvqx-4ghw-x6gp](https://github.com/advisories/GHSA-pvqx-4ghw-x6gp) | moderate | comparing positions of deep nodes goes quadratic |
+
+The tree has `domutils 3.2.2` under cheerio and `domutils 1.7.0` under
+`html-to-docx → html-to-vdom → htmlparser2@3`. There is no `domutils` entry in
+`overrides`, no commit mentions it, and `npm audit` reports
+`fixAvailable: false` for it because cheerio pins `domutils ^3`. The brief's
+diagnosis and its remedy are both right — 4.1.x is the patched line and it
+exists — the work simply never landed here. Clearing it means an `overrides`
+entry to `^4.1.2`, the same pattern as the parse5 one above, with the same
+major-mismatch seam to check against `domhandler`. The same brief also put the
+exposure at "10 of the 19 cheerio consumers in `src/services/`"; counted here,
+**all nineteen fetch what they parse**, every one from a source somebody else
+controls — arbitrary client and competitor sites, the design press, government
+portals, and in `mediaAssistant.js` any public URL a user pastes. There is no
+half of this surface that only reads documents we produced. **That is a separate piece
+of work and this entry does not do it.**
+
+**The size cap is not a mitigation for any of those six, and the gap is wider
+than "partial".** Depth is not size. Measured here, cheerio on the installed
+stack, one `<div>` nested N deep and then `$('body').text()`:
+
+| Nesting depth | Document size | Result |
+|---|---|---|
+| 1,000 | 11 KB | parsed and extracted, 33 ms |
+| 5,000 | 55 KB | `RangeError: Maximum call stack size exceeded`, 83 ms |
+| 20,000 | 220 KB | `RangeError`, 272 ms |
+| 50,000 | 550 KB | `RangeError`, 1,057 ms |
+
+A 55 KB page breaks it. That is **0.6% of the 8 MiB cap**, so no byte limit
+reachable from here touches this class of bug. Do not read the cap as cover for
+the advisories, and do not let its presence justify deferring the version bump.
+What is true, and is why the stack overflow is survivable today: it throws
+synchronously out of `cheerio.load()` rather than hanging, and the callers that
+matter already wrap parsing — `opencalls/ingest.js` catches per source, so one
+hostile page fails one source and the poll continues.
+
+### What the cap does do, and where the figure came from
+
+It bounds bytes into memory, which is a different and real exposure: a gzip
+bomb. axios applies `maxContentLength` to **decompressed** bytes and to a
+chunked response with no `Content-Length`, so a lying header does not get past
+it. Verified against axios 1.21.0: a 4 MiB body sent as 4,098 bytes of gzip
+(1,024x) is refused by a 1 MiB cap.
+
+Measured 1 January 2027, 25 fetches, uncompressed bytes:
+
+| Sample | Range |
+|---|---|
+| all 13 configured `opp_sources` URLs | 8,364 B – 1,628,207 B |
+| smallest: `architecturefoundation.org.uk/news.rss` | 8,364 B |
+| largest of those: `dezeen.com/feed/`, full-content RSS | 1,628,207 B |
+| `architectsjournal.co.uk` articles (4) | 104,990 B – 114,419 B |
+| `architecturetoday.co.uk` articles (4) | 1,676,779 B – 1,698,451 B |
+| heaviest single fetch: `architecturetoday.co.uk` homepage | 2,044,150 B |
+
+So real pages in this corpus top out just under 2 MiB, and Architecture Today
+serves 1.7 MiB for an ordinary article — its normal weight, not an outlier.
+**8 MiB**, about 4x the heaviest measured, and deliberately not tighter: a cap
+a legitimate page hits drops real opportunities silently, which costs more here
+than the memory does. It is also what `rssIngest.js` already used, so the two
+feed paths agree. `robots.txt` gets its own 512 KiB cap in both places that
+fetch one — `siteAudit.js` and `opencalls/robots.js`, the latter by passing
+`maxBytes` to override `http.get`'s default. It is directives, not a document,
+and Google itself stops reading at 500 KiB.
+
+Three files already had a cap, at three different figures — `rssDiscover.js`
+5 MiB, `rssIngest.js` 8 MiB, `snapshotStudio.js` 4 MiB. Those are left as they
+are: each already bounds its fetch, and loosening a working bound to tidy the
+numbers is the wrong trade. New work should take the constant.
+
+### Two traps, both of which bite silently
+
+**An over-cap response carries no `err.response`.** axios reports it as
+`ERR_BAD_RESPONSE` with `err.response === undefined`. Both polite fetchers
+decide whether to retry with `const status = err.response?.status`, so they
+read `undefined`, fall through to the retry branch, and download the page they
+are refusing **three more times** — the cap making things worse, not better.
+`opencalls/http.js` and `tender/http.js` now break out explicitly before that
+check. `tests/response-size-cap.test.js` counts requests, so "refused" and
+"refused once" are separate assertions.
+
+**`validateStatus: () => true` does not suppress it.** Five of these services
+pass that to inspect non-2xx responses themselves, which makes it easy to
+assume nothing throws. An over-cap response throws regardless.
+
+And one consequence worth knowing in `utils/fetchHtml.js`:
+`needsStealthFetch()` returns `true` for `status === 0`, which is what a soft
+failure reports. Without an explicit guard an over-cap page goes to the
+FlareSolverr sidecar, which fetches the same oversized document and renders it
+— a fetch spent defeating our own cap. It short-circuits with
+`fallbackSkipped: 'response_too_large'` before the code that asks whether a
+solver is even configured, which is what the test asserts on, so the check
+cannot pass merely because no sidecar is running.
+
+### Where the caps are
+
+`utils/fetchHtml.js` is the one that buys the most: `siteAudit` page fetches,
+`competitorPages`, `citationStructure` and the `opencalls` render path all go
+through it. `opencalls/http.js` and `tender/http.js` cover their own adapters.
+The rest set it on the call: `agentReadiness`, `aiSeo`, `brandVoice`,
+`contentAudit`, `keywordClusters`, `prEngage`, `prMonitor`, `prTarget`,
+`pressRelease`, `siteAudit` (sitemap and robots).
+
+`contentAudit`, `brandVoice`, `keywordClusters`, `prEngage`, `prTarget`,
+`pressRelease` and `tender/http.js` were not in the brief's list. They have the
+same shape, they fetch from the same kind of source, and `tender/http.js` is
+named in `opencalls/http.js`'s own header as solving the same problem for
+government portals. A list of fetchers maintained by hand is the thing that
+went wrong with the `.db` suites; the guard below is maintained by the check
+rather than by the list.
+
+### The guard
+
+`tests/response-size-cap.test.js`, in the `backend` job. Thirteen checks over
+local HTTP servers, no network. The structural one bracket-matches each
+`axios.get(` call and requires `maxContentLength` **in that call's own
+options** — a file-wide grep would pass a service whose second fetch forgot it,
+which is how the gap appeared in the first place. Its complement checks the
+services behind the three shared fetchers hold no axios of their own.
+
+The load-bearing check is the first: `isResponseTooLarge()` matches axios's own
+message string, because the error carries no status and `ERR_BAD_RESPONSE` also
+means "JSON did not parse". An axios upgrade that rewords it would silently
+turn every caller's size handling back into a generic error — retries back on,
+solver fallback back on. That check fails against the installed axios if the
+wording moves. **If it fails, fix the matcher; do not delete the check.**
+
+Proved by mutation, eight ways: drop `maxContentLength` (4 checks fail), remove
+the no-retry break (3), remove the solver short-circuit (1), reword the matcher
+(6), loosen the cap to 1 GiB (1), drop the cap from one service (1, naming the
+file and line), and let either `robots.txt` fetch fall back to the document cap
+(1 each).
+
+### While in here: axios itself has a finding
+
+[GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r),
+moderate, `allowAbsoluteUrls` bypass redirecting requests from a slash-only
+`baseURL`. Installed 1.21.0, vulnerable `>=1.0.0 <1.22.0`, `fixAvailable: true`,
+and no code here sets a slash-only `baseURL`. Not taken in this change, because
+bumping the library these caps are measured against belongs in its own PR with
+`tests/response-size-cap.test.js` run against the new version.
+
+**The `audit` job is red as of this entry and was red before it.** Eighteen
+findings in the production tree, nothing here touches `package.json` or the
+lockfile. Do not read a red `audit` on this PR as this PR's doing, and do not
+read the other jobs' green as the audit passing.
 
 ## If a new finding appears
 

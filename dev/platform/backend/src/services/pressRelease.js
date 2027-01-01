@@ -20,6 +20,7 @@
 
 const axios = require('axios');
 const cheerio = require('cheerio');
+const { MAX_RESPONSE_BYTES } = require('../utils/httpLimits');
 const pool = require('../db');
 const claude = require('./claude');
 const { parseJsonLoose } = require('../utils/jsonParse');
@@ -69,6 +70,7 @@ async function fetchAndParse(url) {
     maxRedirects: 0,
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OctoberPlatform/1.0; +https://platform.octobercomms.com)' },
     validateStatus: s => s >= 200 && s < 300,
+    maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
   });
   const $ = cheerio.load(html);
 

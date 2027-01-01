@@ -374,6 +374,18 @@ jobs:
       # rather than throwing, so a scraper would just report nothing found.
       - name: Guard — cheerio still parses and selects on the overridden parse5 8
         run: node tests/cheerio-parse5-contract.test.js
+      # The other half of that exposure: what those scrapers are handed. All
+      # nineteen cheerio consumers fetch what they parse, every one from a
+      # source somebody else controls, and a timeout bounds how long a fetch
+      # takes, not how big it is. The
+      # caps live in src/utils/httpLimits.js. Two things make this worth a
+      # step of its own rather than trusting the option is present: axios
+      # reports an over-cap response as ERR_BAD_RESPONSE with no err.response,
+      # so a retry loop keyed on status re-downloads the page it is refusing,
+      # and the classification matches axios's own message wording, which an
+      # upgrade can rename. Both are pinned here against the installed axios.
+      - name: Guard — an oversized remote response is refused, not parsed
+        run: node tests/response-size-cap.test.js
       # remotion is declared `^4.0.0`, so npm is free to move it by seventy
       # patch releases on any install, and 4.0.481 -> 4.0.551 did. An option
       # renamed out from under the one service that calls it does not throw:

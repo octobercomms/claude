@@ -14,6 +14,7 @@
 
 const axios = require('axios');
 const cheerio = require('cheerio');
+const { MAX_RESPONSE_BYTES } = require('../utils/httpLimits');
 const pool = require('../db');
 const claudeService = require('./claude');
 const dataForSEO = require('../connectors/dataforseo');
@@ -114,6 +115,7 @@ async function fetchPageHeadings(url) {
   try {
     const { data, status } = await axios.get(url, {
       timeout: 8000, maxRedirects: 5, validateStatus: () => true,
+      maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; OctoberMarketingIntelligence/1.0; +https://platform.octobercomms.com/brief)',
         'Accept': 'text/html',

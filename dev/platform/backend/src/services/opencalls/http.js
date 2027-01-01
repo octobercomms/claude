@@ -4,6 +4,11 @@
 // per host with at least the crawl-delay robots asks for, exponential backoff,
 // and never a login or a paywall.
 //
+// One more that is not from the brief: a cap on how many bytes a response may
+// put in memory before anything parses it (utils/httpLimits.js). A source we
+// fetch politely can still serve a document large enough to matter on a 4 GB
+// box, and a timeout does not bound that.
+//
 // Two deliberate differences from services/tender/http.js, which solves the
 // same problem for government portals:
 //
@@ -21,6 +26,7 @@
 // tender agent's UA, which is not this module's call to make.
 
 const axios = require('axios');
+const { MAX_RESPONSE_BYTES, isResponseTooLarge, tooLargeReason } = require('../../utils/httpLimits');
 
 // Honest and specific. Never a browser string and never a named AI crawler:
 // several of these sites disallow ClaudeBot, GPTBot and the rest by name, and
@@ -76,6 +82,7 @@ async function get(url, {
   retries = 2,
   timeout = TIMEOUT_MS,
   allowStatus = null,
+  maxBytes = MAX_RESPONSE_BYTES,
 } = {}) {
   const host = hostOf(url);
   const accept = type === 'json'
@@ -92,6 +99,10 @@ async function get(url, {
           responseType: type === 'json' ? 'json' : 'text',
           headers: { 'User-Agent': userAgent, Accept: accept },
           maxRedirects: 5,
+          // A timeout bounds how long this takes; these bound how big it gets.
+          // See utils/httpLimits.js for the figure and how it was measured.
+          maxContentLength: maxBytes,
+          maxBodyLength: maxBytes,
           // A 403 or 404 is an answer, not a transport failure. Callers that
           // pass allowStatus get the status back and decide; everyone else gets
           // the throw, so a silently-blocked source cannot read as an empty one.
@@ -100,6 +111,17 @@ async function get(url, {
         return { status: res.status, data: res.data, finalUrl: res.request?.res?.responseUrl || url };
       } catch (err) {
         lastErr = err;
+        // An oversized response is a property of the page, not of the network.
+        // It carries no err.response, so the status check below reads
+        // `undefined` and would retry it twice more — three full downloads of
+        // the page we are refusing. Fail it here, labelled, on the first try.
+        if (isResponseTooLarge(err)) {
+          const tooBig = new Error(`GET ${url} refused: ${tooLargeReason(url, maxBytes)}`);
+          tooBig.status = null;
+          tooBig.tooLarge = true;
+          tooBig.limitBytes = maxBytes;
+          throw tooBig;
+        }
         // Don't retry a definite refusal; it will refuse three more times.
         const status = err.response?.status;
         if (status && status !== 429 && status < 500) break;
@@ -126,4 +148,4 @@ function throttled(url, gapMs, job) {
 // Visible for tests: forget the throttle state between cases.
 function _resetThrottle() { hosts.clear(); }
 
-module.exports = { get, throttled, hostOf, USER_AGENT, DEFAULT_GAP_MS, _resetThrottle };
+module.exports = { get, throttled, hostOf, USER_AGENT, DEFAULT_GAP_MS, MAX_RESPONSE_BYTES, _resetThrottle };
