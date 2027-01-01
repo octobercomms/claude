@@ -1,14 +1,21 @@
 # Backend dependency audit
 
-**Where it stands (1 Jan 2027): eighteen findings in the production tree —
-11 high, 7 moderate — so `audit-check.js` exits 1 and the `backend` job is red,
-as it has been since 23 December.** Six are the `domutils` advisories, which
+**Where it stands (1 Jan 2027): the production tree is red and `audit-check.js`
+exits 1, as it has since 23 December.** Six are the `domutils` advisories, which
 are **accepted, not fixed**: the patched `domutils@4.1.2` cannot be taken,
 because `cheerio@1.2.0` breaks against it (tried and reverted on 23 December;
-see that entry). The other thirteen largely go when
+see that entry). Most of the rest go when
 [#2222](https://github.com/octobercomms/claude/pull/2222) merges, which is open
 and carries the 23 December work. That PR takes it to five HIGH, and five is
 the floor until cheerio publishes.
+
+**Do not treat the count as a fixture; it moves without the tree moving.** CI
+reported **16** (11 high, 5 moderate) on this PR's head at 16:09 UTC on 1
+January; a local run an hour either side reported **18**, the two extra being
+`archiver` and `archiver-utils` flagged as dependents of the same `glob` and
+`minimatch` moderates. Same lockfile, same `npm ci`, same node v22.24.0,
+checked both ways. `npm audit` asks the registry at query time, so the answer
+is partly the registry's mood about dependents. Quote the run, not a number.
 
 **A red audit step does not just fail the job, it silences most of it.** The
 step sits mid-job at number 55 of 187 with no `continue-on-error`, so on every
@@ -512,7 +519,7 @@ already named in that same 23 December entry as worth adding on its own merits
 and explicitly "not a substitute for the version fix", which is this change and
 this framing.
 
-**Eighteen here against their five** is not a thirteen-finding regression: #2222
+**Sixteen to eighteen here against their five** is not a regression: #2222
 is what takes it to five. It deletes `html-to-docx`, a dependency nothing
 imports — `chatExport.js` was rewritten against `docx` and the package was never
 removed — which takes `html-to-vdom`, `htmlparser2@3`, the unreachable nested
@@ -657,7 +664,8 @@ bumping the library these caps are measured against belongs in its own PR with
 There is no separate `audit` job: `audit-check.js` is **step 55 of the
 `backend` job**, and `response-size-cap` is step 59. So on the PR that added it
 the audit step failed and the new guard was **skipped**, along with 129 other
-steps. Confirmed on run 53163099488: 56 success, 1 failure, 130 skipped.
+steps. Confirmed on two runs of that PR, 53163099488 and 53163584459: 56
+success, 1 failure, 130 skipped, both times, failing at step 55 both times.
 
 It is wired in correctly — the suite-coverage loop at the end of the job is
 satisfied, and the suite passes locally, 13 checks, against a real axios — but

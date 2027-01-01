@@ -4133,7 +4133,7 @@ line whose path looks wrong is the harness, not the suite: run that one suite
 by itself before believing it.** Also read node's exit code, not the exit code
 of whatever you piped it into: `node x.js | tail -40` reports `tail`'s 0 however
 hard `x.js` failed, which is how `scripts/audit-check.js` can look like it
-passed on eighteen findings.
+passed on sixteen findings.
 
 **`npm run test:browser` needs the browser path in this container.** Playwright
 looks for `chrome-headless-shell` at a path that does not exist here and
