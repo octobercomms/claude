@@ -5579,3 +5579,28 @@ change might break, search for the shape of the thing, not one example of it.
 `src/utils/compatHeader.js` reads both names, and
 `tests/compat-headers.test.js` fails if a fallback is dropped. Dropping one is
 a decision to make by looking at what is still calling, not by picking a date.
+
+## Row-level security is bypassed for the owner, and for superusers (1 Jan 2027)
+
+Two things about Postgres RLS that will waste your time or, worse, won't.
+Proven with a probe table on a local 16.16, not taken from documentation:
+
+| connecting as | `ENABLE ROW LEVEL SECURITY` | `FORCE ROW LEVEL SECURITY` |
+|---|---|---|
+| the table's owner | **2 of 2 rows — bypassed** | 1 of 2 — enforced |
+| a superuser | **2 of 2 rows — bypassed** | **2 of 2 rows — still bypassed** |
+| any other role | 1 of 2 — enforced | 1 of 2 — enforced |
+
+**Always `FORCE`, never just `ENABLE`.** `deploy.sh` creates the app's database
+user and then runs the migrations as it, which makes the app the owner of
+every table. `ENABLE` alone would therefore give the app no protection at all,
+while `\d` shows the policies sitting there looking applied.
+
+**No superuser, anywhere you intend to test isolation.** The local recipe in
+this guide creates `omi` with `SUPERUSER`. Isolation tests run against that
+user cannot fail, whatever the policies say. A green suite that cannot fail is
+worse than no suite, so the test harness must connect as an ordinary role.
+
+The same trap is waiting on the production box if anyone ever grants the app
+user superuser to fix a permissions problem in a hurry. That would silently
+turn the whole tenant boundary off, with no error and nothing in the logs.
