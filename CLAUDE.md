@@ -45,15 +45,26 @@ The **Hillcroft Garden Designer** WordPress plugin lives in `dev/hillcroft-garde
 Releases are tagged `hgd-v<version>` and built by a GitHub Action into a release
 zip that the plugin's built-in self-updater installs.
 
-**Corbel** is the product. It was called Corbel, and before that October
+**Corbel+** is the product. It was called OMI, and before that October
 Marketing Intelligence, until 1 January 2027; anything still carrying those
 names is stale, not a second product. Its code lives in `dev/platform` (backend
 + frontend) and all of its documentation, developer and strategic alike, lives
 in `docs/corbel/`. There is no longer a separate `docs/platform/`.
 
-Always **Corbel**, one word, never "Corbel Plus" even though the domain is
-`corbel.plus`, and never "nvelope". That holds in contracts, invoice lines and
-generated report footers as much as in the interface.
+The name is **Corbel+**, with the plus set full size on the baseline, never
+"Corbel Plus" spelled out and never "nvelope". Spelled out it reads as a
+pricing tier sitting above some cheaper Corbel; as a glyph it reads as the
+product, the way Disney+ does. That holds in contracts, invoice lines and
+generated report footers as much as in the interface. This supersedes the
+earlier rule that the name was Corbel alone: Daniel decided on the plus on
+1 January 2027, after seeing both set.
+
+The one exception is technical, not editorial. A `+` is illegal or unsafe in
+package names, environment variables, CSS classes, database identifiers and
+URL slugs, so **code identifiers stay `corbel`**. The plus belongs to anything
+a person reads, not to anything a parser reads. Do not "fix" a `corbel` symbol
+to `corbel+`, and do not drop the plus from a user-facing string because the
+symbol beside it lacks one.
 
 Corbel is one hosted platform with many logins, not copies installed on
 licensees' servers. **October Communications is a tenant of Corbel in exactly

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 296" fill="currentColor">
+  <!-- Three corbel courses, each cantilevering further as it rises.
+       Geometry continues october-logomark.svg exactly: bar height 68,
+       gap 46, widths stepping down by 82 (410, 328, 246). October uses
+       the first two terms of that sequence; Corbel+ uses three.
+       fill="currentColor" so a tenant's accent can drive it from CSS. -->
+  <rect x="0" y="0"   width="410" height="68"/>
+  <rect x="0" y="114" width="328" height="68"/>
+  <rect x="0" y="228" width="246" height="68"/>
+</svg>
