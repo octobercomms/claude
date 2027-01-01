@@ -13,7 +13,7 @@ const axios = require('axios');
 const { getSetting } = require('../utils/settings');
 const hunter = require('./hunter');
 
-// Apollo removed from OMI — Hunter + People Data Labs cover deep-find.
+// Apollo removed from Corbel — Hunter + People Data Labs cover deep-find.
 const PROVIDERS = ['peopledatalabs', 'hunter'];
 
 async function keyFor(provider) {

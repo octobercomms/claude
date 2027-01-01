@@ -239,7 +239,7 @@ export default function PressCampaignAnalytics({ clientId, release }) {
     finally { setStopBusy(null); }
   }
   // Manually mark a journalist unsubscribed for this client (belt-and-braces
-  // for opt-outs OMI can't auto-detect). Cancels their pending sends.
+  // for opt-outs Corbel can't auto-detect). Cancels their pending sends.
   const [unsubBusy, setUnsubBusy] = useState(null); // contact_id in flight
   async function unsubscribeContact(r) {
     if (!window.confirm(`Mark ${r.name || r.email} as unsubscribed? They won’t receive any further emails for this client, and any queued sends to them are cancelled.`)) return;
@@ -450,7 +450,7 @@ export default function PressCampaignAnalytics({ clientId, release }) {
       })()}
 
       {/* Opt-outs. Two routes in: the one-click link in every email, and a
-          reply that asks to be removed — which only works if OMI can read the
+          reply that asks to be removed — which only works if Corbel can read the
           inbox those replies land in. When it cannot, say so here rather than
           leaving it to look like nobody ever asks. */}
       {replyStatus && (
@@ -459,16 +459,16 @@ export default function PressCampaignAnalytics({ clientId, release }) {
             <div style={{ padding: 'var(--s3)', border: 'var(--border-w) solid var(--warning)', borderRadius: 'var(--r-sm)' }}>
               <strong>Reply polling is off.</strong> No inbox is connected, so a journalist who replies
               “unsubscribe” is never taken off the list automatically — you have to do it by hand.
-              Add the mailbox journalists reply to under Settings → Outreach → Mailboxes OMI reads.
+              Add the mailbox journalists reply to under Settings → Outreach → Mailboxes Corbel reads.
               {replyStatus.reply_to ? <> This campaign’s reply-to is <strong>{replyStatus.reply_to}</strong>, so that is the inbox to connect.</> : null}
             </div>
           ) : replyStatus.inbox_matches_reply_to === false ? (
             <div style={{ padding: 'var(--s3)', border: 'var(--border-w) solid var(--warning)', borderRadius: 'var(--r-sm)' }}>
-              <strong>Replies are landing somewhere OMI cannot see.</strong> It reads{' '}
+              <strong>Replies are landing somewhere Corbel cannot see.</strong> It reads{' '}
               <strong>{replyStatus.inbox}</strong>, but this campaign tells journalists to reply to{' '}
               <strong>{replyStatus.reply_to}</strong>, which is not on that list. Unsubscribe replies sent
               there are not picked up, so journalists who ask to be removed keep receiving follow-ups.
-              Add it under Settings → Outreach → Mailboxes OMI reads.
+              Add it under Settings → Outreach → Mailboxes Corbel reads.
             </div>
           ) : (
             <div>

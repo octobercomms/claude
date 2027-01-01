@@ -1,4 +1,4 @@
--- Design studio — layered social posts, made in OMI instead of Canva/Express.
+-- Design studio — layered social posts, made in Corbel instead of Canva/Express.
 --
 -- The shape comes from how the work is actually done: one project is a set of
 -- posts for a campaign ("ADF AH&L 2026"), each page a variation at the same

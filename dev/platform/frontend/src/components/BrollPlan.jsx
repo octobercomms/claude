@@ -7,7 +7,7 @@ import AssetLibrary from './AssetLibrary';
  *
  * The split is the point. The plan proposes moments, from the transcript
  * alone, with the reason each one is a moment; the operator chooses the
- * footage. Nothing in OMI knows what is inside a b-roll clip, and a panel that
+ * footage. Nothing in Corbel knows what is inside a b-roll clip, and a panel that
  * guessed would place the wrong shot confidently and be caught only on
  * playback. Saying "here is where a cutaway helps, you pick" is the honest
  * version and it is still most of the work.

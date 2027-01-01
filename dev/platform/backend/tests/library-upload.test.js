@@ -1,6 +1,6 @@
 // Guard — footage can be dropped in, several at a time.
 //
-// The only way footage entered OMI was the single-file picker on the Footage
+// The only way footage entered Corbel was the single-file picker on the Footage
 // step, which turns one clip into one draft edit job. Drop five and four were
 // discarded: there was nowhere to put them, because the asset library took no
 // uploads at all. "Assets are created by whichever tool produced them, never

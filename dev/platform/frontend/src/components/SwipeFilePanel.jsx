@@ -121,12 +121,12 @@ export default function SwipeFilePanel({ clientId, onUseAsBrief }) {
         <details className="callout" style={{ marginBottom: 'var(--s4)' }}>
           <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Reel → ideas</summary>
           <p className="body-sm" style={{ margin: 'var(--s2) 0 0' }}>
-            Paste a reel or video URL — OMI downloads it, transcribes it, and turns it into a reusable idea card (hook, why it works, angles to steal). Saved here and emailed back. Works with Instagram, TikTok, YouTube and more.
+            Paste a reel or video URL — Corbel downloads it, transcribes it, and turns it into a reusable idea card (hook, why it works, angles to steal). Saved here and emailed back. Works with Instagram, TikTok, YouTube and more.
           </p>
         </details>
       ) : (
         <div className="callout" style={{ marginBottom: 'var(--s5)' }}>
-          <strong>Reel → ideas.</strong> Paste a reel or video URL — OMI downloads it, transcribes it, and turns it into a reusable idea card (hook, why it works, angles to steal). Saved here and emailed back. Works with Instagram, TikTok, YouTube and more.
+          <strong>Reel → ideas.</strong> Paste a reel or video URL — Corbel downloads it, transcribes it, and turns it into a reusable idea card (hook, why it works, angles to steal). Saved here and emailed back. Works with Instagram, TikTok, YouTube and more.
         </div>
       )}
 

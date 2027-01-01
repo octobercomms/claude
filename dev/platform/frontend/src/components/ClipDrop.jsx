@@ -5,7 +5,7 @@ import { api } from '../utils/api';
  * Footage, in.
  *
  * "Can I drop several clips in at once?" — no, and the reason was structural
- * rather than a missing feature. The only way footage entered OMI was the
+ * rather than a missing feature. The only way footage entered Corbel was the
  * single-file picker on this step, which turns one clip into one draft edit
  * job. Drop five and four are discarded; there was nowhere to put them,
  * because the asset library took no uploads at all.

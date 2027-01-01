@@ -26,7 +26,7 @@ async function checkTokenValidity(credentials) {
         throw new Error('That looks like an SMTP key (starts "xsmtpsib-"). Use a v3 API key (starts "xkeysib-") from Brevo → Settings → API Keys.');
       }
       if (/\bip\b|whitelist|allowlist|authorised ip|authorized ip/i.test(msg)) {
-        throw new Error(`Brevo blocked this server's IP (401). In Brevo → Settings → Security → Authorised IPs, either disable IP restriction or allowlist OMI's outbound IP. Brevo said: "${msg}"`);
+        throw new Error(`Brevo blocked this server's IP (401). In Brevo → Settings → Security → Authorised IPs, either disable IP restriction or allowlist Corbel's outbound IP. Brevo said: "${msg}"`);
       }
       throw new Error(`Brevo rejected the key (401): "${msg}". Check it's a v3 key (starts "xkeysib-") from Settings → API Keys, that the account is fully activated, and that Settings → Security → Authorised IPs permits this server.`);
     }

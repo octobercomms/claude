@@ -22,7 +22,7 @@ const DEFAULT_MODEL = 'claude-sonnet-4-6';
 // Opus for genuinely intelligent writing/thinking. The AM can still override.
 const FEATURE_DEFAULTS = {
   press_pitch: 'claude-opus-4-8',
-  // Proposals are the highest-value writing OMI does (a £20-30k/yr decision
+  // Proposals are the highest-value writing Corbel does (a £20-30k/yr decision
   // rides on one), so they default to Opus.
   pipeline_proposal: 'claude-opus-4-8',
   // Pulling named facts out of call notes or a transcript is mechanical, and

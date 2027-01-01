@@ -271,7 +271,7 @@ const main = () => 'div.app-main, .app-main';
 
   const detail = await page.evaluate(() => (document.querySelector('.app-main') || document.body).innerText);
   // The label is set in small caps, so innerText comes back uppercased.
-  ok(/OMI.S READ/i.test(detail), 'the detail pane labels the match reasoning as the model\'s read');
+  ok(/Corbel.S READ/i.test(detail), 'the detail pane labels the match reasoning as the model\'s read');
   ok(/Open to RIBA chartered practices/.test(detail), 'the published eligibility is quoted beside it');
   ok(/Owner: Carolyn/.test(detail), 'the account lead is named');
 

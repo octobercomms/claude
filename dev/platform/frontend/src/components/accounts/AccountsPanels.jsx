@@ -427,7 +427,7 @@ export function ReconcilePanel() {
       )}
 
       <div style={{ padding: 'var(--s3)', fontSize: 'var(--fs-body-sm)', color: 'var(--text-muted)', background: 'var(--surface-alt, var(--surface))', borderRadius: 'var(--radius, 6px)', borderLeft: '3px solid var(--text-muted)' }}>
-        OMI suggests a code and VAT treatment for each bank line, and the Xero Brain extension shows it beside the line while you reconcile. Unreconciled statement lines are not available via the Xero API, so Xero stays the place you reconcile.
+        Corbel suggests a code and VAT treatment for each bank line, and the Xero Brain extension shows it beside the line while you reconcile. Unreconciled statement lines are not available via the Xero API, so Xero stays the place you reconcile.
       </div>
 
       <div className="row between center" style={{ gap: 'var(--s3)', flexWrap: 'wrap' }}>
@@ -2106,7 +2106,7 @@ export function DrivePanel() {
             <>
               <div style={{ marginBottom: 'var(--s2)' }}>
                 The Drive scanner needs a Google service account key. A service account is a non-human Google identity that
-                lets OMI access Drive folders you share with it, without needing anyone to log in.
+                lets Corbel access Drive folders you share with it, without needing anyone to log in.
               </div>
               <div style={{ fontWeight: 500 }}>1. Get a service account key</div>
               <div className="text-muted" style={{ marginBottom: 'var(--s1)' }}>
@@ -2126,7 +2126,7 @@ export function DrivePanel() {
                 </li>
                 <li>Go to the <strong>Keys</strong> tab, click <strong>Add Key &gt; Create new key</strong>, choose <strong>JSON</strong>, and download the file.</li>
               </ol>
-              <div style={{ fontWeight: 500, marginTop: 'var(--s2)' }}>2. Paste the key into OMI</div>
+              <div style={{ fontWeight: 500, marginTop: 'var(--s2)' }}>2. Paste the key into Corbel</div>
               <ol style={{ margin: 0, paddingLeft: 'var(--s4)', color: 'var(--text-muted)' }}>
                 <li>
                   Go to <Link to="/settings/integrations" style={{ color: 'var(--accent)' }}>Settings &gt; Integrations</Link>.
@@ -2143,7 +2143,7 @@ export function DrivePanel() {
                 <li>
                   Share the folder with the service account email shown above. Click "Copy email", open the folder in Drive,
                   click <strong>Share</strong>, paste the email, and set the permission to <strong>Editor</strong>.
-                  Editor is required so OMI can read the files.
+                  Editor is required so Corbel can read the files.
                 </li>
                 <li>Copy the folder URL from your browser and paste it into the input above, then click Save.</li>
                 <li>Click "Scan and match" to find invoices that match reconcile queue items.</li>
@@ -2218,7 +2218,7 @@ export function XeroPanel() {
       <div className="h4">Xero connection</div>
 
       <div className="callout">
-        <strong>OMI reads from Xero and does not write to it.</strong> Coding
+        <strong>Corbel reads from Xero and does not write to it.</strong> Coding
         suggestions appear here and in the Xero Brain extension; you apply them
         in Xero.
       </div>
@@ -3182,7 +3182,7 @@ export function ExtensionPanel() {
 
 // PrecodePanel was here, and is deleted with the job it fronted.
 //
-// It showed the suppliers OMI was confident about and offered a preview of
+// It showed the suppliers Corbel was confident about and offered a preview of
 // what the Wednesday cron would write. Two things made retitling it the
 // wrong move. Its stat strip read acct_precode_log, so with the job stopped
 // it rendered Written 236 and Total amount 78,407.20 as bold tiles: the

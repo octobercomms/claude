@@ -82,7 +82,7 @@ function makeTools() {
   ];
 }
 
-const UA = 'Mozilla/5.0 (compatible; OMI-MediaBot/1.0; +https://platform.octobercomms.com)';
+const UA = 'Mozilla/5.0 (compatible; Corbel-MediaBot/1.0; +https://platform.octobercomms.com)';
 
 // SSRF guard: only public http(s) hosts.
 function safeUrl(u) {

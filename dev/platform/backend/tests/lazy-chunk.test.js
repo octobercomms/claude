@@ -2,7 +2,7 @@
 //
 // Six entries in the error digest for 31 October, six different pages, one
 // cause: "Failed to fetch dynamically imported module". Every stack carries a
-// different index-*.js hash, so that is six separate deploys. Someone has OMI
+// different index-*.js hash, so that is six separate deploys. Someone has Corbel
 // open; we deploy; Vite writes new chunks with new content hashes and stops
 // serving the old ones; they click through to a page they have not visited
 // this session; the browser asks for the chunk the old index.html named, gets

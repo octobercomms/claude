@@ -51,7 +51,7 @@ async function publishToWordPress({ draft, connector, scheduledAt, statusOverrid
   };
 }
 
-// ── WordPress publish via the OMI plugin ───────────────────────────────────
+// ── WordPress publish via the Corbel plugin ───────────────────────────────────
 // When the client runs the October MI WordPress plugin, publish through its
 // dedicated draft route instead of the wp/v2 REST API. Server-initiated calls
 // to the plugin route aren't WAF-challenged the way wp/v2 is, and the plugin

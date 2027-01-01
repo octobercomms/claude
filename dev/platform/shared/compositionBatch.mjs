@@ -18,7 +18,7 @@
  * and exactly the ones that must not be reinvented in a route handler.
  *
  * A note on money, because this module produces figures an operator acts on.
- * EVERY cost here is USD, because every provider OMI renders through bills in
+ * EVERY cost here is USD, because every provider Corbel renders through bills in
  * USD. October works in USD, GBP and EUR, and the house rule is that a number
  * whose currency is left to be guessed reads as a fact in whichever currency
  * the reader had in mind. The field names say `_usd` for that reason and the

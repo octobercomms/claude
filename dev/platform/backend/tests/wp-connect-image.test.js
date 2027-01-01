@@ -70,8 +70,8 @@ async function post(body, { clientId = 'client-1', skew = 0, badSig = false } = 
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-OMI-Client': clientId, 'X-Signature': sig, 'X-Timestamp': ts,
-      'X-OMI-Version': '1.18.0',
+      'X-Corbel-Client': clientId, 'X-Signature': sig, 'X-Timestamp': ts,
+      'X-Corbel-Version': '1.18.0',
     },
     body: raw,
   });

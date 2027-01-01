@@ -5,7 +5,7 @@ let nextCompositionId = 100;
 const batchActions = [];
 // The browser-drive stub.
 //
-// A fake OMI backend on port 4599 serving the REAL built frontend out of
+// A fake Corbel backend on port 4599 serving the REAL built frontend out of
 // frontend/dist, so a drive exercises the shipped bundle rather than a dev
 // server. Every route answers a shape the real API answers, and several of
 // them reproduce a specific bug that was once live, which is why some of the
@@ -107,7 +107,7 @@ let backfillMode = process.env.STUB_BACKFILL || 'all';
 // hand-written copy of what I hope it returns.
 const { summariseAdsCurrency } = require(path.join(__dirname, '..', 'backend', 'src', 'services', 'adsCurrency'));
 // The real model list and feature groups, for the same reason: a drive that
-// checks the Models screen should see the groups OMI actually routes, not a
+// checks the Models screen should see the groups Corbel actually routes, not a
 // convenient five. getMap() reads the database, so the saved routing is the
 // one thing supplied here — empty, which is every feature on the default.
 const aiModels = require(path.join(__dirname, '..', 'backend', 'src', 'services', 'aiModels'));
@@ -328,7 +328,7 @@ const API = {
     features: aiModels.FEATURES,
     map: {},
   },
-  // The mailboxes OMI reads. Three rows, one of each state the panel has to
+  // The mailboxes Corbel reads. Three rows, one of each state the panel has to
   // tell apart: a Google mailbox with a grant, one still waiting for its
   // grant, and an old app-password mailbox.
   '/api/settings/inboxes': { inboxes: [
@@ -1580,9 +1580,9 @@ const handler = (req, res) => {
         'Content-Type': 'application/pdf',
         'Content-Disposition': 'attachment; filename="social-hillcroft-gardens-2026-10-31.pdf"',
         'X-Report-Posts': connected ? '7' : '2',
-        'X-Report-Via-Omi': '2',
+        'X-Report-Via-Corbel': '2',
         'X-Report-Connected': connected ? '1' : '0',
-        'Access-Control-Expose-Headers': 'X-Report-Posts, X-Report-Via-Omi, X-Report-Connected',
+        'Access-Control-Expose-Headers': 'X-Report-Posts, X-Report-Via-Corbel, X-Report-Connected',
       });
       res.end(pdf);
     });

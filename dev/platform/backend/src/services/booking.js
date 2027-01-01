@@ -320,7 +320,7 @@ async function book(input = {}) {
       business ? `Type of business: ${business}` : 'Type of business not given',
       `Main marketing challenge: ${goal || 'not said'}`,
       referral ? `Heard about us: ${referral}` : 'Referral source not given',
-      lead.draft ? 'They ran a Snapshot before booking.' : 'No Snapshot yet; OMI is reading their site now.',
+      lead.draft ? 'They ran a Snapshot before booking.' : 'No Snapshot yet; Corbel is reading their site now.',
       booking.meet_url ? `Meet: ${booking.meet_url}` : 'Meet link missing, check the calendar event.',
     ],
     suggestion: 'The call brief will be on the lead page within a couple of minutes.',

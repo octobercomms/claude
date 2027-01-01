@@ -5,7 +5,7 @@
 // read about other clients. Same posture as the Tender Agent's routes.
 //
 // POST /poll exists so an external scheduler can drive the job if Daniel
-// prefers that to OMI's own cron. The logic stays in one place either way, so
+// prefers that to Corbel's own cron. The logic stays in one place either way, so
 // nothing is lost by choosing one and nothing is duplicated.
 
 const express = require('express');
@@ -195,7 +195,7 @@ router.patch('/matches/:id', async (req, res) => {
 //
 // The extractor returns null rather than guessing, which is right, and it flags
 // the item. But runChase requires a deadline, so without this endpoint the
-// items OMI was least sure about are the ones it mechanically guarantees to
+// items Corbel was least sure about are the ones it mechanically guarantees to
 // miss: flagged, unchaseable and silent. Setting a date by hand clears the
 // flag, because a person has now read the page.
 router.patch('/:id/deadline', async (req, res) => {

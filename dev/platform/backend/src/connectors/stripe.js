@@ -2,10 +2,10 @@
 //
 // Architecture Tours and Atlanta Design Festival sell through carts built
 // against Stripe directly, so Stripe already holds every charge, customer and
-// refund. OMI reads it with a restricted key, the same shape as the Shopify
+// refund. Corbel reads it with a restricted key, the same shape as the Shopify
 // and WooCommerce connectors, and salesTraffic treats all three alike.
 //
-// Daniel's first instinct was to have the cart expose an API for OMI to call.
+// Daniel's first instinct was to have the cart expose an API for Corbel to call.
 // That would be a second system to keep alive serving data Stripe already
 // publishes. What the cart does need to do is set metadata — see
 // docs/corbel/stripe-connector.md — so a charge can say what was sold.

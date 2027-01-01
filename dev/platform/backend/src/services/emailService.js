@@ -140,7 +140,7 @@ async function sendMetaTokenAlert({ clientName, connectorType, reauthoriseUrl })
           Reauthorise Meta Connection
         </a>
       </p>
-      <p style="color: #666; font-size: 12px;">October Marketing Intelligence</p>
+      <p style="color: #666; font-size: 12px;">Corbel</p>
     </div>
   `;
 
@@ -595,7 +595,7 @@ async function sendConnectorHealthAlert(issues) {
       <p style="margin-top: 24px; color: #666; font-size: 13px;">
         Log in to the platform to reauthorise any expired connectors.
       </p>
-      <p style="color: #aaa; font-size: 11px; margin-top: 32px;">October Marketing Intelligence — daily health check</p>
+      <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — daily health check</p>
     </div>`;
 
   return getTransporter().sendMail({
@@ -648,7 +648,7 @@ async function sendSecurityAlert({ findings = [], risk, resolved = false }) {
         <h2 style="color: #1a7f37;">Security audit: all clear</h2>
         <p style="color: #444;">The issues flagged on a previous run have been resolved. The automated checklist is back to clean / hardening-only.</p>
         <p style="margin-top: 20px;"><a href="${securityUrl}" style="color: #1a1a1a;">View the security dashboard →</a></p>
-        <p style="color: #aaa; font-size: 11px; margin-top: 32px;">October Marketing Intelligence — security audit</p>
+        <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — security audit</p>
       </div>`;
     return getTransporter().sendMail({ from: getSenderAddress(), to: process.env.ALERT_EMAIL, subject: 'Security audit: all clear', html });
   }
@@ -670,7 +670,7 @@ async function sendSecurityAlert({ findings = [], risk, resolved = false }) {
       <p style="color: #666;">The nightly security checklist flagged ${findings.length === 1 ? 'a new actionable issue' : 'new actionable issues'} (overall status: <strong>${risk}</strong>).</p>
       <table style="width: 100%; border-collapse: collapse; margin-top: 16px;"><tbody>${rows}</tbody></table>
       <p style="margin-top: 24px;"><a href="${securityUrl}" style="color: #1a1a1a; font-weight: 600;">Open the security dashboard →</a> — each item has a “Copy fix prompt” button to hand off to Claude Code.</p>
-      <p style="color: #aaa; font-size: 11px; margin-top: 32px;">October Marketing Intelligence — security audit. You only get this when there's a new, actionable issue.</p>
+      <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — security audit. You only get this when there's a new, actionable issue.</p>
     </div>`;
 
   return getTransporter().sendMail({
@@ -701,7 +701,7 @@ async function sendVideoReady({ to, clientName, projectName, score, studioUrl, d
       </p>
       <p style="color:#666;font-size:13px;margin-top:14px;">Or download directly: <a href="${downloadUrl}">${downloadUrl}</a> (you'll need to be signed in).</p>
       <p style="color:#999;font-size:12px;margin-top:14px;">Heads up: the file is auto-removed from the server after 7 days — download or grab it from your delivery destination before then.</p>
-      <p style="color:#aaa;font-size:11px;margin-top:32px;">October Marketing Intelligence — Video Studio</p>
+      <p style="color:#aaa;font-size:11px;margin-top:32px;">Corbel — Video Studio</p>
     </div>`;
   return getTransporter().sendMail({
     from: getSenderAddress(),
@@ -751,8 +751,8 @@ async function sendWaitlistSignup(email) {
     from: getSenderAddress(),
     to: 'octobercomms@gmail.com',
     subject: `New waitlist signup: ${email}`,
-    text: `${email} joined the October Marketing Intelligence waitlist on ${new Date().toUTCString()}.`,
-    html: `<p><strong>${email}</strong> joined the October Marketing Intelligence waitlist.</p><p style="color:#888">${new Date().toUTCString()}</p>`,
+    text: `${email} joined the Corbel waitlist on ${new Date().toUTCString()}.`,
+    html: `<p><strong>${email}</strong> joined the Corbel waitlist.</p><p style="color:#888">${new Date().toUTCString()}</p>`,
   });
 }
 
@@ -824,7 +824,7 @@ async function sendAutopilotDigest({ to, dateLabel, perClient }) {
       <h2 style="margin:0">Autopilot — ${dateLabel}</h2>
       <p style="color:#666;font-size:13px">${totalPosted} posted${totalFailed ? `, ${totalFailed} failed` : ''}.</p>
       ${blocks}
-      <p style="color:#aaa;font-size:11px;margin-top:32px">October Marketing Intelligence — social autopilot digest</p>
+      <p style="color:#aaa;font-size:11px;margin-top:32px">Corbel — social autopilot digest</p>
     </div>`;
   return getTransporter().sendMail({
     from: getSenderAddress(),
@@ -883,7 +883,7 @@ async function sendErrorDigest({ to, hours, summary }) {
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      <p style="color:#aaa;font-size:11px;margin-top:32px">October Marketing Intelligence — error digest</p>
+      <p style="color:#aaa;font-size:11px;margin-top:32px">Corbel — error digest</p>
     </div>`;
   return getTransporter().sendMail({
     from: getSenderAddress(),
@@ -925,7 +925,7 @@ async function sendSpendAlert({ to, reasons, yesterday, monthToDate, monthCap, f
         <tbody>${rows}</tbody>
       </table>
       <p style="color:#888;font-size:12px;margin-top:16px">Turn a feature down in <strong>Settings → AI models</strong> (e.g. Opus → Sonnet/Haiku), or set a hard cap with the <code>AI_MONTHLY_HARD_CAP_USD</code> env var to pause AI when a monthly budget is hit.</p>
-      <p style="color:#aaa;font-size:11px;margin-top:24px">October Marketing Intelligence — spend alert</p>
+      <p style="color:#aaa;font-size:11px;margin-top:24px">Corbel — spend alert</p>
     </div>`;
   return getTransporter().sendMail({
     from: getSenderAddress(),
@@ -983,9 +983,9 @@ async function sendIgWeeklyDigest({ clients, days = 7 }) {
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:680px;margin:0 auto;padding:20px;">
       <h2>New Instagram prospects — last ${days} days</h2>
-      <p>${total} new public profile${total === 1 ? '' : 's'} across ${groups.length} client${groups.length === 1 ? '' : 's'}. Review in OMI → Social → Discover. Send by hand, keep it personalised.</p>
+      <p>${total} new public profile${total === 1 ? '' : 's'} across ${groups.length} client${groups.length === 1 ? '' : 's'}. Review in Corbel → Social → Discover. Send by hand, keep it personalised.</p>
       ${groups.map(section).join('')}
-      <p style="color:#666;font-size:12px;margin-top:24px;">October Marketing Intelligence · discovery only, you send the DMs. Weekly.</p>
+      <p style="color:#666;font-size:12px;margin-top:24px;">Corbel · discovery only, you send the DMs. Weekly.</p>
     </div>`;
 
   return getTransporter().sendMail({
@@ -1054,7 +1054,7 @@ async function sendPressInterestAlert({ clientName, contactName, outlet, score, 
       <h2 style="margin:0 0 6px;color:#1a1a1a;">A journalist is warming up 🔥</h2>
       <p style="color:#444;margin:0 0 14px;"><strong>${escapeForTemplate(contactName)}</strong>${outlet ? ` at ${escapeForTemplate(outlet)}` : ''} is showing real interest in the <strong>${escapeForTemplate(clientName)}</strong> press campaign — ${escapeForTemplate(reason || 'high engagement')}.</p>
       <p style="color:#666;font-size:13px;margin:0 0 4px;">They've been flagged <strong>warm</strong> and surfaced on ${escapeForTemplate(clientName)}'s coverage dashboard. A quick, personal follow-up now converts interest into coverage.</p>
-      <p style="color:#aaa;font-size:11px;margin-top:28px;">October Marketing Intelligence — press interest watch. Sent once per journalist per campaign.</p>
+      <p style="color:#aaa;font-size:11px;margin-top:28px;">Corbel — press interest watch. Sent once per journalist per campaign.</p>
     </div>`;
   return getTransporter().sendMail({
     from: getSenderAddress(),
@@ -1083,7 +1083,7 @@ async function sendWarmJournalistDigest({ items }) {
       <p style="color:#666;font-size:13px;margin:0 0 14px;">Flagged since the last digest. They are on the coverage dashboard too.</p>
       <table style="width:100%;border-collapse:collapse;font-size:14px;">${rows}</table>
       <p style="color:#aaa;font-size:11px;margin-top:24px;">
-        October Marketing Intelligence — press interest watch, daily digest.
+        Corbel — press interest watch, daily digest.
         Change or switch off under Settings → Connections → Email.
       </p>
     </div>`;
@@ -1116,7 +1116,7 @@ async function sendSwipeIdea({ to, clientName, url, platform, title, transcript,
       ${cardHtml}
       <details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:bold;">Full transcript</summary>
       <p style="white-space:pre-wrap;color:#333;font-size:14px;line-height:1.5;">${esc(transcript)}</p></details>
-      <p style="color:#999;font-size:12px;margin-top:16px;">October Marketing Intelligence · saved to your swipe file in OMI → Social → Swipe file.</p>
+      <p style="color:#999;font-size:12px;margin-top:16px;">Corbel · saved to your swipe file in Corbel → Social → Swipe file.</p>
     </div>`;
   return getTransporter().sendMail({
     from: getSenderAddress(),
@@ -1167,7 +1167,7 @@ async function sendVisibilityAlerts(groups = []) {
       <h2 style="color: #1a1a1a;">AI visibility: ${total} alert${total === 1 ? '' : 's'} this week</h2>
       <p style="color: #666;">Across ${groups.length} client${groups.length === 1 ? '' : 's'}, the weekly AI-answer check found movement worth a look.</p>
       ${blocks}
-      <p style="color: #aaa; font-size: 11px; margin-top: 32px;">October Marketing Intelligence — AI visibility watch. You only get this when share of voice drops or a competitor overtakes a client.</p>
+      <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — AI visibility watch. You only get this when share of voice drops or a competitor overtakes a client.</p>
     </div>`;
 
   return getTransporter().sendMail({
@@ -1213,9 +1213,9 @@ async function sendMediaDeskDigest({ to, counts, quietSample = [], moveSample = 
         ${row('✉️', 'Email addresses to fix', counts.bounced + counts.guessed, emailDetail)}
       </table>
       <p style="margin:20px 0">
-        <a href="${hub}" style="background:#1a1a1a;color:#fff;text-decoration:none;padding:10px 20px;border-radius:6px;font-size:14px;font-weight:600">Review in OMI →</a>
+        <a href="${hub}" style="background:#1a1a1a;color:#fff;text-decoration:none;padding:10px 20px;border-radius:6px;font-size:14px;font-weight:600">Review in Corbel →</a>
       </p>
-      <p style="color:#aaa;font-size:11px;margin-top:28px">October Marketing Intelligence — media desk digest. You only get this when there's something to review; nothing is added, merged, or archived without your say-so.</p>
+      <p style="color:#aaa;font-size:11px;margin-top:28px">Corbel — media desk digest. You only get this when there's something to review; nothing is added, merged, or archived without your say-so.</p>
     </div>`;
 
   return getTransporter().sendMail({
@@ -1269,7 +1269,7 @@ async function sendCertExpiryAlert({ problems = [], alertDays = 14 }) {
         On the server: <code>certbot renew</code> then <code>systemctl reload nginx</code>. If renewal fails, check
         <code>systemctl list-timers '*certbot*'</code> and <code>/var/log/letsencrypt/letsencrypt.log</code>.
       </p>
-      <p style="color: #aaa; font-size: 11px; margin-top: 32px;">October Marketing Intelligence — daily TLS watch. You only get this when a cert is close to expiry or a host is down.</p>
+      <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — daily TLS watch. You only get this when a cert is close to expiry or a host is down.</p>
     </div>`;
 
   return getTransporter().sendMail({
@@ -1399,7 +1399,7 @@ async function sendSnapshotToLead({
     to,
     // The sender's own copy. SES keeps nothing, and Gmail only files a send
     // when it is the same account, so without this there is no record of the
-    // actual message outside the subject and body OMI stores.
+    // actual message outside the subject and body Corbel stores.
     ...(bcc ? { bcc } : {}),
     subject,
     html,
@@ -1423,7 +1423,7 @@ async function sendPipelineAlert({ subject, headline, lines = [], suggestion, li
     <h2 style="font-size:18px;margin:0 0 10px">${pipeEsc(headline)}</h2>
     ${items ? `<ul style="padding-left:18px;margin:0 0 14px">${items}</ul>` : ''}
     ${suggestion ? `<div style="border-left:3px solid #e7cd41;padding:6px 12px;background:#faf8ec;margin:0 0 14px"><div style="font-size:11px;font-weight:700;color:#6f5e10;text-transform:uppercase;letter-spacing:.06em">Suggested next move</div><div style="margin-top:4px;white-space:pre-wrap">${pipeEsc(suggestion)}</div></div>` : ''}
-    ${link ? `<p><a href="${pipeEsc(link)}" style="color:#111;font-weight:700">Open in OMI →</a></p>` : ''}
+    ${link ? `<p><a href="${pipeEsc(link)}" style="color:#111;font-weight:700">Open in Corbel →</a></p>` : ''}
   </div>`;
   const text = `${headline}\n\n${lines.map(l => '- ' + l).join('\n')}${suggestion ? `\n\nSuggested next move:\n${suggestion}` : ''}${link ? `\n\n${link}` : ''}`;
   return getTransporter().sendMail({ from: getSenderAddress(), to: pipelineAlertTo(), subject, html, text });

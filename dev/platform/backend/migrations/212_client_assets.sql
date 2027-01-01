@@ -9,7 +9,7 @@
 --   design_pages           a design, thumbnail only, no exported output
 --   ad_creative_images     an ad image, tied to a creative, no client_id
 --
--- Which meant nothing in OMI could answer "show me everything we have made for
+-- Which meant nothing in Corbel could answer "show me everything we have made for
 -- this client". Not the scheduler, not an account manager, not the client. That
 -- is the question this table exists to answer, and until it could be answered,
 -- scheduling from a library and reusing a reel across channels were both

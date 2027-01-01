@@ -9,7 +9,7 @@
  *
  * Standalone, topics come from the company knowledge (no invented search
  * volumes). When connected, the platform can enrich the plan with real
- * keyword/SERP data (see the OMI brief) — this class stays the store either way.
+ * keyword/SERP data (see the Corbel brief) — this class stays the store either way.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

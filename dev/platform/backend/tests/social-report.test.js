@@ -3,7 +3,7 @@
  * what it refuses to claim.
  *
  * The thing that makes this a report rather than a read-out of our own work
- * is that it covers the account, including posts OMI did not publish. The
+ * is that it covers the account, including posts Corbel did not publish. The
  * failure mode is silent: drop those and every figure still looks plausible,
  * and the client is the one who notices. So the merge, the tie between the
  * two records, and the totals get checked directly.
@@ -54,18 +54,18 @@ const posts = report._mergePosts({ feed, mine });
 ok(posts.length === 4, 'three from the account plus the TikTok it cannot see, not five', String(posts.length));
 
 const byUrl = (frag) => posts.find(p => String(p.url || '').includes(frag));
-ok(byUrl('OURS').via_omi === true, 'the post on both sides is counted once, as ours');
+ok(byUrl('OURS').via_corbel === true, 'the post on both sides is counted once, as ours');
 ok(byUrl('OURS').hook === 'Start with one bed',
   'keeping the hook only our record has', String(byUrl('OURS').hook));
 ok(byUrl('OURS').reach === 500,
   'and the account\'s reach rather than ours, because that is what the client will check', String(byUrl('OURS').reach));
-ok(byUrl('THEIRS').via_omi === false, 'a post we did not publish is marked as not ours');
+ok(byUrl('THEIRS').via_corbel === false, 'a post we did not publish is marked as not ours');
 ok(byUrl('THEIRS').reach === 2000, 'with its own figures');
 ok(byUrl('NOINSIGHT').reach === null,
   'a post with no insights keeps its row with an unknown reach, not a zero', String(byUrl('NOINSIGHT').reach));
 ok(byUrl('NOINSIGHT').interactions === 3,
   'and its likes and comments still count', String(byUrl('NOINSIGHT').interactions));
-ok(byUrl('tiktok').via_omi === true && byUrl('tiktok').source === 'omi',
+ok(byUrl('tiktok').via_corbel === true && byUrl('tiktok').source === 'corbel',
   'the TikTok comes from our own record');
 ok(new Date(posts[0].posted_at) >= new Date(posts[posts.length - 1].posted_at),
   'newest first', JSON.stringify(posts.map(p => p.posted_at)));
@@ -73,8 +73,8 @@ ok(new Date(posts[0].posted_at) >= new Date(posts[posts.length - 1].posted_at),
 // --- the totals -----------------------------------------------------------
 const t = report._totals(posts);
 ok(t.posts === 4, 'four posts', String(t.posts));
-ok(t.via_omi === 2 && t.not_via_omi === 2,
-  'two ours and two not', JSON.stringify([t.via_omi, t.not_via_omi]));
+ok(t.via_corbel === 2 && t.not_via_omi === 2,
+  'two ours and two not', JSON.stringify([t.via_corbel, t.not_via_omi]));
 // 500 + 2000 + 1200. The post with no reach is not counted as 0, which would
 // drag the rate down and look like a bad month.
 ok(t.reach === 3700, 'reach sums only the posts that reported it', String(t.reach));
@@ -88,8 +88,8 @@ ok(report._totals([]).engagement_rate === null,
 
 // --- what it says it covers ----------------------------------------------
 let notes = report._coverageNotes({ connected: false, feedCount: 0, platforms: ['instagram'] });
-ok(notes.join(' ').includes('only the posts published through OMI'),
-  'with nothing connected it says the report is OMI\'s own posts', JSON.stringify(notes));
+ok(notes.join(' ').includes('only the posts published through Corbel'),
+  'with nothing connected it says the report is Corbel\'s own posts', JSON.stringify(notes));
 notes = report._coverageNotes({ connected: true, feedCount: 12, platforms: ['instagram', 'tiktok'] });
 ok(notes.join(' ').includes('whoever published it'), 'connected, it says it covers the account');
 ok(notes.join(' ').includes('12'), 'and how many posts that was');
@@ -105,7 +105,7 @@ const data = {
 };
 const html = report.buildHtml({ data });
 ok(html.includes('Hillcroft &lt;Gardens&gt;'), 'the client name is escaped, not injected');
-ok(/Posted outside OMI/.test(html), 'the posts we did not publish get their own section');
+ok(/Posted outside Corbel/.test(html), 'the posts we did not publish get their own section');
 ok(/2 of 4/.test(html), 'saying how many of the month they were');
 ok(!/Next month/.test(html), 'and with no analysis the recommendations section is absent, not empty');
 
@@ -118,7 +118,7 @@ ok(/Next month/.test(withSummary) && /More reels/.test(withSummary), 'and so do 
 
 // --- the prompt -----------------------------------------------------------
 const prompt = report.buildSummaryPrompt(data);
-ok(/not published through OMI/.test(prompt),
+ok(/not published through Corbel/.test(prompt),
   'Claude is told which posts were not ours, so it can say if theirs beat ours');
 ok(/Coverage:/.test(prompt), 'and what the data does not cover');
 ok(/reach unknown/.test(prompt), 'a post with no reach is described as unknown rather than as zero');

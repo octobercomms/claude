@@ -17,7 +17,7 @@ import { FeatureCostProvider } from './components/FeatureCost';
 //
 // The split is for the share link's sake. WatchPage sat in the main bundle with
 // the whole admin app, so a client clicking a video link downloaded 2.7MB of
-// JavaScript (718KB gzipped) covering every OMI screen, and parsed it, before
+// JavaScript (718KB gzipped) covering every Corbel screen, and parsed it, before
 // the <video> element existed. None of that code runs on that page.
 import LoginPage from './pages/LoginPage';
 import HomePage from './pages/HomePage';

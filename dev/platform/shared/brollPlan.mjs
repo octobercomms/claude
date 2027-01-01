@@ -5,7 +5,7 @@
  * The expensive half of "Claude edits my videos" is not the render, it is
  * knowing where a cut belongs. This does that half from the transcript, which
  * costs nothing and is deterministic, and leaves the other half, what to show,
- * to the operator. That split is deliberate: nothing in OMI knows what is
+ * to the operator. That split is deliberate: nothing in Corbel knows what is
  * inside a b-roll clip, and a planner that guessed would place the wrong shot
  * confidently and be noticed only on playback.
  *

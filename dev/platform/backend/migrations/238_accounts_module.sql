@@ -1,6 +1,6 @@
 -- Accounts module: Xero integration, reconciliation, rules engine, VAT + year-end packs.
 -- Single-tenant internal tool for October's own books.
--- All module tables prefixed acct_ to avoid collisions with existing OMI schema,
+-- All module tables prefixed acct_ to avoid collisions with existing Corbel schema,
 -- except xero_connections which is shared with the Xero connector.
 
 -- Xero OAuth connection (one org, rotating tokens encrypted at rest).

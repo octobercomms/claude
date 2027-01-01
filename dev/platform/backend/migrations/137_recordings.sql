@@ -1,4 +1,4 @@
--- In-OMI screen recorder (internal Loom replacement). Staff record a screen/cam
+-- In-Corbel screen recorder (internal Loom replacement). Staff record a screen/cam
 -- walkthrough in the browser, it's stored (Cloudflare R2 in prod, local disk in
 -- dev), and shared via an unguessable public_token link with per-view analytics.
 -- See docs/corbel/loom-replacement-plan.md. Routes: routes/recordings.js.

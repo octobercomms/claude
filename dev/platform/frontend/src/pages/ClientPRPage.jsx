@@ -1125,7 +1125,7 @@ export default function ClientPRPage() {
           <div className="row between center wrap" style={{ gap: 'var(--s3)', marginBottom: 'var(--s4)' }}>
             <div className="row wrap" style={{ gap: 'var(--s2)', alignItems: 'center' }}>
               <button className="btn btn-primary" onClick={() => startEdit(null)}>+ Add entry</button>
-              <button className="btn btn-secondary" onClick={() => setUrlModal(true)} title="Paste a coverage URL — OMI reads the publication's own article data (headline, byline, date, standfirst, lead image), then asks to merge with a pending pitch or log as new">From a link</button>
+              <button className="btn btn-secondary" onClick={() => setUrlModal(true)} title="Paste a coverage URL — Corbel reads the publication's own article data (headline, byline, date, standfirst, lead image), then asks to merge with a pending pitch or log as new">From a link</button>
               <div className="menu-anchor" ref={importMenuRef}>
                 <button className="btn btn-secondary" disabled={importing} aria-haspopup="menu" aria-expanded={importOpen}
                   onClick={() => setImportOpen(o => !o)}>{importing ? 'Importing…' : '↑ Import ▾'}</button>

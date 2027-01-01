@@ -23,8 +23,8 @@ function monthBounds(date = new Date()) {
 
 // Manual credit checkpoint for providers with no balance API: the AM types
 // their current dashboard balance (<KEY>, auto-stamped with <KEY>_AS_OF) and we
-// subtract the calls OMI has logged for that provider since — an estimate,
-// exact only if OMI is the sole consumer of the key. Same idea as Serper.
+// subtract the calls Corbel has logged for that provider since — an estimate,
+// exact only if Corbel is the sole consumer of the key. Same idea as Serper.
 async function manualCheckpoint({ provider, creditsKey, unitLabel, setLabel }) {
   const checkpoint = parseFloat(await getSetting(creditsKey));
   const asOf = await getSetting(`${creditsKey}_AS_OF`);
@@ -107,7 +107,7 @@ const POLLERS = [
       if (!key) return null;
       // Serper has no balance endpoint. Estimate from a checkpoint: the AM types
       // their current dashboard credit balance (SERPER_CREDITS) and we subtract
-      // the searches OMI has logged since they set it. Exact if OMI is the only
+      // the searches Corbel has logged since they set it. Exact if Corbel is the only
       // consumer of the key.
       const checkpoint = parseInt(await getSetting('SERPER_CREDITS'), 10);
       const asOf = await getSetting('SERPER_CREDITS_AS_OF');
@@ -135,7 +135,7 @@ const POLLERS = [
       const token = await getSetting('REPLICATE_API_TOKEN');
       if (!token) return null;
       // No usable balance API — estimate from a manual checkpoint minus the
-      // images OMI has generated since.
+      // images Corbel has generated since.
       return manualCheckpoint({ provider: 'replicate', creditsKey: 'REPLICATE_CREDITS', unitLabel: 'credits (est.)', setLabel: 'Replicate' });
     },
   },
@@ -170,10 +170,10 @@ const POLLERS = [
       //
       // The report is organisation-wide by default, and that is not what this
       // card is for. On this account a separate mail app on its own key was
-      // $55 of an $89 month, so "Anthropic (Claude)" on OMI's Costs panel was
-      // reporting four times OMI's own spend and calling it the platform's.
+      // $55 of an $89 month, so "Anthropic (Claude)" on Corbel's Costs panel was
+      // reporting four times Corbel's own spend and calling it the platform's.
       // The report takes an api_key_ids[] filter; services/anthropicKeyScope.js
-      // works out which ids are OMI's. When it cannot, no figure is shown and
+      // works out which ids are Corbel's. When it cannot, no figure is shown and
       // the card says why — an org-wide total is not an acceptable fallback.
       const { resolveOmiKeyIds } = require('./anthropicKeyScope');
       const omiKey = (await getSetting('CLAUDE_API_KEY')) || process.env.CLAUDE_API_KEY;
@@ -228,7 +228,7 @@ const POLLERS = [
       let rowsOutsideScope = 0;
       // Rows the report could not attribute to a key. Non-zero means either
       // the api_key_id grouping did not come back, or there is Console usage
-      // on this account, and the figure may include spend that is not OMI's.
+      // on this account, and the figure may include spend that is not Corbel's.
       let rowsWithoutKey = 0;
 
       // Track buckets by (starting_at, ending_at) and pages by cursor so a
@@ -272,7 +272,7 @@ const POLLERS = [
             // A row with a null key id is a different matter and must not be
             // dropped. The report returns null when it was not grouped by
             // key, so treating null as "someone else's" would discard every
-            // row the moment that grouping went missing and report OMI's
+            // row the moment that grouping went missing and report Corbel's
             // spend as zero — a wrong number that reads like a quiet month.
             // Null rows are counted and tallied separately instead.
             if (r.api_key_id) {
@@ -327,15 +327,15 @@ const POLLERS = [
         period_start, period_end,
         raw: {
           // What the card shows under the figure, so a reader knows this is
-          // OMI's spend and not the account's.
+          // Corbel's spend and not the account's.
           note: scope.detail,
-          _source: 'usage_report/messages (token counts × local pricing), scoped to OMI\'s API key',
+          _source: 'usage_report/messages (token counts × local pricing), scoped to Corbel\'s API key',
           _scope: scope.source,
           _scoped_key_ids: scope.ids,
           _scoped_keys: scope.keys,
           // Rows the API returned that belong to another key. Should be 0:
           // anything else means the api_key_ids[] filter was ignored and the
-          // local check is the only thing keeping this figure OMI's.
+          // local check is the only thing keeping this figure Corbel's.
           _rows_outside_scope: rowsOutsideScope,
           _rows_without_key: rowsWithoutKey,
           // Models the pricing table does not carry. Empty is the normal
@@ -457,7 +457,7 @@ const POLLERS = [
       const key = await getSetting('OPENAI_API_KEY');
       if (!key) return null;
       // OpenAI retired its balance API — show metered month-to-date spend that
-      // OMI logged instead (Whisper transcription for the swipe file + captions).
+      // Corbel logged instead (Whisper transcription for the swipe file + captions).
       const pool = require('../db');
       const { rows } = await pool.query(
         "SELECT COALESCE(SUM(cost_usd), 0)::float AS spent FROM api_cost_events WHERE provider = 'openai' AND ts >= date_trunc('month', now())"
@@ -466,7 +466,7 @@ const POLLERS = [
         cost_this_period: rows[0]?.spent || 0,
         currency: 'USD',
         unit_label: 'spent',
-        raw: { note: 'No balance API — metered spend OMI logged this month.' },
+        raw: { note: 'No balance API — metered spend Corbel logged this month.' },
       };
     },
   },

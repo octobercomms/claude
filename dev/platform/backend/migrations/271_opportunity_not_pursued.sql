@@ -16,7 +16,7 @@
 --
 -- That number is printed in red on Clients & owners, listed under "Missed last
 -- week" in the Monday digest, put in that email's subject line, and totalled in
--- the quarterly review. So below the line gets its own word: OMI scored it,
+-- the quarterly review. So below the line gets its own word: Corbel scored it,
 -- judged it was not for this client, and said nothing to anybody. Not a miss,
 -- not a decision. Hard rule 8 in the brief is why this distinction exists at
 -- all; this is its third case, after closed_before_seen and awaiting_outcome.

@@ -215,7 +215,7 @@ export default function AutopilotPanel({ clientId }) {
       <div style={{ borderTop: '1px solid var(--card-border)', marginTop: 'var(--s5)', paddingTop: 'var(--s5)' }}>
         <h4 className="h3" style={{ fontSize: 'var(--fs-body)' }}>Illustration style</h4>
         <p className="body-sm text-muted" style={{ maxWidth: 640, marginTop: 4 }}>
-          Drop in reference images and OMI writes a style brief from them, which is then used for every
+          Drop in reference images and Corbel writes a style brief from them, which is then used for every
           illustration on this client&rsquo;s blog. Without one, articles are drafted with no picture rather
           than a generic one.
         </p>

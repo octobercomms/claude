@@ -205,7 +205,7 @@ async function resolveSupplierFolder(folderId, supplierName) {
 // matched what. See docs/corbel/briefs/xero-write-freeze.md.
 async function attachAndFile(matchId, attachment, folderId) {
   const err = new Error(
-    'Attaching email invoices is not wired up. OMI attaches per row, from a '
+    'Attaching email invoices is not wired up. Corbel attaches per row, from a '
     + 'table where the match is visible, because the match is inferred. '
     + 'See docs/corbel/briefs/xero-write-freeze.md.'
   );

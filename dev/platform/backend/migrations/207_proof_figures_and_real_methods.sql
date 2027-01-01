@@ -1,7 +1,7 @@
 -- The proof October actually has, and the rule about not overclaiming it.
 --
 -- Everything here comes from the October site redesign canvas, which carries a
--- stronger and better-disciplined proof library than OMI held. Three things
+-- stronger and better-disciplined proof library than Corbel held. Three things
 -- were missing, and the third is the important one.
 --
 -- 1. The counted record. "22 countries", "216 pieces of published coverage,

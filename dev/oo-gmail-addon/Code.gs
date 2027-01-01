@@ -1,12 +1,12 @@
 /**
- * OMI for Gmail — contextual sidebar add-on.
+ * Corbel for Gmail — contextual sidebar add-on.
  *
  * Opening a message shows the sender's journalist profile + recent coverage
  * from October Outreach (via its REST API), with one-tap actions to log the
  * thread to the editorial log or add an unknown sender as a contact.
  *
  * Config (Script Properties): OMI_BASE = https://octobercomms.com/wp-json/oo/v1
- *                             OMI_KEY  = the PR API key from OMI Settings.
+ *                             OMI_KEY  = the PR API key from Corbel Settings.
  */
 
 var PROPS = PropertiesService.getScriptProperties();
@@ -54,7 +54,7 @@ function onHomepage() {
   var cfg = getConfig();
   if (!cfg.base || !cfg.key) return configCard().build();
   var card = CardService.newCardBuilder()
-    .setHeader(CardService.newCardHeader().setTitle('OMI for Gmail'))
+    .setHeader(CardService.newCardHeader().setTitle('Corbel for Gmail'))
     .addSection(CardService.newCardSection().addWidget(
       CardService.newTextParagraph().setText('Open an email to see the sender’s coverage profile, log the thread, or add them to your database.')
     ));
@@ -86,14 +86,14 @@ function onGmailMessageOpen(e) {
 function configCard() {
   var section = CardService.newCardSection()
     .addWidget(CardService.newTextParagraph().setText('Connect this add-on to October Outreach.'))
-    .addWidget(CardService.newTextInput().setFieldName('base').setTitle('OMI API base URL')
+    .addWidget(CardService.newTextInput().setFieldName('base').setTitle('Corbel API base URL')
       .setHint('e.g. https://octobercomms.com/wp-json/oo/v1'))
     .addWidget(CardService.newTextInput().setFieldName('key').setTitle('API key')
-      .setHint('PR API key from OMI Settings'))
+      .setHint('PR API key from Corbel Settings'))
     .addWidget(CardService.newTextButton().setText('Save')
       .setOnClickAction(CardService.newAction().setFunctionName('saveConfig')));
   return CardService.newCardBuilder()
-    .setHeader(CardService.newCardHeader().setTitle('Connect OMI'))
+    .setHeader(CardService.newCardHeader().setTitle('Connect Corbel'))
     .addSection(section);
 }
 

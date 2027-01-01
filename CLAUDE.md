@@ -45,7 +45,7 @@ The **Hillcroft Garden Designer** WordPress plugin lives in `dev/hillcroft-garde
 Releases are tagged `hgd-v<version>` and built by a GitHub Action into a release
 zip that the plugin's built-in self-updater installs.
 
-**Corbel** is the product. It was called OMI, and before that October
+**Corbel** is the product. It was called Corbel, and before that October
 Marketing Intelligence, until 1 January 2027; anything still carrying those
 names is stale, not a second product. Its code lives in `dev/platform` (backend
 + frontend) and all of its documentation, developer and strategic alike, lives

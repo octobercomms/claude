@@ -84,7 +84,7 @@ ok('the editor card is pinned at the same defaults', () => {
   for (const t of ts.SIZE_TOKENS) {
     assert.strictEqual(pinned.get(t.token), t.px,
       `the card pins ${t.token} at ${pinned.get(t.token)} and the scale ships ${t.px} — the editor renders `
-      + 'at a scale nothing else in OMI uses');
+      + 'at a scale nothing else in Corbel uses');
   }
 });
 

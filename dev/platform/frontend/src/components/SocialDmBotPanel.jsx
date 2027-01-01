@@ -1,6 +1,6 @@
 // Social → Performance → DM bot (phase 1). Configure a per-client Instagram DM
 // bot persona, generate on-brand reply templates, and live-test the reply the
-// bot would send to any pasted message. The brain + drafts, owned in OMI —
+// bot would send to any pasted message. The brain + drafts, owned in Corbel —
 // the live Meta auto-send webhook is a later phase.
 
 import React, { useEffect, useState } from 'react';

@@ -94,7 +94,7 @@ CREATE INDEX IF NOT EXISTS idx_opportunities_unextracted ON opportunities(extrac
 -- Client profiles — what makes a client eligible, and who acts
 -- ---------------------------------------------------------------------------
 -- Keyed on clients(id) rather than carrying a client_name, so there is one list
--- of clients in OMI and not two that drift.
+-- of clients in Corbel and not two that drift.
 CREATE TABLE IF NOT EXISTS opp_client_profiles (
   client_id      UUID PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
   sectors        TEXT[] NOT NULL DEFAULT '{}',
@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS opp_matches (
   opportunity_id UUID NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
   client_id      UUID NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
   match_score    NUMERIC(3,2),
-  -- Stored, not recomputed: the account lead reads why OMI thinks the client
+  -- Stored, not recomputed: the account lead reads why Corbel thinks the client
   -- qualifies before spending a day on an entry, and the reason has to be the
   -- one the decision was made on.
   match_reason   TEXT,
@@ -170,7 +170,7 @@ CREATE TABLE IF NOT EXISTS opp_alerts (
 CREATE TABLE IF NOT EXISTS opp_settings (
   id                SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   -- 0.6 because a number had to be chosen, not because 0.6 is right. What
-  -- tunes it is the gap between what OMI alerts on and what the team acts on.
+  -- tunes it is the gap between what Corbel alerts on and what the team acts on.
   match_threshold   NUMERIC(3,2) NOT NULL DEFAULT 0.60,
   shared_recipients JSONB NOT NULL DEFAULT '[]'::jsonb,
   digest_day        TEXT NOT NULL DEFAULT 'monday',
@@ -243,7 +243,7 @@ VALUES
   -- So the stated policy permits the fetch and a bot-detection layer refuses
   -- it. Defeating that by posing as a browser is Daniel's call, not a default:
   -- set parser_config.user_agent and flip active if he wants it. The cleaner
-  -- route is forwarding the RIBA member bulletin to an address OMI reads.
+  -- route is forwarding the RIBA member bulletin to an address Corbel reads.
   ('RIBA Journal', 'RIBA Journal', 'https://www.ribaj.com/', 'page',
    '{}'::jsonb, 'daily', false,
    '403 to every bot UA, site-wide, including /feed and /rss. robots.txt allows * at /, so this is bot detection rather than a stated refusal. Needs a decision on user agent, or the member bulletin forwarded in.')

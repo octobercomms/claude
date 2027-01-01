@@ -1,4 +1,4 @@
-# Auto-publishes a GitHub Release for October Marketing Intelligence whenever a
+# Auto-publishes a GitHub Release for Corbel whenever a
 # new version lands on `main`. The release IS the build: the Action reads the
 # version from the plugin header, and if no release exists for it yet, builds the
 # zip and creates the tag + release itself (no manual tag push needed).
@@ -22,7 +22,7 @@
 # 1.10.0 both landed on main and neither produced a release, so the plugin's own
 # self-updater had nothing to offer and every site stayed on 1.8.x. The sibling
 # release workflows were migrated to workflow_run and this one was missed.
-name: October Marketing Intelligence — Release
+name: Corbel — Release
 
 on:
   push:
@@ -103,5 +103,5 @@ jobs:
             "$GITHUB_WORKSPACE/dist/october-marketing-intelligence-${{ steps.ver.outputs.version }}.zip" \
             -R "$GITHUB_REPOSITORY" \
             --target main \
-            --title "October Marketing Intelligence ${{ steps.ver.outputs.version }}" \
+            --title "Corbel ${{ steps.ver.outputs.version }}" \
             --generate-notes

@@ -8,7 +8,7 @@ import usePersistedState from '../hooks/usePersistedState';
 import SideDrawer from '../components/ui/SideDrawer';
 import { usePrompt } from '../context/PromptContext';
 
-// In-OMI screen recorder (internal Loom replacement). Record a screen
+// In-Corbel screen recorder (internal Loom replacement). Record a screen
 // walkthrough with your voice, save it, and share the /watch/:token link.
 // Capture is native MediaRecorder — no paid service. See
 // docs/corbel/loom-replacement-plan.md.

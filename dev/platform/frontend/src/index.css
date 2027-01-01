@@ -1,4 +1,4 @@
-/* October Marketing Intelligence — global stylesheet, v3.
+/* Corbel — global stylesheet, v3.
    Two-tone discipline: every suite page is white + suite accent +
    black text. Sidebar stays dark for chrome contrast. Brockmann
    throughout — no other font. Thick lines (2px) and generous radius.
@@ -57,7 +57,7 @@
   --negative-soft: rgba(198, 40, 40, 0.10);
   --warning: #b86e00;
   --warning-soft: rgba(255, 187, 6, 0.16);
-  /* "Warm" — the 🔥 warm-journalist / warm-lead concept. A first-class OMI
+  /* "Warm" — the 🔥 warm-journalist / warm-lead concept. A first-class Corbel
      status, distinct from --warning (amber). Single source for every warm tag. */
   --warm: #c2410c;
   --warm-soft: #fff2e8;
@@ -316,7 +316,7 @@ button { font-family: inherit; }
   letter-spacing: -1.6px; color: var(--text); margin: 0;
 }
 
-/* The one place in OMI where the type scale is pinned.
+/* The one place in Corbel where the type scale is pinned.
    This card is how a scale gets undone, so it has to stay readable however
    broken the scale is — including a 10px caption set by the fields inside it.
    Sizes only: a 400 heading weight is still legible, and pinning the weights
@@ -661,7 +661,7 @@ button { font-family: inherit; }
 .fn-kicker.fn-approve    { color: var(--fn-approve); }
 
 /* ─── Action-grammar Overview ────────────────────────────────────────
-   The redesign brief's per-page vocabulary, built from OMI's own tokens.
+   The redesign brief's per-page vocabulary, built from Corbel's own tokens.
    Read-outs (look, don't do) are cards with a number — never button-
    shaped. Exactly one primary path (the filled hero + .btn-primary).
    Secondary tools + other jobs are quiet links in a wrapping row. */
@@ -2692,7 +2692,7 @@ a:hover > .card-stat,
    the rest of the product simply gets denser in here and nothing has to
    know it is on this screen.
 
-   Why smaller at all: the rest of OMI is documents you read once; this is an
+   Why smaller at all: the rest of Corbel is documents you read once; this is an
    instrument somebody sits at for an afternoon with thirty reels to cut. The
    reel's name drops from 24px to 20 for the same reason — it was the loudest
    thing on a screen where it is not the most important thing. */

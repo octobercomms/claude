@@ -6,7 +6,7 @@
 //   https://platform.octobercomms.com/assets/ClientSocialPage-B6rMaoX1.js
 //
 // Every stack carries a different index-*.js hash, which is six different
-// deploys. The sequence is always the same. Someone has OMI open. We deploy;
+// deploys. The sequence is always the same. Someone has Corbel open. We deploy;
 // Vite writes new chunks with new content hashes and the old ones stop being
 // served. They click through to a page they have not visited this session,
 // the browser asks for the chunk the old index.html told it about, gets a

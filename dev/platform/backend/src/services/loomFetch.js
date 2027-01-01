@@ -1,5 +1,5 @@
 // Best-effort fetch of a Loom video from its public share URL, for one-time
-// migration into the in-OMI recorder. Loom has no official list/download API,
+// migration into the in-Corbel recorder. Loom has no official list/download API,
 // so we try two methods, most-reliable first:
 //   1. yt-dlp — a maintained Loom extractor (the platform already uses yt-dlp on
 //      the worker). Handles Loom's endpoint quirks far better than a hand-rolled

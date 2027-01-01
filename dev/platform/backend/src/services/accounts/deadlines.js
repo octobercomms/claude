@@ -316,7 +316,7 @@ ${rowsIn.map(row).join('\n')}
     parts.push(table(overdue));
   }
 
-  parts.push('<p style="color:#666;font-size:12px">Sent by OMI Accounts. Update status at /accounts/deadlines.</p>');
+  parts.push('<p style="color:#666;font-size:12px">Sent by Corbel Accounts. Update status at /accounts/deadlines.</p>');
 
   // The subject says what is actually due. "23 due within 14 days" over a
   // list of nine-month-old entries is how this stopped being read.

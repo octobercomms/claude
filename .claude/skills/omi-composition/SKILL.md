@@ -1,11 +1,11 @@
 ---
 name: omi-composition
-description: Author or edit an OMI video Composition as JSON by hand — the model the editor, the preview and the ffmpeg renderer all read. Use when writing or changing a composition, a video template in dev/platform/shared/templates/, or a batch's bound output; when a render answers "has no file on disk", "matches no streams" or produces black where a clip should be; or when adding a source kind, a motion, a transition, a caption preset or an effect. Covers the schema, the invariants the renderer enforces beyond the validator, four worked examples that are tested, and how to check your work before spending an encode.
+description: Author or edit an Corbel video Composition as JSON by hand — the model the editor, the preview and the ffmpeg renderer all read. Use when writing or changing a composition, a video template in dev/platform/shared/templates/, or a batch's bound output; when a render answers "has no file on disk", "matches no streams" or produces black where a clip should be; or when adding a source kind, a motion, a transition, a caption preset or an effect. Covers the schema, the invariants the renderer enforces beyond the validator, four worked examples that are tested, and how to check your work before spending an encode.
 metadata:
   version: 1.0.0
 ---
 
-# The OMI Composition, by hand
+# The Corbel Composition, by hand
 
 One Composition in, one ffmpeg `filter_complex` out. The same object drives the
 browser preview, so anything you write here is what the export produces — that

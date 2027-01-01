@@ -115,7 +115,7 @@ export async function decodePeaks(clip, { buckets = CLIP_BUCKETS } = {}) {
       // A remote clip may not declare its length, in which case the ceiling
       // cannot be checked before the body is read. Checking it afterwards is
       // not a protection, so an undeclared length is allowed through: these
-      // are OMI's own stored renders, not arbitrary uploads.
+      // are Corbel's own stored renders, not arbitrary uploads.
       if (Number.isFinite(len) && len > MAX_DECODE_BYTES) {
         return { peaks: [], duration: 0, state: 'too-big' };
       }

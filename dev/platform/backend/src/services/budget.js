@@ -14,7 +14,7 @@
 //      task that reaches its cap stops; everything else keeps running, and
 //      the task resumes by itself next month because spend is always
 //      measured from date_trunc('month', now()). This is what stops one
-//      background job from taking down every AI feature in OMI.
+//      background job from taking down every AI feature in Corbel.
 //
 // Callers that spend on a background task must call assertUnderTaskCap()
 // themselves, once per unit of work, BEFORE they bill anything. callClaude
@@ -138,7 +138,7 @@ async function listTaskBudgets({ fresh = false } = {}) {
     // Migration not run yet, or the DB is unreachable. No task budgets means
     // no task caps, which is the same as the pre-185 behaviour — never block
     // work over a missing table. Warn once, because a silent empty list makes
-    // every cap in OMI a no-op and looks identical to "nothing configured".
+    // every cap in Corbel a no-op and looks identical to "nothing configured".
     if (!listTaskBudgets._warned) {
       listTaskBudgets._warned = true;
       console.warn('[budget] task budgets unreadable, task caps are OFF:', err.message);

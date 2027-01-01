@@ -2,7 +2,7 @@
 //
 // Three doors feed this queue and all three stop at the same gate: MailFlow's
 // token-gated POST (routes/oooSuggestions.js), a CSV upload of a MailFlow
-// export (services/oooCsv.js), and OMI's own IMAP reply poll
+// export (services/oooCsv.js), and Corbel's own IMAP reply poll
 // (services/outreachReplies.js). Detection and extraction happen upstream; this
 // service owns the queue, the classification, and the approve-and-apply.
 //
@@ -13,7 +13,7 @@
 
 const pool = require('../db');
 
-// Which OMI taxonomy bucket a matched contact falls in. The press/media list is
+// Which Corbel taxonomy bucket a matched contact falls in. The press/media list is
 // journalists; a `kind` of 'prospect'/'industry'/'supplier' (private business
 // contacts) maps across. Unmatched senders are 'unknown' — the reviewer decides.
 function classify(contact) {
@@ -32,7 +32,7 @@ function classify(contact) {
 const CLASS_WEIGHT = { journalist: 5, client: 5, prospect: 3, supplier: 2, general: 1, unknown: 1 };
 function classWeight(cls) { return CLASS_WEIGHT[cls] || 1; }
 
-// Find the contact OMI already holds for a sender address, so a suggestion can
+// Find the contact Corbel already holds for a sender address, so a suggestion can
 // be tied to a real record and classified. Case-insensitive; prefers the most
 // engaged row when the same address exists on several (legacy per-client rows).
 async function matchContact(email) {
@@ -51,7 +51,7 @@ async function matchContact(email) {
 
 // Idempotent upsert of one suggestion, whichever door it arrived through. On
 // first insert we match + classify the sender; a re-POST, re-upload or re-scan
-// refreshes the upstream fields but preserves OMI's review state (status /
+// refreshes the upstream fields but preserves Corbel's review state (status /
 // applied) — a retry never resurrects a row a reviewer already handled, and
 // never duplicates.
 //
@@ -69,7 +69,7 @@ async function upsertSuggestion(item, mailflowUser, opts = {}) {
   const origin = ['mailflow', 'csv', 'imap'].includes(opts.origin) ? opts.origin : 'mailflow';
   const flags = Array.isArray(opts.flags) ? opts.flags : (Array.isArray(item.flags) ? item.flags : []);
 
-  // Match on the address OMI already holds for the person.
+  // Match on the address Corbel already holds for the person.
   const matchEmail = person?.current_email || source?.from_email || null;
   const matched = await matchContact(matchEmail);
   const contactClass = classify(matched);
@@ -93,7 +93,7 @@ async function upsertSuggestion(item, mailflowUser, opts = {}) {
         -- poll already found should not relabel its provenance.
         origin        = ooo_suggestions.origin,
         -- refresh the match only while still pending; never touch an applied/
-        -- dismissed row's OMI state.
+        -- dismissed row's Corbel state.
         matched_contact_id = CASE WHEN ooo_suggestions.status = 'pending'
                                   THEN EXCLUDED.matched_contact_id ELSE ooo_suggestions.matched_contact_id END,
         contact_class      = CASE WHEN ooo_suggestions.status = 'pending'
@@ -119,9 +119,9 @@ async function upsertSuggestion(item, mailflowUser, opts = {}) {
  * The review queue.
  *
  * `bucket` is the safety divide the automatic feed made necessary:
- *   'known'   — the sender is a contact OMI already holds. Press mail, in
+ *   'known'   — the sender is a contact Corbel already holds. Press mail, in
  *               practice. Safe to work through in a batch.
- *   'unknown' — the sender is nobody OMI knows: a supplier, an accountant, a
+ *   'unknown' — the sender is nobody Corbel knows: a supplier, an accountant, a
  *               personal reply. Extracted just as cleanly and worth nothing, so
  *               these are listed separately, never pre-ticked, and each one is
  *               an explicit approve or decline.
@@ -233,7 +233,7 @@ async function applySuggestion(id, opts = {}) {
       for (const i of pick) {
         const a = alts[i];
         if (!a || !(a.email || a.name)) continue;
-        // An address OMI already holds is not a new contact. Silently adding a
+        // An address Corbel already holds is not a new contact. Silently adding a
         // duplicate is how a 20k library becomes unworkable, and the Cleanup
         // Centre then has to undo it by hand.
         if (a.email) {
@@ -377,7 +377,7 @@ async function dismissSuggestion(id, opts = {}) {
 }
 
 // Counts for the queue badges — by status, and the pending split between a
-// sender OMI knows and one it does not, because those are two different jobs.
+// sender Corbel knows and one it does not, because those are two different jobs.
 async function counts() {
   const { rows } = await pool.query(
     `SELECT status, COUNT(*)::int AS n FROM ooo_suggestions GROUP BY status`

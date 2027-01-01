@@ -78,7 +78,7 @@ const SYSTEM_PROMPT = `You are a performance marketing analyst writing reports f
 
 // Mark the system prompt as a cacheable prefix. Anthropic stores it and reuses
 // it at ~10% of the input cost on repeat calls within the cache window. Most
-// OMI features send a large, identical system prompt (brand rules + playbooks),
+// Corbel features send a large, identical system prompt (brand rules + playbooks),
 // so this cuts API spend with no behaviour change. Prompts under the minimum
 // cacheable length are processed uncached (no error), so it's safe everywhere.
 function cacheableSystem(system) {
@@ -203,7 +203,7 @@ async function callClaudeProxyDetailed({ model, max_tokens, system, messages, te
   // second when it meant the first.
   //
   // cost_usd is this call's own cost, priced by the same function that writes
-  // the cost event, so the figure a site displays and the figure in OMI's cost
+  // the cost event, so the figure a site displays and the figure in Corbel's cost
   // log cannot disagree. Returned rather than re-read from the table because
   // recordClaudeCost is deliberately fire-and-forget: a query run straight
   // after it would sometimes include this call and sometimes not.

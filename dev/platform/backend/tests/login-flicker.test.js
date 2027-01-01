@@ -1,7 +1,7 @@
 // The login screen must not reload itself.
 //
 // 1 November, deployed 13:12, reported within the hour: "the login screen is
-// flickering for OMI". It was not a flicker. It was 94 full page loads in six
+// flickering for Corbel". It was not a flicker. It was 94 full page loads in six
 // seconds, measured in Chromium against the built app.
 //
 // The chain: FeatureCostProvider sits above BrowserRouter, so it mounts on
@@ -56,7 +56,7 @@ ok('a 401 on the login page does not navigate to the login page', () => {
 
 ok('nor on any page a client is sent to without an account', () => {
   // Each of these is a real public route in App.jsx. A client following a
-  // share link has no OMI login; replacing the video with a login form is
+  // share link has no Corbel login; replacing the video with a login form is
   // worse than the error the 401 came from.
   for (const p of [
     '/share/abc123', '/watch/abc123', '/coverage/tok', '/press-release/tok',

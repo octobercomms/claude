@@ -1,4 +1,4 @@
-// Design studio — layered social posts made in OMI.
+// Design studio — layered social posts made in Corbel.
 //
 // A project is a set of posts; a page is one post; a scene is the Fabric.js
 // canvas JSON for that page. See migration 208 for why the scene is stored
@@ -21,7 +21,7 @@
 // scene references them by URL.
 //
 // Its *outputs* are, as of 1 November. Export was entirely client-side: the
-// canvas rasterised, the browser downloaded, and nothing in OMI knew a design
+// canvas rasterised, the browser downloaded, and nothing in Corbel knew a design
 // had ever been finished. So "what have we made for this client" — the one
 // question the asset library exists to answer — could not see the design
 // studio at all. A rendered page is now recorded in client_assets, carrying

@@ -9,8 +9,8 @@
  *      stale deadline.
  *   2. An alert that has already gone out cannot go out again, however many
  *      times the run restarts.
- *   3. A deadline that passed while OMI was watching is a miss and is logged as
- *      one. A deadline that had already passed the first time OMI saw the page
+ *   3. A deadline that passed while Corbel was watching is a miss and is logged as
+ *      one. A deadline that had already passed the first time Corbel saw the page
  *      is not, because the agency never had a chance at it.
  *   4. A decision a person recorded outranks a fresh opinion from the model.
  *
@@ -179,9 +179,9 @@ const item = (ref, title) => ({ external_ref: ref, title, url: `https://example.
   const matchStatusOf = async (id) => (await pool.query('SELECT status FROM opp_matches WHERE id = $1', [id])).rows[0].status;
 
   ok(await statusOf(seenInTime) === 'missed',
-    'a deadline that passed while OMI was watching is a miss, and the agency can see the cost of the gap');
+    'a deadline that passed while Corbel was watching is a miss, and the agency can see the cost of the gap');
   ok(await statusOf(seenTooLate) === 'closed_before_seen',
-    'one that had already closed the first time OMI saw the page is not counted against anybody');
+    'one that had already closed the first time Corbel saw the page is not counted against anybody');
   ok(await statusOf(declined) === 'declined', 'a deliberate decline is not rewritten as a miss');
   ok(await statusOf(noise) === 'new', 'and noise is not swept at all');
   ok(await matchStatusOf(enteringMatch.id) === 'awaiting_outcome',
@@ -234,7 +234,7 @@ const item = (ref, title) => ({ external_ref: ref, title, url: `https://example.
   ok(await matchStatusOf(above.id) === 'missed',
     'a client scored above the threshold whose deadline passed undecided is a miss');
   ok(await matchStatusOf(below.id) === 'not_pursued',
-    'but one scored below it is not: OMI judged it, never surfaced it, never alerted on it, and calling that a failure by the agency makes the missed column meaningless');
+    'but one scored below it is not: Corbel judged it, never surfaced it, never alerted on it, and calling that a failure by the agency makes the missed column meaningless');
   ok(await statusOf(mixed) === 'missed',
     'the opportunity is still a miss, because one client did qualify');
   ok(await matchStatusOf(tiny.id) === 'not_pursued' && await statusOf(nobody) === 'not_pursued',

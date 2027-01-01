@@ -27,7 +27,7 @@ function verifyForwardSignature(req, res, next) {
     console.error('[shopify-app] OMI_FORWARD_SECRET not configured');
     return res.status(503).json({ message: 'Integration not configured.' });
   }
-  const signature = req.get('X-OMI-Signature');
+  const signature = req.get('X-Corbel-Signature');
   if (!signature) return res.status(401).json({ message: 'Missing signature.' });
   const raw = req.rawBody || Buffer.from(JSON.stringify(req.body || {}), 'utf8');
   const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');

@@ -1,9 +1,9 @@
 // The media bin: where material enters the Studio.
 //
-// Before this there was no way to put anything OMI already owns into a
+// Before this there was no way to put anything Corbel already owns into a
 // composition. Not an awkward path: none. `+ Add clip` read local disk,
 // `+ Add design` took design pages, and the b-roll picker filled planned
-// cutaway slots. A screen recording made inside OMI could not come back in at
+// cutaway slots. A screen recording made inside Corbel could not come back in at
 // all.
 //
 // A 240px COLUMN on the left, which is where the mockup has it, and this was

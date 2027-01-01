@@ -1,15 +1,15 @@
-// Which Anthropic API keys count as OMI's.
+// Which Anthropic API keys count as Corbel's.
 //
 // The Costs panel used to report the whole organisation's Claude spend. On
 // this account that is wrong by a factor of four: a separate mail app runs on
-// its own key and accounted for $55 of an $89 month, so the figure OMI
+// its own key and accounted for $55 of an $89 month, so the figure Corbel
 // presented as "what the platform costs to run" was mostly something else.
 //
-// Daniel, asked what he wanted: "i dont want OMI to factor in all claude api
-// costs - only OMI api costs."
+// Daniel, asked what he wanted: "i dont want Corbel to factor in all claude api
+// costs - only Corbel api costs."
 //
 // The usage report takes an api_key_ids[] filter, so scoping is a matter of
-// knowing which key ids are OMI's. OMI holds the key *secret*
+// knowing which key ids are Corbel's. Corbel holds the key *secret*
 // (CLAUDE_API_KEY); the report wants the key *id* (apikey_…), and there is no
 // endpoint that turns one into the other. What there is: the admin key can
 // list the organisation's keys, and each carries a partial_key_hint of the
@@ -26,7 +26,7 @@ const axios = require('axios');
 
 const ADMIN_API = 'https://api.anthropic.com/v1/organizations';
 // 1000 is the documented maximum. Paginated anyway, because a key list that
-// silently stops at one page is how OMI would decide its own key is missing
+// silently stops at one page is how Corbel would decide its own key is missing
 // and report nothing at all.
 const PER_PAGE = 1000;
 const MAX_PAGES = 10;
@@ -77,7 +77,7 @@ async function listKeys(adminKey) {
 }
 
 // A manual override from Settings, for the case where matching cannot work:
-// the key was rotated in the Anthropic console but not in OMI, or the admin
+// the key was rotated in the Anthropic console but not in Corbel, or the admin
 // key is not allowed to list keys. Accepts ids separated by commas,
 // whitespace or newlines, and keeps only things shaped like a key id.
 function parseOverride(raw) {
@@ -113,7 +113,7 @@ async function resolveOmiKeyIds({ adminKey, apiKey, override }) {
     return {
       ids: [], source: 'list_failed',
       detail: status === 401 || status === 403
-        ? 'The Anthropic Admin key cannot list this organisation\'s API keys, so OMI\'s own key could not be identified. Either use an admin key with that permission, or paste OMI\'s API key id into Settings → AI models.'
+        ? 'The Anthropic Admin key cannot list this organisation\'s API keys, so Corbel\'s own key could not be identified. Either use an admin key with that permission, or paste Corbel\'s API key id into Settings → AI models.'
         : `Could not read the organisation's API keys (${err.message}). Spend is left blank rather than reporting the whole account.`,
     };
   }
@@ -122,7 +122,7 @@ async function resolveOmiKeyIds({ adminKey, apiKey, override }) {
   if (!matched.length) {
     return {
       ids: [], source: 'unmatched',
-      detail: `None of the ${keys.length} API key(s) on this organisation matches the Claude key OMI is using, so its spend cannot be separated from the rest of the account. This is what happens when the key was replaced in the Anthropic console: paste OMI's API key id into Settings → AI models, or re-save the current key.`,
+      detail: `None of the ${keys.length} API key(s) on this organisation matches the Claude key Corbel is using, so its spend cannot be separated from the rest of the account. This is what happens when the key was replaced in the Anthropic console: paste Corbel's API key id into Settings → AI models, or re-save the current key.`,
     };
   }
 
@@ -130,7 +130,7 @@ async function resolveOmiKeyIds({ adminKey, apiKey, override }) {
     ids: matched.map(k => k.id),
     source: 'matched',
     detail: matched.length === 1
-      ? `Scoped to OMI's own API key (${matched[0].name || matched[0].id}).`
+      ? `Scoped to Corbel's own API key (${matched[0].name || matched[0].id}).`
       : `Scoped to ${matched.length} API keys carrying this secret.`,
     keys: matched.map(k => ({ id: k.id, name: k.name, status: k.status })),
   };

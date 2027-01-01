@@ -11,7 +11,7 @@ The October Marketing Platform on your site: a modular plugin whose capabilities
 
 == Description ==
 
-October Marketing Intelligence links your store to the October platform. Instead of
+Corbel links your store to the October platform. Instead of
 the platform polling your WooCommerce/WordPress REST API (which web application
 firewalls such as Cloudflare or Sucuri routinely challenge), **your site initiates
 every connection**. Server-initiated outbound HTTPS is never WAF-challenged, so the
@@ -39,7 +39,7 @@ Built by October.
 == Installation ==
 
 1. Install and activate the plugin.
-2. Go to **Tools → October Marketing Intelligence**.
+2. Go to **Tools → Corbel**.
 3. Paste the 24-character pairing token from your October dashboard and click
    **Connect**.
 4. (Optional) Add a GitHub update token so the plugin can update itself.

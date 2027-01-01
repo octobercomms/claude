@@ -90,7 +90,7 @@ router.post('/pair', async (req, res) => {
 // ─── SIGNATURE VERIFICATION ──────────────────────────────────────────────────
 async function verifySignature(req, res, next) {
   try {
-    const clientId = req.get('X-OMI-Client');
+    const clientId = req.get('X-Corbel-Client');
     const signature = req.get('X-Signature');
     const timestamp = req.get('X-Timestamp');
     if (!clientId || !signature || !timestamp) {
@@ -132,7 +132,7 @@ async function verifySignature(req, res, next) {
     // Every signed push carries what the site is running. Recorded here, after
     // the signature has been checked, so an unauthenticated caller cannot
     // write a version into a client's row.
-    noteRuntime(rows[0].id, req.body, req.get('X-OMI-Version'));
+    noteRuntime(rows[0].id, req.body, req.get('X-Corbel-Version'));
     next();
   } catch (err) {
     console.error('[wp-connect] signature check failed:', err.message);
@@ -205,7 +205,7 @@ function ingest(fallbackType) {
 
 // ─── MANAGED-KEY PROXY ───────────────────────────────────────────────────────
 // The plugin never holds an Anthropic key: in managed mode it posts the model
-// request here and OMI performs the call with the platform-held key, enforcing
+// request here and Corbel performs the call with the platform-held key, enforcing
 // a model allow-list and a per-client monthly cost cap, and logging the spend.
 
 const {

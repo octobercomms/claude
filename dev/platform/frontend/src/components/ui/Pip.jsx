@@ -1,5 +1,5 @@
 // Pip — the function-colour wayfinding dot. The SAME function wears the SAME
-// colour everywhere in OMI, so things that share a job (Create, Measure,
+// colour everywhere in Corbel, so things that share a job (Create, Measure,
 // Research…) read as belonging together across every suite. Muted, label-only —
 // never a button fill or a surface; accent yellow stays reserved for the action.
 //

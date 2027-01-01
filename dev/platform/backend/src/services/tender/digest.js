@@ -31,7 +31,7 @@ function renderHtml(matches, appUrl) {
       <td style="padding:8px 10px;border-bottom:1px solid #eee;white-space:nowrap;">${esc(fmtDate(n.closing_at))}</td>
     </tr>`).join('');
   return `<div style="font-family:Arial,sans-serif;color:#111;max-width:640px;">
-    <h2 style="margin:0 0 4px;">OMI tender scan</h2>
+    <h2 style="margin:0 0 4px;">Corbel tender scan</h2>
     <p style="color:#555;margin:0 0 16px;">${matches.length} new creative-sector PR tender${matches.length === 1 ? '' : 's'} to review.</p>
     <table style="width:100%;border-collapse:collapse;font-size:14px;">
       <thead><tr>
@@ -41,8 +41,8 @@ function renderHtml(matches, appUrl) {
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <p style="margin:18px 0 0;"><a href="${esc(appUrl)}/tenders" style="color:#111;">Open the Tenders list in OMI →</a></p>
-    <p style="color:#999;font-size:12px;margin-top:20px;">October Marketing Intelligence · you're receiving this because tender email alerts are on in Settings → Templates &amp; tools → Tenders.</p>
+    <p style="margin:18px 0 0;"><a href="${esc(appUrl)}/tenders" style="color:#111;">Open the Tenders list in Corbel →</a></p>
+    <p style="color:#999;font-size:12px;margin-top:20px;">Corbel · you're receiving this because tender email alerts are on in Settings → Templates &amp; tools → Tenders.</p>
   </div>`;
 }
 
@@ -71,7 +71,7 @@ async function runDigest({ force = false, log = () => {} } = {}) {
   }
 
   const appUrl = process.env.PLATFORM_URL || 'https://platform.octobercomms.com';
-  const subject = `OMI tender scan: ${matches.length} to review`;
+  const subject = `Corbel tender scan: ${matches.length} to review`;
   try {
     await emailService.sendTenderDigest({ to: email, subject, html: renderHtml(matches, appUrl) });
   } catch (e) {

@@ -57,7 +57,7 @@ function whatApplyDoes(it) {
     const n = it.send_ids?.length || 0;
     const marked = n ? `Records that ${who} replied, against ${n} send${n === 1 ? '' : 's'}` : `Records that ${who} replied`;
     const queued = known && it.pending_all > 0
-      ? `, and stops ${it.pending_all} follow-up${it.pending_all === 1 ? '' : 's'} still queued to them across OMI`
+      ? `, and stops ${it.pending_all} follow-up${it.pending_all === 1 ? '' : 's'} still queued to them across Corbel`
       : '';
     lines.push({
       strong: `${marked}${queued}.`,

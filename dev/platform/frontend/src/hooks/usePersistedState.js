@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 // with it. Every read and write here is guarded, and a storage that refuses
 // simply means the default is used.
 //
-//   key      — the storage key, prefixed so OMI's keys are identifiable
+//   key      — the storage key, prefixed so Corbel's keys are identifiable
 //   initial  — the value used when nothing is stored, or storage refuses
 //
 // Values round-trip through JSON, so anything JSON can hold works and

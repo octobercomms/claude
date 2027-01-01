@@ -1,4 +1,4 @@
-// PM2 process config for the OMI video worker.
+// PM2 process config for the Corbel video worker.
 //
 // It exists for two reasons, and the second is the one that cost something.
 //

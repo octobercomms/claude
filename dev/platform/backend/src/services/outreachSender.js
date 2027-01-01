@@ -116,7 +116,7 @@ function htmlBody(textBody, trackingSendId, contactId, clientId) {
 //
 // A mailto: used to be offered alongside it, pointing at the campaign's own
 // From address. Mail clients are free to pick either, and the ones that picked
-// the mailto sent an unsubscribe email to a mailbox OMI does not read. Nothing
+// the mailto sent an unsubscribe email to a mailbox Corbel does not read. Nothing
 // was recorded and the follow-ups kept going, while the journalist had pressed
 // Unsubscribe and was entirely right to think they were done. A journalist
 // reported exactly that.
@@ -140,7 +140,7 @@ async function listUnsubscribeHeaders(contactId, replyToEmail, clientId) {
     // "Switched on" is not the same as "readable". October's hello@ is a
     // forwarding alias with no mailbox behind it: it sits in the list, it is
     // active, and every poll of it fails. It was also first in the list, so
-    // falling back to live[0] advertised an unsubscribe address OMI cannot
+    // falling back to live[0] advertised an unsubscribe address Corbel cannot
     // read — precisely what the comment above says never to do. Only a mailbox
     // that has actually been read successfully, and is not currently failing,
     // may be named here.

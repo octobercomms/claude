@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext';
 // Country exclusions for one press release, plus the coverage figure that says
 // whether they can be trusted.
 //
-// Country is derived from data OMI already holds (the outlet, the location text,
+// Country is derived from data Corbel already holds (the outlet, the location text,
 // the email TLD) with no AI call, and an unresolved country stays unknown rather
 // than being guessed. That makes the coverage number the important part of this
 // screen: excluding the United States on a library where 30% of contacts have a

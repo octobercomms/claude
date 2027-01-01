@@ -21,7 +21,7 @@ const alerts = require('./alerts');
 
 const esc = alerts.escapeHtml;
 
-// Where OMI lives, for the one link that lets somebody act on this email. The
+// Where Corbel lives, for the one link that lets somebody act on this email. The
 // same seam as services/tender/digest.js.
 function appUrl() {
   return (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/+$/, '');
@@ -162,8 +162,8 @@ function digestHtml({ open, missed, gaps, trouble, threshold, dateLabel }) {
   ${missedBlock}
   ${gapsBlock}
   ${troubleBlock}
-  <p style="font-size:12px;margin:24px 0 0;"><a href="${esc(appUrl())}/open-calls" style="color:#0b5cad;">Open calls in OMI</a></p>
-  <p style="font-size:11px;color:#999;margin:8px 0 0;">Opportunity Radar, October Marketing Intelligence. Anything marked "entering" is chased at 30, 14 and 3 days before its deadline.</p>
+  <p style="font-size:12px;margin:24px 0 0;"><a href="${esc(appUrl())}/open-calls" style="color:#0b5cad;">Open calls in Corbel</a></p>
+  <p style="font-size:11px;color:#999;margin:8px 0 0;">Opportunity Radar, Corbel. Anything marked "entering" is chased at 30, 14 and 3 days before its deadline.</p>
 </div>`;
 }
 

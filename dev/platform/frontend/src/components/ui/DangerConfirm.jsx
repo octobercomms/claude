@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 
 // A destructive action you have to type to confirm.
 //
-// window.confirm() is one keystroke away from Enter, and OMI's worst button
+// window.confirm() is one keystroke away from Enter, and Corbel's worst button
 // was behind one: "Delete all 2000 matching" on Database → Publications, which
 // detaches every journalist and every coverage entry attached to those
 // publications and cannot be undone. A dialog that an accidental Return

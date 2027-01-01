@@ -197,7 +197,7 @@ function renderCoveragePdfHtml(data) {
         <div class="cover-sub">Press coverage report &middot; ${escapeHtml(fmtDate(new Date()))}</div>
       </div>
       <div class="wrap">
-        <div class="brand">${logo ? `<img src="${logo}" alt="October">` : '<span class="o-mark">O</span><span class="brand-name">October Marketing Intelligence</span>'}</div>
+        <div class="brand">${logo ? `<img src="${logo}" alt="October">` : '<span class="o-mark">O</span><span class="brand-name">Corbel</span>'}</div>
         <div class="card">
           <h1>${escapeHtml(data.client_name)}</h1>
           <p class="sub">Press coverage report · ${escapeHtml(fmtDate(new Date()))}</p>

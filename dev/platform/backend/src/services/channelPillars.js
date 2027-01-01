@@ -46,7 +46,7 @@ const PILLAR_BY_CHANNEL = {
 //   Direct     Returning customers, bookmarks, dark social and everything
 //              GA4 could not attribute. Counting it as Earned would flatter
 //              PR with traffic it may have had nothing to do with.
-//   Email      Its own channel in OMI, not one of the four pillars.
+//   Email      Its own channel in Corbel, not one of the four pillars.
 //   Affiliates A commercial arrangement rather than a PESO activity.
 //   Unassigned GA4 saying it does not know.
 //

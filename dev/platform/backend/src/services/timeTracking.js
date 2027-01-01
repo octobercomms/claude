@@ -52,7 +52,7 @@ async function setRetainer(clientId, { hours_per_month, fee_amount, currency, ef
   }
   const cur = String(currency || 'GBP').toUpperCase();
   if (!['GBP', 'USD', 'EUR'].includes(cur)) {
-    const e = new Error(`Currency must be GBP, USD or EUR — "${currency}" is not one OMI bills in.`);
+    const e = new Error(`Currency must be GBP, USD or EUR — "${currency}" is not one Corbel bills in.`);
     e.status = 400;
     throw e;
   }

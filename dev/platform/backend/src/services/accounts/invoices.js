@@ -124,7 +124,7 @@ function findBestMatch(queueItem, driveFiles) {
   return best;
 }
 
-// The one write OMI still does, by Daniel's decision on 7 December 2026.
+// The one write Corbel still does, by Daniel's decision on 7 December 2026.
 //
 // Attaching a PDF to a bank transaction touches neither the ledger nor the
 // VAT return. It reaches Xero through xero.attachFile(), which goes through

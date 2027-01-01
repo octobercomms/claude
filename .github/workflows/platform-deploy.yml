@@ -1,4 +1,4 @@
-# Auto-deploy October Marketing Intelligence on every push to main.
+# Auto-deploy Corbel on every push to main.
 #
 # Replaces the manual "paste update.sh into terminal" step. Runs the same
 # script that lives at dev/platform/update.sh — pulls main on the box,
@@ -10,7 +10,7 @@
 #   DEPLOY_SSH_KEY  — private key (one with passphrase or without; if with,
 #                     the matching public key must be authorised on the box)
 #
-# A second OMI instance runs for Caro Communications on its own box, from this
+# A second Corbel instance runs for Caro Communications on its own box, from this
 # same main. It takes the same three secrets under a CARO_DEPLOY_ prefix:
 #   CARO_DEPLOY_HOST, CARO_DEPLOY_USER, CARO_DEPLOY_SSH_KEY
 #

@@ -1,6 +1,6 @@
 ---
 name: october-security
-description: Security-audit and harden any October app against the common "vibe-coded app" failure modes. Use when the user wants a security review/audit, asks "is my app secure", wants to check for exposed secrets / API keys / .env leaks, rate limiting / brute-force / IP-ban / DoS protection, broken authentication, session/JWT issues, multi-tenant data isolation / IDOR ("User A seeing User B's data"), CSP / security headers, or wants to harden a new or existing app. Covers both server-backed apps (Express/Node, like OMI / dev/platform) and backend-less static SPAs (like the October Events / ADF app, dev/october-platform). For a generic line-by-line diff review use the security-review plugin skill instead; use THIS for whole-app posture against the four canonical threats.
+description: Security-audit and harden any October app against the common "vibe-coded app" failure modes. Use when the user wants a security review/audit, asks "is my app secure", wants to check for exposed secrets / API keys / .env leaks, rate limiting / brute-force / IP-ban / DoS protection, broken authentication, session/JWT issues, multi-tenant data isolation / IDOR ("User A seeing User B's data"), CSP / security headers, or wants to harden a new or existing app. Covers both server-backed apps (Express/Node, like Corbel / dev/platform) and backend-less static SPAs (like the October Events / ADF app, dev/october-platform). For a generic line-by-line diff review use the security-review plugin skill instead; use THIS for whole-app posture against the four canonical threats.
 metadata:
   version: 1.0.0
 ---
@@ -12,7 +12,7 @@ failure modes that sink vibe-coded apps, then a broader checklist. Use it to
 audit an existing app or to set the bar for a new one.
 
 The two apps already audited are the worked examples — read their findings in
-`docs/platform/security-audit.md` (OMI, server-backed) and
+`docs/platform/security-audit.md` (Corbel, server-backed) and
 `docs/october-platform/security-audit.md` (October Events / ADF, static SPA).
 
 ## The four canonical threats
@@ -42,7 +42,7 @@ The company-ending one. Check:
   `|| 'secret'`)
 - [ ] **Authorization on every record-scoped route** — a logged-in user must
   only reach *their* tenant's data. The IDOR test: pass another tenant's id in
-  the URL/body and expect **403**. In OMI this is `requireClientAccess` /
+  the URL/body and expect **403**. In Corbel this is `requireClientAccess` /
   `assertClientAccess` + `getVisibleClientIds`; every client-scoped route must
   apply it. One route that forgets = a hole.
 - [ ] Role/permission re-checked server-side per request (don't trust the JWT's
@@ -105,6 +105,6 @@ The company-ending one. Check:
   for static Cloudflare Pages apps; tune `connect-src`/`script-src` per app.
 
 ## If a built-in audit exists, run it
-OMI ships a live self-audit (`services/securityAudit.js`, `POST
+Corbel ships a live self-audit (`services/securityAudit.js`, `POST
 /api/security/audit/run`) that pass/fails several of these. Prefer running and
 extending it over re-deriving by hand.

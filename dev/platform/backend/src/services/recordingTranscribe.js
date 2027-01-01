@@ -1,4 +1,4 @@
-// Best-effort transcription for in-OMI recordings. The video pipeline's Whisper
+// Best-effort transcription for in-Corbel recordings. The video pipeline's Whisper
 // call lives only on the worker box, so this is a small, self-contained backend
 // path: pull the stored file, extract a compact audio track with ffmpeg, and
 // send it to OpenAI Whisper, then store the text on recordings.transcript (which

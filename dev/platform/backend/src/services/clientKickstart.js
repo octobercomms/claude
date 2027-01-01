@@ -1,5 +1,5 @@
 // Admin Quick Start — one click fills as much client setup as possible from the
-// data OMI already has, so the AM edits a draft instead of staring at blank
+// data Corbel already has, so the AM edits a draft instead of staring at blank
 // fields. Data-first, AI fills the gaps:
 //   - About this client (briefing) — drafted from the website, if empty
 //   - Monthly focus — drafted, if empty

@@ -1,4 +1,4 @@
-// Country on a journalist, derived from data OMI already holds.
+// Country on a journalist, derived from data Corbel already holds.
 //
 // No AI. Three deterministic signals, ranked by how much they deserve to be
 // trusted, because the operator is going to exclude countries from a send on the

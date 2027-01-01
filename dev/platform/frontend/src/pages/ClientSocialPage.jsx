@@ -152,11 +152,11 @@ export default function ClientSocialPage() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      const elsewhere = report.posts - report.viaOmi;
+      const elsewhere = report.posts - report.viaCorbel;
       toast(report.connected
         ? `${report.posts} post${report.posts === 1 ? '' : 's'} in the report`
-          + `${elsewhere > 0 ? `, ${elsewhere} of them published outside OMI.` : ', all published through OMI.'}`
-        : `${report.posts} post${report.posts === 1 ? '' : 's'}, from OMI's own record only — Instagram is not connected.`,
+          + `${elsewhere > 0 ? `, ${elsewhere} of them published outside Corbel.` : ', all published through Corbel.'}`
+        : `${report.posts} post${report.posts === 1 ? '' : 's'}, from Corbel's own record only — Instagram is not connected.`,
         report.connected ? 'success' : 'warning');
     } catch (e) {
       toast(e.message, 'error');
@@ -520,7 +520,7 @@ export default function ClientSocialPage() {
           this screen a client ever sees. "I'd love to build a social media
           report I can download and send to clients" was four review items;
           this is the download, and it covers the account rather than only
-          what OMI published. */}
+          what Corbel published. */}
       <div className="card">
         <div className="caption">Monthly report</div>
         <h2 className="h2 mt-2">The report you send the client</h2>
@@ -529,7 +529,7 @@ export default function ClientSocialPage() {
           what worked and what did not and three things to do next month. Where
           Instagram is connected it reads the account itself, so posts the
           client put up are counted alongside ours and named as theirs. Where it
-          is not, the report says it covers OMI&apos;s own posts only rather than
+          is not, the report says it covers Corbel&apos;s own posts only rather than
           passing off half a month as a whole one.
         </p>
         <div className="row wrap center mt-4" style={{ gap: 'var(--s3)' }}>

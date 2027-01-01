@@ -2,7 +2,7 @@
 --
 -- Migration 180 built the queue for one door (MailFlow POSTing suggestions).
 -- Two more now feed the same table: a CSV upload of a MailFlow export, and
--- OMI's own IMAP reply poll, which already reads the outreach inbox every cycle
+-- Corbel's own IMAP reply poll, which already reads the outreach inbox every cycle
 -- and until now threw the out-of-office content away.
 --
 -- The columns here exist for one reason: an automatic feed reads ALL mail, not
@@ -13,10 +13,10 @@
 
 ALTER TABLE ooo_suggestions
   -- Which door this arrived through. 'mailflow' is the original token-gated
-  -- POST; 'csv' a hand-uploaded export; 'imap' OMI's own reply poll.
+  -- POST; 'csv' a hand-uploaded export; 'imap' Corbel's own reply poll.
   ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'mailflow',
 
-  -- Did the sender match a contact OMI already holds? This is the safety
+  -- Did the sender match a contact Corbel already holds? This is the safety
   -- divide, not a nicety: October's inbox carries suppliers, accountants and
   -- personal mail, and an auto-reply from any of them extracts just as cleanly
   -- as one from an editor. False lands the row in a separate review list that

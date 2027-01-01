@@ -1,4 +1,4 @@
--- OMI Selective Outreach ("Prospecting") — multi-tenant outbound module.
+-- Corbel Selective Outreach ("Prospecting") — multi-tenant outbound module.
 -- The approval queue is the product: nothing sends unreviewed. See
 -- docs/corbel/outreach/PLAN.md. Namespaced `prospecting_*` to avoid colliding
 -- with the existing outreach_* / leads features.

@@ -163,7 +163,7 @@ const snapshotEmail = require('../src/services/snapshotEmail');
   ok(sent[0].replyTo === 'dn@octobercomms.com', 'with their address as reply-to', sent[0].replyTo);
   ok(sent[0].greetingName === 'Jo', 'greeting uses their first name only', String(sent[0].greetingName));
   // Without a BCC there is no copy of the real message anywhere: SES retains
-  // nothing and OMI stores only the subject and body.
+  // nothing and Corbel stores only the subject and body.
   ok(sent[0].bcc === 'dn@octobercomms.com', 'the sender is BCCd their own copy', String(sent[0].bcc));
   ok(Buffer.isBuffer(sent[0].pdf) && sent[0].pdf.length > 0, 'with the PDF attached', `${sent[0].pdf.length} bytes`);
   ok(res.sent_to === 'jo@falcon.example', 'and reports where it went', res.sent_to);

@@ -3,7 +3,7 @@
 // Three places needed this and there were two copies of it. `routes/compose.js`
 // probed clips, probed audio with a second narrower copy of the same spawn,
 // and `routes/assets.js` — the Library drop target, which is how footage
-// actually enters OMI — recorded no width, no height and no duration at all.
+// actually enters Corbel — recorded no width, no height and no duration at all.
 //
 // The cost of that was not a missing field. `pickAsset` in the editor reads
 // `asset.duration_s` and falls back to `STILL_DEFAULT_LEN` (3.2s) when there

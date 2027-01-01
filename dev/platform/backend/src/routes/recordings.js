@@ -1,4 +1,4 @@
-// In-OMI screen recorder — authed API (staff only). Create a recording, upload
+// In-Corbel screen recorder — authed API (staff only). Create a recording, upload
 // the recorded blob, finalize, list "my recordings", and delete. Public playback
 // + view analytics live in routes/watchPublic.js. Storage goes through
 // services/mediaStore (disk today, Cloudflare R2 once configured).
@@ -406,7 +406,7 @@ router.post('/import', upload.single('file'), async (req, res) => {
 });
 
 // ── Import from Loom by share link (best-effort auto-fetch) ───────────────────
-// Body: { items: [{ url, views?, date?, title? }] }. For each link OMI fetches
+// Body: { items: [{ url, views?, date?, title? }] }. For each link Corbel fetches
 // the video + title from Loom, stores it, and creates a recording whose share id
 // IS the Loom id (so the old /share/<id> link maps across). Per-item results are
 // returned so links that can't be pulled (private/downloads-off) can fall back

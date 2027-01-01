@@ -266,7 +266,7 @@ function formatDigestHtml(summary) {
 
       ${s.precoded && s.precoded.count > 0 ? `
         <h2 style="font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin:28px 0 12px;padding-bottom:6px;border-bottom:1px solid #e5e7eb;">Pre-coded Transactions</h2>
-        <p style="font-size:14px;color:#6b7280;margin:0 0 12px;">OMI wrote ${s.precoded.written} transaction${s.precoded.written !== 1 ? 's' : ''} to Xero this week (${s.precoded.currency || 'GBP'} ${Number(s.precoded.totalAmount).toLocaleString('en-GB', { minimumFractionDigits: 2 })}).${s.precoded.errors > 0 ? ` ${s.precoded.errors} failed.` : ''} Each will appear in your Xero bank reconciliation for one-click matching.</p>
+        <p style="font-size:14px;color:#6b7280;margin:0 0 12px;">Corbel wrote ${s.precoded.written} transaction${s.precoded.written !== 1 ? 's' : ''} to Xero this week (${s.precoded.currency || 'GBP'} ${Number(s.precoded.totalAmount).toLocaleString('en-GB', { minimumFractionDigits: 2 })}).${s.precoded.errors > 0 ? ` ${s.precoded.errors} failed.` : ''} Each will appear in your Xero bank reconciliation for one-click matching.</p>
         <table style="width:100%;border-collapse:collapse;font-size:14px;">
           <thead>
             <tr>
@@ -314,7 +314,7 @@ function formatDigestHtml(summary) {
       ` : ''}
 
       <div style="text-align:center;padding:24px 0 0;margin-top:28px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
-        October Marketing Intelligence<br>
+        Corbel<br>
         Accounts Module
       </div>
     </div>

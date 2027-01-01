@@ -211,7 +211,7 @@ export const api = {
       // report that quietly left out half an account is the failure here.
       report: {
         posts: num('X-Report-Posts'),
-        viaOmi: num('X-Report-Via-Omi'),
+        viaCorbel: num('X-Report-Via-Corbel'),
         connected: res.headers.get('X-Report-Connected') === '1',
       },
     };

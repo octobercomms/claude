@@ -1787,7 +1787,7 @@ router.post('/clients/:clientId/image-style/derive', async (req, res) => {
 
 // ─── ORIGINAL RESEARCH ────────────────────────────────────────────────────
 // Agency-wide, not per client: the whole point is that it aggregates across
-// every site OMI runs. agencyOnly rather than the client-scoped guard above,
+// every site Corbel runs. agencyOnly rather than the client-scoped guard above,
 // because there is no clientId in these paths for that guard to check and a
 // read-only client login must not see cross-client aggregates at all.
 const benchmarkStudy = require('../services/benchmarkStudy');
@@ -1916,7 +1916,7 @@ router.put('/clients/:clientId/migration/decisions', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// The list somebody puts into the site. OMI does not own the client's
+// The list somebody puts into the site. Corbel does not own the client's
 // redirects, and a redirect it thought it had made and had not is worse than
 // no redirect at all.
 router.get('/clients/:clientId/migration/redirects', async (req, res) => {

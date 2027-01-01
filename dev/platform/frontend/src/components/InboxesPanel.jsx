@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { api } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 
-// The mailboxes OMI reads over IMAP.
+// The mailboxes Corbel reads over IMAP.
 //
 // This replaced a single set of IMAP fields, and the reason is worth stating on
 // the screen: October sends press releases with a reply-to of press@ while the
@@ -76,7 +76,7 @@ export default function InboxesPanel() {
   }
 
   /**
-   * Hand the mailbox's own Google account to OMI, in a popup.
+   * Hand the mailbox's own Google account to Corbel, in a popup.
    *
    * The URL is fetched rather than navigated to because the SPA holds its JWT
    * in localStorage, which a popup's top-level navigation does not carry. The
@@ -154,17 +154,17 @@ export default function InboxesPanel() {
   return (
     <div style={{ borderLeft: `4px solid ${rows?.length ? 'var(--positive)' : 'var(--card-border)'}`, background: rows?.length ? 'var(--positive-soft)' : 'var(--surface-raised)', borderRadius: 'var(--r-sm)', padding: 'var(--s4)' }}>
       <div className="row between center" style={{ marginBottom: 'var(--s2)' }}>
-        <div className="h3" style={{ margin: 0 }}>Mailboxes OMI reads</div>
+        <div className="h3" style={{ margin: 0 }}>Mailboxes Corbel reads</div>
         <span className="chip chip-accent">{rows ? rows.length : '—'}</span>
       </div>
 
       <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-muted)', marginBottom: 'var(--s3)' }}>
         Every address journalists might reply to belongs here. A reply-to that no
-        mailbox on this list receives is invisible to OMI, and since opt-outs are
+        mailbox on this list receives is invisible to Corbel, and since opt-outs are
         detected by reading replies, anyone who answers “remove me” there keeps
         getting follow-ups. Google no longer issues app passwords for most
         Workspace accounts, which is why press@ stopped being read on 25 October.
-        Add the mailbox, then sign in with Google: OMI reads it over IMAP with a
+        Add the mailbox, then sign in with Google: Corbel reads it over IMAP with a
         token instead of a password. Hosts that still issue app passwords can use
         one.
       </div>
@@ -230,7 +230,7 @@ export default function InboxesPanel() {
               </label>
               <label
                 style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}
-                title="For a personal or admin account: only raise a contact update when the sender is already in OMI, so the queue does not fill with supplier auto-replies."
+                title="For a personal or admin account: only raise a contact update when the sender is already in Corbel, so the queue does not fill with supplier auto-replies."
               >
                 <input type="checkbox" checked={r.known_senders_only} disabled={busy === r.id || !r.scan_ooo} onChange={() => patch(r, { known_senders_only: !r.known_senders_only })} />
                 Known senders only

@@ -215,7 +215,7 @@ async function runForClient(clientId, { force = false } = {}) {
       // Scores are stored either way. An article that is still short of the
       // mark goes to WordPress regardless, because a draft a person can fix is
       // worth more than no draft, but it goes with its score attached so it is
-      // visible in OMI rather than discovered in wp-admin.
+      // visible in Corbel rather than discovered in wp-admin.
       saved = await scoreAndMend(saved);
 
       // The picture. Never fatal: an article with no illustration is worth
@@ -393,7 +393,7 @@ async function pushDraft({ connector, draft, publishMode = 'draft', postType = '
   };
 }
 
-// The image lives on OMI, and the post lives on the client's site, so the src
+// The image lives on Corbel, and the post lives on the client's site, so the src
 // has to be absolute or every illustration is a broken image in wp-admin.
 function absoluteFor(p) {
   // Falls back to the known platform host, the way dmLinks.js does. Without a

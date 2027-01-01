@@ -1,4 +1,4 @@
-// Google OAuth for a mailbox OMI reads.
+// Google OAuth for a mailbox Corbel reads.
 //
 // Why this exists: app passwords are gone from the Google accounts October
 // uses, and an app password is what outreach_inboxes was built to hold. The
@@ -101,7 +101,7 @@ async function attach(inboxId, code) {
   });
 
   if (!data.refresh_token) {
-    throw new Error('Google did not return a refresh token, so OMI could not keep reading this mailbox after the first hour. Remove OMI from your Google account permissions (myaccount.google.com → Data & privacy → Third-party apps) and connect again.');
+    throw new Error('Google did not return a refresh token, so Corbel could not keep reading this mailbox after the first hour. Remove Corbel from your Google account permissions (myaccount.google.com → Data & privacy → Third-party apps) and connect again.');
   }
   const missing = missingScopes(data.scope);
   if (missing.includes(IMAP_SCOPE)) {

@@ -251,7 +251,7 @@ async function pollOneInbox(inbox) {
               // A personal or finance mailbox is mostly auto-replies from
               // people who will never be contacts. With this on it still
               // catches "my colleague has taken over" for someone already in
-              // OMI, without burying the queue in supplier mail.
+              // Corbel, without burying the queue in supplier mail.
               knownSendersOnly: Boolean(inbox.known_senders_only),
             });
             if (res?.queued) oooQueued += 1;

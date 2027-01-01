@@ -137,7 +137,7 @@ function CogIcon() {
 }
 
 // Exported: the Database assistant's bubble uses the same glyph, so the two
-// chat panels in OMI are opened by the same mark rather than by two drawings
+// chat panels in Corbel are opened by the same mark rather than by two drawings
 // of a speech bubble that drift apart.
 export function ChatIcon() {
   return (

@@ -4,7 +4,7 @@
  *
  * Two jobs:
  *   1. write()  — records warnings/errors to the PHP error log with a consistent
- *      `[OMI]` prefix, and fires an `octobermi_log` action so a site can forward
+ *      `[Corbel]` prefix, and fires an `octobermi_log` action so a site can forward
  *      them to its own monitoring without this plugin depending on any service.
  *   2. record_outbound() — keeps a rolling log (the last LIMIT calls) of every
  *      push to the platform in an option, so the admin screen can show recent
@@ -37,7 +37,7 @@ class OctoberMI_Log {
 	}
 
 	private static function write( $level, $context, $message, array $data ) {
-		$line = sprintf( '[OMI] %s %s: %s', $level, (string) $context, (string) $message );
+		$line = sprintf( '[Corbel] %s %s: %s', $level, (string) $context, (string) $message );
 		if ( ! empty( $data ) ) {
 			$line .= ' ' . wp_json_encode( $data );
 		}

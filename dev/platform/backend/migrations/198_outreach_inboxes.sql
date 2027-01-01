@@ -7,7 +7,7 @@
 -- poll, so a journalist who replied "remove me" to press@ was never suppressed
 -- and kept receiving follow-ups. The reporting gap is cosmetic; that one is not.
 --
--- Each row is one mailbox OMI reads, carrying both its credentials and the
+-- Each row is one mailbox Corbel reads, carrying both its credentials and the
 -- state of its last poll. Folding state into the same row (rather than keeping
 -- the single-row outreach_reply_poll_state) means "when did press@ last work?"
 -- is answerable per mailbox, which is the question an operator actually asks.
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS outreach_inboxes (
   -- it: one outreach inbox yields a workable queue, but a personal or finance
   -- account is mostly auto-replies from people who will never be contacts.
   -- With this on, such a mailbox only raises a suggestion when the sender is
-  -- already in OMI, so it can still catch "my colleague has taken over" for
+  -- already in Corbel, so it can still catch "my colleague has taken over" for
   -- someone you track without burying the queue in supplier mail.
   known_senders_only BOOLEAN NOT NULL DEFAULT FALSE,
 

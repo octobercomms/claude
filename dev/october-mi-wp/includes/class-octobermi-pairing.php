@@ -110,7 +110,7 @@ class OctoberMI_Pairing {
 
 		return array(
 			'ok'      => true,
-			'message' => __( 'Connected to the October Marketing Intelligence platform.', 'october-mi' ),
+			'message' => __( 'Connected to the Corbel platform.', 'october-mi' ),
 		);
 	}
 }

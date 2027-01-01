@@ -1,5 +1,5 @@
 // Guard — the design studio keeps the work, and does not grow a second of
-// anything OMI already has.
+// anything Corbel already has.
 //
 // Built to replace Canva and Adobe Express for one specific job: layered social
 // posts for a client. A full-bleed photo, a few text layers, logo lockups on

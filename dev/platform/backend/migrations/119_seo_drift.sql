@@ -1,6 +1,6 @@
 -- Integration E — SEO drift baselining ("Git for SEO").
 --
--- A baseline is a point-in-time snapshot of the SEO signals OMI already
+-- A baseline is a point-in-time snapshot of the SEO signals Corbel already
 -- computes (rankings, latest site-audit score/issues, backlinks summary,
 -- manual authority metrics). The AM captures one before a risky change (a
 -- migration, a redesign, a big content push); later, compareToBaseline diffs

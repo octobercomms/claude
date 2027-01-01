@@ -1,10 +1,10 @@
--- Visualise — OMI's generic image generation + surgical-refinement studio.
+-- Visualise — Corbel's generic image generation + surgical-refinement studio.
 -- New Workspace module (docs/corbel/visualise-studio.md). Generic engine + presets:
 -- Project → Variant → Step tree, with corrections as masked inpaint child steps,
 -- lock, then faithful 4K export. Files live on local disk per client (like
 -- brand_assets); these rows hold the served URLs + metadata.
 --
--- Conventions matched to OMI: UUID PKs (uuid_generate_v4), client_id UUID FK,
+-- Conventions matched to Corbel: UUID PKs (uuid_generate_v4), client_id UUID FK,
 -- jsonb for flexible schema, created_at timestamptz default now(). The §14 brief
 -- schema is extended with two prompt columns (always_on_prompt, scenario_template)
 -- that §10.1 requires but the indicative schema omitted.

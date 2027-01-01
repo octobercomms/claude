@@ -1,4 +1,4 @@
-# Pre-merge checks for the OMI platform.
+# Pre-merge checks for the Corbel platform.
 #
 # Until now nothing ran on a PR, so the auto-merge bot's "every check is green"
 # test was vacuously true and a change could only be found broken in production.
@@ -261,16 +261,16 @@ jobs:
         run: node src/services/proposalMethods.test.js
       - name: Guard — a refused calendar call says why
         run: node src/services/googleCalendar.test.js
-      - name: Guard — the social report counts the posts OMI did not publish
+      - name: Guard — the social report counts the posts Corbel did not publish
         run: node tests/social-report.test.js
       - name: Guard — the autopilot is off unless somebody turned it on
         run: node tests/autopilot-off.test.js
       # Sits next to the autopilot guard on purpose. Both answer the same
-      # question: what in OMI acts on the live world without a human
+      # question: what in Corbel acts on the live world without a human
       # clicking go. The Xero one is here because the answer used to be
       # "the accounts pre-coding cron", and it wrote 236 fictional
       # transactions into October's live books before anyone noticed.
-      - name: Guard — OMI is read-only against Xero
+      - name: Guard — Corbel is read-only against Xero
         run: node tests/xero-read-only.test.js
       - name: Guard — the radar reads robots, deadlines and reminders correctly
         run: node tests/opportunity-radar.test.js
@@ -666,7 +666,7 @@ jobs:
         run: node tests/month-end.test.js
       - name: Guard — a trending sound links to a page that opens
         run: node tests/tiktok-sound.test.js
-      - name: Guard — a mailbox OMI reads can be opened without a password
+      - name: Guard — a mailbox Corbel reads can be opened without a password
         run: node tests/mailbox-oauth.test.js
       - name: Guard — Earned's Results emphasises one tile, and not in black
         run: node tests/earned-results-tiles.test.js

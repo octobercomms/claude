@@ -238,7 +238,7 @@ async function patchProject(projectId, { score, output_url } = {}) {
   );
   // Index it the moment an output exists. Before the library, a finished edit
   // was reachable only by opening the project that made it, so nothing else in
-  // OMI could offer it: not the scheduler, not another section, not a search.
+  // Corbel could offer it: not the scheduler, not another section, not a search.
   //
   // The output_url check is about log noise rather than correctness: this
   // function is also called to record a QA score alone, and assets.record

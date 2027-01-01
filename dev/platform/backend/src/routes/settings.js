@@ -36,13 +36,13 @@ const SETTINGS_KEYS = [
   'OMI_FORWARD_SECRET',
   'ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REDIRECT_URI',
   'CLAUDE_API_KEY', 'ANTHROPIC_ADMIN_KEY',
-  // Which API key ids on the Anthropic organisation are OMI's. Normally left
-  // blank: the Costs poller identifies OMI's own key by matching the saved
+  // Which API key ids on the Anthropic organisation are Corbel's. Normally left
+  // blank: the Costs poller identifies Corbel's own key by matching the saved
   // CLAUDE_API_KEY against each key's partial hint. Set it by hand when that
   // cannot work — the admin key is not allowed to list keys, or the key was
   // replaced in the Anthropic console. Without a match, no spend figure is
   // shown, because the alternative is reporting the whole account's bill as
-  // OMI's.
+  // Corbel's.
   'ANTHROPIC_OMI_KEY_IDS',
   // DeepSeek — selectable per question in the AI Data Analyst (cheap/fast model).
   'DEEPSEEK_API_KEY',
@@ -96,7 +96,7 @@ const SETTINGS_KEYS = [
   'HUNTER_API_KEY', 'ICYPEAS_API_KEY', 'ICYPEAS_API_SECRET', 'ICYPEAS_USER_ID', 'SERPER_API_KEY',
   // Manual credit checkpoints for providers with no balance API — the AM types
   // their current dashboard balance and the cost panel ticks it down by the
-  // usage OMI logs (searches / images / videos). *_AS_OF is auto-stamped.
+  // usage Corbel logs (searches / images / videos). *_AS_OF is auto-stamped.
   'SERPER_CREDITS',
   'REPLICATE_CREDITS', 'IDEOGRAM_CREDITS', 'ARCADS_CREDITS', 'ADOBE_CREDITS',
   'PEOPLEDATALABS_API_KEY', 'SERPAPI_API_KEY',
@@ -475,8 +475,8 @@ router.post('/test-email', async (req, res) => {
     await transporter.sendMail({
       from,
       to,
-      subject: 'October Marketing Intelligence — Test Email',
-      text: 'This is a test email from October Marketing Intelligence.',
+      subject: 'Corbel — Test Email',
+      text: 'This is a test email from Corbel.',
     });
     res.json({ ok: true });
   } catch (err) {
@@ -903,7 +903,7 @@ router.get('/dataforseo-estimate', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ── Mailboxes OMI reads ──────────────────────────────────────────────────────
+// ── Mailboxes Corbel reads ──────────────────────────────────────────────────────
 // Admin-only (the router guards above apply): these carry IMAP credentials.
 // Passwords are encrypted at rest and never returned by any endpoint here.
 //

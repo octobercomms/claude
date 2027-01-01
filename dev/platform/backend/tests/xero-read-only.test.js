@@ -1,5 +1,5 @@
 /**
- * OMI does not write to Xero.
+ * Corbel does not write to Xero.
  *
  * Between 11 November and 2 December 2026 the accounts pre-coding job wrote
  * 236 fictional Spend Money transactions totalling GBP 78,407.20 into the
@@ -276,7 +276,7 @@ const threw = async (fn) => {
   ok(!panels.includes('attachingAll'), 'and no bulk-attach state survives');
 
   // --- the brief it all points at exists ----------------------------------
-  const brief = path.join(root, '..', '..', '..', 'docs', 'omi', 'briefs', 'xero-write-freeze.md');
+  const brief = path.join(root, '..', '..', '..', 'docs', 'corbel', 'briefs', 'xero-write-freeze.md');
   ok(fs.existsSync(brief), 'docs/corbel/briefs/xero-write-freeze.md exists', brief);
   if (fs.existsSync(brief)) {
     const text = fs.readFileSync(brief, 'utf8');

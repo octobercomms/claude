@@ -258,7 +258,7 @@ router.post('/creatives/:id/images', async (req, res) => {
       // costs ~$1+ per render.
       const clipDuration = Math.min(Math.max(parseInt(duration) || 5, 5), 10);
       // The still the clip is built from. Replicate fetches a URL it is
-      // given, and OMI's own files sit behind authentication at a relative
+      // given, and Corbel's own files sit behind authentication at a relative
       // path, so a stored asset is handed over as a data URI instead. The
       // alternative — passing /api/brand/file/… — is a reference Replicate
       // silently cannot read, and an image-to-video model given no image
@@ -386,7 +386,7 @@ router.post('/creatives/:id/upload', uploadMem.single('file'), async (req, res) 
 // generator and paying for a new render.
 //
 // This ran on the Photoshop API until the assets moved onto this box. That
-// API takes the source as a URL it fetches itself, and OMI's own files live
+// API takes the source as a URL it fetches itself, and Corbel's own files live
 // behind authentication at a relative path, so it could never read them: the
 // fan-out was already broken for any uploaded source and would have broken
 // for every source once generated output stopped living on a provider CDN.

@@ -8,7 +8,7 @@
 // system, every one is a short string well under the 1,024-token minimum, so
 // adding cache_control to them buys nothing at all.
 //
-// What is uncached is the user turn, where OMI's bulk lives: metrics, SERP
+// What is uncached is the user turn, where Corbel's bulk lives: metrics, SERP
 // payloads, transcripts, playbooks. cache_control appears on a system prompt
 // in exactly two places in this codebase and on message content in none.
 //

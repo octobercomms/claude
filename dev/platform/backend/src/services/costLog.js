@@ -13,14 +13,14 @@ const pool = require('../db');
 //
 // Checked against platform.claude.com/docs/en/about-claude/pricing on
 // 31 Oct 2026. Three rows were wrong before that check, all of them on
-// models OMI calls today:
+// models Corbel calls today:
 //
 //   claude-opus-4-8   listed 15/75, actually 5/25  → over-reported 3x
 //   claude-opus-5     listed 15/75, actually 5/25  → over-reported 3x
 //   claude-fable-5    listed  3/15, actually 10/50 → under-reported 3.3x
 //
 // Opus 4.8 is the model behind ten call sites, so the Costs panel has been
-// charging OMI three times what its heaviest model actually costs. Anything
+// charging Corbel three times what its heaviest model actually costs. Anything
 // absent from this table used to be priced silently at Sonnet rates; it is
 // now counted and named instead (see UNPRICED below), because a wrong number
 // nobody can see is worse than a gap.
@@ -62,7 +62,7 @@ const UNPRICED = new Set();
 const DEFAULT_MODEL = 'claude-sonnet-4-6';
 const DEFAULT_CACHE_READ = 0.10;
 // A 5-minute cache write costs 1.25x base input across every model on the
-// table above, and an hour's write 2x. OMI's own calls use the 5-minute
+// table above, and an hour's write 2x. Corbel's own calls use the 5-minute
 // cache, but the usage report also covers anything else on the key, so both
 // are priced.
 const CACHE_WRITE_MULTIPLIER = 1.25;

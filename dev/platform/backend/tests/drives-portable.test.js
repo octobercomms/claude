@@ -150,7 +150,7 @@ ok('the stub resolves its own paths', () => {
 });
 
 ok('and they are written down', () => {
-  const doc = path.join(__dirname, '..', '..', '..', '..', 'docs', 'omi', 'browser-drives.md');
+  const doc = path.join(__dirname, '..', '..', '..', '..', 'docs', 'corbel', 'browser-drives.md');
   assert.ok(fs.existsSync(doc), 'docs/corbel/browser-drives.md exists');
   const md = fs.readFileSync(doc, 'utf8');
   assert.ok(/npx vite build/.test(md), 'it says to build first — a drive against a stale dist proves nothing');

@@ -51,7 +51,7 @@ class OctoberMI_Blog_Images {
 			return;
 		}
 
-		// 2) Generate as a backup — via the platform when integrated (OMI holds
+		// 2) Generate as a backup — via the platform when integrated (Corbel holds
 		// the image key, e.g. fal.ai), else with the site's own Gemini key.
 		if ( 'library_generate' !== $mode ) {
 			return;
@@ -96,7 +96,7 @@ class OctoberMI_Blog_Images {
 	// =====================================================================
 
 	/**
-	 * Ask the platform to generate a hero (OMI holds the image key, e.g. fal.ai)
+	 * Ask the platform to generate a hero (Corbel holds the image key, e.g. fal.ai)
 	 * and sideload the result. Accepts either inline base64 or an image URL.
 	 * Returns attachment id, 0 to skip, or WP_Error.
 	 */

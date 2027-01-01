@@ -302,9 +302,9 @@ ok(alerts.alertHtml({ ...sample, title: '<img src=x onerror=1>' }).includes('&lt
 // An alert that asks for a decision has to offer somewhere to record it.
 const linked = alerts.alertHtml({ ...sample, opportunity_id: 'abc-123' });
 ok(linked.includes('/open-calls/radar?call=abc-123'),
-  'the alert links to the item in OMI, not only to the issuing body');
-ok(linked.includes("OMI's read"),
-  "and the model's reasoning is labelled as OMI's read rather than set in the same table as the extracted facts");
+  'the alert links to the item in Corbel, not only to the issuing body');
+ok(linked.includes("Corbel's read"),
+  "and the model's reasoning is labelled as Corbel's read rather than set in the same table as the extracted facts");
 const unlinkedItem = alerts.alertHtml(sample);
 ok(unlinkedItem.includes('/open-calls'),
   'and an alert with no opportunity id still gets somebody to the section');
@@ -332,7 +332,7 @@ ok(d.includes('profile has no owner'), 'and so is a profile with nobody to alert
 ok(d.includes('RIBA Journal') && d.includes('blocks bot user agents'),
   'a source that is off says why in the digest rather than just going quiet');
 
-ok(d.includes('/open-calls'), 'and the digest links into OMI, so the Monday read is actionable');
+ok(d.includes('/open-calls'), 'and the digest links into Corbel, so the Monday read is actionable');
 
 // One urgency vocabulary. The chase fires at 30, 14 and 3; a digest that
 // reddens at 7 tells a different story about the same deadline.
@@ -374,7 +374,7 @@ ok(/UNIQUE \(opportunity_id, client_id\)/.test(migration),
   'and what stops a client being matched twice to the same call');
 ok(/match_threshold[\s\S]*?0\.6/.test(migration), 'the default threshold is the 0.6 the brief names');
 ok(/closed_before_seen/.test(migration),
-  'a call that had already closed when OMI first saw it is not counted as a miss');
+  'a call that had already closed when Corbel first saw it is not counted as a miss');
 
 const matchSrc = read('src/services/opencalls/match.js');
 ok(/WHERE opp_matches\.status = 'new'/.test(matchSrc),

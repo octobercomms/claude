@@ -1,4 +1,4 @@
-// Public watch endpoints for the in-OMI recorder — unauthenticated, reached via
+// Public watch endpoints for the in-Corbel recorder — unauthenticated, reached via
 // an unguessable public_token share link. Metadata, video streaming (HTTP range
 // so the player can seek), and a view/progress ping for "did they watch it".
 // Mounted before auth like the other public portals. See routes/recordings.js

@@ -198,7 +198,7 @@ async function xeroGet(path, token, params = {}) {
   }
 }
 
-// OMI DOES NOT WRITE TO XERO. These two functions are the only write
+// Corbel DOES NOT WRITE TO XERO. These two functions are the only write
 // primitives in the codebase, and they both refuse.
 //
 // Between 11 November and 2 December 2026 the pre-coding job wrote 236
@@ -213,16 +213,16 @@ async function xeroGet(path, token, params = {}) {
 // guard on the HTTP verb stops the next one, whatever it turns out to be.
 //
 // Do not "temporarily" return this to life to get a job working. The route
-// back is the brief: suggestions inside OMI, or an ACCPAY Invoice with
+// back is the brief: suggestions inside Corbel, or an ACCPAY Invoice with
 // Status DRAFT, which touches neither the ledger nor the VAT return. A
 // BankTransaction has only AUTHORISED and DELETED, so there is no draft of
 // it to write, which is why the object is ruled out and not merely gated.
 const WRITE_FREEZE = [
-  'OMI is read-only against Xero.',
+  'Corbel is read-only against Xero.',
   'A write was attempted at %s. Nothing was sent.',
   'Reason: the pre-coding job wrote 236 fictional transactions into the live org',
   'between 11 Nov and 2 Dec 2026. See docs/corbel/briefs/xero-write-freeze.md for',
-  'what is allowed instead (suggest in OMI, or a DRAFT ACCPAY Invoice).',
+  'what is allowed instead (suggest in Corbel, or a DRAFT ACCPAY Invoice).',
 ].join(' ');
 
 function writeFrozen(path) {
@@ -491,7 +491,7 @@ async function createBankTransactionLineItems(token, bankTransactionId, lineItem
 async function attachFile(token, entityType, entityId, filename, buffer, contentType) {
   if ('BankTransactions' !== entityType) {
     const err = new Error(
-      `OMI attaches files to bank transactions only, not to ${entityType}. `
+      `Corbel attaches files to bank transactions only, not to ${entityType}. `
       + 'See docs/corbel/briefs/xero-write-freeze.md.'
     );
     err.code = 'XERO_WRITE_FROZEN';

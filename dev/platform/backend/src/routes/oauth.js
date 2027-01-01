@@ -142,7 +142,7 @@ router.get('/google/calendar/start', authenticate, (req, res) => {
   res.redirect(require('../services/googleCalendar').getAuthUrl(state));
 });
 
-// A mailbox OMI reads, authenticated by its own Google account instead of an
+// A mailbox Corbel reads, authenticated by its own Google account instead of an
 // app password. Returned as JSON rather than a redirect for the same reason
 // /oauth/start-url is: the SPA holds its JWT in localStorage, which a popup's
 // top-level navigation does not carry.
@@ -170,7 +170,7 @@ router.get('/google/callback', async (req, res) => {
     const payload = ((await consumeOAuthState(state)) || (() => { throw new Error('Invalid, expired, or already-used OAuth state'); })());
     if (payload.purpose === 'mailbox') {
       const attached = await require('../services/mailboxOauth').attach(payload.inbox_id, code);
-      return res.send(oauthPopupHtml('success', `${attached.label} connected (${attached.email}). OMI will read it over IMAP without a password.`, 'mailbox'));
+      return res.send(oauthPopupHtml('success', `${attached.label} connected (${attached.email}). Corbel will read it over IMAP without a password.`, 'mailbox'));
     }
     if (payload.purpose === 'calendar') {
       const email = await require('../services/googleCalendar').handleCallback(code);

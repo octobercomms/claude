@@ -1,7 +1,7 @@
 import React from 'react';
 
 // The proposal as the prospect sees it. Shared by the public page (/p/:token),
-// the approval preview in OMI and the sample at /proposals/sample, so what
+// the approval preview in Corbel and the sample at /proposals/sample, so what
 // Daniel approves is exactly what is sent and the sample is the real thing.
 //
 // Order is SOST, with the method between strategy and tactics: strategy is the
@@ -68,7 +68,7 @@ export const PROPOSAL_CSS = `
 .pp .print-only{display:none}
 @media (max-width:560px){.pp section{padding:40px 0}.pp .stage{grid-template-columns:48px 1fr}}
 
-/* Printing, and the PDF. One stylesheet for both: OMI renders the PDF through
+/* Printing, and the PDF. One stylesheet for both: Corbel renders the PDF through
    Puppeteer against this same page, so what the prospect gets from Cmd-P and
    what Daniel attaches to an email are the same document, with no second
    template to drift. Sized in millimetres so A4 and US Letter both work, which

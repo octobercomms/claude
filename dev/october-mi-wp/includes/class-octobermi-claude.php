@@ -99,7 +99,7 @@ class OctoberMI_Claude {
 		$result = self::dispatch( $args );
 
 		// A schema is an improvement, never a precondition. If the API or the
-		// platform will not take output_config — an older OMI build, an older
+		// platform will not take output_config — an older Corbel build, an older
 		// API version, a model that does not support it — ask again without
 		// it. The reply then has to be parsed the old way, which is what
 		// json_from_reply and repair_json are still there for.
@@ -370,7 +370,7 @@ class OctoberMI_Claude {
 		}
 
 		// Be tolerant of the platform's envelope shape ({text}, an Anthropic
-		// message object, {completion}, …) so a minor contract drift on the OMI
+		// message object, {completion}, …) so a minor contract drift on the Corbel
 		// side doesn't silently yield empty output.
 		return self::text_from_payload( $data );
 	}

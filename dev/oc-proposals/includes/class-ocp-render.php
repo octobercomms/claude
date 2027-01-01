@@ -1,7 +1,7 @@
 <?php
 /**
  * Section renderer — turns a proposal + its sections/items/library refs into
- * OMI-styled HTML blocks. Shared by the public portal (modern CSS) and, where
+ * Corbel-styled HTML blocks. Shared by the public portal (modern CSS) and, where
  * the markup stays mPDF-safe, the PDF template. No internal cost/margin ever
  * leaks; only client-facing pricing is shown.
  */

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
-// ─── OMI WATCHDOG ─────────────────────────────────────────────────────────
-// Runs from cron on every OMI box. Checks this instance and its peer, and
+// ─── Corbel WATCHDOG ─────────────────────────────────────────────────────────
+// Runs from cron on every Corbel box. Checks this instance and its peer, and
 // emails ALERT_EMAIL only when a check CHANGES state, so a box that stays
 // down does not send a mail every five minutes.
 //
@@ -162,7 +162,7 @@ async function sendMail(subject, lines) {
     auth: { user, pass },
     connectionTimeout: 15000, greetingTimeout: 15000,
   });
-  const from = env.WATCHDOG_FROM || env.SES_FROM_EMAIL || `"OMI watchdog" <${user}>`;
+  const from = env.WATCHDOG_FROM || env.SES_FROM_EMAIL || `"Corbel watchdog" <${user}>`;
   await transporter.sendMail({
     from, to: ALERT_EMAIL, subject,
     text: lines.join('\n') + `\n\nChecked at ${new Date().toISOString()} from ${SELF_NAME}.\n`,
@@ -191,7 +191,7 @@ function saveState(state) {
   if (process.argv.includes('--test')) {
     let sent = false;
     try {
-      sent = await sendMail(`OMI watchdog test from ${SELF_NAME}`, [
+      sent = await sendMail(`Corbel watchdog test from ${SELF_NAME}`, [
         'This is a test alert. Nothing is wrong.',
         'It confirms this box can reach its mail server and that ALERT_EMAIL is right.',
       ]);
@@ -232,8 +232,8 @@ function saveState(state) {
   if (!broke.length && !fixed.length) { saveState(next); return; }
 
   const subject = broke.length
-    ? `OMI: ${broke.length} check${broke.length > 1 ? 's' : ''} failing (seen from ${SELF_NAME})`
-    : `OMI: recovered (seen from ${SELF_NAME})`;
+    ? `Corbel: ${broke.length} check${broke.length > 1 ? 's' : ''} failing (seen from ${SELF_NAME})`
+    : `Corbel: recovered (seen from ${SELF_NAME})`;
   const body = [...broke, ...fixed, '', 'Current state of every check:',
     ...Object.entries(results).map(([n, r]) => `  ${r.ok ? 'ok' : 'FAIL'}  ${n} — ${r.detail}`)];
 

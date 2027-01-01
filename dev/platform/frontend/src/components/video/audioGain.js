@@ -50,30 +50,30 @@ function context() {
  */
 export function gainNodeFor(element) {
   if (!element) return null;
-  if (element.__omiGain !== undefined) return element.__omiGain;
+  if (element.__corbelGain !== undefined) return element.__corbelGain;
   const ac = context();
-  if (!ac) { element.__omiGain = null; return null; }
+  if (!ac) { element.__corbelGain = null; return null; }
   try {
     const src = ac.createMediaElementSource(element);
     const gain = ac.createGain();
     gain.gain.value = 1;
     src.connect(gain);
     gain.connect(ac.destination);
-    element.__omiGain = gain;
+    element.__corbelGain = gain;
     // Kept so a later read can tell "not tried" from "tried and failed".
     element.__omiSource = src;
   } catch {
     // CORS is the usual reason: an element whose media is cross-origin
     // without permission taints the graph and throws here. Nothing is routed,
     // so the element keeps playing on its own.
-    element.__omiGain = null;
+    element.__corbelGain = null;
   }
-  return element.__omiGain;
+  return element.__corbelGain;
 }
 
 /** Has this element already been routed? Does not build the graph. */
 export function isRouted(element) {
-  return !!(element && element.__omiGain);
+  return !!(element && element.__corbelGain);
 }
 
 /**
@@ -98,7 +98,7 @@ export function state() {
 
 /** Set a routed element's gain. A no-op on one that is not routed. */
 export function setGain(element, value) {
-  const node = element && element.__omiGain;
+  const node = element && element.__corbelGain;
   if (!node) return false;
   const v = Number.isFinite(value) ? Math.max(0, Math.min(4, value)) : 1;
   try {

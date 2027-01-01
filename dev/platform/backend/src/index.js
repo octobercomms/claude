@@ -174,7 +174,7 @@ app.use('/api/prospecting-optout', require('./routes/prospectingOptout'));
 // Public Growth Snapshot front door (embedded on octobercomms.com). No auth —
 // its own strict limiter + daily cap + SSRF guard live in the route/service.
 app.use('/api/public/snapshot', require('./routes/publicSnapshot'));
-// Public watch endpoints for the in-OMI recorder (token-gated playback + view
+// Public watch endpoints for the in-Corbel recorder (token-gated playback + view
 // analytics). No auth — reached via an unguessable public_token share link.
 app.use('/api/public/watch', require('./routes/watchPublic'));
 // Public proposal page data + engagement tracking + accept. No auth; the
@@ -297,7 +297,7 @@ app.use('/coverage-attachments', express.static(path.join(__dirname, '../coverag
 // (awaited) avoids the failure mode where the first scheduled run fires with a
 // placeholder key still in process.env. PR #421 follow-up.
 const server = app.listen(PORT, async () => {
-  console.log(`October Marketing Intelligence backend running on port ${PORT}`);
+  console.log(`Corbel backend running on port ${PORT}`);
   try {
     await loadSettingsFromDb();
   } catch (err) {

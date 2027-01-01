@@ -33,9 +33,9 @@ export async function postToPlatform(endpoint, payload, { shop } = {}) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-OMI-Source": "shopify-app",
-      "X-OMI-Signature": signature,
-      ...(shop ? { "X-OMI-Shop-Domain": shop } : {}),
+      "X-Corbel-Source": "shopify-app",
+      "X-Corbel-Signature": signature,
+      ...(shop ? { "X-Corbel-Shop-Domain": shop } : {}),
     },
     body,
   });

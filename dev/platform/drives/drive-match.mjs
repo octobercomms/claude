@@ -52,7 +52,7 @@ ok(await page.locator('h3', { hasText: 'Best contacts for a story' }).count() ==
    'the second card is gone', 'two boxes for one release was the thing being fixed');
 
 const text = await card().innerText();
-ok(/Start from a release/i.test(text), 'the release already in OMI can be picked');
+ok(/Start from a release/i.test(text), 'the release already in Corbel can be picked');
 ok(/Press release URL/i.test(text), 'a URL can be pasted');
 ok(/or the story itself/i.test(text), 'or the story typed');
 

@@ -1,5 +1,5 @@
 /**
- * October Marketing Intelligence — Tailwind config.
+ * Corbel — Tailwind config.
  *
  * Tailwind is a utility layer ON TOP of the existing class-based design
  * system in src/index.css. It reads the SAME CSS variables, so utilities,

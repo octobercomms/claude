@@ -1,4 +1,4 @@
-# Pre-merge checks for the October Marketing Intelligence WordPress plugin.
+# Pre-merge checks for the Corbel WordPress plugin.
 #
 # The plugin has nine PHP suites and, until this file existed, nothing ran
 # them. platform-checks is scoped to dev/platform/**, so a change touching only

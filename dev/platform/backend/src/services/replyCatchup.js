@@ -51,7 +51,7 @@ function unsubPhrase(body, subject) {
  * Did a machine write this, rather than a person?
  *
  * A List-Unsubscribe One-Click opt-out arrives as a mail with the subject
- * "unsubscribe" (OMI's own header asks for exactly that) and a body that is
+ * "unsubscribe" (Corbel's own header asks for exactly that) and a body that is
  * empty or a line of provider boilerplate. Nobody typed it: the recipient
  * pressed a button in Gmail and Gmail sent it.
  */
@@ -120,8 +120,8 @@ async function scan({ days = 180, limit = 3000, inboxId = null, user = null } = 
   if (!list.length) {
     return {
       skipped: all.length
-        ? 'No mailbox is switched on for replies. Settings → Outreach → Mailboxes OMI reads.'
-        : 'No mailbox is connected, so there is nothing to read. Settings → Outreach → Mailboxes OMI reads.',
+        ? 'No mailbox is switched on for replies. Settings → Outreach → Mailboxes Corbel reads.'
+        : 'No mailbox is connected, so there is nothing to read. Settings → Outreach → Mailboxes Corbel reads.',
     };
   }
 

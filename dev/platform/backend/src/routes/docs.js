@@ -15,7 +15,7 @@ router.use(authenticate);
 
 // Repo docs live at <repo-root>/docs/corbel/. This file sits at
 // dev/platform/backend/src/routes/, so five ../ reach the repo root.
-const DOC_ROOT = path.resolve(__dirname, '../../../../../docs/omi');
+const DOC_ROOT = path.resolve(__dirname, '../../../../../docs/corbel');
 
 const ALLOWED = new Set(['dataforseo-july-2026.md']);
 

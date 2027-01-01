@@ -1,4 +1,4 @@
-// Getting work back out of OMI.
+// Getting work back out of Corbel.
 //
 // Three formats, for two different jobs. PNG and JPEG are for posting: one
 // file per page, zipped, named so they sort the way the set reads. PSD is for

@@ -641,11 +641,11 @@ index 0000000..a85cc80
 +import { validateHost } from '../services/hostValidation.js';
 +import { getConnectionPolicy } from '../services/connectionPolicy.js';
 +
-+// ── October Marketing Intelligence (OMI) PR integration ───────────────────────
-+// October Mail's reading pane surfaces the OMI "PR Gmail add-on" workflow for any
++// ── Corbel PR integration ───────────────────────
++// October Mail's reading pane surfaces the Corbel "PR Gmail add-on" workflow for any
 +// staff member: look up the sender's journalist/contact profile, capture an unknown
 +// sender as a contact, and log a thread to a client's editorial log. We proxy to
-+// OMI's /api/pr-addon endpoints server-side so the shared X-OMI-Key never reaches
++// Corbel's /api/pr-addon endpoints server-side so the shared X-OMI-Key never reaches
 +// the browser. Config (base URL + key) is admin-set, stored like the AI config.
 +
 +const router = Router();
@@ -661,7 +661,7 @@ index 0000000..a85cc80
 +  return !!(cfg && cfg.enabled && cfg.baseUrl && cfg.apiKey);
 +}
 +
-+// Forward a request to OMI's PR add-on API with the stored key. Returns the parsed
++// Forward a request to Corbel's PR add-on API with the stored key. Returns the parsed
 +// JSON body and upstream status so the caller can relay both.
 +async function omiFetch(cfg, method, path, { search, body } = {}) {
 +  // Tolerate a base URL that already includes the API path — people naturally paste
@@ -684,18 +684,18 @@ index 0000000..a85cc80
 +  return { status: res.status, data, raw };
 +}
 +
-+// Relay OMI's response. When OMI replies with a non-JSON body (wrong base URL, an HTML
++// Relay Corbel's response. When Corbel replies with a non-JSON body (wrong base URL, an HTML
 +// error page, a gateway error), surface a readable message instead of a blank
 +// "Request failed" so the misconfiguration is obvious in the panel.
 +function relayOmi(res, { status, data, raw }) {
 +  if (data) return res.status(status).json(data);
 +  const snippet = (raw || '').replace(/\s+/g, ' ').trim().slice(0, 180);
 +  return res.status(status >= 400 ? status : 502).json({
-+    error: `OMI responded ${status}${snippet ? `: ${snippet}` : ' with an empty/non-JSON body'} — check the OMI base URL + PR add-on key in Admin → Integrations.`,
++    error: `Corbel responded ${status}${snippet ? `: ${snippet}` : ' with an empty/non-JSON body'} — check the Corbel base URL + PR add-on key in Admin → Integrations.`,
 +  });
 +}
 +
-+// ── Authenticated: is OMI configured? Gates the reading-pane PR panel. ─────────
++// ── Authenticated: is Corbel configured? Gates the reading-pane PR panel. ─────────
 +router.get('/omi/status', requireAuth, async (_req, res) => {
 +  res.json({ enabled: isReady(await loadConfig()) });
 +});
@@ -703,36 +703,36 @@ index 0000000..a85cc80
 +// ── Authenticated proxies (any logged-in staff) ───────────────────────────────
 +router.get('/omi/pr/lookup', requireAuth, async (req, res) => {
 +  const cfg = await loadConfig();
-+  if (!isReady(cfg)) return res.status(503).json({ error: 'OMI is not configured' });
++  if (!isReady(cfg)) return res.status(503).json({ error: 'Corbel is not configured' });
 +  const email = String(req.query.email || '').trim();
 +  try {
 +    relayOmi(res, await omiFetch(cfg, 'GET', '/lookup', { search: `email=${encodeURIComponent(email)}` }));
 +  } catch (err) {
-+    res.status(502).json({ error: `OMI request failed: ${err.message}` });
++    res.status(502).json({ error: `Corbel request failed: ${err.message}` });
 +  }
 +});
 +
 +router.post('/omi/pr/contacts', requireAuth, async (req, res) => {
 +  const cfg = await loadConfig();
-+  if (!isReady(cfg)) return res.status(503).json({ error: 'OMI is not configured' });
++  if (!isReady(cfg)) return res.status(503).json({ error: 'Corbel is not configured' });
 +  try {
 +    relayOmi(res, await omiFetch(cfg, 'POST', '/contacts', { body: req.body || {} }));
 +  } catch (err) {
-+    res.status(502).json({ error: `OMI request failed: ${err.message}` });
++    res.status(502).json({ error: `Corbel request failed: ${err.message}` });
 +  }
 +});
 +
 +router.post('/omi/pr/editorial-log', requireAuth, async (req, res) => {
 +  const cfg = await loadConfig();
-+  if (!isReady(cfg)) return res.status(503).json({ error: 'OMI is not configured' });
++  if (!isReady(cfg)) return res.status(503).json({ error: 'Corbel is not configured' });
 +  try {
 +    relayOmi(res, await omiFetch(cfg, 'POST', '/editorial-log', { body: req.body || {} }));
 +  } catch (err) {
-+    res.status(502).json({ error: `OMI request failed: ${err.message}` });
++    res.status(502).json({ error: `Corbel request failed: ${err.message}` });
 +  }
 +});
 +
-+// ── Admin: configure the OMI connection ───────────────────────────────────────
++// ── Admin: configure the Corbel connection ───────────────────────────────────────
 +router.get('/admin/omi', requireAdmin, async (_req, res) => {
 +  const cfg = await loadConfig();
 +  if (!cfg) return res.json({ config: null });
@@ -770,7 +770,7 @@ index 0000000..a85cc80
 +     ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW()`,
 +    [CFG_KEY, JSON.stringify(cfg)]
 +  );
-+  console.log(`[admin] ${req.session.username} updated OMI config`);
++  console.log(`[admin] ${req.session.username} updated Corbel config`);
 +  res.json({ ok: true });
 +});
 +
@@ -5937,9 +5937,9 @@ index b4c1422..ad26010 100644
    );
  }
  
-+// October Marketing Intelligence (OMI) PR connection — lets the reading-pane PR panel
-+// look up senders and log coverage against OMI. Base URL + the OMI "PR add-on key"
-+// (Settings → in OMI). Key is stored encrypted server-side and never returned in full.
++// Corbel PR connection — lets the reading-pane PR panel
++// look up senders and log coverage against Corbel. Base URL + the Corbel "PR add-on key"
++// (Settings → in Corbel). Key is stored encrypted server-side and never returned in full.
 +function OmiCard() {
 +  const { t } = useTranslation();
 +  const [form, setForm] = useState({ enabled: true, baseUrl: '', apiKey: '' });
@@ -5976,11 +5976,11 @@ index b4c1422..ad26010 100644
 +    <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: 12, padding: 16, marginTop: 14 }}>
 +      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
 +        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
-+          {t('admin.integrations.omi.title', { defaultValue: 'OMI — Marketing Intelligence' })}
++          {t('admin.integrations.omi.title', { defaultValue: 'Corbel — Marketing Intelligence' })}
 +        </span>
 +      </div>
 +      <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 12, lineHeight: 1.5 }}>
-+        {t('admin.integrations.omi.description', { defaultValue: 'Surface OMI sender profiles and log coverage from the reading pane. Uses the PR add-on key from OMI → Settings.' })}
++        {t('admin.integrations.omi.description', { defaultValue: 'Surface Corbel sender profiles and log coverage from the reading pane. Uses the PR add-on key from Corbel → Settings.' })}
 +      </div>
 +      {loading ? (
 +        <div style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>…</div>
@@ -5991,7 +5991,7 @@ index b4c1422..ad26010 100644
 +            {t('admin.integrations.omi.enabled', { defaultValue: 'Enabled' })}
 +          </label>
 +          <div>
-+            <label style={lbl}>{t('admin.integrations.omi.baseUrl', { defaultValue: 'OMI base URL' })}</label>
++            <label style={lbl}>{t('admin.integrations.omi.baseUrl', { defaultValue: 'Corbel base URL' })}</label>
 +            <input style={inp} value={form.baseUrl} placeholder="https://omi.octobercomms.com"
 +              onChange={e => setForm(f => ({ ...f, baseUrl: e.target.value }))} />
 +          </div>
@@ -8009,7 +8009,7 @@ index 969b7d4..7acc807 100644
          )}
        </div>
  
-+      {/* OMI PR panel — sender lookup + log coverage. Self-gates to null when OMI is
++      {/* Corbel PR panel — sender lookup + log coverage. Self-gates to null when Corbel is
 +          not configured, so it's invisible unless staff have it set up. */}
 +      {message && (
 +        <div style={{ padding: isMobile ? '0 12px' : '0 28px' }}>
@@ -8112,12 +8112,12 @@ index 0000000..6ec26bc
 --- /dev/null
 +++ b/frontend/src/components/OmiPrPanel.jsx
 @@ -0,0 +1,221 @@
-+// OMI (October Marketing Intelligence) PR panel — shown in the reading pane for any
-+// staff member. On opening an email it looks the sender up in OMI (journalist/contact
++// Corbel PR panel — shown in the reading pane for any
++// staff member. On opening an email it looks the sender up in Corbel (journalist/contact
 +// profile + recent coverage), lets you capture an unknown sender as a contact, and log
-+// the thread to a client's editorial log (OMI's Claude extraction fills in publication /
++// the thread to a client's editorial log (Corbel's Claude extraction fills in publication /
 +// issue date / story from the body). All calls are proxied server-side; self-gates to
-+// nothing when OMI isn't configured.
++// nothing when Corbel isn't configured.
 +import { useState, useEffect } from 'react';
 +import { useTranslation } from 'react-i18next';
 +import { api } from '../utils/api.js';
@@ -8148,7 +8148,7 @@ index 0000000..6ec26bc
 +  const [logging, setLogging] = useState(false);
 +  const [done, setDone] = useState(null);       // { kind: 'contact'|'log', text }
 +
-+  // Is OMI configured at all? Checked once.
++  // Is Corbel configured at all? Checked once.
 +  useEffect(() => {
 +    let alive = true;
 +    api.omiStatus().then(s => { if (alive) setEnabled(!!s.enabled); }).catch(() => {});
@@ -8176,7 +8176,7 @@ index 0000000..6ec26bc
 +    setSavingContact(true); setError('');
 +    try {
 +      await api.omiAddContact({ segment, email, name: senderName });
-+      setDone({ kind: 'contact', text: t('omi.contactAdded', { defaultValue: 'Contact added to OMI' }) });
++      setDone({ kind: 'contact', text: t('omi.contactAdded', { defaultValue: 'Contact added to Corbel' }) });
 +      const d = await api.omiLookup(email).catch(() => null);
 +      if (d) setData(d);
 +    } catch (err) { setError(err.message || 'Failed to add contact'); }
@@ -8225,7 +8225,7 @@ index 0000000..6ec26bc
 +        <span style={{
 +          fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
 +          color: 'var(--accent-fg)', background: 'var(--accent-dim)', padding: '2px 6px', borderRadius: 5,
-+        }}>OMI</span>
++        }}>Corbel</span>
 +        <span style={{ fontWeight: 600, color: 'var(--text-primary)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
 +          {loading ? t('omi.looking', { defaultValue: 'Looking up sender…' })
 +            : matched ? (data.name || email)
@@ -8272,7 +8272,7 @@ index 0000000..6ec26bc
 +          {!matched && !loading && (
 +            <div style={{ display: 'flex', gap: 7, alignItems: 'center' }}>
 +              <span style={{ color: 'var(--text-tertiary)', fontSize: 12, marginRight: 'auto' }}>
-+                {t('omi.notInOmi', { defaultValue: 'Not in OMI yet' })}
++                {t('omi.notInOmi', { defaultValue: 'Not in Corbel yet' })}
 +              </span>
 +              <button disabled={savingContact} style={btn(false)} onClick={() => addContact('media')}>
 +                {t('omi.addMedia', { defaultValue: 'Add as press' })}
@@ -10051,7 +10051,7 @@ index c62ac69..b68dea5 100644
 +  // Client legend — the "Client Name: term, term" map used to group the task list.
 +  aiTaskLegend: () => request('GET', '/ai/tasks/legend'),
 +  aiSetTaskLegend: (legend) => request('PUT', '/ai/tasks/legend', { legend }),
-+  // OMI (October Marketing Intelligence) PR add-on, proxied server-side.
++  // Corbel PR add-on, proxied server-side.
 +  omiStatus: () => request('GET', '/omi/status'),
 +  omiLookup: (email) => request('GET', `/omi/pr/lookup?email=${encodeURIComponent(email || '')}`),
 +  omiAddContact: (payload) => request('POST', '/omi/pr/contacts', payload),

@@ -7,7 +7,7 @@
 // Two rules from the brief shape everything here:
 //
 //   Hard rule 2: the reason is stored, not recomputed. The account lead reads
-//   why OMI thinks the client qualifies before spending a day on an entry, and
+//   why Corbel thinks the client qualifies before spending a day on an entry, and
 //   the reason has to be the one the decision was actually made on.
 //
 //   Hard rule 7: a client with no owner gets no alerts, and the digest says so.
@@ -120,7 +120,7 @@ async function activeProfiles() {
   return rows;
 }
 
-// Clients that are live in OMI but have no profile, or a profile with no owner.
+// Clients that are live in Corbel but have no profile, or a profile with no owner.
 // Surfaced in the digest: an opportunity nobody is matched against looks
 // identical to a quiet week, which is the failure this module exists to stop.
 async function coverageGaps() {

@@ -1,4 +1,4 @@
-// One search box over everything OMI holds.
+// One search box over everything Corbel holds.
 //
 // Screens are matched in the browser from nav/sections.js, which already knows
 // all 91 of them. This is the other half: the records. Clients, journalists,

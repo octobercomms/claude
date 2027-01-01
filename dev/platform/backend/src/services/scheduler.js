@@ -82,7 +82,7 @@ cron.schedule('35 6 * * 1', async () => { // weekly (Monday) — it's the only p
 // of the value gone. It sits after the tender ingest so the two are not
 // competing for the same minute.
 //
-// This runs in OMI rather than in n8n, which the brief originally proposed. The
+// This runs in Corbel rather than in n8n, which the brief originally proposed. The
 // reason is in the brief: a poller living outside the repo is the one part with
 // no tests, no deploy and no error digest, and a silently stopped poller is
 // indistinguishable from a quiet week. POST /api/opportunities/poll runs the
@@ -1108,7 +1108,7 @@ cron.schedule('0 21 * * 0', async () => {
 //
 // What the operator actually wanted from it is pre-coding advice at the
 // moment of reconciliation, which Xero does natively with Bank Rules and
-// which has no API to create. OMI's job is to say which rules are worth
+// which has no API to create. Corbel's job is to say which rules are worth
 // making. See docs/corbel/briefs/xero-write-freeze.md.
 
 // Accounts weekly digest: Friday 07:30. Builds the digest and emails it.

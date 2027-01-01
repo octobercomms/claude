@@ -2,7 +2,7 @@
 /**
  * Settings store. A single option array, with typed getters and a defaults seed.
  *
- * Design tokens default to the OMI design system so every proposal matches OMI
+ * Design tokens default to the Corbel design system so every proposal matches Corbel
  * out of the box; only fonts + colours need changing to re-skin.
  */
 
@@ -17,7 +17,7 @@ class OCP_Settings {
 	/** Default settings — also the canonical list of recognised keys. */
 	public static function defaults() {
 		return array(
-			// Brand / design tokens (OMI design system).
+			// Brand / design tokens (Corbel design system).
 			'font_family'    => 'Brockmann, -apple-system, "Segoe UI", system-ui, sans-serif',
 			'color_page'     => '#faf9f5',
 			'color_surface'  => '#ffffff',

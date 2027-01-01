@@ -18,7 +18,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const DOCS = path.join(__dirname, '../../../../docs/omi');
+const DOCS = path.join(__dirname, '../../../../docs/corbel');
 const BRIEFS = path.join(DOCS, 'briefs');
 
 const read = (p) => fs.readFileSync(p, 'utf8');
@@ -34,7 +34,7 @@ ok('the folder and its rule exist', () => {
 
 ok('the guide still points at the folder', () => {
   const guide = read(path.join(DOCS, 'agent-guide.md'));
-  assert.match(guide, /docs\/omi\/briefs\//,
+  assert.match(guide, /docs\/corbel\/briefs\//,
     'agent-guide.md stopped pointing at briefs/ — nothing else loads it, so the '
     + 'folder becomes invisible exactly the way the mockup was');
   // CLAUDE.md is what points at the guide, which is what points at briefs.

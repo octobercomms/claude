@@ -370,7 +370,7 @@ for (const [asked, want, row] of [
 
 // ── 8. The media bin: where material enters ────────────────────────────
 //
-// Before it there was no way to put anything OMI already owns into a
+// Before it there was no way to put anything Corbel already owns into a
 // composition. Not an awkward path: none.
 //
 // Geometric again, because the placement is the design, and this section has
@@ -878,7 +878,7 @@ for (const [asked, want, row] of [
 
   // The other half of the same fault: `--primary` is defined nowhere, and two
   // sliders asked for it. An invalid accent-color falls back to the browser's
-  // own blue, which made them the only blue controls in OMI.
+  // own blue, which made them the only blue controls in Corbel.
   const accents = await p.evaluate(() => [...document.querySelectorAll('input[type=range]')]
     .map(i => getComputedStyle(i).accentColor));
   say(accents.length > 0 && accents.every(a => a !== 'auto'),

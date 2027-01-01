@@ -137,7 +137,7 @@ router.post('/:id/revoke', async (req, res) => {
     const creds = (rows[0].credentials && decrypt(rows[0].credentials)) || {};
     creds.refresh_secret = crypto.randomBytes(32).toString('hex');
     await pool.query(
-      `UPDATE connectors SET credentials = $1, status = 'revoked', error_message = 'Revoked from OMI', last_checked = NOW() WHERE id = $2`,
+      `UPDATE connectors SET credentials = $1, status = 'revoked', error_message = 'Revoked from Corbel', last_checked = NOW() WHERE id = $2`,
       [JSON.stringify(encrypt(creds)), req.params.id]
     );
     res.json({ id: req.params.id, status: 'revoked' });

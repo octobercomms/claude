@@ -18,7 +18,7 @@ proposal from a reusable block library plus a pricing page, then publishes it as
 a standalone on-brand web page and a print-ready PDF.
 
 This is the foundation build. It establishes the installable, self-updating
-plugin: database schema, settings (OMI design tokens, company details,
+plugin: database schema, settings (Corbel design tokens, company details,
 integration keys) and the admin shell. Feature builds add the block library and
 CRM, the proposal wizard and pricing builder, the public portal with terms
 e-sign, the mPDF PDF, payments (GoCardless + Stripe) with a client-controlled
@@ -145,7 +145,7 @@ GitHub token (Contents: read) under Proposals → Settings to enable updates.
   embedding supported via assets/fonts.
 
 = 0.4.0 =
-* Public client portal: standalone OMI-styled page at ?ocp_proposal=<token>,
+* Public client portal: standalone Corbel-styled page at ?ocp_proposal=<token>,
   rendering cover → intro → situation → proof → process (animated Plan of Work)
   → investment → terms/accept, with Loom embeds and view tracking.
 * Versioned Terms with an admin editor; proposals snapshot the version at send.
@@ -169,5 +169,5 @@ GitHub token (Contents: read) under Proposals → Settings to enable updates.
   vocabulary for the wizard and renderer.
 
 = 0.1.0 =
-* Foundation: plugin scaffold, full database schema, OMI-tokened settings,
+* Foundation: plugin scaffold, full database schema, Corbel-tokened settings,
   admin shell, and the GitHub-powered self-updater + release workflow.

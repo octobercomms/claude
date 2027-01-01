@@ -12,7 +12,7 @@
 -- inserts, never within this same transaction, so there's no in-txn caveat.
 ALTER TYPE connector_type_enum ADD VALUE IF NOT EXISTS 'wordpress_plugin';
 
--- One-time pairing tokens. Generated in the OMI dashboard, handed to the
+-- One-time pairing tokens. Generated in the Corbel dashboard, handed to the
 -- client, exchanged once by the plugin's /pair call for a client_id +
 -- refresh_secret. Single use, time-limited.
 CREATE TABLE IF NOT EXISTS wp_pairing_tokens (

@@ -702,7 +702,7 @@ export const SECTIONS = {
         { tab: 'deadlines',  label: 'Deadlines' },
         { tab: 'vat',        label: 'VAT' },
       ] },
-      // "Automation" named a promise OMI no longer keeps. The extension is
+      // "Automation" named a promise Corbel no longer keeps. The extension is
       // what helps at the moment of reconciliation, so the group says so.
       { heading: 'Reconciling in Xero', rows: [
         { tab: 'extension',  label: 'Extension' },

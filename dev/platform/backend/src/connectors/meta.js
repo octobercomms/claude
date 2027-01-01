@@ -213,7 +213,7 @@ async function fetchInstagramMediaInsights(credentials, mediaId) {
 // Every post on the connected Instagram account in a window, whoever
 // published it.
 //
-// The engagement OMI stores covers the posts OMI published. A client's own
+// The engagement Corbel stores covers the posts Corbel published. A client's own
 // account also carries posts the client, an intern or a previous agency put
 // up, and a monthly report that silently omits those is not a report on the
 // account. This reads the account's own feed.

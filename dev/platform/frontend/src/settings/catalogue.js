@@ -1,4 +1,4 @@
-// The settings catalogue: every credential OMI holds, and where it lives.
+// The settings catalogue: every credential Corbel holds, and where it lives.
 //
 // This was three constants inside SettingsPage.jsx, which made it invisible
 // to everything else — including search. Typing "n8n" into the palette found
@@ -13,12 +13,12 @@ export const KEY_GROUPS = [
   {
     title: 'AI models',
     category: 'AI',
-    hint: 'Claude powers report narratives, summaries, social, ad creative and the AI Data Analyst. The Anthropic Admin key is optional — if set, the Costs panel pulls this month\u2019s spend from the Anthropic usage API, counting only the key OMI uses rather than everything on your Anthropic account. DeepSeek is optional and selectable per question in the Data Analyst (a cheap, fast model) — but it sends data to DeepSeek, so use it for non-sensitive questions only.',
+    hint: 'Claude powers report narratives, summaries, social, ad creative and the AI Data Analyst. The Anthropic Admin key is optional — if set, the Costs panel pulls this month\u2019s spend from the Anthropic usage API, counting only the key Corbel uses rather than everything on your Anthropic account. DeepSeek is optional and selectable per question in the Data Analyst (a cheap, fast model) — but it sends data to DeepSeek, so use it for non-sensitive questions only.',
     keys: [
       { key: 'CLAUDE_API_KEY', label: 'Claude API Key', placeholder: 'sk-ant-…', type: 'password' },
       { key: 'ANTHROPIC_ADMIN_KEY', label: 'Anthropic Admin Key (optional — for cost tracking)', placeholder: 'sk-ant-admin-…', type: 'password' },
-      { key: 'ANTHROPIC_OMI_KEY_IDS', label: 'OMI\u2019s Anthropic API key id (optional)', placeholder: 'apikey_… — only needed if the Costs panel says it cannot identify OMI\u2019s key',
-        note: 'The Costs panel reports what OMI itself spends, not what the whole Anthropic account spends. It works that out by matching the Claude key above against the key list on your organisation, so normally this stays empty.\nFill it in if the panel tells you it could not identify the key: find the id in the Anthropic console under Settings \u2192 API keys (it starts with apikey_). Several ids can be separated by commas.' },
+      { key: 'ANTHROPIC_OMI_KEY_IDS', label: 'Corbel\u2019s Anthropic API key id (optional)', placeholder: 'apikey_… — only needed if the Costs panel says it cannot identify Corbel\u2019s key',
+        note: 'The Costs panel reports what Corbel itself spends, not what the whole Anthropic account spends. It works that out by matching the Claude key above against the key list on your organisation, so normally this stays empty.\nFill it in if the panel tells you it could not identify the key: find the id in the Anthropic console under Settings \u2192 API keys (it starts with apikey_). Several ids can be separated by commas.' },
       { key: 'DEEPSEEK_API_KEY', label: 'DeepSeek API Key (optional)', placeholder: 'sk-… from platform.deepseek.com — enables DeepSeek in the Data Analyst', type: 'password' },
     ],
   },
@@ -287,7 +287,7 @@ export const KEY_GROUPS = [
   {
     title: 'AI detection (Pangram)',
     category: 'Outreach',
-    hint: 'Optional. The base URL is documented only inside a code block, so it has to be read off docs.pangram.com → API Overview → Base URLs and pasted here; the built-in default is an inference and does not resolve. Press "Test the connection" in a release to confirm it, which is free. Pangram scores how much of a text reads as machine-written, and OMI stores its answer beside the release so the two readings sit together. Billed at $0.05 per 100 words, so about 34p for a 670-word release. It never runs on its own: one call per button press, nothing on save or on typing, a re-check of unchanged text is served from the stored answer, and the whole thing stops at the monthly allowance set under AI models → Task budgets. Leave it blank and every other part of the checker works exactly as before, with the detector column simply absent.',
+    hint: 'Optional. The base URL is documented only inside a code block, so it has to be read off docs.pangram.com → API Overview → Base URLs and pasted here; the built-in default is an inference and does not resolve. Press "Test the connection" in a release to confirm it, which is free. Pangram scores how much of a text reads as machine-written, and Corbel stores its answer beside the release so the two readings sit together. Billed at $0.05 per 100 words, so about 34p for a 670-word release. It never runs on its own: one call per button press, nothing on save or on typing, a re-check of unchanged text is served from the stored answer, and the whole thing stops at the monthly allowance set under AI models → Task budgets. Leave it blank and every other part of the checker works exactly as before, with the detector column simply absent.',
     keys: [
       { key: 'PANGRAM_API_KEY', label: 'Pangram API Key', placeholder: 'pangram.com → Developer API → Get API Key', type: 'password' },
       { key: 'PANGRAM_API_URL', label: 'Pangram API base URL', placeholder: 'From docs.pangram.com → API Overview → Base URLs. Leave blank only if the built-in default works.', type: 'text' },
@@ -302,7 +302,7 @@ export const KEY_GROUPS = [
   {
     title: 'Outreach Sending Domain',
     category: 'Outreach',
-    hint: 'Used for SPF / DMARC health checks on the dashboard. A dedicated subdomain (e.g. outreach.yourbrand.com) keeps cold-email reputation separate from your main mail domain. Reply-to is the address journalists reply to; it must be one of the mailboxes listed under "Mailboxes OMI reads" below, or their replies and opt-outs are never seen.',
+    hint: 'Used for SPF / DMARC health checks on the dashboard. A dedicated subdomain (e.g. outreach.yourbrand.com) keeps cold-email reputation separate from your main mail domain. Reply-to is the address journalists reply to; it must be one of the mailboxes listed under "Mailboxes Corbel reads" below, or their replies and opt-outs are never seen.',
     keys: [
       { key: 'OUTREACH_SENDING_DOMAIN', label: 'Sending Domain', placeholder: 'outreach.yourbrand.com', type: 'text' },
       { key: 'OUTREACH_DEFAULT_REPLY_TO', label: 'Default Reply-To Address', placeholder: 'replies@yourbrand.com', type: 'text' },
@@ -402,7 +402,7 @@ export const KEY_GROUPS = [
 // Top-level categories displayed as collapsible cards in a responsive grid.
 export const CATEGORIES = [
   { title: 'Platform', description: 'Shared keys that multiple connectors depend on: the Google service account, the Ads MCC token and the Shopify webhook secret.' },
-  { title: 'AI', description: 'The models OMI sends text to — Claude, DeepSeek, and OpenAI for transcription.' },
+  { title: 'AI', description: 'The models Corbel sends text to — Claude, DeepSeek, and OpenAI for transcription.' },
   { title: 'Generation', description: 'The services that make something: images, video, avatar reels and voiceover.' },
   { title: 'Email', description: 'Email transport for reports and outreach — Gmail or Amazon SES.', hasTestEmail: true },
   { title: 'Ad Platforms', description: 'Google Ads, Meta Ads and Instagram Insights.' },

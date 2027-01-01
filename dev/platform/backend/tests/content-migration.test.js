@@ -4,7 +4,7 @@
 // both of which are quiet and both of which cost traffic that took years to
 // earn:
 //
-//   Removing pages that were bringing traffic nobody was looking at. OMI could
+//   Removing pages that were bringing traffic nobody was looking at. Corbel could
 //   always tell which pages are THIN. Until now it could not tell which are
 //   quietly EARNING, because Search Console was pulled for reporting and never
 //   stored per page. Only one of those should govern a delete.
@@ -189,7 +189,7 @@ ok('the draft route applies the terms after insert', () => {
 ok('and reports which terms it actually applied', () => {
   const php = fs.readFileSync(path.join(PLUGIN, 'includes/class-octobermi-rest.php'), 'utf8');
   assert.ok(/'terms'\s*=>\s*\$terms/.test(php),
-    'the response does not say what was applied, so OMI would assume a taxonomy exists on a site '
+    'the response does not say what was applied, so Corbel would assume a taxonomy exists on a site '
     + 'where it does not');
 });
 

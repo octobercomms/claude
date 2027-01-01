@@ -1,7 +1,7 @@
 -- Instagram DM autoresponder — phase 1. Per-client bot persona (the ManyChat
 -- "system prompt" / brand voice + FAQs + behaviour) and a library of
 -- Claude-drafted reply templates for common triggers. Phase 1 is the brain +
--- the drafts, stored in OMI; the live Meta-messaging webhook is a later phase.
+-- the drafts, stored in Corbel; the live Meta-messaging webhook is a later phase.
 -- See services/dmBot.js.
 
 CREATE TABLE IF NOT EXISTS social_dm_bot (
