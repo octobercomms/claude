@@ -5632,3 +5632,47 @@ dropping a policy (3 failures), turning `FORCE` off (1), and removing
 and third were caught only by the schema assertion, since the test role is not
 the table owner and cannot insert across tenants anyway. That assertion is what
 catches a new table added without a policy, so keep it.
+
+## Anything that is not a logged-in request needs a tenant of its own (1 Jan 2027)
+
+Row-level security reads the tenant off the connection, and only
+`middleware/auth.js` puts it there. Everything else that talks to the database
+has to establish it itself, or it reads nothing and writes nothing while
+reporting success. There are three kinds:
+
+**Crons.** Handled. `cron.schedule` is shadowed in `services/scheduler.js` to
+run every job once per active organisation inside that tenant's context, via
+`services/tenantCron.js`. Per-tenant is the default; a job belonging to the
+install passes `{ scope: 'platform' }` and runs once with no tenant. Five do:
+the TLS watch, the OAuth nonce cleanup, the error digest, the spend check
+against our own Anthropic billing, and the security audit. Mark a platform job
+wrongly and it runs N times, which is visible; mark a tenant job wrongly and it
+silently does nothing, which is not. That is why the default is the way round
+it is.
+
+**Authentication, which cannot have a tenant yet.** Finding out who is calling
+is a query, and the tenant comes from the answer. Migration 275 alone returns
+0 rows for `SELECT ... FROM users WHERE username = $1`, so login answers
+"invalid credentials" to everyone and `auth.js` answers "User no longer exists"
+to every valid token. Migration 276 adds a **SELECT-only** `identity_lookup`
+policy on `users` and `clients`, opted into per query by `db.identityQuery()`.
+`pairing_tokens` and `connectors` inherit it through `clients`.
+
+Use `identityQuery` only to answer "who is this". `grep -rn identityQuery src/`
+should stay in single figures. Note `users.findByUsername` uses it and
+`users.findById` deliberately does not: `findById`'s callers all run after
+authentication, and one is the admin route that fetches a user by id, which
+must not reach another tenant's.
+
+**Integration surfaces, which know a client but not a user.** The WordPress
+plugin, the Shopify app, the SES and DM webhooks, the unsubscribe and opt-out
+links, the public share pages. They authenticate by signature or token, so
+`src/tenantScope.js` turns a client into a tenant: `runForClient(id, fn)` or
+`runForOrganisation(id, fn)` when the identifying query already returned it.
+
+Never pass `runForClient` an id straight from a request body. Authenticate the
+caller first and pass the id that came out of that, or anyone can name any
+client and act as their tenant.
+
+Only `wpConnect /pair` and `shopifyApp`'s `clientForShop` are converted. The
+rest are listed on the open task and every one of them blocks deploying 275.

@@ -4,8 +4,12 @@ const pool = require('../db');
 
 const BCRYPT_ROUNDS = 12;
 
+// Login, which by definition happens before anyone is authenticated and so
+// before any tenant is known. findById below deliberately stays scoped: its
+// callers all run after authentication, and one of them is the admin route
+// that fetches a user by id, which must not reach another tenant's.
 async function findByUsername(username) {
-  const { rows } = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
+  const { rows } = await pool.identityQuery('SELECT * FROM users WHERE username = $1', [username]);
   return rows[0] || null;
 }
 

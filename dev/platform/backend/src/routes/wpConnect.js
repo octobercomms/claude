@@ -7,6 +7,7 @@
 // secret issued at pairing. The contract is docs/october-mi-wp/API.md.
 
 const express = require('express');
+const { runForOrganisation } = require('../tenantScope');
 const { compatHeader } = require('../utils/compatHeader');
 const crypto = require('crypto');
 const pool = require('../db');
@@ -28,8 +29,13 @@ router.post('/pair', async (req, res) => {
     const { token, site_url, site_name } = req.body || {};
     if (!token) return res.status(400).json({ message: 'Missing pairing token.' });
 
-    const { rows } = await pool.query(
-      `SELECT t.client_id, t.used_at, t.expires_at, c.name AS client_name
+    // identityQuery: the pairing token IS the credential, and answering "whose
+    // site is this" has to happen before there is a tenant to scope by.
+    // pairing_tokens reaches its tenant through clients, so it inherits the
+    // SELECT-only escape in migration 276. The organisation comes back with it
+    // so the writes below can run inside it.
+    const { rows } = await pool.identityQuery(
+      `SELECT t.client_id, t.used_at, t.expires_at, c.name AS client_name, c.organisation_id
          FROM pairing_tokens t
          JOIN clients c ON c.id = t.client_id
         WHERE t.token = $1 AND t.surface = 'wordpress'`,
@@ -44,44 +50,48 @@ router.post('/pair', async (req, res) => {
     }
 
     const clientId = row.client_id;
-    const refreshSecret = crypto.randomBytes(32).toString('hex');
-    const creds = {
-      client_id: clientId,
-      refresh_secret: refreshSecret,
-      site_url: site_url || null,
-      site_name: site_name || null,
-    };
 
-    // Upsert the single wordpress_plugin connector for this client.
-    const existing = await pool.query(
-      `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
-      [clientId]
-    );
-    if (existing.rows.length) {
-      await pool.query(
-        `UPDATE connectors SET credentials = $1, status = 'active', error_message = NULL, last_checked = NOW(), updated_at = NOW() WHERE id = $2`,
-        [JSON.stringify(encrypt(creds)), existing.rows[0].id]
+    // From here on it writes, so it needs a tenant or WITH CHECK refuses it.
+    return runForOrganisation(row.organisation_id, async () => {
+      const refreshSecret = crypto.randomBytes(32).toString('hex');
+      const creds = {
+        client_id: clientId,
+        refresh_secret: refreshSecret,
+        site_url: site_url || null,
+        site_name: site_name || null,
+      };
+
+      // Upsert the single wordpress_plugin connector for this client.
+      const existing = await pool.query(
+        `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
+        [clientId]
       );
-    } else {
-      await pool.query(
-        `INSERT INTO connectors (client_id, connector_type, credentials, status, store_label, last_checked)
-         VALUES ($1, 'wordpress_plugin', $2, 'active', $3, NOW())`,
-        [clientId, JSON.stringify(encrypt(creds)), site_name || null]
+      if (existing.rows.length) {
+        await pool.query(
+          `UPDATE connectors SET credentials = $1, status = 'active', error_message = NULL, last_checked = NOW(), updated_at = NOW() WHERE id = $2`,
+          [JSON.stringify(encrypt(creds)), existing.rows[0].id]
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO connectors (client_id, connector_type, credentials, status, store_label, last_checked)
+           VALUES ($1, 'wordpress_plugin', $2, 'active', $3, NOW())`,
+          [clientId, JSON.stringify(encrypt(creds)), site_name || null]
+        );
+      }
+
+      // The runtime, from the moment of pairing, so a site that has not pushed
+      // an event yet still answers "what is it running".
+      const paired = await pool.query(
+        `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
+        [clientId]
       );
-    }
+      if (paired.rows.length) noteRuntime(paired.rows[0].id, req.body, null);
 
-    // The runtime, from the moment of pairing, so a site that has not pushed
-    // an event yet still answers "what is it running".
-    const paired = await pool.query(
-      `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
-      [clientId]
-    );
-    if (paired.rows.length) noteRuntime(paired.rows[0].id, req.body, null);
+      // Burn the token.
+      await pool.query(`UPDATE pairing_tokens SET used_at = NOW() WHERE token = $1`, [token]);
 
-    // Burn the token.
-    await pool.query(`UPDATE pairing_tokens SET used_at = NOW() WHERE token = $1`, [token]);
-
-    return res.json({ client_id: clientId, refresh_secret: refreshSecret, client_name: row.client_name });
+      return res.json({ client_id: clientId, refresh_secret: refreshSecret, client_name: row.client_name });
+    });
   } catch (err) {
     console.error('[wp-connect] pair failed:', err.message);
     return res.status(500).json({ message: 'Pairing failed — please try again.' });

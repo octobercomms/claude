@@ -10,8 +10,11 @@ const pool = require('../db');
 // call below without per-call edits — and any later additions
 // automatically get the same treatment.
 const PLATFORM_TZ = 'Europe/London';
-const _origSchedule = cron.schedule.bind(cron);
-cron.schedule = (expr, fn, opts = {}) => _origSchedule(expr, fn, { timezone: PLATFORM_TZ, ...opts });
+
+// The same shadow also gives every job a tenant: see services/tenantCron.js
+// for why, and why per-tenant is the default rather than the opt-in.
+const { makeScheduler } = require('./tenantCron');
+cron.schedule = makeScheduler(cron, pool, PLATFORM_TZ);
 const { decrypt } = require('../utils/encryption');
 const reportService = require('./reportService');
 const { toYmdLocal } = require('../utils/dates');
@@ -273,7 +276,7 @@ cron.schedule('30 7 * * *', async () => {
     const r = await require('./tlsMonitor').runCheck();
     if (r.alerts) console.warn(`[Scheduler] TLS watch: ${r.alerts}/${r.checked} domain(s) need attention`);
   } catch (e) { console.error('[Scheduler] TLS watch failed:', e.message); }
-});
+}, { scope: 'platform' } /* the install serves one certificate, not one per tenant */);
 
 // Daily at 08:00 — Instagram discovery autopilot. Re-runs each enabled
 // client's saved query and stores any NEW public profiles found. Discovery
@@ -499,7 +502,7 @@ cron.schedule('30 * * * *', async () => {
   } catch (err) {
     console.error('[OAuth] state cleanup failed:', err.message);
   }
-});
+}, { scope: 'platform' } /* oauth_used_states is global: nonces are not anybody's data */);
 
 // AI Visibility (AEO): Monday 05:00. Runs every active prompt across
 // every supported engine for every client that has prompts configured.
@@ -582,7 +585,7 @@ cron.schedule('0 9 * * *', async () => {
   } catch (err) {
     console.error('[errors] digest failed:', err.message);
   }
-});
+}, { scope: 'platform' } /* error_log is global, and the digest goes to whoever runs the box */);
 
 // Daily AI/API spend check: 08:15. Emails ALERT_EMAIL when yesterday's spend or
 // month-to-date spend crosses a threshold, so a runaway feature (e.g. press
@@ -616,7 +619,7 @@ cron.schedule('15 8 * * *', async () => {
   } catch (err) {
     console.error('[Scheduler] AI spend check failed:', err.message);
   }
-});
+}, { scope: 'platform' } /* polls OUR Anthropic billing with the admin key and mails ALERT_EMAIL */);
 
 // Daily connector health check: 07:30 AM
 cron.schedule('30 7 * * *', async () => {
@@ -656,7 +659,7 @@ cron.schedule('30 2 * * *', async () => {
   } catch (err) {
     console.error('[security] audit failed:', err.message);
   }
-});
+}, { scope: 'platform' } /* audits the install itself; security_audit_runs is global */);
 
 // Authority numbers for the month: 07:00 on the 1st.
 //

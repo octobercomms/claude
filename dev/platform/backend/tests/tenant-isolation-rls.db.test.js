@@ -98,6 +98,7 @@ const count = async (c, table) => +(await c.query(`SELECT count(*) n FROM ${tabl
       SELECT id FROM clients WHERE slug LIKE 'rls-client-%')`);
   await admin.query(`DELETE FROM clients WHERE slug LIKE 'rls-client-%'`);
   await admin.query(`DELETE FROM pr_outlets WHERE name IN ('outlet a','outlet b','planted')`);
+  await admin.query(`DELETE FROM users WHERE username LIKE 'rls-user-%'`);
 
   // Seed both tenants: a direct row, a client-owned row, and a row three
   // levels down, so the cascade is exercised and not just the root.
@@ -110,6 +111,11 @@ const count = async (c, table) => +(await c.query(`SELECT count(*) n FROM ${tabl
       [`client ${label}`, `rls-client-${label}`, org])).rows[0].id;
     await admin.query(`INSERT INTO pr_outlets (name, organisation_id) VALUES ($1,$2)`,
       [`outlet ${label}`, org]);
+    // A user per tenant, because the template database has none and the
+    // identity-escape assertions below are about finding one to log in as.
+    await admin.query(
+      `INSERT INTO users (username, password_hash, role, organisation_id) VALUES ($1,'x','admin',$2)`,
+      [`rls-user-${label}`, org]);
     const contact = (await admin.query(
       `INSERT INTO outreach_contacts (client_id) VALUES ($1) RETURNING id`, [cl])).rows[0].id;
     const camp = (await admin.query(
@@ -206,6 +212,52 @@ const count = async (c, table) => +(await c.query(`SELECT count(*) n FROM ${tabl
           [seeded.b.client]),
         /row-level security/i);
     });
+  });
+
+  // --- the identity escape (migration 276) --------------------------------
+  //
+  // Without this, 275 breaks every login on the platform: the tenant comes
+  // from the authenticated user, and finding that user is a query that the
+  // tenant would have to scope. Measured before the escape existed: the login
+  // lookup returned 0 rows.
+  await ok('the login lookup works with no tenant, via the identity escape', async () => {
+    const c = await tenant.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL app.identity_lookup = 'on'");
+      const { rows } = await c.query('SELECT id FROM users LIMIT 1');
+      assert.ok(rows.length >= 1, 'login could not find any user: nobody can sign in');
+    } finally { await c.query('ROLLBACK').catch(() => {}); c.release(); }
+  });
+
+  await ok('without the escape the same lookup still reads nothing', async () => {
+    await asTenant(tenant, null, async c => {
+      assert.strictEqual(await count(c, 'users'), 0, 'users readable with no tenant and no escape');
+    });
+  });
+
+  await ok('the escape reads but cannot write', async () => {
+    const c = await tenant.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL app.identity_lookup = 'on'");
+      const u = await c.query("UPDATE users SET role = 'admin'");
+      assert.strictEqual(u.rowCount, 0, 'the identity escape updated a row');
+      await assert.rejects(
+        () => c.query(`INSERT INTO clients (name, slug, organisation_id) VALUES ('x','rls-escape-probe',$1)`, [ORG_B]),
+        /row-level security/i, 'the identity escape inserted a row');
+    } finally { await c.query('ROLLBACK').catch(() => {}); c.release(); }
+  });
+
+  await ok('the escape does not survive the transaction that set it', async () => {
+    const c = await tenant.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL app.identity_lookup = 'on'");
+      await c.query('COMMIT');
+      const { rows } = await c.query("SELECT current_setting('app.identity_lookup', true) AS v");
+      assert.ok(!rows[0].v, `the escape is still on: ${rows[0].v}`);
+    } finally { c.release(); }
   });
 
   // A request that never established a context must read nothing, not everything.

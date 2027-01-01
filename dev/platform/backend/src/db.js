@@ -80,6 +80,37 @@ const db = {
     }
   },
 
+  // Finds out WHO is calling, before there is a tenant to scope by.
+  //
+  // Authentication is a loop: a query is scoped by the tenant on its
+  // connection, the tenant comes from the authenticated user, and finding that
+  // user is a query. Something has to read one row from outside the gate or
+  // nobody can log in. Migration 276 is the other half of this and explains
+  // why the escape is SELECT-only and why it covers two tables.
+  //
+  // Use it for identity lookup and nothing else. It is deliberately easy to
+  // audit: `grep -rn identityQuery src/` should stay in single figures, and
+  // every hit should be a query that answers "who is this", not one that reads
+  // a tenant's data. Anything that runs after identity is known belongs in a
+  // context and goes through query() above.
+  //
+  // The flag is set inside the transaction and unwound by COMMIT, so it cannot
+  // be left on for whatever uses the connection next.
+  async identityQuery(...args) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN; SET LOCAL app.identity_lookup = 'on'");
+      const result = await client.query(...args);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch { /* going back anyway */ }
+      throw err;
+    } finally {
+      client.release();
+    }
+  },
+
   // An explicitly checked-out connection escapes the wrapper above, so the
   // tenant goes on it by hand. The 32 existing BEGIN blocks come through here.
   // Session scope, because the caller runs its own transaction; that makes the

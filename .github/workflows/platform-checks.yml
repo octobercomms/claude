@@ -290,6 +290,8 @@ jobs:
         run: node tests/type-scale.test.js
       - name: Guard — headers that cross a deploy boundary still accept the old name
         run: node tests/compat-headers.test.js
+      - name: Guard — every scheduled job runs once per tenant, in that tenant's context
+        run: node tests/tenant-cron.test.js
       - name: Guard — an Instagram share link resolves to something yt-dlp accepts
         run: node tests/swipe-share-links.test.js
       - name: Guard — the content autopilot drafts to WordPress and can never publish

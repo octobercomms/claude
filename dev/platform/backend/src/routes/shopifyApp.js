@@ -47,7 +47,10 @@ function verifyForwardSignature(req, res, next) {
 // Resolve the client_id paired to a shop domain (active shopify_app connector).
 async function clientForShop(shopDomain) {
   if (!shopDomain) return null;
-  const { rows } = await pool.query(
+  // Which client a shop belongs to is itself the identity question, asked
+  // before any tenant is known. connectors reaches its tenant through clients,
+  // so it inherits the escape in migration 276.
+  const { rows } = await pool.identityQuery(
     `SELECT id, client_id, credentials FROM connectors WHERE connector_type = 'shopify_app' LIMIT 200`
   );
   for (const row of rows) {
