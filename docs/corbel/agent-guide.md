@@ -5604,3 +5604,31 @@ worse than no suite, so the test harness must connect as an ordinary role.
 The same trap is waiting on the production box if anyone ever grants the app
 user superuser to fix a permissions problem in a hurry. That would silently
 turn the whole tenant boundary off, with no error and nothing in the logs.
+
+## The database suites pass because they run as a superuser (1 Jan 2027)
+
+`tests/run-db-tests.sh` connects as `DB_USER`, which locally and in CI is
+`postgres`. A superuser bypasses row-level security entirely, which is why the
+other eighteen suites carried on passing the moment migration 275 closed the
+gate: none of them declares a tenant, and none of them has to.
+
+Two consequences worth knowing before you change anything here.
+
+**Do not "fix" the harness to use an ordinary role.** Seventeen suites would
+start failing at once, not because the gate is wrong but because they were
+written before it existed and read rows without saying whose they are. If that
+change is ever wanted, it is its own piece of work: every suite needs a tenant
+context first.
+
+**`tests/tenant-isolation-rls.db.test.js` therefore creates its own ordinary
+role and connects as it.** Do not simplify that away. Its first assertion is
+that the role is neither `SUPERUSER` nor `BYPASSRLS`, because without it the
+whole suite passes while proving nothing — which is exactly what happened on
+the first attempt, as `postgres`, reporting both tenants' rows as correct.
+
+The suite is falsifiable, and it was checked by breaking the gate three ways:
+dropping a policy (3 failures), turning `FORCE` off (1), and removing
+`WITH CHECK` so reads stayed guarded while inserts opened (1). Note the second
+and third were caught only by the schema assertion, since the test role is not
+the table owner and cannot insert across tenants anyway. That assertion is what
+catches a new table added without a policy, so keep it.
