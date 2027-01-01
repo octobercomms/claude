@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const requestContext = require('../requestContext');
 const pool = require('../db');
 
 // Pull the JWT from the httpOnly `token` cookie (the primary path) or, as a
@@ -41,9 +42,9 @@ async function authenticate(req, res, next) {
   try {
     const where = payload.id ? 'id = $1' : 'username = $1';
     const value = payload.id || payload.username;
-    const { rows } = await pool.query(`SELECT id, username, role, can_use_visualise, composition_editor FROM users WHERE ${where}`, [value]);
+    const { rows } = await pool.query(`SELECT id, username, role, organisation_id, can_use_visualise, composition_editor FROM users WHERE ${where}`, [value]);
     if (!rows[0]) return res.status(401).json({ error: 'User no longer exists' });
-    req.user = { id: rows[0].id, username: rows[0].username, role: rows[0].role, can_use_visualise: rows[0].can_use_visualise, composition_editor: rows[0].composition_editor };
+    req.user = { id: rows[0].id, username: rows[0].username, role: rows[0].role, organisation_id: rows[0].organisation_id, can_use_visualise: rows[0].can_use_visualise, composition_editor: rows[0].composition_editor };
   } catch {
     return res.status(500).json({ error: 'Auth lookup failed' });
   }
@@ -65,7 +66,21 @@ async function authenticate(req, res, next) {
     return res.status(403).json({ error: 'Your account has read-only access.' });
   }
 
-  next();
+  // Everything downstream runs inside the tenant context, which is what makes
+  // the database scope a query without any of the ~1,879 call sites knowing.
+  // It wraps next() rather than being its own middleware because
+  // AsyncLocalStorage only covers what runs inside the callback: mounted
+  // separately it would have to own the whole chain anyway, and a future
+  // reorder could quietly put a route outside it.
+  //
+  // A user with no organisation_id gets a context with none, not a fallback.
+  // Their queries then match no policy and read nothing, which is visible in
+  // testing; the other default would show them another agency's data and look
+  // like it worked.
+  requestContext.runWith(
+    { organisationId: req.user.organisation_id || null, userId: req.user.id, role: req.user.role },
+    () => next(),
+  );
 }
 
 // Guard for endpoints that spend money on a GET (e.g. live DataForSEO
