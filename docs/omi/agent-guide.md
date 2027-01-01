@@ -4054,11 +4054,14 @@ claiming that a `.db` test protects anything.
   packages. Before repeating any claim here, run
   `node scripts/audit-check.js --all` and read **node's** exit code, not
   `tail`'s. `docs/omi/dependency-audit.md` has the six and the state.
-- **A red `audit` step silences most of the `backend` job.** `audit-check.js` is
-  step 55 of 187 with no `continue-on-error`, so while it fails the job runs 56
-  steps and **skips 130** — every guard added after it, including new ones. It
-  has been red since 23 December. A guard with a step is not a guard that ran:
-  check the run before you claim a change is protected.
+- **`audit-check.js` runs last in the `backend` job, and must stay there.** It
+  sat at step 55 of 187 with no `continue-on-error` anywhere in the workflow, so
+  while it failed the job ran 56 steps and **skipped 130** — every guard added
+  after it, new ones included, one of which had never executed on a PR. Moved
+  to the end on 1 January. It has been red since 23 December and a red audit
+  now costs nothing but itself. Keep it last, and keep the habit: a guard with
+  a step is not a guard that ran, so check the run before you claim a change is
+  protected.
 - **The 23 December audit work is in open PR #2222, not on `main`.** That is
   why `main` still reads "zero findings" and carries `html-to-docx`, a
   dependency nothing imports. Expect the audit numbers in a doc to disagree

@@ -17,11 +17,13 @@ January; a local run an hour either side reported **18**, the two extra being
 checked both ways. `npm audit` asks the registry at query time, so the answer
 is partly the registry's mood about dependents. Quote the run, not a number.
 
-**A red audit step does not just fail the job, it silences most of it.** The
-step sits mid-job at number 55 of 187 with no `continue-on-error`, so on every
-PR since 23 December the `backend` job has run 56 steps, failed 1 and **skipped
-130** — including every guard added since. Check a new guard actually ran before
-believing it guards anything.
+**A red audit step used to silence most of the job, and no longer does.** The
+step sat mid-job at number 55 of 187 with no `continue-on-error`, so from 23
+December to 1 January the `backend` job ran 56 steps, failed 1 and **skipped
+130** on every PR — including every guard added since. It now runs last, so a
+red audit fails the job with every other guard already reported. The habit is
+still worth keeping: check a new guard actually ran before believing it guards
+anything.
 
 It was zero on 22 December, and the regression since arrived the usual way:
 the versions stood still and the advisories moved. It was 59 —
@@ -659,23 +661,28 @@ and no code here sets a slash-only `baseURL`. Not taken in this change, because
 bumping the library these caps are measured against belongs in its own PR with
 `tests/response-size-cap.test.js` run against the new version.
 
-### And the guard does not actually run yet
+### The guard did not run at first, and the audit step moved so it would
 
-There is no separate `audit` job: `audit-check.js` is **step 55 of the
-`backend` job**, and `response-size-cap` is step 59. So on the PR that added it
-the audit step failed and the new guard was **skipped**, along with 129 other
-steps. Confirmed on two runs of that PR, 53163099488 and 53163584459: 56
-success, 1 failure, 130 skipped, both times, failing at step 55 both times.
+There is no separate `audit` job: `audit-check.js` was **step 55 of the
+`backend` job**, and `response-size-cap` step 59. So on the first runs of the
+PR that added it the audit step failed and the new guard was **skipped**, along
+with 129 other steps. Confirmed on three runs, 53163099488, 53163584459 and
+53166153705: 56 success, 1 failure, 130 skipped, each time, failing at step 55
+each time.
 
-It is wired in correctly — the suite-coverage loop at the end of the job is
-satisfied, and the suite passes locally, 13 checks, against a real axios — but
-"has a step" and "runs" are different claims, and only the first is true while
-the audit gate is red ahead of it. **Do not count this guard as protecting
-anything on a PR until the `backend` job gets past step 55.** That takes
-#2222 merging plus a cheerio release, or moving the audit step to the end of
-the job so a red gate fails the job without silencing the 130 steps behind it.
-The second is a change to what a red `backend` means on every PR, so it is not
-taken here.
+It was wired in correctly — the suite-coverage loop was satisfied and the suite
+passed locally, 13 checks against a real axios — but "has a step" and "runs"
+are different claims, and only the first was true while a red gate sat ahead of
+it.
+
+The fix, taken on 1 January: `audit-check.js` now runs **last in the `backend`
+job**, after the suite-coverage loop. A red audit still fails the job, and it
+no longer takes 130 steps with it. What the audit reports is a property of the
+lockfile rather than of the diff, which is what makes it the one step whose
+failure should cost nothing else; the comment above it in the workflow says so,
+to stop it drifting back up. The trade is that a red `backend` now means what
+it says on every PR, instead of meaning "something broke and a third of the
+job never ran".
 
 This is the same shape as §22 of the agent guide, "A feature can be fully built
 and still never run", arriving in the job that is supposed to catch it.
