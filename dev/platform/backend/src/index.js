@@ -201,6 +201,10 @@ app.use('/api/coverage-attachments', express.static(path.join(__dirname, '../cov
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/change-password', authLimiter);
 app.use('/api/auth', require('./routes/auth'));
+// Platform operator only. Authenticates itself and 404s anyone without
+// users.is_platform_admin, so it is deliberately not behind the shared
+// authenticate() mount below. See migration 280.
+app.use('/api/platform', require('./routes/platformAdmin'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/clients', require('./routes/clients'));
 app.use('/api/connectors', require('./routes/connectors'));

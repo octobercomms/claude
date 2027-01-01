@@ -5857,3 +5857,74 @@ contact. If you add a tenancy assertion, seed it explicitly.
 The suite now asserts no table carries a nullable `organisation_id`, as a
 property rather than a count, so a later migration that adds the column and
 forgets the constraint is caught rather than silently reopening the hole.
+
+## Platform super admin is act-as, and it is a flag not a role (1 Jan 2027)
+
+Daniel's decision: crossing into another tenant is his alone, not October's.
+October Communications is a tenant of Corbel in exactly the same way a licensee
+is, so the power cannot live on October's organisation record. If it did, every
+October employee would inherit it, which is the opposite of what was asked for.
+
+So it is `users.is_platform_admin`, a boolean on the user, and migration 280
+grants it to nobody. It cannot safely guess: on a licensee's first boot the
+bootstrap admin is the *licensee's* admin, so an automatic grant would hand the
+platform to the customer. Set it by hand, once:
+
+```sql
+UPDATE users SET is_platform_admin = TRUE WHERE username = '<your login>';
+```
+
+**There is no endpoint that grants it, deliberately.** Do not add one because a
+user-management screen looks incomplete without it. It is attack surface for no
+benefit, on a flag that is set once on one row.
+
+**It is not a `users.role` value, and this matters.** `role` is a Postgres enum
+of `admin`, `viewer`, `client`, and it is the tenant's own business: a
+licensee's office manager is meant to manage their staff's roles. A platform
+power reachable by editing a role would be escalation by design. There was a
+`requestContext.isSuperAdmin()` checking `role === 'super_admin'`, a value the
+enum cannot hold, so it was dead and permanently false as well as wrong in
+shape. It is gone.
+
+### What act-as actually does
+
+It changes *which* single tenant the request context holds. It never holds two.
+That is why this shipped with no policy changes at all: every one of the 208
+policies applies to a borrowed tenant exactly as it does to the admin's own.
+Reading across tenants, if it is ever wanted, is a separate and narrower thing:
+SELECT-only, shaped like the identity escape in 276. Do not reach for it to
+save a round trip on a platform screen.
+
+Three things that were easy to get wrong and are worth not re-deriving:
+
+- **The claim lives in the signed token, not a header.** The only way to obtain
+  a token carrying it is `POST /api/platform/act-as`, and that endpoint writes
+  the audit row. A header a client could set would make the log bypassable and
+  therefore worth nothing.
+- **`is_platform_admin` is re-read on every request**, beside the existing role
+  re-read, so clearing the flag takes effect at once rather than leaving a
+  24-hour window until the token expires. The suite asserts this.
+- **`req.user.organisation_id` is set to the tenant in force, not the admin's
+  own**, with the real one kept as `home_organisation_id`. Those two disagreeing
+  is the most plausible way this feature could have shipped broken: context
+  borrowed, `req.user` still reading home, and any route filtering on it quietly
+  returning nothing.
+
+`issueToken` moved out of `routes/auth.js` into `src/authToken.js` so the switch
+endpoint can re-issue without importing a router. `/api/auth/refresh` carries
+the claim across, or an admin inspecting a licensee is silently sent home the
+first time the client refreshes.
+
+The audit row is filed under the admin's **home** organisation, never the
+tenant entered, which is what makes it readable by October and invisible to the
+licensee inspected, under the ordinary policy with no special case. Filing it
+under the target would have shown a licensee exactly when they were looked at.
+A switch straight from one licensee to another is why the insert runs inside
+`runForOrganisation(home, ...)` rather than the current context.
+
+### Not built yet
+
+The tenant picker. `GET /api/platform/organisations` returns what one needs
+(the list, the home id, the current target). **Run ux-critic before building
+that screen**, and treat "which tenant am I in" as the hard part: an admin who
+forgets they are inside a licensee will eventually write something there.

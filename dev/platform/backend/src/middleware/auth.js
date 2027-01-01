@@ -44,9 +44,47 @@ async function authenticate(req, res, next) {
     const value = payload.id || payload.username;
     // identityQuery, not query: this runs before the context exists, and is
     // the lookup that establishes it. See migration 276.
-    const { rows } = await pool.identityQuery(`SELECT id, username, role, organisation_id, can_use_visualise, composition_editor FROM users WHERE ${where}`, [value]);
+    const { rows } = await pool.identityQuery(`SELECT id, username, role, organisation_id, can_use_visualise, composition_editor, is_platform_admin FROM users WHERE ${where}`, [value]);
     if (!rows[0]) return res.status(401).json({ error: 'User no longer exists' });
-    req.user = { id: rows[0].id, username: rows[0].username, role: rows[0].role, organisation_id: rows[0].organisation_id, can_use_visualise: rows[0].can_use_visualise, composition_editor: rows[0].composition_editor };
+
+    // Act-as. A platform admin can run a request inside another tenant, one
+    // tenant at a time. Row-level security is untouched: the context still
+    // holds exactly one organisation, so all 208 policies apply to the
+    // borrowed tenant exactly as they do to the admin's own. This is a change
+    // of which tenant, never a widening to several.
+    //
+    // The claim is read from the verified token, not from a header, because
+    // the only way to get a token carrying it is the switch endpoint, and that
+    // endpoint writes the audit row. A claim that could be set client-side
+    // would make the log bypassable and therefore worthless.
+    //
+    // is_platform_admin is re-read here on every request, like role above, so
+    // revoking it takes effect at once instead of when the token expires.
+    let actingAs = null;
+    if (payload.act_as && rows[0].is_platform_admin) {
+      const { rows: target } = await pool.identityQuery(
+        'SELECT id FROM organisations WHERE id = $1 AND is_active = TRUE', [payload.act_as]);
+      if (target.length) actingAs = target[0].id;
+    }
+
+    // organisation_id is set to the tenant actually in force, not the admin's
+    // own, so that anything reading req.user.organisation_id agrees with what
+    // the database will return. The home organisation stays available for the
+    // audit trail and for the return-home switch. A stale or revoked claim
+    // falls back to the admin's own tenant rather than erroring: showing a
+    // platform admin their own data is never wrong, and a 403 here would lock
+    // a demoted user out of an app they are still entitled to use.
+    req.user = {
+      id: rows[0].id,
+      username: rows[0].username,
+      role: rows[0].role,
+      organisation_id: actingAs || rows[0].organisation_id,
+      home_organisation_id: rows[0].organisation_id,
+      is_platform_admin: rows[0].is_platform_admin,
+      acting_as: !!actingAs,
+      can_use_visualise: rows[0].can_use_visualise,
+      composition_editor: rows[0].composition_editor,
+    };
   } catch {
     return res.status(500).json({ error: 'Auth lookup failed' });
   }

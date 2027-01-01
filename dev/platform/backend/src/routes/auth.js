@@ -1,33 +1,10 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const { authenticate } = require('../middleware/auth');
 const users = require('../services/users');
 
+const { issueToken, tokenCookieOptions, TOKEN_TTL_SECONDS } = require('../authToken');
+
 const router = express.Router();
-
-const TOKEN_TTL_SECONDS = 86400; // 24h, matches the JWT expiry
-
-// httpOnly so page scripts can't read the session token (defence-in-depth
-// against XSS); SameSite=Lax so it isn't sent on cross-site POST/fetch (CSRF
-// protection) while same-origin SPA calls still carry it; Secure in production
-// (HTTPS only). Path=/ so it covers the whole API.
-function tokenCookieOptions() {
-  return {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: TOKEN_TTL_SECONDS * 1000,
-  };
-}
-
-function issueToken(user) {
-  return jwt.sign(
-    { id: user.id, username: user.username, role: user.role },
-    process.env.JWT_SECRET,
-    { expiresIn: '24h' }
-  );
-}
 
 router.post('/login', async (req, res) => {
   const { username, password } = req.body;
@@ -48,7 +25,12 @@ router.post('/login', async (req, res) => {
 });
 
 router.post('/refresh', authenticate, (req, res) => {
-  res.cookie('token', issueToken(req.user), tokenCookieOptions());
+  // Carry the act-as claim across a refresh. Without this a platform admin
+  // inspecting a licensee is silently returned to their own tenant the first
+  // time the client refreshes, mid-session and with no indication why.
+  res.cookie('token',
+    issueToken(req.user, req.user.acting_as ? req.user.organisation_id : null),
+    tokenCookieOptions());
   res.json({ expiresIn: TOKEN_TTL_SECONDS });
 });
 

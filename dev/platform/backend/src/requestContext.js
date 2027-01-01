@@ -19,8 +19,10 @@ const { AsyncLocalStorage } = require('async_hooks');
 const storage = new AsyncLocalStorage();
 
 // Run fn inside a tenant context. `organisationId` null means unscoped, which
-// is only legitimate for boot-time work and for a super admin acting across
-// tenants — never for a normal request.
+// is only legitimate for boot-time work and for the five platform-scoped cron
+// jobs — never for a normal request. A platform admin acting as another tenant
+// does NOT come through here unscoped: act-as swaps which organisation the
+// context holds, so it is always exactly one.
 function runWith(ctx, fn) {
   return storage.run({ organisationId: null, userId: null, role: null, dbClient: null, ...ctx }, fn);
 }
@@ -52,11 +54,16 @@ function dbClient() {
   return ctx ? ctx.dbClient : null;
 }
 
-function isSuperAdmin() {
-  const ctx = storage.getStore();
-  return !!ctx && ctx.role === 'super_admin';
-}
+// There was an isSuperAdmin() here, checking ctx.role === 'super_admin'. It
+// was called by nothing and could never return true: users.role is a Postgres
+// enum of admin, viewer and client, so that value cannot be stored. It also
+// had the design wrong. Platform admin is not a role within a tenant; roles
+// belong to the tenant and a licensee's own admin manages them, so a platform
+// power reachable by editing a role would be escalation by design. It is
+// users.is_platform_admin instead, and middleware/auth.js uses it to choose
+// WHICH organisation the context holds, never to hold more than one.
+// Removed 1 Jan 2027, with migration 280.
 
 module.exports = {
-  runWith, current, organisationId, requireOrganisationId, dbClient, isSuperAdmin,
+  runWith, current, organisationId, requireOrganisationId, dbClient,
 };
