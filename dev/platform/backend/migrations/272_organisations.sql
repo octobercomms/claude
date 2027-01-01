@@ -20,11 +20,11 @@ CREATE TABLE IF NOT EXISTS organisations (
   logo_url      TEXT,
   accent_colour VARCHAR(9),
 
-  -- Commercial. The keys stay ours and usage is sold on, so a licensee needs a
-  -- ceiling: without one, a tenant can spend four figures of our AI credit in a
-  -- weekend and we learn about it from the card statement. Null means no cap,
-  -- which is correct for October itself and wrong for everyone else.
-  monthly_spend_cap_usd NUMERIC(10, 2),
+  -- No spend cap column, deliberately. Each licensee brings their own provider
+  -- keys, so they are billed directly by Anthropic, HeyGen and the rest and we
+  -- never carry their cost. That removes the need for caps, usage billing and
+  -- chasing an overspend, and it makes an install inert until its keys are in:
+  -- a tenant with no keys can do nothing rather than spend on our account.
 
   is_active     BOOLEAN NOT NULL DEFAULT TRUE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
