@@ -15,8 +15,6 @@
 // This file is the canonical copy; see docs/omi/new-instance-runbook.md.
 //
 // Env (set in /opt/omi-watchdog/watchdog.env):
-//   PEER_NAME   label for the other box, e.g. "Caro"
-//   PEER_URL    its health endpoint, e.g. https://carotemp.octobercomms.com/api/health
 //   SELF_NAME   label for this box, used in the subject line
 //   ALERT_EMAIL where alerts go, if not already in the backend's .env
 //   WATCHDOG_SMTP_HOST / _PORT / _USER / _PASS   optional, and preferred:
@@ -58,9 +56,16 @@ function readEnvFile(file) {
 
 const env = { ...readEnvFile(path.join(BACKEND, '.env')), ...readEnvFile('/opt/omi-watchdog/watchdog.env') };
 const SELF_NAME = process.env.SELF_NAME || env.SELF_NAME || require('os').hostname();
-const PEER_NAME = process.env.PEER_NAME || env.PEER_NAME || '';
-const PEER_URL = process.env.PEER_URL || env.PEER_URL || '';
 const ALERT_EMAIL = process.env.ALERT_EMAIL || env.ALERT_EMAIL || '';
+
+// Cross-box peer checking was removed on 1 January 2027. Corbel runs as one
+// hosted install with many logins, so there is no second box to watch, and a
+// peer URL pointing at a deleted server would report failure forever.
+//
+// Worth being honest about what this watchdog cannot do: it runs ON the box, so
+// it cannot tell anyone the box has died. That is the failure that matters most
+// and the one case this design misses. An external monitor covers it; until one
+// is pointed at the app, a box that goes down reports nothing at all.
 
 // ─── CHECKS ───────────────────────────────────────────────────────────────
 function httpOk(url, timeoutMs = 10000) {
@@ -200,7 +205,6 @@ function saveState(state) {
   results[`${SELF_NAME} app`] = await httpOk(LOCAL_URL);
   results[`${SELF_NAME} disk`] = diskCheck();
   results[`${SELF_NAME} backup`] = backupCheck();
-  if (PEER_URL) results[`${PEER_NAME || 'peer'} reachable`] = await httpOk(PEER_URL, 15000);
 
   const previous = loadState();
   const next = {};
