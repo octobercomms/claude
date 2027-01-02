@@ -1364,10 +1364,19 @@ button.smap-node:focus-visible { outline: var(--border-w) solid var(--text); out
   border-bottom: 1px solid var(--sidebar-border);
 }
 .app-nav-brand img { width: 50%; height: auto; display: block; }
+/* The product name, which has to read as a wordmark and not as a nav row.
+   It used to be two lines ("Marketing / Intelligence"), and the block shape
+   was doing all the work: at --fs-title/400 it is the same size, the same
+   weight and a 2px-different left edge from an inactive nav link directly
+   below it, so as one short word it read as a greyed-out "Corbel+" menu item.
+   24/700 against the list's 18/400 is a two-step hierarchy that cannot be
+   misread. The gap comes down with it: 20px of air introducing an 18px line
+   is taller than the line, so the name floated free of the mark above it
+   instead of belonging to it. */
 .app-nav-brand .brand-sub {
-  font-size: var(--fs-title); color: var(--sidebar-fg);
-  margin-top: var(--s5);
-  letter-spacing: 0.3px; font-weight: 400;
+  font-size: var(--fs-section); color: #fff;
+  margin-top: var(--s3);
+  letter-spacing: -0.2px; font-weight: var(--fw-h1); line-height: 1;
 }
 .app-nav-list {
   list-style: none; padding: var(--s3) 0; margin: 0; flex: 1;
