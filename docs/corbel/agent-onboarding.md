@@ -161,10 +161,14 @@ One expert briefing across the whole account, in **Data → Strategist**:
 
 ## 9. Open threads (as of 2026-08-18)
 
-- **TLS:** `omi.octobercomms.com` + `shopify-app.octobercomms.com` renewals fail
-  on a stale 20i `AAAA` record; delete it in my.20i.com before **7 Sep**. Also
-  set `TLS_MONITOR_DOMAINS` in the live backend `.env` to arm the new daily
-  cert-expiry alert (`services/tlsMonitor.js`). Full runbook:
+- **TLS:** `omi.octobercomms.com` + `shopify-app.octobercomms.com` **expired on
+  7 Sep 2026** and were still expired when checked on 2 Jan 2027. The cause is a
+  stale 20i `AAAA` record; the fix is still one DNS deletion in my.20i.com. The
+  daily cert-expiry alert did not warn anyone, for two reasons now fixed in the
+  repo but needing the same edit on the live box: `ALERT_EMAIL` was a mailbox
+  that does not exist, and `TLS_MONITOR_DOMAINS` was never set in the live
+  `.env`, so the watch only ever looked at `platform.octobercomms.com`. Full
+  runbook, with why the prevention failed:
   `docs/corbel/tls-cert-incident-2026-08.md`.
 - The Strategist is new — expect prompt-tuning and follow-ups (e.g. turning a
   chat thread into a client update) as the user uses it for real.

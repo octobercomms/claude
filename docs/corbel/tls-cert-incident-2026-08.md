@@ -1,7 +1,14 @@
 # TLS certificate incident & renewal runbook — Aug 2026
 
-**Status:** platform ✅ fixed · omi + shopify-app ⏳ one DNS edit outstanding
-**Deadline:** omi & shopify-app certs expire **2026-09-07** — must be renewed before then.
+**Status:** platform ✅ fixed · omi + shopify-app ❌ **EXPIRED 2026-09-07** — the
+deadline below passed and nothing stopped it.
+
+> **Read this before the rest.** When this document was written the deadline was
+> four weeks away and the fix was one DNS edit. The edit was never made. Both
+> certificates expired on schedule and were still expired when found on
+> **2 Jan 2027**, nearly four months later. The checklist at the bottom is
+> therefore not a plan that is pending; it is a plan that failed, and the
+> reasons it failed are in "Why nothing warned us" below.
 
 ---
 
@@ -23,9 +30,9 @@ VPS were failing to renew, for two different reasons.
 ### The three certs
 | Domain | Renewal problem | Status now |
 |---|---|---|
-| `platform.octobercomms.com` | renewal was set to the **standalone** authenticator, which tries to bind port 80 — but nginx already holds 80, so it failed every time and the cert expired | ✅ **Fixed** — see below. Valid to **2026-11-16**, renews hands-free |
-| `omi.octobercomms.com` | stale **AAAA (IPv6)** record → LE validates over IPv6 → 404 | ⏳ **Outstanding** — valid to 2026-09-07 |
-| `shopify-app.octobercomms.com` | same stale AAAA as omi | ⏳ **Outstanding** — valid to 2026-09-07 |
+| `platform.octobercomms.com` | renewal was set to the **standalone** authenticator, which tries to bind port 80 — but nginx already holds 80, so it failed every time and the cert expired | ✅ **Fixed.** Has renewed since. As of 2 Jan 2027 valid to **2027-04-02** and now covers `corbel.plus` and `www.corbel.plus` too |
+| `omi.octobercomms.com` | stale **AAAA (IPv6)** record → LE validates over IPv6 → 404 | ❌ **Expired 2026-09-07**, still expired 2 Jan 2027 |
+| `shopify-app.octobercomms.com` | same stale AAAA as omi | ❌ **Expired 2026-09-07**, still expired 2 Jan 2027 |
 
 ---
 
@@ -90,6 +97,43 @@ certbot renew && systemctl reload nginx
 
 ---
 
+## Why nothing warned us (found 2 Jan 2027)
+
+The prevention below shipped and ran. It still failed, for two independent
+reasons, either of which alone was enough.
+
+**1. The alert went to a mailbox that does not exist.** `ALERT_EMAIL` was
+`daniel@octobercomms.com`. October's address is `hello@octobercomms.com`. The
+monitor opened its handshake, read an expiring certificate, composed the warning
+and sent it nowhere. Nothing errored — which is the whole problem. A dead
+recipient makes a system report itself healthy, because from the sender's side
+the send succeeded and silence reads as nothing wrong. The same dead address was
+in `deploy.sh`'s certbot `-m` flag until 2 Jan 2027.
+
+`ALERT_EMAIL` is not one alert. `utils/mailConfig.alertRecipient()` resolves it
+for the spend check, the error digest, the media desk digest, the pipeline alert
+and this TLS watch. One wrong address silenced all five.
+
+**2. The last checklist item was never done.** Without `TLS_MONITOR_DOMAINS` the
+watch defaults to the `PLATFORM_URL` host alone, so it only ever looked at
+`platform.octobercomms.com` — the one certificate that was already fixed. The
+two that were broken were never watched.
+
+Both are now guarded in CI by `backend/tests/alert-mailbox.test.js`: it fails on
+any octobercomms address in config that is not a real mailbox, on `ALERT_EMAIL`
+being absent or empty, and on any hostname on the 443 block that
+`TLS_MONITOR_DOMAINS` does not list. That third assertion failed the moment it
+was written, because `corbel.plus` had been added to `server_name` hours earlier
+and not to the watch list.
+
+**The AAAA fault recurred.** On 2 Jan 2027 `corbel.plus` would not validate for
+the same reason: an AAAA record pointing at `2a07:7800::138`, the same 20i
+shared-hosting range as the `::127` below. Deleting it fixed the challenge
+within minutes of the DNS cache clearing. When a hostname moves to Hetzner,
+the AAAA is the record that gets left behind.
+
+---
+
 ## Prevention already shipped
 
 **PR #1176 (merged)** adds a daily **TLS-expiry watch** to the backend
@@ -113,12 +157,13 @@ defaults to watching just the `PLATFORM_URL` host.
 
 ---
 
-## Next-session checklist
+## Checklist — unchanged since Aug 2026, still the work (4 months overdue)
 - [ ] my.20i.com → delete `AAAA` for `omi` and `shopify-app` (value `2a07:7800::127`)
 - [ ] `dig +short AAAA … @ns1.stackdns.com` returns empty for both
 - [ ] `certbot renew --cert-name omi… --dry-run` and shopify-app → success
 - [ ] `certbot renew && systemctl reload nginx`
-- [ ] Set `TLS_MONITOR_DOMAINS` in the live backend `.env` + `pm2 reload october-platform --update-env`
+- [ ] Set `TLS_MONITOR_DOMAINS` in the live backend `.env` + `pm2 reload october-platform --update-env` — **this is the item that was skipped**; the repo's `.env.example` now also lists `corbel.plus` and `www.corbel.plus`
+- [ ] Confirm `ALERT_EMAIL` on the live box is `hello@octobercomms.com`, not the dead `daniel@` address
 - [ ] (Optional) confirm the auto-renew timer is alive: `systemctl list-timers '*certbot*'`
 
 ---
