@@ -40,7 +40,7 @@ export default function Auth() {
           <Form method="post">
             <FormLayout>
               <Text variant="headingMd" as="h2">
-                Log in to Corbel
+                Log in to Corbel+
               </Text>
               <TextField
                 type="text"

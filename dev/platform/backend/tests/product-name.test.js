@@ -299,5 +299,74 @@ check('12. and the app still recognises its own old hostname', () => {
   }
 });
 
+check('13. the Shopify app a merchant installs says Corbel+ too', () => {
+  // Assertion 9 records that this guard scanned dev/platform only and so gave
+  // the rename a clean bill while the WordPress plugin was still wrong. The
+  // Shopify app was wrong in the same way and for the same reason: nothing
+  // looked at it. Found 2 Jan 2027, with "Corbel" as the listed app name, one
+  // card reading "securely to Corbel" and the very next paragraph reading
+  // "October MI never writes to your store", and every URL in the config
+  // pointing at omi.octobercomms.com, a host retired earlier that day.
+  //
+  // This is a merchant-facing surface: the name here appears in the Shopify
+  // App Store listing and in the admin of a store that is not ours.
+  const APP = path.join(__dirname, '..', '..', '..', 'october-mi-shopify');
+  const files = walk(path.join(APP, 'app'), ['.jsx', '.js']);
+  assert.ok(files.length > 5, `expected to scan the Shopify app, found ${files.length} files`);
+
+  const hits = [];
+  for (const f of files) {
+    const body = stripComments(read(f));
+    for (const [re, label] of STALE) {
+      if (re.test(body)) hits.push(`${path.relative(APP, f)}: ${label}`);
+    }
+  }
+  assert.deepStrictEqual(hits, [], `stale product name in the Shopify app:\n  ${hits.join('\n  ')}`);
+
+  // The plus, in every string a merchant reads. X-Corbel-* request headers are
+  // stripped first: those are parsed, not read, and keep the bare name.
+  const bare = [];
+  for (const f of files) {
+    const body = stripComments(read(f)).replace(/X-Corbel-[\w-]+/g, '');
+    if (/\bCorbel\b(?!\+)/.test(body)) bare.push(path.relative(APP, f));
+  }
+  assert.deepStrictEqual(bare, [],
+    `these say "Corbel" without the plus in a string a merchant reads: ${bare.join(', ')}`);
+
+  // "October" standing in for the product, which the STALE list cannot catch
+  // because "October Communications" is a real company name and legitimate in
+  // its own right. Seven of these were live: "your October dashboard", "your
+  // October account", "Open your October dashboard". On a licensee's store
+  // that is the wrong product AND the wrong agency, in front of their
+  // merchant. The publisher field in package.json is the one place the agency
+  // name belongs, and is not scanned here.
+  //
+  // One of the seven wrapped across a line break, so a per-line grep would
+  // have missed it. This reads the whole file.
+  const october = [];
+  for (const f of files) {
+    const body = stripComments(read(f));
+    if (/\bOctober\b/.test(body)) october.push(path.relative(APP, f));
+  }
+  assert.deepStrictEqual(october, [],
+    `these name October to a merchant, where the product is Corbel+ and the ` +
+    `agency may not even be ours: ${october.join(', ')}`);
+
+  // The listing name itself, which is the one a merchant sees before installing.
+  const toml = read(path.join(APP, 'shopify.app.toml'));
+  assert.match(toml, /^name = "Corbel\+"$/m, 'the Shopify app is not listed as Corbel+');
+
+  // And no URL may point at a host we have retired. omi.octobercomms.com was
+  // deleted on 2 Jan 2027; a config still naming it is an app that cannot load.
+  assert.ok(!/omi\.octobercomms\.com/.test(toml),
+    'the Shopify config still points at omi.octobercomms.com, which no longer resolves');
+
+  // The identifier the platform authenticates this app by, which must NOT gain
+  // a plus: the backend matches it byte for byte.
+  const server = read(path.join(APP, 'app', 'utils', 'platform.server.js'));
+  assert.ok(/"X-Corbel-Signature"/.test(server),
+    'the signature header was renamed, which breaks pairing against the platform');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

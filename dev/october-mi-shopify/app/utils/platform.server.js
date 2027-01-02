@@ -9,7 +9,7 @@ export const WEBHOOK_ENDPOINT = "/api/shopify-app/webhook";
 
 /**
  * Sign a JSON-serialisable body with the shared forwarding secret so the
- * October MI platform can verify the request originated from this app.
+ * The Corbel+ platform can verify the request originated from this app.
  * Returns the canonical JSON string and its hex HMAC-SHA256 signature.
  */
 export function signPayload(payload) {
@@ -72,7 +72,7 @@ export async function forwardWebhook({ shop, topic, apiVersion, payload }) {
 }
 
 /**
- * Submit a pairing request when a merchant enters their October MI token.
+ * Submit a pairing request when a merchant enters their Corbel+ token.
  * The platform validates the token, links the shop to the client account,
  * and returns the resolved client id / name.
  */

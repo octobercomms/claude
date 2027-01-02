@@ -1,4 +1,9 @@
-# nginx vhost for omi.octobercomms.com
+# nginx vhost for the Corbel+ Shopify app.
+#
+# SUPERSEDED 2 Jan 2027: this was written for omi.octobercomms.com, whose site
+# and certificate were removed that day after expiring on 2026-09-07. The
+# Shopify listing was rejected, so there is nothing to serve until the rebuild.
+# Kept for the proxy and header shape; substitute the real hostname then.
 #
 # Copy this file to:
 #   /etc/nginx/sites-available/omi.octobercomms.com

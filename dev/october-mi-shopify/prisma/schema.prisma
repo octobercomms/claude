@@ -1,7 +1,7 @@
-// Prisma schema for the October Marketing Intelligence Shopify app.
+// Prisma schema for the Corbel+ Shopify app.
 // The Session model is the standard Shopify session store consumed by
 // @shopify/shopify-app-session-storage-prisma. The StorePairing model
-// records the link between a shop and its October MI client account.
+// records the link between a shop and its Corbel+ client account.
 
 generator client {
   provider = "prisma-client-js"
@@ -9,7 +9,7 @@ generator client {
 
 datasource db {
   // SQLite for local dev. Switch the provider + DATABASE_URL to
-  // postgresql for the omi.octobercomms.com deployment.
+  // postgresql for the corbel.plus deployment.
   provider = "sqlite"
   url      = env("DATABASE_URL")
 }
@@ -32,7 +32,7 @@ model Session {
   emailVerified Boolean?  @default(false)
 }
 
-// Local record of the pairing between a Shopify shop and an October MI client.
+// Local record of the pairing between a Shopify shop and a Corbel+ client.
 // Populated when the merchant submits their pairing token and the platform
 // confirms the link. Cleared on app uninstall / shop redaction.
 model StorePairing {

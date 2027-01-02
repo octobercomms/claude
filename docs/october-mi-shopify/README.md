@@ -1,11 +1,11 @@
-# Corbel — Shopify app
+# Corbel+ — Shopify app
 
 An embedded Shopify admin app that connects a merchant's store to their
-**Corbel** (Corbel) account and streams real-time commerce
+**Corbel+** account and streams real-time commerce
 signals — orders, refunds, customers, products, inventory, theme publishes and
-abandoned checkouts — to the October platform.
+abandoned checkouts — to the Corbel+ platform.
 
-This is **Surface 2** of Corbel (the Shopify equivalent of the WordPress lead
+This is **Surface 2** of Corbel+ (the Shopify equivalent of the WordPress lead
 capture plugin). The code lives in `dev/october-mi-shopify/`; these docs live in
 `docs/october-mi-shopify/`.
 
@@ -15,7 +15,7 @@ capture plugin). The code lives in `dev/october-mi-shopify/`; these docs live in
   template (Remix + Polaris + App Bridge).
 - **Read-only**: it requests only read scopes and never writes to the store.
 - **Pairing-based**: after install, the merchant pastes a 24-character pairing
-  token from their October dashboard — the same uniform UX as the Corbel WordPress
+  token from their Corbel+ dashboard — the same uniform UX as the Corbel+ WordPress
   plugin — to link the store to their client account.
 - **Webhook-driven**: store activity is forwarded to the platform in real time
   via HMAC-verified webhooks.
@@ -73,8 +73,7 @@ npm run start
 
 1. Merchant installs the app from the App Store listing → standard Shopify OAuth
    (token exchange) runs via the template auth routes.
-2. The embedded admin (`/app`) shows **"Pair this store with your October
-   Marketing Intelligence account"** with a single 24-character pairing-token
+2. The embedded admin (`/app`) shows **"Pair this store with your Corbel+ account"** with a single 24-character pairing-token
    input.
 3. On submit, the app POSTs
    `{ shop_domain, access_token, pairing_token }` to
@@ -140,16 +139,19 @@ data-request/redact are primarily relays; `shop/redact` performs local cleanup.
 
 ## Deployment target
 
-- Host: **`omi.octobercomms.com`** (the `application_url` /
-  `redirect_urls` in `shopify.app.toml`).
+- Host: **`corbel.plus`** (the `application_url` / `redirect_urls` in
+  `shopify.app.toml`). This was `omi.octobercomms.com` until 2 Jan 2027, when
+  that site and its certificate were removed from the box after expiring
+  unnoticed on 2026-09-07. Nothing is served there now.
 - Distribution: **public Shopify App Store** listing
   (`distribution = AppDistribution.AppStore`).
 - Session store: switch the Prisma datasource to PostgreSQL and set
   `DATABASE_URL` accordingly. A `Dockerfile` is included for containerised
   deploys (`npm run docker-start` runs migrations then serves).
 
-> Infra provisioning for `omi.octobercomms.com` is documented only; it is
-> not provisioned by this repo.
+> Infra provisioning is documented only; it is not provisioned by this repo.
+> And there is nothing to provision yet: Shopify rejected the listing, so this
+> app is a rebuild scheduled for later in 2027. See `STATUS.md`.
 
 ## Out of scope (v1)
 

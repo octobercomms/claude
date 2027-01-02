@@ -20,11 +20,11 @@ export default function Index() {
   return (
     <div className={styles.index}>
       <div className={styles.content}>
-        <h1 className={styles.heading}>Corbel</h1>
+        <h1 className={styles.heading}>Corbel+</h1>
         <p className={styles.text}>
-          Connect your Shopify store to Corbel for
+          Connect your Shopify store to Corbel+ for
           real-time commerce signals across orders, customers, products and
-          inventory — all feeding your October dashboard.
+          inventory — all feeding your Corbel+ dashboard.
         </p>
         {showForm && (
           <Form className={styles.form} method="post" action="/auth/login">
