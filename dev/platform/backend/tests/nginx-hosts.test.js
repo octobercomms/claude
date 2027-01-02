@@ -102,6 +102,25 @@ check('5. deploy.sh issues certificates the way renewal expects', () => {
   assert.ok(/mkdir -p \/var\/www\/certbot/.test(deploy), 'deploy.sh never creates the webroot');
 });
 
+check('6. certbot registers a mailbox that exists', () => {
+  // The expiry warnings Let's Encrypt sends, and the only notice that a
+  // renewal has stopped working, go to this address. deploy.sh was written
+  // with daniel@octobercomms.com, which is not a mailbox — so the one warning
+  // before a certificate lapses would have bounced into nothing.
+  //
+  // Pinned rather than merely spell-checked, because nothing about a wrong
+  // address fails at deploy time: certbot accepts any syntactically valid
+  // mail address, and the cost only appears ninety days later.
+  const deploy = fs.readFileSync(path.join(__dirname, '..', '..', 'deploy.sh'), 'utf8')
+    .split('\n').map(l => l.replace(/#.*/, '')).join('\n');
+  const addrs = [...deploy.matchAll(/-m\s+(\S+@\S+)/g)].map(m => m[1]);
+  assert.ok(addrs.length > 0, 'deploy.sh runs certbot with no -m contact at all');
+  for (const a of addrs) {
+    assert.strictEqual(a, 'hello@octobercomms.com',
+      `certbot would register ${a}; October's mailbox is hello@octobercomms.com`);
+  }
+});
+
 check('6. the deploy scripts are executable in git, not just on the box', () => {
   // update.sh ends with `git reset --hard origin/main`, so the file mode comes
   // from the repository. Both scripts were committed 100644, which means

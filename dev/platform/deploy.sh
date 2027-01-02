@@ -80,7 +80,7 @@ nginx -t && systemctl reload nginx
 # fresh box corbel.plus may not have DNS yet. Losing the platform certificate
 # over that is not a trade worth making.
 certbot certonly --webroot -w /var/www/certbot -d platform.octobercomms.com \
-  --non-interactive --agree-tos -m daniel@octobercomms.com --keep-until-expiring
+  --non-interactive --agree-tos -m hello@octobercomms.com --keep-until-expiring
 
 # 12. PM2 — launched via ecosystem.config.js so the process inherits
 # TZ=Europe/London (otherwise scheduler.js crons fire an hour late
