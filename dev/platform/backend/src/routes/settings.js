@@ -9,7 +9,8 @@ const { encrypt, decrypt } = require('../utils/encryption');
 // so the ReferenceError was swallowed and the setting silently fell back to
 // its default. A stored AI_DAILY_ALERT_USD or PRESS_WARM_ALERTS has therefore
 // never been read.
-const { getSetting } = require('../utils/settings');
+const { getSetting, setOrgSetting, isPlatformKey } = require('../utils/settings');
+const ctx = require('../requestContext');
 const nodemailer = require('nodemailer');
 const dataforseo = require('../connectors/dataforseo');
 const flaresolverr = require('../services/flaresolverr');
@@ -154,11 +155,22 @@ router.use(requireAdmin);
 // GET masked settings (•••• if set)
 router.get('/platform-keys', async (req, res) => {
   try {
-    const result = await db.query('SELECT key FROM platform_settings');
-    const saved = new Set(result.rows.map(r => r.key));
+    // The badge has to come from whichever table getSetting() will read, or it
+    // lies. It used to read platform_settings for every key, so a tenant key
+    // showed "Set" while getSetting() returned null for that tenant: the field
+    // appeared saved and the feature stayed dead. Proven with the real
+    // getSetting before this was changed.
+    const orgId = ctx.organisationId();
+    const platform = new Set((await db.query('SELECT key FROM platform_settings')).rows.map(r => r.key));
+    const mine = new Set(orgId
+      ? (await db.query('SELECT key FROM organisation_settings WHERE organisation_id = $1', [orgId])).rows.map(r => r.key)
+      : []);
     const settings = {};
     for (const key of SETTINGS_KEYS) {
-      settings[key] = saved.has(key) ? '••••••••' : (process.env[key] ? '••••••••' : '');
+      const set = isPlatformKey(key)
+        ? (platform.has(key) || !!process.env[key])
+        : mine.has(key);
+      settings[key] = set ? '••••••••' : '';
     }
     res.json(settings);
   } catch (err) {
@@ -218,20 +230,35 @@ router.get('/workspace-links', async (req, res) => {
 // GET revealed settings (decrypted values)
 router.get('/platform-keys/values', async (req, res) => {
   try {
-    const result = await db.query('SELECT key, value FROM platform_settings');
+    // This route hands back DECRYPTED secrets, so it has to answer per
+    // tenant. It used to read platform_settings for every key and fill the
+    // rest from process.env, which on a licensee's screen is the platform's
+    // own vault: October's provider keys, in their browser, admin-only within
+    // their own tenant but not ours. A tenant sees its own keys; the
+    // platform's are for a platform admin.
+    const orgId = ctx.organisationId();
     const settings = {};
-    for (const row of result.rows) {
-      try {
-        settings[row.key] = decrypt(JSON.parse(row.value)) || '';
-      } catch {
-        settings[row.key] = '';
+
+    function decryptInto(rows) {
+      for (const row of rows) {
+        try { settings[row.key] = decrypt(JSON.parse(row.value)) || ''; }
+        catch { settings[row.key] = ''; }
       }
     }
-    // Fill in env vars for keys not in DB
-    for (const key of SETTINGS_KEYS) {
-      if (!settings[key] && process.env[key]) settings[key] = process.env[key];
-      if (!settings[key]) settings[key] = '';
+
+    if (orgId) {
+      decryptInto((await db.query(
+        'SELECT key, value FROM organisation_settings WHERE organisation_id = $1', [orgId])).rows);
     }
+    if (req.user && req.user.is_platform_admin) {
+      const platform = (await db.query('SELECT key, value FROM platform_settings')).rows
+        .filter(r => isPlatformKey(r.key));
+      decryptInto(platform);
+      for (const key of SETTINGS_KEYS) {
+        if (!settings[key] && isPlatformKey(key) && process.env[key]) settings[key] = process.env[key];
+      }
+    }
+    for (const key of SETTINGS_KEYS) if (!settings[key]) settings[key] = '';
     res.json(settings);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -247,10 +274,36 @@ router.post('/platform-keys', async (req, res) => {
   try {
     const updates = [];
     const cleared = [];
+    // Tenant keys sent by a caller with no tenant context. Reported rather
+    // than silently dropped, for the same reason `ignored` is.
+    const noTenant = [];
     for (const key of SETTINGS_KEYS) {
       if (!Object.prototype.hasOwnProperty.call(req.body, key)) continue;
       const val = req.body[key];
       if (val === '••••••••') continue;
+
+      // A tenant's own key goes to that tenant's row, which is the only place
+      // getSetting() looks for it inside a request. Writing it to
+      // platform_settings, as this loop used to for every key, meant a
+      // licensee's key never reached the app AND became the value every
+      // cron and boot path read, through the process.env write below.
+      // Both were measured before this split existed.
+      if (!isPlatformKey(key)) {
+        const orgId = ctx.organisationId();
+        if (!orgId) { noTenant.push(key); continue; }
+        if (val === '' || val === null) {
+          await db.query('DELETE FROM organisation_settings WHERE organisation_id = $1 AND key = $2', [orgId, key]);
+          cleared.push(key);
+        } else {
+          await setOrgSetting(orgId, key, val);
+          updates.push(key);
+        }
+        // Deliberately NOT process.env: that is one variable for the whole
+        // process, so a tenant writing it would hand their credential to
+        // every other tenant's cron.
+        continue;
+      }
+
       if (val === '' || val === null) {
         await db.query('DELETE FROM platform_settings WHERE key = $1', [key]);
         delete process.env[key];
@@ -284,7 +337,8 @@ router.post('/platform-keys', async (req, res) => {
     // error rather than a success toast.
     const ignored = Object.keys(req.body || {}).filter(k => !SETTINGS_KEYS.includes(k));
     if (ignored.length) console.warn(`[settings] ignored unknown keys: ${ignored.join(', ')}`);
-    res.json({ updated: updates, cleared, ignored });
+    if (noTenant.length) console.warn(`[settings] no tenant context, not saved: ${noTenant.join(', ')}`);
+    res.json({ updated: updates, cleared, ignored, noTenant });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -228,6 +228,17 @@ export default function SettingsPage() {
         });
         return;
       }
+      // A tenant's own key needs to know which tenant, and the request had no
+      // organisation on it. Same class of bug as `ignored` above: it would
+      // otherwise report Saved over a value that went nowhere.
+      if (saved?.noTenant?.length) {
+        setSectionResult({
+          title: group.title,
+          ok: false,
+          message: `Not saved: ${saved.noTenant.join(', ')}. ${saved.noTenant.length === 1 ? 'This key belongs' : 'These keys belong'} to an organisation and the request had none.`,
+        });
+        return;
+      }
       const fresh = await api.get('/settings/platform-keys');
       setValues(fresh);
       setInitialValues(fresh);
