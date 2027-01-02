@@ -71,17 +71,32 @@ every challenge lands on the old 20i host and returns **404**.
 - The stale AAAA also means IPv6 traffic from real users to omi/shopify is
   currently broken (routed to the dead 20i host).
 
-### Fix — delete the two AAAA records in 20i (web panel, not the server)
-1. Log in at **my.20i.com**.
-2. **Manage Hosting** → the package holding `octobercomms.com` (or **Domains** →
-   `octobercomms.com`) → **DNS** → **Manage DNS**.
-3. In the **AAAA** section, delete the rows for **`omi`** and **`shopify-app`**
-   (both value `2a07:7800::127`). Leave all `A` records (→ `195.201.149.223`)
-   and everything else alone.
-4. **If they re-appear:** 20i is auto-managing DNS because those subdomains are
-   attached to the 20i hosting package. Open each subdomain's website/hosting
-   settings and detach them from 20i hosting so only the manual `A` record
-   remains.
+### ~~Fix — delete the two AAAA records in 20i~~ — THE RECORDS DO NOT EXIST
+
+**Corrected 2 Jan 2027.** This instruction could never be followed, which is
+the likeliest reason it sat for four months: someone opened the panel, found no
+`omi` or `shopify-app` rows, and had nowhere to go from there.
+
+There are no per-host records for either name, of any type. The zone holds a
+**wildcard**:
+
+    *.octobercomms.com    A
+    *.octobercomms.com    AAAA     ← the 2a07:7800::127 that dig returns
+
+Both hostnames resolve through it. That is also the real reason `platform`
+renews fine, which the section above got backwards: platform has no AAAA
+*because it has its own A record*, and under RFC 4592 a wildcard is suppressed
+for any name with an exact match of any type. Nobody removed platform's AAAA;
+it never had one to remove.
+
+So the fix, had these hosts been worth keeping, was to give each an A record of
+its own pointing at `195.201.149.223` — additive, reversible, and the same
+shape that already protects platform. Deleting the wildcard AAAA would also
+work but is zone-wide, and every octobercomms subdomain without explicit
+records currently reaches dead 20i shared hosting over IPv6, so that deletion
+is worth doing on its own merits rather than as part of a certificate fix.
+
+**Neither was done, because both hosts are being retired instead — see below.**
 
 ### Then confirm and renew (on the server)
 ```bash
@@ -94,6 +109,35 @@ certbot renew --cert-name omi.octobercomms.com --dry-run          # → success
 certbot renew --cert-name shopify-app.octobercomms.com --dry-run  # → success
 certbot renew && systemctl reload nginx
 ```
+
+---
+
+## Outcome: both hosts retired, not renewed (2 Jan 2027)
+
+Shopify **rejected** the connector app's listing, so no merchant was ever
+paired and nothing depended on either hostname. Their certificates had been
+expired since 2026-09-07, and Shopify requires valid TLS on a registered app
+URL, so the app could not have completed an OAuth redirect or received a
+webhook in all that time regardless.
+
+Renewing would have restored a service that was already off, in order to move
+it to corbel.plus later. The app is being rebuilt in 2027 on a corbel.plus
+subdomain with a fresh Shopify registration, so there is nothing to migrate.
+
+- `omi.octobercomms.com` — retire
+- `shopify-app.octobercomms.com` — retire. It had **no functional references
+  anywhere in the codebase**: not in the app, not in the platform, not in any
+  config the code reads. It appeared only in the monitoring list and in this
+  document.
+
+Both dropped from `TLS_MONITOR_DOMAINS`, since watching a host that is meant to
+have no certificate means an alert every morning about nothing.
+
+**Order matters when deleting the certificates.** An nginx site still naming a
+deleted certificate path fails `nginx -t`, and nginx then refuses to reload or
+start — taking the platform down with it. Disable the vhosts first, prove the
+config, then delete. The Shopify app also holds `default_server` on 443, so
+disabling it changes which block catches unmatched hostnames.
 
 ---
 
