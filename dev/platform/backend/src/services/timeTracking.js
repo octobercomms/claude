@@ -208,8 +208,24 @@ async function logManual(userId, { client_id, minutes, hours, entry_date, note }
   return rows[0];
 }
 
-/** Correct an entry. Only the duration, day, note and client are editable. */
-async function updateEntry(id, { minutes, hours, entry_date, note, client_id } = {}) {
+// Correct an entry. Only the duration, day, note and client are editable.
+//
+// `actor` is required and is the caller, because reading and writing were
+// scoped differently in this file until 1 Jan 2027: GET /entries forces the
+// user id server-side for anyone but an admin, and has a comment saying so,
+// while this and deleteEntry took a bare id. Any authenticated person who
+// knew an entry's id could rewrite or delete someone else's logged hours,
+// invoiced ones included. Row-level security kept that inside one tenant; it
+// does not scope by user, and was never meant to.
+//
+// Not a parameter with a default, because a default is how the check goes
+// missing again at the next call site. A non-admin is scoped to their own rows
+// in the WHERE clause rather than checked beforehand, so a miss returns the
+// same 404 as a genuinely absent id and nobody learns whether the entry exists.
+async function updateEntry(id, { minutes, hours, entry_date, note, client_id } = {}, actor) {
+  if (!actor || !actor.id) {
+    throw new Error('updateEntry needs the caller, to scope the write to their own entries');
+  }
   let mins;
   if (minutes != null && minutes !== '') mins = Math.round(Number(minutes));
   else if (hours != null && hours !== '') mins = Math.round(Number(hours) * 60);
@@ -219,14 +235,19 @@ async function updateEntry(id, { minutes, hours, entry_date, note, client_id } =
     e.status = 400;
     throw e;
   }
+  // An admin corrects anyone's, which is what the burn report needs; everyone
+  // else corrects their own only.
+  const mine = actor.role === 'admin' ? '' : 'AND user_id = $6';
+  const args = [id, mins === undefined ? null : mins, entry_date || null, note ?? null, client_id || null];
+  if (mine) args.push(actor.id);
   const { rows } = await pool.query(
     `UPDATE time_entries
         SET minutes    = COALESCE($2, minutes),
             entry_date = COALESCE($3::date, entry_date),
             note       = COALESCE($4, note),
             client_id  = COALESCE($5, client_id)
-      WHERE id = $1 RETURNING *`,
-    [id, mins === undefined ? null : mins, entry_date || null, note ?? null, client_id || null]
+      WHERE id = $1 ${mine} RETURNING *`,
+    args
   );
   if (!rows.length) {
     const e = new Error('Entry not found');
@@ -236,8 +257,14 @@ async function updateEntry(id, { minutes, hours, entry_date, note, client_id } =
   return rows[0];
 }
 
-async function deleteEntry(id) {
-  const { rowCount } = await pool.query('DELETE FROM time_entries WHERE id = $1', [id]);
+// Same scoping as updateEntry, and for the same reason.
+async function deleteEntry(id, actor) {
+  if (!actor || !actor.id) {
+    throw new Error('deleteEntry needs the caller, to scope the delete to their own entries');
+  }
+  const mine = actor.role === 'admin' ? '' : 'AND user_id = $2';
+  const args = mine ? [id, actor.id] : [id];
+  const { rowCount } = await pool.query(`DELETE FROM time_entries WHERE id = $1 ${mine}`, args);
   if (!rowCount) {
     const e = new Error('Entry not found');
     e.status = 404;

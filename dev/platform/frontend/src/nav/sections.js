@@ -60,6 +60,11 @@
 
 // `ctx` is { readOnly, canVisualise }.
 const agencyOnly = (ctx) => !ctx.readOnly;
+// Stricter than agencyOnly: the rail gates these on admin, and until the
+// routes behind them scope by user_clients a viewer who found the screen could
+// read every client's matches, not only their own. So all three nav surfaces
+// say admin, rather than two saying one thing and the rail another.
+const adminOnly = (ctx) => !!ctx.admin;
 
 // The one place the viewer is turned into a ctx.
 //
@@ -80,7 +85,18 @@ const agencyOnly = (ctx) => !ctx.readOnly;
 // same thing, so the two cannot drift apart again in silence.
 export function navCtx(user) {
   const readOnly = user?.role === 'client';
-  return { readOnly, canVisualise: !readOnly || !!user?.can_use_visualise };
+  return {
+    readOnly,
+    canVisualise: !readOnly || !!user?.can_use_visualise,
+    // Admin, for the rows the rail already gates on it. Before this, the rail
+    // checked role === 'admin' while these rows checked agencyOnly, so a
+    // VIEWER got the section in the panel and in search and no rail entry: a
+    // working screen they could not find again. The same failure this file's
+    // header warns about, from the third direction.
+    admin: user?.role === 'admin',
+    // The tenant's switched-on features, so every nav surface reads one list.
+    features: user?.features || [],
+  };
 }
 
 export const SECTIONS = {
@@ -657,12 +673,12 @@ export const SECTIONS = {
     defaultTab: 'radar',
     groups: [
       { heading: null, rows: [
-        { tab: 'radar', label: 'Radar', keywords: ['awards', 'open call', 'deadline', 'riba', 'competition'], when: agencyOnly },
-        { tab: 'week',  label: 'This week', slug: 'this-week', keywords: ['digest', 'monday'], when: agencyOnly },
+        { tab: 'radar', label: 'Radar', keywords: ['awards', 'open call', 'deadline', 'riba', 'competition'], when: adminOnly },
+        { tab: 'week',  label: 'This week', slug: 'this-week', keywords: ['digest', 'monday'], when: adminOnly },
       ] },
       { heading: 'Coverage', rows: [
-        { tab: 'clients', label: 'Clients & owners', keywords: ['profile', 'owner', 'eligibility'], when: agencyOnly },
-        { tab: 'sources', label: 'Sources', keywords: ['feed', 'robots', 'poll'], when: agencyOnly },
+        { tab: 'clients', label: 'Clients & owners', keywords: ['profile', 'owner', 'eligibility'], when: adminOnly },
+        { tab: 'sources', label: 'Sources', keywords: ['feed', 'robots', 'poll'], when: adminOnly },
       ] },
     ],
   },

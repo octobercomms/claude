@@ -31,7 +31,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { allScreens, SECTIONS } from '../nav/sections';
+import { allScreens, SECTIONS, navCtx } from '../nav/sections';
 import { matchScreens, matchSettings, screenWhere } from '../nav/screenSearch';
 import { settingsEntries, KEY_GROUPS } from '../settings/catalogue';
 import { api } from '../utils/api';
@@ -40,17 +40,16 @@ import { OPEN_PARAM } from '../hooks/useOpenRecord';
 
 const DEBOUNCE_MS = 220;
 
-// One frozen array, so a session with no features does not give the memos below
-// a new dependency on every render.
-const EMPTY_FEATURES = Object.freeze([]);
-
 export default function GlobalSearch({ onClose, clientId = null, readOnly = false, canVisualise = false }) {
-  // Read from auth rather than taken as a prop: every caller would otherwise
-  // have to thread it, and one that forgot would quietly search a section the
-  // tenant does not have. The identity of user.features is stable between
-  // logins, so it is safe as a memo dependency.
+  // Through navCtx, not read off the user here. sectionPanel.test.mjs guards
+  // this: a nav rule derived inline is how the rail and the section rows came
+  // to disagree about Visualise, and then about Open calls. One answer, one
+  // place.
   const { user } = useAuth();
-  const features = user?.features || EMPTY_FEATURES;
+  // Memoised on the user object, as SectionPanel and MobileScreenNav do: navCtx
+  // builds a fresh features array per call, and the memos below take it as a
+  // dependency.
+  const features = useMemo(() => navCtx(user).features, [user]);
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [records, setRecords] = useState([]);

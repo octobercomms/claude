@@ -52,10 +52,12 @@ router.get('/entries', wrap(req => time.entries({
   user_id: req.user.role === 'admin' ? (req.query.user_id || null) : req.user.id,
 })));
 
-router.patch('/entries/:id', wrap(req => time.updateEntry(req.params.id, req.body || {})));
+// The caller goes in, so a non-admin can only correct or remove their own. Read
+// scoping above was always right; these two were not until 1 Jan 2027.
+router.patch('/entries/:id', wrap(req => time.updateEntry(req.params.id, req.body || {}, req.user)));
 
 router.delete('/entries/:id', wrap(async (req, res) => {
-  await time.deleteEntry(req.params.id);
+  await time.deleteEntry(req.params.id, req.user);
   res.status(204).end();
 }));
 

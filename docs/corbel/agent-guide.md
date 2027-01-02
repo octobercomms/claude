@@ -6030,3 +6030,35 @@ because the gate made it look handled. That argument is about a WRITE path.
 That job is deleted and the write primitives in `connectors/xero.js` refuse, so
 what is gated here is reads, digests and alerts. Do not read this flag as
 permission to gate a write back into existence.
+
+## Anyone could edit anyone's logged hours. Fixed 2 Jan 2027
+
+`PATCH /api/time/entries/:id` and `DELETE /api/time/entries/:id` took a bare id
+and checked nothing. Any authenticated person who knew an entry's id could
+rewrite or delete a colleague's hours, invoiced ones included. Row-level
+security held the tenant boundary and was never meant to hold the line between
+users of one agency.
+
+The tell was inside the same file. `GET /entries` forces the user id
+server-side for anyone but an admin and carries a comment saying so, while the
+two writes beside it did not. **Read scoping and write scoping disagreeing in
+one file is the shape to look for**; it is far more common than both being
+absent, because the read is the one someone thought about.
+
+Both service functions now take the caller as a required argument, with no
+default, because a default is how the check goes missing at the next call site.
+A non-admin is scoped in the WHERE clause rather than checked beforehand, so a
+miss returns the same 404 as a genuinely absent id and nobody learns whether
+the entry exists. Admins still correct anyone's, which Retainer burn depends
+on. Eight assertions in `tests/time-entry-ownership.db.test.js`; reverting the
+scoping fails exactly the two that describe the hole.
+
+**How it was found is the part worth keeping.** Not by a test, not by a scan:
+ux-critic read the Time section for an unrelated design task and noticed it.
+Nothing about the screens looks wrong and no suite failed. Ownership checks on
+a write are invisible to every guard in this repo. When you touch a route that
+mutates a row belonging to a person rather than to the tenant, check the scope
+by hand, and check it against the read beside it.
+
+Still unchecked this way: every other `PATCH`/`DELETE` that takes an `:id` and
+resolves it without a user. Worth a sweep.

@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SECTIONS, allScreens } from '../src/nav/sections.js';
+import { SECTIONS, allScreens, navCtx } from '../src/nav/sections.js';
 import { matchScreens, screenPathLabel, screenWhere } from '../src/nav/screenSearch.js';
 
 // Every feature switched on, so the count below measures the product rather
@@ -16,7 +16,9 @@ import { matchScreens, screenPathLabel, screenWhere } from '../src/nav/screenSea
 // searchable screens without it, which is the point of the gate: see the
 // separate test at the foot of this file.
 const EVERY_FEATURE = Object.values(SECTIONS).map(s => s.feature).filter(Boolean);
-const ALL = allScreens({ features: EVERY_FEATURE });
+// An admin with every feature: the widest context the product offers, so the
+// count below measures the product and not one person's view of it.
+const ALL = allScreens({ admin: true, features: EVERY_FEATURE });
 
 test('every screen in the product is reachable by search', () => {
   // The count is the point: if a section stops contributing rows, search
@@ -368,4 +370,37 @@ test('an absent features list hides gated sections rather than showing them', ()
       assert.ok(!keys.has(k), `${k} is searchable with ctx ${JSON.stringify(ctx)}`);
     }
   }
+});
+
+
+// The rail, the section panel and search must agree about who gets into Open
+// calls. They did not: the rail checked role === 'admin' and the rows checked
+// agencyOnly (which only excludes the `client` role), so a VIEWER was offered
+// all four screens in the panel and in search with no rail entry to return by.
+// An account lead could follow an alert email in, work the screen, and never
+// find it again. Pinned here because it is a disagreement between files, which
+// is the one thing this nav cannot see in itself.
+test('a viewer is not offered Open calls, matching the rail', () => {
+  const searchable = (user) => new Set(allScreens(navCtx(user)).map(s => s.sectionKey));
+
+  assert.ok(!searchable({ role: 'viewer' }).has('opencalls'),
+    'a viewer is offered Open calls in search but gets no rail entry for it');
+  assert.ok(!searchable({ role: 'client' }).has('opencalls'),
+    'a client login is offered Open calls');
+  assert.ok(searchable({ role: 'admin' }).has('opencalls'),
+    'an admin is NOT offered Open calls, so the gate is stuck shut');
+});
+
+// navCtx is the single answer to "who is this and what do they have". Any nav
+// surface computing either fact for itself is how the rail and the rows drifted
+// apart in the first place.
+test('navCtx reports role and features, not just readOnly', () => {
+  const ctx = navCtx({ role: 'admin', features: ['accounts'] });
+  assert.equal(ctx.admin, true);
+  assert.deepEqual(ctx.features, ['accounts']);
+  assert.equal(navCtx({ role: 'viewer' }).admin, false);
+  assert.equal(navCtx({ role: 'client' }).readOnly, true);
+  // No user at all, which is the signed-out and still-loading case.
+  assert.equal(navCtx(undefined).admin, false);
+  assert.deepEqual(navCtx(undefined).features, []);
 });
