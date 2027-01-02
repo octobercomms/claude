@@ -6536,8 +6536,28 @@ The stub grew two cookie roles alongside `stubrole=client`: `platform` (admin
 at home) and `actas` (admin inside Caro, with a deadline 94 minutes out so the
 countdown renders something real).
 
-### Still not done on this
+### The uiPrefs leak: reported, then measured, then fixed
 
-`routes/uiPrefs.js:43` uses `db.query` rather than `identityQuery`, so Daniel's
-own type-scale preferences should vanish while he acts as a licensee. Reported
-by the ux-critic, **not yet verified by me, and not fixed.**
+`routes/uiPrefs.js` read and wrote the user's own `ui_prefs` through
+`db.query`. `users` is tenant-scoped, so while a platform admin acts as a
+licensee the statement is keyed on the admin's id but scoped to the licensee's
+tenant.
+
+Measured as a plain role: **1 row at home, 0 while acting as.** The read lost
+the admin's type scale; the UPDATE reported success and changed nothing. Both
+go through `identityQuery` now — a person's own account record is a "who is
+this" question, and it is keyed on the authenticated id, so it reads one row.
+
+`tests/tenant-scoped-reads.test.js` guards it **at source level on purpose**: a
+`.db` suite cannot prove it, because the harness connects as a superuser and
+the wrong connection passes there exactly like the right one. It also sweeps
+`src/` for any other `db.query` against `users` keyed on `WHERE id = $1`, and
+carries a third assertion proving the sweep can actually match a violation, so
+it cannot pass by finding nothing it understands. Falsified: putting the read
+back on `db.query` fails both.
+
+While fixing it, a **false invariant in `src/db.js`** came out. Its comment said
+`grep -rn identityQuery src/` "should stay in single figures". It was 23. The
+number was not something anyone was holding to, and a false invariant is worse
+than none: the next person either ignores the whole comment or loses a session
+honouring it. It now says to judge each hit by what it reads.

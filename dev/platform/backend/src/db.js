@@ -89,10 +89,16 @@ const db = {
   // why the escape is SELECT-only and why it covers two tables.
   //
   // Use it for identity lookup and nothing else. It is deliberately easy to
-  // audit: `grep -rn identityQuery src/` should stay in single figures, and
-  // every hit should be a query that answers "who is this", not one that reads
-  // a tenant's data. Anything that runs after identity is known belongs in a
-  // context and goes through query() above.
+  // audit: every hit of `grep -rn identityQuery src/` should be a query that
+  // answers "who is this" or reads a person's own account record, not one that
+  // reads a tenant's data. Anything that runs after identity is known belongs
+  // in a context and goes through query() above.
+  //
+  // This used to say the count should stay in single figures. It was 23 when
+  // that was checked on 2 Jan 2027, so the number was not an invariant anyone
+  // was holding to — and a false invariant is worse than none, because the
+  // next person either ignores the whole comment or wastes a session trying to
+  // honour it. Judge each hit by what it reads, not by the total.
   //
   // The flag is set inside the transaction and unwound by COMMIT, so it cannot
   // be left on for whatever uses the connection next.
