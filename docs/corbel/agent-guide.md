@@ -6060,5 +6060,24 @@ a write are invisible to every guard in this repo. When you touch a route that
 mutates a row belonging to a person rather than to the tenant, check the scope
 by hand, and check it against the read beside it.
 
-Still unchecked this way: every other `PATCH`/`DELETE` that takes an `:id` and
-resolves it without a user. Worth a sweep.
+**The sweep is done, and the answer is narrow.** There are 129 `PATCH`/`PUT`/
+`DELETE` routes taking an `:id`, but almost all of them mutate rows belonging to
+the TENANT, which row-level security already covers. The class that needed
+checking is rows belonging to a PERSON, and only four tables carry a `user_id`:
+
+| table | verdict |
+|---|---|
+| `time_entries` | the hole, now fixed |
+| `user_clients` | safe: only written via `PUT /api/users/:id`, which is `requireAdmin`, and every write in `users.js` is |
+| `contact_tidy_runs` | safe: only the job that created the run updates it, by its own `runId`, never by a route |
+| `platform_act_as_log` | safe: append-only by design, no update or delete anywhere |
+
+So person-ownership is not a systemic gap here, it was one table. Worth
+re-running the `user_id` query above whenever a new person-owned table lands,
+because that is the whole filter: a table with `user_id` and a route that
+mutates it by id.
+
+While in `users.js`: note that nothing there can set `is_platform_admin`. The
+column is absent from the update list, which is what migration 280 intended. An
+October admin can change roles, which is theirs to do, but cannot grant the
+cross-tenant power. Keep it that way.
