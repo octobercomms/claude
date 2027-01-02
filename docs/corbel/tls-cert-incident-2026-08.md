@@ -1,7 +1,15 @@
 # TLS certificate incident & renewal runbook — Aug 2026
 
-**Status:** platform ✅ fixed · omi + shopify-app ⏳ one DNS edit outstanding
-**Deadline:** omi & shopify-app certs expire **2026-09-07** — must be renewed before then.
+**Status:** ✅ **CLOSED 2 Jan 2027.** platform fixed Aug 2026; omi and
+shopify-app expired 2026-09-07 and were **retired** rather than renewed.
+Nothing here is outstanding. Kept for the failure modes, not as a task list.
+
+> **Read this before the rest.** When this document was written the deadline was
+> four weeks away and the fix was one DNS edit. The edit was never made. Both
+> certificates expired on schedule and were still expired when found on
+> **2 Jan 2027**, nearly four months later. The checklist at the bottom is
+> therefore not a plan that is pending; it is a plan that failed, and the
+> reasons it failed are in "Why nothing warned us" below.
 
 ---
 
@@ -23,9 +31,9 @@ VPS were failing to renew, for two different reasons.
 ### The three certs
 | Domain | Renewal problem | Status now |
 |---|---|---|
-| `platform.octobercomms.com` | renewal was set to the **standalone** authenticator, which tries to bind port 80 — but nginx already holds 80, so it failed every time and the cert expired | ✅ **Fixed** — see below. Valid to **2026-11-16**, renews hands-free |
-| `omi.octobercomms.com` | stale **AAAA (IPv6)** record → LE validates over IPv6 → 404 | ⏳ **Outstanding** — valid to 2026-09-07 |
-| `shopify-app.octobercomms.com` | same stale AAAA as omi | ⏳ **Outstanding** — valid to 2026-09-07 |
+| `platform.octobercomms.com` | renewal was set to the **standalone** authenticator, which tries to bind port 80 — but nginx already holds 80, so it failed every time and the cert expired | ✅ **Fixed.** Has renewed since. As of 2 Jan 2027 valid to **2027-04-02** and now covers `corbel.plus` and `www.corbel.plus` too |
+| `omi.octobercomms.com` | stale **AAAA (IPv6)** record → LE validates over IPv6 → 404 | ❌ **Expired 2026-09-07**, still expired 2 Jan 2027 |
+| `shopify-app.octobercomms.com` | same stale AAAA as omi | ❌ **Expired 2026-09-07**, still expired 2 Jan 2027 |
 
 ---
 
@@ -64,17 +72,32 @@ every challenge lands on the old 20i host and returns **404**.
 - The stale AAAA also means IPv6 traffic from real users to omi/shopify is
   currently broken (routed to the dead 20i host).
 
-### Fix — delete the two AAAA records in 20i (web panel, not the server)
-1. Log in at **my.20i.com**.
-2. **Manage Hosting** → the package holding `octobercomms.com` (or **Domains** →
-   `octobercomms.com`) → **DNS** → **Manage DNS**.
-3. In the **AAAA** section, delete the rows for **`omi`** and **`shopify-app`**
-   (both value `2a07:7800::127`). Leave all `A` records (→ `195.201.149.223`)
-   and everything else alone.
-4. **If they re-appear:** 20i is auto-managing DNS because those subdomains are
-   attached to the 20i hosting package. Open each subdomain's website/hosting
-   settings and detach them from 20i hosting so only the manual `A` record
-   remains.
+### ~~Fix — delete the two AAAA records in 20i~~ — THE RECORDS DO NOT EXIST
+
+**Corrected 2 Jan 2027.** This instruction could never be followed, which is
+the likeliest reason it sat for four months: someone opened the panel, found no
+`omi` or `shopify-app` rows, and had nowhere to go from there.
+
+There are no per-host records for either name, of any type. The zone holds a
+**wildcard**:
+
+    *.octobercomms.com    A
+    *.octobercomms.com    AAAA     ← the 2a07:7800::127 that dig returns
+
+Both hostnames resolve through it. That is also the real reason `platform`
+renews fine, which the section above got backwards: platform has no AAAA
+*because it has its own A record*, and under RFC 4592 a wildcard is suppressed
+for any name with an exact match of any type. Nobody removed platform's AAAA;
+it never had one to remove.
+
+So the fix, had these hosts been worth keeping, was to give each an A record of
+its own pointing at `195.201.149.223` — additive, reversible, and the same
+shape that already protects platform. Deleting the wildcard AAAA would also
+work but is zone-wide, and every octobercomms subdomain without explicit
+records currently reaches dead 20i shared hosting over IPv6, so that deletion
+is worth doing on its own merits rather than as part of a certificate fix.
+
+**Neither was done, because both hosts are being retired instead — see below.**
 
 ### Then confirm and renew (on the server)
 ```bash
@@ -87,6 +110,105 @@ certbot renew --cert-name omi.octobercomms.com --dry-run          # → success
 certbot renew --cert-name shopify-app.octobercomms.com --dry-run  # → success
 certbot renew && systemctl reload nginx
 ```
+
+---
+
+## Outcome: both hosts retired, not renewed (2 Jan 2027)
+
+Shopify **rejected** the connector app's listing, so no merchant was ever
+paired and nothing depended on either hostname. Their certificates had been
+expired since 2026-09-07, and Shopify requires valid TLS on a registered app
+URL, so the app could not have completed an OAuth redirect or received a
+webhook in all that time regardless.
+
+Renewing would have restored a service that was already off, in order to move
+it to corbel.plus later. The app is being rebuilt in 2027 on a corbel.plus
+subdomain with a fresh Shopify registration, so there is nothing to migrate.
+
+- `omi.octobercomms.com` — retire
+- `shopify-app.octobercomms.com` — retire. It had **no functional references
+  anywhere in the codebase**: not in the app, not in the platform, not in any
+  config the code reads. It appeared only in the monitoring list and in this
+  document.
+
+Both dropped from `TLS_MONITOR_DOMAINS`, since watching a host that is meant to
+have no certificate means an alert every morning about nothing.
+
+### Done on the box, 2 Jan 2027
+
+    rm /etc/nginx/sites-enabled/omi.octobercomms.com \
+       /etc/nginx/sites-enabled/shopify-app.octobercomms.com
+    nginx -t && systemctl reload nginx
+    certbot delete --cert-name omi.octobercomms.com --non-interactive
+    certbot delete --cert-name shopify-app.octobercomms.com --non-interactive
+
+Verified after: `certbot certificates` lists only `platform.octobercomms.com`
+(covering corbel.plus and www.corbel.plus) and a redundant standalone
+`corbel.plus` lineage; `platform.octobercomms.com` returns 200 on `/` and
+`/api/health`.
+
+**Order matters, and we got it wrong first.** An nginx site still naming a
+deleted certificate path fails `nginx -t`, and nginx then refuses to reload or
+start — taking the platform down with it. On the night, the `rm` failed on a
+shell syntax error while the two `certbot delete` calls in the same paste
+succeeded, leaving both vhosts enabled and pointing at files that no longer
+existed. Nothing broke immediately, because a running nginx holds its config in
+memory; it would have failed at the next reload or reboot, and the next deploy
+runs `nginx -t`. Disable the vhosts, prove the config, *then* delete.
+
+### What actually made corbel.plus show the Shopify page
+
+**No site declared `default_server` at all.** When none does, nginx falls back
+to the first server block in load order, and `sites-enabled` loads
+alphabetically — `omi` before `platform`. Every unmatched hostname reached the
+Shopify app because of where "o" sits in the alphabet.
+
+With both retired, `platform.octobercomms.com` is the only site left and is
+therefore the default by the same rule. Confirmed: an unmatched
+`nothing.corbel.plus` returns 200 from the Corbel+ app. That also defuses the
+wildcard `*.corbel.plus` A record, since anything unmatched now reaches the
+right place.
+
+If a second site is ever added back, this reverts to alphabetical chance. Give
+the platform block an explicit `default_server` at that point — and only one
+site may have it per port, or nginx refuses to start.
+
+---
+
+## Why nothing warned us (found 2 Jan 2027)
+
+The prevention below shipped and ran. It still failed, for two independent
+reasons, either of which alone was enough.
+
+**1. The alert went to a mailbox that does not exist.** `ALERT_EMAIL` was
+`daniel@octobercomms.com`. October's address is `hello@octobercomms.com`. The
+monitor opened its handshake, read an expiring certificate, composed the warning
+and sent it nowhere. Nothing errored — which is the whole problem. A dead
+recipient makes a system report itself healthy, because from the sender's side
+the send succeeded and silence reads as nothing wrong. The same dead address was
+in `deploy.sh`'s certbot `-m` flag until 2 Jan 2027.
+
+`ALERT_EMAIL` is not one alert. `utils/mailConfig.alertRecipient()` resolves it
+for the spend check, the error digest, the media desk digest, the pipeline alert
+and this TLS watch. One wrong address silenced all five.
+
+**2. The last checklist item was never done.** Without `TLS_MONITOR_DOMAINS` the
+watch defaults to the `PLATFORM_URL` host alone, so it only ever looked at
+`platform.octobercomms.com` — the one certificate that was already fixed. The
+two that were broken were never watched.
+
+Both are now guarded in CI by `backend/tests/alert-mailbox.test.js`: it fails on
+any octobercomms address in config that is not a real mailbox, on `ALERT_EMAIL`
+being absent or empty, and on any hostname on the 443 block that
+`TLS_MONITOR_DOMAINS` does not list. That third assertion failed the moment it
+was written, because `corbel.plus` had been added to `server_name` hours earlier
+and not to the watch list.
+
+**The AAAA fault recurred.** On 2 Jan 2027 `corbel.plus` would not validate for
+the same reason: an AAAA record pointing at `2a07:7800::138`, the same 20i
+shared-hosting range as the `::127` below. Deleting it fixed the challenge
+within minutes of the DNS cache clearing. When a hostname moves to Hetzner,
+the AAAA is the record that gets left behind.
 
 ---
 
@@ -113,12 +235,17 @@ defaults to watching just the `PLATFORM_URL` host.
 
 ---
 
-## Next-session checklist
+## Original checklist — superseded, kept for the record
+
+The work below was never done and is no longer the work: both hosts were
+retired instead. Steps 1–4 concern DNS records that do not exist (see the
+correction above). Steps 5–6 still apply to the live box.
 - [ ] my.20i.com → delete `AAAA` for `omi` and `shopify-app` (value `2a07:7800::127`)
 - [ ] `dig +short AAAA … @ns1.stackdns.com` returns empty for both
 - [ ] `certbot renew --cert-name omi… --dry-run` and shopify-app → success
 - [ ] `certbot renew && systemctl reload nginx`
-- [ ] Set `TLS_MONITOR_DOMAINS` in the live backend `.env` + `pm2 reload october-platform --update-env`
+- [ ] Set `TLS_MONITOR_DOMAINS` in the live backend `.env` + `pm2 reload october-platform --update-env` — **this is the item that was skipped**; the repo's `.env.example` now also lists `corbel.plus` and `www.corbel.plus`
+- [ ] Confirm `ALERT_EMAIL` on the live box is `hello@octobercomms.com`, not the dead `daniel@` address
 - [ ] (Optional) confirm the auto-renew timer is alive: `systemctl list-timers '*certbot*'`
 
 ---
