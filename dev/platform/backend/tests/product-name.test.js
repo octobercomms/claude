@@ -176,5 +176,72 @@ check('8. the installed icon is the Corbel icon, not October\'s', () => {
   }
 });
 
+check('9. the WordPress plugin a client installs says Corbel+ too', () => {
+  // This guard scanned dev/platform only, so it gave the rename a clean bill
+  // while the plugin installed on every client site still called itself
+  // "October Marketing Platform" in the plugin list and "October Marketing" in
+  // the admin menu. That is the furthest-travelled surface there is: it lands
+  // on sites belonging to a licensee's clients, where the word "October" is
+  // simply the wrong agency.
+  const PLUGIN = path.join(__dirname, '..', '..', '..', 'october-mi-wp');
+  const files = walk(PLUGIN, ['.php']);
+  assert.ok(files.length > 10, `expected to scan the plugin, found ${files.length} files`);
+
+  // Only strings a person reads. PHP comments are history like any other.
+  const stripPhp = src => src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*(\/\/|#).*$/gm, '');
+
+  const hits = [];
+  for (const f of files) {
+    const body = stripPhp(read(f));
+    for (const [re, label] of STALE) {
+      if (re.test(body)) hits.push(`${path.relative(PLUGIN, f)}: ${label}`);
+    }
+  }
+  assert.deepStrictEqual(hits, [], `stale product name in the plugin:\n  ${hits.join('\n  ')}`);
+
+  // The header WordPress shows in the plugin list, and the menu label. These
+  // are separate values and drifted apart once already.
+  const main = read(path.join(PLUGIN, 'october-marketing-intelligence.php'));
+  assert.match(main, /^ \* Plugin Name: Corbel\+$/m, 'the plugin header is not Corbel+');
+
+  // And the identifiers installed sites depend on, which must NOT change:
+  // renaming any of these breaks the self-updater on every paired site.
+  assert.match(main, /^ \* Text Domain: october-mi$/m, 'the text domain moved');
+  assert.ok(/OCTOBERMI_VERSION/.test(main), 'the version constant was renamed');
+  assert.ok(fs.existsSync(path.join(PLUGIN, 'october-marketing-intelligence.php')),
+    'the plugin entry file was renamed, which breaks updates on every site');
+
+  // readme.txt is parsed by WP.org for the name and stable tag.
+  const readme = read(path.join(PLUGIN, 'readme.txt'));
+  assert.match(readme, /^=== Corbel\+ ===$/m, 'readme.txt does not name Corbel+');
+  const [, headerV] = main.match(/^ \* Version: (\S+)$/m);
+  const [, stableV] = readme.match(/^Stable tag: (\S+)$/m);
+  const [, constV]  = main.match(/OCTOBERMI_VERSION', '([^']+)'/);
+  assert.strictEqual(stableV, headerV, 'readme stable tag and plugin header disagree');
+  assert.strictEqual(constV,  headerV, 'OCTOBERMI_VERSION and the plugin header disagree');
+});
+
+check('10. and no alert sends someone to a menu that no longer exists', () => {
+  // The admin menu label and the alert copy that says "under <menu>, then
+  // Settings" are different files. Rename one and the other sends a site owner
+  // hunting for a menu item that is not there.
+  const PLUGIN = path.join(__dirname, '..', '..', '..', 'october-mi-wp');
+  const admin = read(path.join(PLUGIN, 'admin', 'class-octobermi-admin.php'));
+  const menu = admin.match(/add_menu_page\(\s*__\(\s*'([^']+)'[\s\S]*?__\(\s*'([^']+)'/);
+  assert.ok(menu, 'could not read the menu registration');
+  const menuLabel = menu[2];
+  assert.strictEqual(menuLabel, 'Corbel+', `the admin menu reads "${menuLabel}"`);
+
+  for (const rel of [['modules', 'blog', 'class-octobermi-blog-alerts.php']]) {
+    const body = read(path.join(PLUGIN, ...rel));
+    for (const m of body.matchAll(/under ([A-Za-z+ ]+?), then Settings/g)) {
+      assert.strictEqual(m[1], menuLabel,
+        `${rel.join('/')} points at "${m[1]}" but the menu is "${menuLabel}"`);
+    }
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

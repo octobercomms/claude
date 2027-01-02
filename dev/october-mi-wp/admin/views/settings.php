@@ -30,7 +30,7 @@ foreach ( $log as $entry ) {
 }
 ?>
 <div class="wrap octobermi-wrap">
-	<h1><?php esc_html_e( 'October Marketing Platform', 'october-mi' ); ?></h1>
+	<h1><?php esc_html_e( 'Corbel+', 'october-mi' ); ?></h1>
 	<p class="octobermi-tagline">
 		<?php esc_html_e( 'Switch on the capabilities you need. Each one adds its own menu; anything left off adds nothing.', 'october-mi' ); ?>
 	</p>
@@ -77,7 +77,7 @@ foreach ( $log as $entry ) {
 				</label>
 				<label class="octobermi-module-row">
 					<input type="radio" name="octobermi_run_mode" value="integrated" <?php checked( $integrated ); ?> />
-					<span class="octobermi-module-label"><strong><?php esc_html_e( 'Integrated with the October Marketing Platform', 'october-mi' ); ?></strong>
+					<span class="octobermi-module-label"><strong><?php esc_html_e( 'Integrated with Corbel+', 'october-mi' ); ?></strong>
 						<span class="description"><?php esc_html_e( 'Managed by the platform. Pair once with a token — Claude generation and image generation come from October, so no keys are entered here and October can revoke access at any time.', 'october-mi' ); ?></span>
 					</span>
 				</label>

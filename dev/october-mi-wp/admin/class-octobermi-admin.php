@@ -28,8 +28,8 @@ class OctoberMI_Admin {
 		// this same slug (see each module's boot()), so the left nav grows only
 		// with what's switched on.
 		add_menu_page(
-			__( 'October Marketing Platform', 'october-mi' ),
-			__( 'October Marketing', 'october-mi' ),
+			__( 'Corbel+', 'october-mi' ),
+			__( 'Corbel+', 'october-mi' ),
 			self::CAP,
 			self::SLUG,
 			array( $this, 'render_page' ),
