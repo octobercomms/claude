@@ -6431,8 +6431,21 @@ gained the `organisations` table and `clients.organisation_id` that 283
 references. A note: running that suite against a database DROPS and rebuilds
 those tables, so do not point it at one you still want.
 
-It also surfaced something real: **the service never sets `organisation_id`
-explicitly.** Every tenant-scoped INSERT takes it from the column default,
+A third, in the same family: `tests/time-tracking.test.js` (the stubbed suite,
+not the db one) rebuilt an inserted row from `params[0..3]` by position.
+Adding `kind` as the second column shifted `user_id` and `minutes` along, and
+two assertions began reading a user id as a duration — it reported
+`1.5 hours is 90 minutes u1`. The stub now parses the statement's own column
+list and maps `$N` placeholders onto it, splitting the VALUES list on top-level
+commas so `COALESCE(...)` survives. The next column added costs nothing there.
+
+**The pattern across all three: a test that keeps its own copy of a shape
+production owns will drift, and it fails late, loudly, and somewhere
+misleading.** Mint through the real function, read the real migration, parse
+the real column list.
+
+The time-tracking work also surfaced something real: **the service never sets
+`organisation_id` explicitly.** Every tenant-scoped INSERT takes it from the column default,
 which reads `app.organisation_id`. In production `requestContext` sets that per
 request. A suite with no request has to set it itself, on the database, or the
 service's own inserts fail the NOT NULL — again, the constraint working.
