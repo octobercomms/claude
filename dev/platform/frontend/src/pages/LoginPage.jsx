@@ -40,7 +40,7 @@ export default function LoginPage() {
         <img src="/logo-black.gif" alt="October" />
       </div>
       <div className="auth-card">
-        <div className="caption mb-5">Marketing Intelligence</div>
+        <div className="caption mb-5">Corbel+</div>
         <form onSubmit={handleSubmit} className="stack stack-lg">
           {error && <div className="callout callout-danger">{error}</div>}
           <div className="field">

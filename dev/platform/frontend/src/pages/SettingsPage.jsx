@@ -138,7 +138,6 @@ const CLEANUP_SCREENS = ['duplicates', 'coverage', 'tidy', 'ooo', 'replies', 'pu
 const MAINTENANCE_PATH = `${SECTIONS_NAV.database.base()}/${slugForTab(SECTIONS_NAV.database, 'maintenance')}`;
 
 export default function SettingsPage() {
-  useDocumentTitle('Settings');
   const { readOnly, user } = useAuth();
   const [values, setValues] = useState({});
   const [revealed, setRevealed] = useState(false);
@@ -170,6 +169,11 @@ export default function SettingsPage() {
   // did nothing.
   const location = useLocation();
   const sectionKey = sectionForPath(location.pathname)?.key || 'settings';
+  // The tab title is the section, for the same reason the section itself is:
+  // three paths share this component. Hardcoded 'Settings' here outlived the
+  // fix two comments above, so /biz-dev read "Settings — <product>" in the
+  // browser tab and in anyone's bookmarks and history.
+  useDocumentTitle(sectionForPath(location.pathname)?.title || 'Settings');
   const [tab, switchTab] = useScreen(sectionKey);
 
   // initialValues captures what came back from GET /platform-keys so the

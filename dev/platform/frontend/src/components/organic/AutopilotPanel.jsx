@@ -112,7 +112,7 @@ export default function AutopilotPanel({ clientId }) {
   // said here rather than discovered from an empty Drafts queue a fortnight on.
   const blockers = [];
   if (!data.wordpress_ready) {
-    blockers.push('No October MI WordPress plugin is paired for this client, so there is nowhere to put a draft. Connect it under the client’s Integrations.');
+    blockers.push('No Corbel+ WordPress plugin is paired for this client, so there is nowhere to put a draft. Connect it under the client’s Integrations.');
   }
   if (!data.planned_topics) {
     blockers.push('There are no planned topics left on the topic map. Add some in Topic map and the next run will pick them up.');

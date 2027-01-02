@@ -142,7 +142,7 @@ async function runForClient(clientId, { force = false } = {}) {
       // Said in words an account manager can act on. "No connector" sends
       // someone looking in the database; this sends them to the right screen.
       return finish('skipped',
-        'No paired October MI WordPress plugin on this client, so there is nowhere to put a draft. '
+        'No paired Corbel+ WordPress plugin on this client, so there is nowhere to put a draft. '
         + 'Connect it under the client\'s Integrations.', 0, 0, []);
     }
 

@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 
-const BASE = 'October MI';
+// The product name as a person reads it, so the plus is part of it. Code
+// identifiers stay `corbel`; this is not one, it is the browser tab.
+const BASE = 'Corbel+';
 
 export default function useDocumentTitle(title) {
   useEffect(() => {

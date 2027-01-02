@@ -321,6 +321,9 @@ jobs:
         run: node tests/mail-per-tenant.test.js
       - name: Guard — one tenant's AI spend cannot pause another tenant's AI
         run: node tests/budget-cache-tenancy.test.js
+
+      - name: Guard — the product is Corbel+ everywhere a person reads it
+        run: node tests/product-name.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe

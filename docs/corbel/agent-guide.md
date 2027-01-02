@@ -6730,3 +6730,49 @@ SELECT * FROM (
      AND t.table_type = 'BASE TABLE'
 ) q WHERE null_rows > 0 ORDER BY null_rows DESC;
 ```
+
+## Four names for one product, and which ones are wrong (2 Jan 2027)
+
+Five weeks after the rename, production still showed a licensee **four** names
+on one screen:
+
+| Where | Said | Should say |
+|---|---|---|
+| Sidebar | Marketing Intelligence | Corbel+ |
+| Browser tab | October MI | Corbel+ |
+| Installed home-screen icon | October Marketing Intelligence | Corbel+ |
+| Page title, every Open Graph tag | Corbel | Corbel+ |
+
+None of it breaks a test or a build. It is only visible to a person looking at
+the screen, which is exactly what a licensee is. The fourth row is the subtle
+one: "Corbel" without the plus is not a survivor of the OMI rename, it is a
+survivor of the *previous* decision, superseded on 1 January 2027.
+
+**The rule, and its exception.** Anything a **person** reads says `Corbel+`.
+Anything a **parser** reads stays `corbel`. The plus is illegal or unsafe in
+package names, environment variables, CSS classes, database identifiers and URL
+slugs. Do not "fix" a `corbel` symbol, and do not drop the plus from a string
+beside it.
+
+**Do not touch these, whatever a sweep suggests:**
+
+- `october-marketing-intelligence` — the WordPress plugin slug. WordPress
+  installs into a folder named after it and looks for `{slug}/{slug}.php`.
+  Every paired site in the wild polls and self-updates by it. Renaming it
+  breaks the updater on every site at once, silently.
+- `dev/october-mi-wp/` — the directory the slug is built from.
+- `X-OMI-*` headers — still accepted alongside `X-Corbel-*` by
+  `compatHeader.js`, for the Gmail add-on pasted into Apps Script by hand.
+- Comments recording that the product used to be OMI. That is history, not
+  drift, and `compat-headers.test.js` is nothing but that.
+
+`tests/product-name.test.js` guards both halves: it sweeps user-facing strings
+for the stale names, checks the tab, manifest and share card, rejects a
+spelled-out "Corbel Plus" or a `<sup>` plus, **and** asserts the plugin slug has
+not been renamed. It strips comments before scanning, so history survives.
+
+**Still October-branded, and a decision rather than a sweep:** the WordPress
+plugin's own PHP header reads `Plugin Name: October Marketing Platform`, which
+is a fifth name, and `wpPluginPackage.js` already calls the same plugin
+`Corbel`. Changing the header changes what appears in the plugins list on every
+client site that updates, so it needs Daniel's nod rather than an agent's.

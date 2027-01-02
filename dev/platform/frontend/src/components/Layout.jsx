@@ -224,7 +224,7 @@ export default function Layout() {
   const topbarTitle = currentSection
     ? [currentSection.title, currentScreenLabel].filter(Boolean)
         .filter((v, i, a) => a.indexOf(v) === i).join(' · ')
-    : 'Marketing Intelligence';
+    : 'Corbel+';
 
   return (
     <div className="app-shell">
@@ -233,7 +233,7 @@ export default function Layout() {
       <ActAsBand />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="app-topbar">
-        {/* On a phone this said "Marketing Intelligence", which is the one
+        {/* On a phone this said the product name, which is the one
             thing you already know: you opened the app. The bar is 56px of
             the most valuable space on the screen, so it answers the question
             you actually have — which client, and which part of it — with the
@@ -250,8 +250,11 @@ export default function Layout() {
         + (navCollapsed ? ' is-collapsed' : '') + (focusScreen ? ' is-icons' : '')}
         onClick={() => setNavOpen(false)}>
         <div className="app-nav-brand">
-          <img src="/logo-black.gif" alt="October" />
-          <div className="brand-sub">Marketing<br/>Intelligence</div>
+          {/* The mark and the name belong to the product, not to October, who are
+              a tenant of it like any licensee. Per-tenant logo and accent are
+              not wired up yet, so this is the default a new tenant sees. */}
+          <img src="/logo-black.gif" alt="Corbel+" />
+          <div className="brand-sub">Corbel+</div>
         </div>
 
         <ul className="app-nav-list">
