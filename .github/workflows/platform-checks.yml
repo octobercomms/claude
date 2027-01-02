@@ -329,6 +329,11 @@ jobs:
       # 60 days later rather than now.
       - name: Guard — every hostname can renew its certificate
         run: node tests/nginx-hosts.test.js
+      # A monitor that reports into a dead mailbox is worse than none: the send
+      # succeeds, nothing errors, and silence reads as healthy. Two certificates
+      # expired unnoticed for four months that way.
+      - name: Guard — alerts reach a real mailbox, and watch every served host
+        run: node tests/alert-mailbox.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe
