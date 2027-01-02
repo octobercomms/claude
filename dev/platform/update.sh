@@ -121,6 +121,9 @@ pm2 reload "$SOURCE_DIR/dev/platform/backend/ecosystem.config.js" --update-env \
 #     restart above already succeeded; a typo in nginx must not abort it),
 #   - uses sudo only if needed/available, degrading to a warning if the
 #     deploy user can't write to /etc/nginx.
+# The port-80 blocks serve certbot's challenge from here, so it has to exist
+# before nginx is reloaded with a config that points at it.
+mkdir -p /var/www/certbot 2>/dev/null || sudo mkdir -p /var/www/certbot 2>/dev/null || true
 NGINX_SRC="$SOURCE_DIR/dev/platform/nginx/platform.conf"
 NGINX_DST="/etc/nginx/sites-available/platform.octobercomms.com"
 SUDO=""; [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && SUDO="sudo"

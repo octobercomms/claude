@@ -6776,3 +6776,102 @@ plugin's own PHP header reads `Plugin Name: October Marketing Platform`, which
 is a fifth name, and `wpPluginPackage.js` already calls the same plugin
 `Corbel`. Changing the header changes what appears in the plugins list on every
 client site that updates, so it needs Daniel's nod rather than an agent's.
+
+## A mode bit is in git, not on the box (2 Jan 2027)
+
+Daniel ran `./update.sh` on production and got `Permission denied`. The obvious
+fix is `chmod +x` on the server. It is the wrong fix, and it reverts itself.
+
+`update.sh` ends with `git reset --hard origin/main`. That sets every tracked
+file's mode from the repository. Both `update.sh` and `deploy.sh` were committed
+`100644`, so the execute bit was never there to lose, and a `chmod +x` on the box
+survives exactly until the next deploy. The error then comes back looking new.
+`backend/tests/run-db-tests.sh` is `100755`, so these two were the odd ones out,
+not a convention.
+
+**Fixing it has its own trap, which cost two pushes.** `git update-index
+--chmod=+x` sets the mode in the *index*, and `git ls-files -s` then reports
+`100755`, which looks like success. But `core.fileMode` is true here, so
+`git add` stages the file's real filesystem mode — and a later `git add` in the
+same commit read the still-`rw-r--r--` files and put `100644` straight back.
+The index said fixed, the commit carried broken, and only CI could tell, because
+CI checks out the tree and never sees an index.
+
+So: **`chmod +x` the file, then add.** To verify, read the tree, not the index:
+
+```
+git ls-tree HEAD dev/platform/update.sh dev/platform/deploy.sh
+```
+
+Guarded in `tests/nginx-hosts.test.js` assertion 6, which requires `100755` in
+git *and* the execute bit on disk, so the half-fixed state fails locally rather
+than two pushes later.
+
+## Substring where a structure was meant (2 Jan 2027)
+
+Three separate faults in one afternoon, all the same shape. Worth naming,
+because each looked like an unrelated bug:
+
+| Guard | Matched | Should have matched |
+|---|---|---|
+| `product-name.test.js` (assertion 7, earlier) | `<rect>` attributes, after the mark became polygons | the `points` list |
+| `deploy-visibility.test.js` | the first `location /` in the nginx file | the SPA's, inside the TLS block |
+| `deploy-visibility.test.js` | `root.includes('Content-Security-Policy')` | `^\s*add_header Content-Security-Policy\s` |
+| `nginx-hosts.test.js` (assertion 6) | the git index | the committed tree, and the disk mode |
+
+The CSP one is the instructive one. The check had been unfalsifiable for some
+time: the comment directly above the directive explains what the policy is for,
+in those same words, so deleting the real `add_header` line left the guard green.
+The live site could have lost its CSP entirely and nothing would have said a word.
+Found only by deleting the directive to prove the guard still worked after an
+unrelated fix, which is the argument for falsifying a guard you did not write.
+
+The `location /` one is worse than a missed catch: it *reported something false*.
+A one-line `location / { return 301 ...; }` added for `corbel.plus` sat above the
+SPA's block, and the pattern needed a closing `\n    }` so it ran straight past
+the one-liner and returned a span that was not the SPA block. The guard then
+announced that `index.html` had lost its `no-cache` header and its CSP, neither
+of which had been touched. A wrong guard is worse than no guard, because it
+sends you to inspect the thing that is fine.
+
+**When you write a guard, ask what it would match if the file were restructured
+rather than edited.** A rect becoming a polygon, a second server block appearing,
+a comment repeating the directive's own words: each of those passed.
+
+## corbel.plus, and why the cutover is in phases (2 Jan 2027)
+
+Daniel pointed `corbel.plus` at the box's IP before any code changed, which is
+the right order: DNS has to resolve before certbot can prove the host.
+
+**`platform.octobercomms.com` must keep serving, not redirect.** Every WordPress
+plugin in the wild pairs through `OCTOBERMI_PLATFORM_URL`. Redirecting the old
+host would break pairing on every client site at once, with nothing in any log
+to say why. So `corbel.plus` redirects *to* `platform.octobercomms.com` for now,
+not the other way round.
+
+**Why certbot changed from `--nginx` to `certonly --webroot`.** The `--nginx`
+plugin rewrites the config it finds, which fights `update.sh`, and that matters
+more than it sounds: `update.sh` syncs `nginx/platform.conf` over
+`/etc/nginx/sites-available/`, runs `nginx -t`, and **restores the backup and
+warns on failure**. So a 443 block naming a certificate that does not exist yet
+does not fail loudly. It rolls back the *entire* config, including whatever else
+that deploy changed.
+
+That is the whole reason the cutover is staged:
+
+1. Port-80 blocks for all three hostnames, each with an ACME location rooted at
+   `/var/www/certbot`. No 443 block for `corbel.plus` yet.
+2. Deploy, then issue the certificate.
+3. Only then add the 443 block, together with its entry in the test's `ISSUED`
+   list.
+
+`tests/nginx-hosts.test.js` pins the invariant: no 443 block may name a
+certificate for a host not in `ISSUED`. That is what stops step 3 landing before
+step 2.
+
+**Two things worth knowing when testing nginx in this container.** It has real
+nginx 1.24, so `nginx -t` against the actual config works, with certificate and
+root paths redirected to a temporary tree. And when the ACME probe 403s, read
+`error.log` before touching the config: the first run failed because the
+scratchpad's parents are `drwx------ root`, so the `www-data` worker could not
+traverse in. `namei -l` shows it in one line. The config was never at fault.

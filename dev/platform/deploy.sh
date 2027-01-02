@@ -60,13 +60,27 @@ cp -r dist/* /var/www/platform/
 # an older setup left one alongside the symlink, which nginx loaded as a second
 # server block for the same name (the "conflicting server name … ignored" warning)
 # and could win with a smaller client_max_body_size, capping uploads.
+mkdir -p /var/www/certbot
 cp "$SRC/nginx/platform.conf" /etc/nginx/sites-available/platform.octobercomms.com
 rm -f /etc/nginx/sites-enabled/platform.conf
 ln -sf /etc/nginx/sites-available/platform.octobercomms.com /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
 
-# 11. SSL
-certbot --nginx -d platform.octobercomms.com --non-interactive --agree-tos -m daniel@octobercomms.com
+# 11. SSL.
+#
+# --webroot, not --nginx. certbot --nginx proves a domain by editing the nginx
+# config, and update.sh copies nginx/platform.conf over that file on every
+# deploy, so certbot's edit is overwritten and the next renewal runs against a
+# config it no longer recognises. With --webroot certbot only drops a file in
+# /var/www/certbot, which the port-80 blocks serve, and the two stop depending
+# on each other.
+#
+# corbel.plus is issued separately rather than added to this -d list: a single
+# certbot run fails as a whole if any one name fails to validate, and on a
+# fresh box corbel.plus may not have DNS yet. Losing the platform certificate
+# over that is not a trade worth making.
+certbot certonly --webroot -w /var/www/certbot -d platform.octobercomms.com \
+  --non-interactive --agree-tos -m daniel@octobercomms.com --keep-until-expiring
 
 # 12. PM2 — launched via ecosystem.config.js so the process inherits
 # TZ=Europe/London (otherwise scheduler.js crons fire an hour late
