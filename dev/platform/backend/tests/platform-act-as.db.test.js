@@ -16,6 +16,7 @@
 'use strict';
 const assert = require('assert');
 const jwt = require('jsonwebtoken');
+const { issueToken } = require('../src/authToken');
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'act-as-suite-secret';
 
@@ -69,10 +70,12 @@ function run(token) {
     `INSERT INTO users (username, password_hash, role, organisation_id, is_platform_admin)
      VALUES ('actas-plain','x','admin',$1,FALSE) RETURNING id`, [OCTOBER])).rows[0];
 
-  const sign = (user, actAs) => jwt.sign(
-    actAs ? { id: user.id, username: 'u', role: 'admin', act_as: actAs }
-          : { id: user.id, username: 'u', role: 'admin' },
-    process.env.JWT_SECRET, { expiresIn: '1h' });
+  // issueToken, not a hand-rolled jwt.sign. This suite signed its own claim
+  // shape and so drifted silently the moment the real one gained act_as_exp:
+  // every act-as assertion went red at once, because the middleware read a
+  // deadline-less claim as lapsed. Minting through the real function means the
+  // suite cannot disagree with production about what a claim contains.
+  const sign = (user, actAs) => issueToken({ id: user.id, username: 'u', role: 'admin' }, actAs);
 
   console.log('\nPlatform act-as\n');
 

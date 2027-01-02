@@ -6341,3 +6341,119 @@ git checkout HEAD -- dev/platform/shared/compositionFx.mjs
 and then re-run the sweep on a quiet tree. Do not commit that diff. It is a
 deliberate one-character regression and committing it ships a gradient that
 renders an ellipse as a circle.
+
+## Internal and new-business time, and why its test cannot prove its own claim (2 Jan 2027)
+
+`time_entries.client_id` was `NOT NULL`, so every hour had to belong to a
+client. Answering a licensee's question, writing a proposal, interviewing, any
+internal work: none of it could be recorded, and retainer burn was measured
+against a denominator that silently excluded all of it. Migration 283 adds
+`kind` (`client` | `internal` | `new_business`) and makes `client_id` nullable.
+
+### The trap it had to avoid
+
+`time_entries` had **no `organisation_id`**. It was scoped entirely through
+`client_id IN (SELECT id FROM clients)`. Dropping `NOT NULL` alone would have
+made every internal entry invisible to every reader, its own author included,
+because `NULL IN (...)` is never true. That is the same null-parent failure
+`scripts/rls-null-parents.sql` exists to find, and it would have been
+introduced deliberately.
+
+So 283 adds `organisation_id`, backfills it from the owning client, and moves
+the policy onto it. Stricter, not looser: a client and its time entries are in
+the same tenant by construction, and an entry with no client still has an owner.
+
+### Measured as a plain role, because the suite cannot see it
+
+| as `app_rls`, `app.organisation_id` = October | `organisation_id` policy | old `client_id` policy |
+|---|---|---|
+| insert an internal entry | succeeds | **refused: "new row violates row-level security policy"** |
+| read it back | **1 row** | **0 rows** |
+
+**`tests/time-internal.db.test.js` passes under both policies.** The db harness
+connects as `postgres`, a superuser, which bypasses RLS even on a `FORCE`d
+table, so every RLS claim in every `.db` suite is unproven by that suite. When
+a change turns on an isolation property, falsify it as a plain role or you have
+not tested it. The recipe is in the RLS section above.
+
+This was caught by falsifying: reverting the policy left all 11 assertions
+green, which is the signal that an assertion is passing for the wrong reason.
+
+### Two things that were already right
+
+`burn()` joins `WHERE t.client_id = c.id`, so internal hours can never count
+against a retainer. No change was needed and none was made.
+
+`recentForPanel`'s recent list filters `client_id IS NOT NULL`. That stays:
+"what was I last working on" is a question about clients, and the non-client
+kinds sit below it in the panel.
+
+### Two things that were not
+
+`running()` and `entries()` both used an **inner** join to `clients`, so an
+internal entry disappeared from the timer and from the Time section's list.
+Both are `LEFT JOIN` now. `entryLabel()` gives the row a name when there is no
+client.
+
+And a parameter index: `updateEntry`'s ownership guard was `AND user_id = $6`,
+and `kind` took `$6`. Left alone that compares `user_id` to a kind string and
+lets anyone edit anyone's hours, undoing the fix in `69854f7`. It is `$7` now,
+with a comment saying why, and a test that fails if it moves back.
+
+## A borrowed tenant lapses after two hours (2 Jan 2027)
+
+The session cookie lasts 24 hours. An act-as claim now lasts 2, carried as
+`act_as_exp` in the token and checked by `actAsLive()` in `src/authToken.js`.
+A lapsed claim takes exactly the path a revoked one already took: back to the
+admin's own tenant, no error. Daniel chose the two hours on 2 January.
+
+Why it matters: a browser left open overnight would wake up still inside a
+licensee's tenant, and the next thing typed into it would be filed against
+their data. Being inside someone else's tenant should always be a deliberate,
+recent act.
+
+### Two suites that drifted, and what fixed them
+
+Both failures were the guard working, and both had the same cause: **a test
+that keeps its own copy of something production defines.**
+
+`tests/platform-act-as.db.test.js` hand-rolled `jwt.sign({..., act_as})`. The
+moment the real claim gained a field, every act-as assertion went red at once,
+because the middleware read a deadline-less claim as lapsed. It mints through
+`issueToken` now, so it cannot disagree with production about what a claim
+contains.
+
+`tests/time-tracking.db.test.js` builds its own schema by hand and reads
+`268_time_tracking.sql` from disk — deliberately, so the constraints under test
+are the real ones. It read only 268, so migration 283's `kind` column was
+missing and the suite threw. It reads 283 too now, and its hand-built schema
+gained the `organisations` table and `clients.organisation_id` that 283
+references. A note: running that suite against a database DROPS and rebuilds
+those tables, so do not point it at one you still want.
+
+It also surfaced something real: **the service never sets `organisation_id`
+explicitly.** Every tenant-scoped INSERT takes it from the column default,
+which reads `app.organisation_id`. In production `requestContext` sets that per
+request. A suite with no request has to set it itself, on the database, or the
+service's own inserts fail the NOT NULL — again, the constraint working.
+
+### One assertion that does not prove what it looks like
+
+`act-as-expiry.test.js` asserts that a legacy claim with no `act_as_exp` reads
+as lapsed. **Deleting the explicit guard in `actAsLive` leaves it green**,
+because `Number(undefined) * 1000` is `NaN` and `NaN > now` is already false.
+The assertion pins the behaviour, not the guard. The guard stays anyway: an
+authorisation decision resting on NaN comparison semantics is not a property
+anyone should have to rediscover. Both the test and the function say so.
+
+### And a CI rule worth remembering
+
+A new non-`.db` suite needs a `node tests/<name>.test.js` step in
+`.github/workflows/platform-checks.yml` or the suite-coverage guard fails the
+build. `.db.test.js` files and frontend `tests/*.test.mjs` are auto-discovered
+and need nothing. Check with:
+
+```bash
+for t in tests/*.test.js; do case "$t" in *.db.test.js) continue;; esac
+  grep -q "node $t" ../../../.github/workflows/platform-checks.yml || echo "MISSING: $t"; done
+```

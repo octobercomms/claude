@@ -166,7 +166,14 @@ function LogScreen({ clients }) {
   async function add() {
     setBusy(true);
     try {
-      await api.post('/time/log', form);
+      // Translate the one select back into the pair the server takes. Sending
+      // both a client and a kind is refused, by the service and by a check
+      // constraint, so it is deliberately one or the other.
+      const { client_id, ...rest } = form;
+      const payload = String(client_id).startsWith('kind:')
+        ? { ...rest, kind: String(client_id).slice(5) }
+        : { ...rest, client_id, kind: 'client' };
+      await api.post('/time/log', payload);
       setForm(f => ({ ...f, hours: '', note: '' }));
       await load();
       // The running timer is not touched by logging PAST time, so the refresh
@@ -199,6 +206,8 @@ function LogScreen({ clients }) {
             onChange={e => setForm(f => ({ ...f, client_id: e.target.value }))}>
             <option value="">Client…</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value="kind:internal">Internal (no client)</option>
+            <option value="kind:new_business">New business (no client)</option>
           </select>
           {/* Hours, because that is how people say it. The server takes either
               and stores minutes. */}
@@ -232,7 +241,13 @@ function LogScreen({ clients }) {
             {rows.map(r => (
               <tr key={r.id} style={{ borderTop: '1px solid var(--card-border)' }}>
                 <td style={td}>{String(r.entry_date).slice(0, 10)}</td>
-                <td style={td}>{r.client_name}</td>
+                <td style={td}>
+                  {r.client_name || (
+                    <span className="muted">
+                      {r.kind === 'new_business' ? 'New business' : r.kind === 'internal' ? 'Internal' : '—'}
+                    </span>
+                  )}
+                </td>
                 <td style={{ ...td, textAlign: 'right' }}>
                   <input className="input" defaultValue={(r.minutes / 60).toFixed(2).replace(/\.00$/, '')}
                     style={{ width: 70, textAlign: 'right' }}

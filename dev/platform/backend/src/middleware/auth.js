@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const requestContext = require('../requestContext');
 const pool = require('../db');
+const { actAsLive } = require('../authToken');
 
 // Pull the JWT from the httpOnly `token` cookie (the primary path) or, as a
 // fallback, a Bearer header. The cookie keeps the token out of reach of
@@ -70,7 +71,9 @@ async function authenticate(req, res, next) {
     // revoking it takes effect at once instead of when the token expires.
     let actingAs = null;
     let actingFeatures = null;
-    if (payload.act_as && rows[0].is_platform_admin) {
+    // The claim also has to be inside its two hours. A lapsed one takes the
+    // same path as a revoked one: back to the admin's own tenant, no error.
+    if (actAsLive(payload) && rows[0].is_platform_admin) {
       const { rows: target } = await pool.identityQuery(
         'SELECT id, features FROM organisations WHERE id = $1 AND is_active = TRUE',
         [payload.act_as]);

@@ -62,10 +62,12 @@ export function useTimer({ onStopped } = {}) {
     };
   }, [refresh]);
 
-  const start = useCallback(async ({ client_id, note } = {}) => {
+  const start = useCallback(async ({ client_id, kind, note } = {}) => {
     setBusy(true);
     try {
-      await api.post('/time/timer/start', { client_id, note: note || null });
+      // kind rides along for internal and new-business time, which carry no
+      // client. Dropping it here sends a clientless start the server refuses.
+      await api.post('/time/timer/start', { client_id, kind, note: note || null });
       await refresh();
       return { ok: true };
     } catch (e) {
@@ -92,7 +94,7 @@ export function useTimer({ onStopped } = {}) {
   // Stop whatever is running and start on this client, in one gesture. Two
   // calls because the server refuses a second concurrent timer, which is the
   // behaviour we want: this is the one place a person actually means "move it".
-  const switchTo = useCallback(async ({ client_id, note } = {}) => {
+  const switchTo = useCallback(async ({ client_id, kind, note } = {}) => {
     setBusy(true);
     try {
       const current = await api.get('/time/timer');
@@ -100,7 +102,7 @@ export function useTimer({ onStopped } = {}) {
         const r = await api.post('/time/timer/stop', {});
         if (onStopped) onStopped(r);
       }
-      await api.post('/time/timer/start', { client_id, note: note || null });
+      await api.post('/time/timer/start', { client_id, kind, note: note || null });
       await refresh();
       return { ok: true };
     } catch (e) {

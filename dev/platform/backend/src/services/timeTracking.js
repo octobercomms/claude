@@ -96,10 +96,43 @@ async function retainerHistory(clientId) {
 /* ─── Entries ───────────────────────────────────────────────────────────── */
 
 /** The timer this person has running, if any. */
+const KINDS = { client: null, internal: 'Internal', new_business: 'New business' };
+
+/**
+ * Settle kind against client_id, which the database also enforces as a check
+ * constraint. Doing it here too means the person gets a sentence rather than a
+ * constraint violation.
+ */
+function resolveKind(kind, clientId) {
+  const k = String(kind || (clientId ? 'client' : '')).trim();
+  if (!Object.prototype.hasOwnProperty.call(KINDS, k)) {
+    const e = new Error('Log this against a client, or as internal or new business.');
+    e.status = 400;
+    throw e;
+  }
+  if (k === 'client' && !clientId) {
+    const e = new Error('Pick a client, or log it as internal or new business.');
+    e.status = 400;
+    throw e;
+  }
+  if (k !== 'client' && clientId) {
+    const e = new Error(`${KINDS[k]} time is not logged against a client.`);
+    e.status = 400;
+    throw e;
+  }
+  return k;
+}
+
+// What to call an entry on screen: the client, or what kind of hour it was.
+function entryLabel(row) {
+  if (!row) return '';
+  return row.client_name || KINDS[row.kind] || 'Untracked';
+}
+
 async function running(userId) {
   const { rows } = await pool.query(
     `SELECT t.*, c.name AS client_name
-       FROM time_entries t JOIN clients c ON c.id = t.client_id
+       FROM time_entries t LEFT JOIN clients c ON c.id = t.client_id
       WHERE t.user_id = $1 AND t.minutes IS NULL
       LIMIT 1`,
     [userId]
@@ -113,25 +146,21 @@ async function running(userId) {
  * started_at is NOW() in the database, not a time the browser sent: a client
  * clock that is wrong, or tampered with, must not be able to invent hours.
  */
-async function start(userId, { client_id, note } = {}) {
-  if (!client_id) {
-    const e = new Error('Pick a client before starting the timer.');
-    e.status = 400;
-    throw e;
-  }
+async function start(userId, { client_id, kind, note } = {}) {
+  const entryKind = resolveKind(kind, client_id);
   const already = await running(userId);
   if (already) {
     const e = new Error(
-      `A timer is already running on ${already.client_name}. Stop that one first — `
+      `A timer is already running on ${entryLabel(already)}. Stop that one first — `
       + 'two at once would count the same hour twice.'
     );
     e.status = 409;
     throw e;
   }
   const { rows } = await pool.query(
-    `INSERT INTO time_entries (client_id, user_id, started_at, entry_date, note, source)
-     VALUES ($1, $2, NOW(), CURRENT_DATE, $3, 'timer') RETURNING *`,
-    [client_id, userId, note || null]
+    `INSERT INTO time_entries (client_id, kind, user_id, started_at, entry_date, note, source)
+     VALUES ($1, $2, $3, NOW(), CURRENT_DATE, $4, 'timer') RETURNING *`,
+    [client_id || null, entryKind, userId, note || null]
   );
   return rows[0];
 }
@@ -177,12 +206,8 @@ async function stop(userId, { note } = {}) {
  *
  * Takes minutes or hours, because "1.5" and "90" are both how people say it.
  */
-async function logManual(userId, { client_id, minutes, hours, entry_date, note } = {}) {
-  if (!client_id) {
-    const e = new Error('Pick a client.');
-    e.status = 400;
-    throw e;
-  }
+async function logManual(userId, { client_id, kind, minutes, hours, entry_date, note } = {}) {
+  const entryKind = resolveKind(kind, client_id);
   let mins = null;
   if (minutes != null && minutes !== '') mins = Math.round(Number(minutes));
   else if (hours != null && hours !== '') mins = Math.round(Number(hours) * 60);
@@ -201,9 +226,9 @@ async function logManual(userId, { client_id, minutes, hours, entry_date, note }
   }
 
   const { rows } = await pool.query(
-    `INSERT INTO time_entries (client_id, user_id, minutes, entry_date, note, source)
-     VALUES ($1, $2, $3, COALESCE($4::date, CURRENT_DATE), $5, 'manual') RETURNING *`,
-    [client_id, userId, mins, entry_date || null, note || null]
+    `INSERT INTO time_entries (client_id, kind, user_id, minutes, entry_date, note, source)
+     VALUES ($1, $2, $3, $4, COALESCE($5::date, CURRENT_DATE), $6, 'manual') RETURNING *`,
+    [client_id || null, entryKind, userId, mins, entry_date || null, note || null]
   );
   return rows[0];
 }
@@ -222,7 +247,7 @@ async function logManual(userId, { client_id, minutes, hours, entry_date, note }
 // missing again at the next call site. A non-admin is scoped to their own rows
 // in the WHERE clause rather than checked beforehand, so a miss returns the
 // same 404 as a genuinely absent id and nobody learns whether the entry exists.
-async function updateEntry(id, { minutes, hours, entry_date, note, client_id } = {}, actor) {
+async function updateEntry(id, { minutes, hours, entry_date, note, client_id, kind } = {}, actor) {
   if (!actor || !actor.id) {
     throw new Error('updateEntry needs the caller, to scope the write to their own entries');
   }
@@ -237,15 +262,25 @@ async function updateEntry(id, { minutes, hours, entry_date, note, client_id } =
   }
   // An admin corrects anyone's, which is what the burn report needs; everyone
   // else corrects their own only.
-  const mine = actor.role === 'admin' ? '' : 'AND user_id = $6';
-  const args = [id, mins === undefined ? null : mins, entry_date || null, note ?? null, client_id || null];
+  // $6 is the kind, so the ownership guard is $7. Getting this wrong compares
+  // user_id against a kind string and silently lets anyone edit anyone's hours.
+  const mine = actor.role === 'admin' ? '' : 'AND user_id = $7';
+  const nextKind = kind == null ? null : resolveKind(kind, kind === 'client' ? (client_id || 'pending') : null);
+  const args = [id, mins === undefined ? null : mins, entry_date || null, note ?? null, client_id || null, nextKind];
   if (mine) args.push(actor.id);
   const { rows } = await pool.query(
     `UPDATE time_entries
         SET minutes    = COALESCE($2, minutes),
             entry_date = COALESCE($3::date, entry_date),
             note       = COALESCE($4, note),
-            client_id  = COALESCE($5, client_id)
+            -- kind and client_id move as a pair or not at all: the check
+            -- constraint rejects a 'client' row with no client and an
+            -- 'internal' row with one, so COALESCEing them separately would
+            -- fail on exactly the correction people most want to make.
+            client_id  = CASE WHEN $6::varchar IS NULL THEN COALESCE($5, client_id)
+                              WHEN $6 = 'client'       THEN COALESCE($5, client_id)
+                              ELSE NULL END,
+            kind       = COALESCE($6, kind)
       WHERE id = $1 ${mine} RETURNING *`,
     args
   );
@@ -309,7 +344,16 @@ async function recentForPanel(userId) {
        FROM time_entries
       WHERE user_id = $1 AND entry_date = CURRENT_DATE AND minutes IS NOT NULL`, [userId]);
 
-  return { clients, recent, today_minutes: today[0].minutes };
+  return {
+    clients,
+    recent,
+    today_minutes: today[0].minutes,
+    // The non-client things an hour can be against, sent rather than
+    // hardcoded in the panel so the vocabulary lives in one place. The recent
+    // list above is clients only on purpose: "what was I last working on" is a
+    // question about clients, and internal time is always one tap away below.
+    kinds: Object.entries(KINDS).filter(([, label]) => label).map(([key, label]) => ({ key, label })),
+  };
 }
 
 /** Entries for a month, newest day first, for the log screen. */
@@ -318,7 +362,7 @@ async function entries({ month, client_id, user_id, limit = 500 } = {}) {
   const { rows } = await pool.query(
     `SELECT t.*, c.name AS client_name, u.username
        FROM time_entries t
-       JOIN clients c ON c.id = t.client_id
+       LEFT JOIN clients c ON c.id = t.client_id
        LEFT JOIN users u ON u.id = t.user_id
       WHERE t.entry_date >= $1 AND t.entry_date <= $2
         AND ($3::uuid IS NULL OR t.client_id = $3)
@@ -446,6 +490,7 @@ function round2(n) {
 }
 
 module.exports = {
+  KINDS, entryLabel, resolveKind,
   setRetainer, retainerHistory,
   start, stop, running, logManual, updateEntry, deleteEntry, entries,
   burn,

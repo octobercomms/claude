@@ -313,6 +313,8 @@ jobs:
       # does not have — see the note at the top of that file.
       - name: Guard — retainer burn counts no running timer and no mixed currency
         run: node tests/time-tracking.test.js
+      - name: Guard — a borrowed tenant lapses after two hours, not a whole day
+        run: node tests/act-as-expiry.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe

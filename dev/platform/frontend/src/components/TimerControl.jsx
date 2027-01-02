@@ -188,17 +188,26 @@ export default function TimerControl({ clientId = null, clientName = null, readO
       rank: c.id === clientId ? -1 : (order.indexOf(c.id) === -1 ? 9999 : order.indexOf(c.id)),
     }));
     scored.sort((a, b) => (a.rank - b.rank) || a.name.localeCompare(b.name));
+    // Internal and new business, after the clients. Same row, same keyboard
+    // path, so logging an hour that belongs to nobody is not a separate screen.
+    const kinds = (panel.kinds || []).map((k) => ({
+      id: `kind:${k.key}`, name: k.label, kind: k.key, meta: 'no client',
+    }));
+    const all = [...scored, ...kinds];
     const q = filter.trim().toLowerCase();
-    return q ? scored.filter((c) => c.name.toLowerCase().includes(q)) : scored;
+    return q ? all.filter((c) => c.name.toLowerCase().includes(q)) : all;
   }, [panel, filter, clientId]);
 
   useEffect(() => { setCursor(0); }, [filter]);
 
   const startOn = async (client) => {
     const where = clientName && client.id === clientId ? clientName : client.name;
-    const r = switching || running
-      ? await switchTo({ client_id: client.id, note: note || null })
-      : await start({ client_id: client.id, note: note || null });
+    // A kind row carries no client. Sending both is refused by the service and
+    // by the database, so the payload is one or the other, never both.
+    const payload = client.kind
+      ? { kind: client.kind, note: note || null }
+      : { client_id: client.id, note: note || null };
+    const r = switching || running ? await switchTo(payload) : await start(payload);
     if (r.ok) { toast(`Timer running on ${where}`, 'success'); closePanel(); }
     else toast(r.error || 'Could not start the timer', 'error');
   };
@@ -238,7 +247,11 @@ export default function TimerControl({ clientId = null, clientName = null, readO
   // way time gets billed to the wrong place, and the bar is the only thing that
   // can catch it. On the client's own page the name is noise: you know whose
   // page you are on.
-  const elsewhere = running && live.client_id !== clientId ? live.client_name : null;
+  // What to call whatever is running: the client, or what kind of hour it is.
+  const KIND_LABELS = { internal: 'Internal', new_business: 'New business' };
+  const liveLabel = running ? (live.client_name || KIND_LABELS[live.kind] || 'Untracked') : '';
+  // Internal time belongs to no page, so it is never "running elsewhere".
+  const elsewhere = running && live.client_id && live.client_id !== clientId ? live.client_name : null;
 
   return (
     <div className="topbar-timer-wrap" ref={boxRef}>
@@ -247,8 +260,8 @@ export default function TimerControl({ clientId = null, clientName = null, readO
           type="button"
           className={`topbar-timer tone-${tone}${open ? ' active' : ''}`}
           onClick={() => (open ? closePanel() : openPanel())}
-          title={`Timer running on ${live.client_name} since ${startedAtLabel(live)} (Shift+Cmd+K)`}
-          aria-label={`Timer running on ${live.client_name}. Open the timer.`}
+          title={`Timer running on ${liveLabel} since ${startedAtLabel(live)} (Shift+Cmd+K)`}
+          aria-label={`Timer running on ${liveLabel}. Open the timer.`}
           aria-expanded={open}
         >
           <span className="topbar-timer-dot" aria-hidden="true">{tone === 'normal' ? '' : '!'}</span>
@@ -273,7 +286,7 @@ export default function TimerControl({ clientId = null, clientName = null, readO
           {running && !switching ? (
             <>
               <div className="topbar-timer-panel-head">Running</div>
-              <div className="topbar-timer-panel-client">{live.client_name}</div>
+              <div className="topbar-timer-panel-client">{liveLabel}</div>
               <div className="topbar-timer-panel-figure">{formatStopwatch(seconds)}</div>
               <div className="topbar-timer-panel-since">Started {startedAtLabel(live)}</div>
               <input
@@ -314,13 +327,13 @@ export default function TimerControl({ clientId = null, clientName = null, readO
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 onKeyDown={onKeyInList}
-                placeholder="Client…"
-                aria-label="Find a client"
+                placeholder="Client, or internal…"
+                aria-label="Find a client, or internal time"
               />
               <ul className="topbar-timer-list" role="listbox">
-                {rows.length === 0 && <li className="topbar-timer-empty">No client matches that</li>}
+                {rows.length === 0 && <li className="topbar-timer-empty">Nothing matches that</li>}
                 {rows.map((c, i) => (
-                  <li key={c.id}>
+                  <li key={c.id} className={c.kind ? 'is-kind-row' : undefined}>
                     <button
                       type="button"
                       role="option"
