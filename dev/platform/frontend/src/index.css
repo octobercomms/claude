@@ -284,6 +284,12 @@ button { font-family: inherit; }
   width: 56px; min-width: 56px;
 }
 .app-nav.is-icons .app-nav-brand img { width: 28px; }
+/* In the 56px rail the wordmark cannot fit, so the mark carries the brand
+   alone and is centred. It survives the reduction because it is three
+   rectangles; the animated GIF it replaced rendered 28x12px here, which was
+   illegible. */
+.app-nav.is-icons .app-nav-brand { padding: var(--s5) 0 var(--s4); }
+.app-nav.is-icons .app-nav-brand .brand-mark { margin: 0 auto; height: 18px; width: auto; }
 .app-nav.is-icons .app-nav-brand .brand-sub,
 .app-nav.is-icons .nav-chip { display: none; }
 /* The footer is prose and two buttons, none of which fits 56px and none of
@@ -1363,6 +1369,15 @@ button.smap-node:focus-visible { outline: var(--border-w) solid var(--text); out
   padding: var(--s5) var(--s5) var(--s4);
   border-bottom: 1px solid var(--sidebar-border);
 }
+/* The mark is inline SVG now, not an <img>, so it takes its colour from here.
+   White in the sidebar; a tenant accent can replace this one declaration once
+   organisations.accent_colour is served.
+
+   Sized in the component (height prop), not stretched to a percentage of the
+   nav. The old `width: 50%` is why a 2560x1110 source rendered 30.8px tall:
+   any logo of a different aspect ratio came out a different height and the
+   block jumped. Height-capped is the rule for the per-tenant logo too. */
+.app-nav-brand .brand-mark { color: #fff; }
 .app-nav-brand img { width: 50%; height: auto; display: block; }
 /* The product name, which has to read as a wordmark and not as a nav row.
    It used to be two lines ("Marketing / Intelligence"), and the block shape

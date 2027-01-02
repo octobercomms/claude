@@ -130,5 +130,43 @@ check('5. and code identifiers are left alone', () => {
     'a plus reached a code identifier in the plugin registry');
 });
 
+check('6. the product chrome wears the product mark, not October\'s', () => {
+  // /logo-black.gif is October Communications' animated mark: it spells
+  // OCTOBER in its resting frame. It belongs on HomePage, which is October's
+  // own public site, and nowhere a licensee sees. Caro should not log into
+  // software wearing another agency's logo.
+  for (const rel of ['src/components/Layout.jsx', 'src/pages/LoginPage.jsx']) {
+    const body = stripComments(read(path.join(FRONTEND, rel)));
+    assert.ok(!/logo-black|logo-yellow/.test(body),
+      `${rel} shows October's mark in the product chrome`);
+    assert.ok(/CorbelMark/.test(body), `${rel} does not render the Corbel mark`);
+  }
+});
+
+check('7. and the mark in code still matches the one in docs/brand', () => {
+  // Two copies of the same geometry drift. The rect widths are a sequence
+  // (410, 328, 246: step 82) continuing october-logomark.svg, so a "tidied"
+  // number in one copy and not the other is a silent divergence.
+  const comp = read(path.join(FRONTEND, 'src', 'components', 'CorbelMark.jsx'));
+  const brand = read(path.join(__dirname, '..', '..', '..', '..', 'docs', 'brand', 'corbel-logomark.svg'));
+  const rects = src => (src.match(/<rect[^>]*>/g) || [])
+    .map(r => ['x', 'y', 'width', 'height'].map(a => (r.match(new RegExp(a + '="(\\d+)"')) || [])[1]).join(','));
+  assert.deepStrictEqual(rects(comp), rects(brand),
+    'CorbelMark.jsx and docs/brand/corbel-logomark.svg have diverged');
+  assert.strictEqual(rects(comp).length, 3, 'the mark is three courses');
+});
+
+check('8. the installed icon is the Corbel icon, not October\'s', () => {
+  const crypto = require('crypto');
+  const sum = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+  const brandDir = path.join(__dirname, '..', '..', '..', '..', 'docs', 'brand');
+  for (const size of [32, 180, 192, 512]) {
+    assert.strictEqual(
+      sum(path.join(FRONTEND, 'public', `icon-${size}.png`)),
+      sum(path.join(brandDir, `corbel-icon-${size}.png`)),
+      `public/icon-${size}.png is not docs/brand/corbel-icon-${size}.png`);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

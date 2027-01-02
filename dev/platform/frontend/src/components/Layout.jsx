@@ -13,6 +13,7 @@ import SectionPanel from './SectionPanel';
 import NavIcon from '../nav/NavIcon';
 import MobileScreenNav from './MobileScreenNav';
 import { SECTIONS, sectionForPath, screenForPath, labelForTab, navCtx, isFocusScreen } from '../nav/sections';
+import CorbelMark from './CorbelMark';
 
 
 export default function Layout() {
@@ -250,10 +251,21 @@ export default function Layout() {
         + (navCollapsed ? ' is-collapsed' : '') + (focusScreen ? ' is-icons' : '')}
         onClick={() => setNavOpen(false)}>
         <div className="app-nav-brand">
-          {/* The mark and the name belong to the product, not to October, who are
-              a tenant of it like any licensee. Per-tenant logo and accent are
-              not wired up yet, so this is the default a new tenant sees. */}
-          <img src="/logo-black.gif" alt="Corbel+" />
+          {/* The mark and the name belong to the product, not to October, who
+              are a tenant of it like any licensee. This was October's animated
+              logo with "Corbel+" captioned under it, so the picture and the
+              label disagreed: the GIF spells OCTOBER in its resting frame.
+              It was also 605KB and 125 frames on an infinite loop in permanent
+              chrome, which no prefers-reduced-motion rule can stop, because
+              CSS cannot pause a GIF.
+
+              CorbelMark is inline SVG at fill: currentColor, so the colour
+              comes from CSS here and a tenant's accent can drive it once
+              organisations.accent_colour is served. Per-tenant logo_url is in
+              the schema and nothing reads it yet; when it does, it replaces
+              the mark and the wordmark together, since a tenant's logo already
+              says their name. */}
+          <CorbelMark height={26} className="brand-mark" />
           <div className="brand-sub">Corbel+</div>
         </div>
 
