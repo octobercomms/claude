@@ -12,6 +12,7 @@
 
 const axios = require('axios');
 const cheerio = require('cheerio');
+const { MAX_RESPONSE_BYTES } = require('../utils/httpLimits');
 const pool = require('../db');
 const claudeService = require('./claude');
 const playbooks = require('./playbooks');
@@ -82,6 +83,7 @@ async function fetchAndExtract(url) {
   const res = await axios.get(url, {
     timeout: 20000, maxRedirects: 5, validateStatus: () => true,
     headers: { 'User-Agent': USER_AGENT, 'Accept': 'text/html,application/xhtml+xml' },
+    maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
   });
   if (res.status >= 400) throw new Error(`Fetch returned HTTP ${res.status}`);
   if (typeof res.data !== 'string' || !/html/i.test(res.headers['content-type'] || '')) {

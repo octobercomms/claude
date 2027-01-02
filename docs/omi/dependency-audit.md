@@ -1,7 +1,32 @@
 # Backend dependency audit
 
-**Where it stands (22 Dec 2026): zero findings of any severity in the
-production tree, and zero in the whole tree including dev.** It was 59 —
+**Where it stands (1 Jan 2027): the production tree is red and `audit-check.js`
+exits 1, as it has since 23 December.** Six are the `domutils` advisories, which
+are **accepted, not fixed**: the patched `domutils@4.1.2` cannot be taken,
+because `cheerio@1.2.0` breaks against it (tried and reverted on 23 December;
+see that entry). Most of the rest go when
+[#2222](https://github.com/octobercomms/claude/pull/2222) merges, which is open
+and carries the 23 December work. That PR takes it to five HIGH, and five is
+the floor until cheerio publishes.
+
+**Do not treat the count as a fixture; it moves without the tree moving.** CI
+reported **16** (11 high, 5 moderate) on this PR's head at 16:09 UTC on 1
+January; a local run an hour either side reported **18**, the two extra being
+`archiver` and `archiver-utils` flagged as dependents of the same `glob` and
+`minimatch` moderates. Same lockfile, same `npm ci`, same node v22.24.0,
+checked both ways. `npm audit` asks the registry at query time, so the answer
+is partly the registry's mood about dependents. Quote the run, not a number.
+
+**A red audit step used to silence most of the job, and no longer does.** The
+step sat mid-job at number 55 of 187 with no `continue-on-error`, so from 23
+December to 1 January the `backend` job ran 56 steps, failed 1 and **skipped
+130** on every PR — including every guard added since. It now runs last, so a
+red audit fails the job with every other guard already reported. The habit is
+still worth keeping: check a new guard actually ran before believing it guards
+anything.
+
+It was zero on 22 December, and the regression since arrived the usual way:
+the versions stood still and the advisories moved. It was 59 —
 1 critical, 53 high, 5 moderate — on the morning of the Node 22 upgrade, zero
 high or critical from 31 October, back to 8 in production on 2 December as new
 advisories landed on versions already installed, zero again, and back to 7 on
@@ -439,6 +464,228 @@ consumes the comma the next key needs as a delimiter, so it finds every other
 key; and a per-line parse misses `{ serveUrl, id, inputProps }` on one line.
 Hence the length assertion at each call site. A parser that silently finds
 fewer keys than the code passes is worse than no test.
+
+## 1 January 2027: a size cap on every remote response
+
+Every scraper here reads an externally controlled document into a string and
+hands it to cheerio. A timeout bounds how **long** a fetch takes. Nothing
+bounded how **big** it was, so one source could decide how much of a 4 GB
+Hetzner CX23 a single poll used. `src/utils/httpLimits.js` now holds one cap,
+the measurement behind it, and the predicate that classifies an over-cap error.
+
+**Start here, because the brief that asked for this work had it wrong.** This
+was requested as a follow-on to "six `domutils` advisories cleared on 23
+December by moving to the patched 4.1.x line", on the understanding that those
+advisories were already closed and this was belt-and-braces on top.
+
+**They are open, and the 4.1.x move is the one thing already proven not to
+work.** `npm audit` in `dev/platform/backend` reports `domutils <=4.0.2` with
+exactly the six the brief described:
+
+| Advisory | Severity | What it is |
+|---|---|---|
+| [GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) | high | `removeSubsets()` burns CPU on many nodes from deep or wide documents |
+| [GHSA-67qx-9g9r-35qr](https://github.com/advisories/GHSA-67qx-9g9r-35qr) | high | nested feed items multiply media objects in `getFeed()` |
+| [GHSA-qx47-vpjg-465w](https://github.com/advisories/GHSA-qx47-vpjg-465w) | moderate | `find()` / `findAll()` go quadratic on depth |
+| [GHSA-f3vc-4w2g-4762](https://github.com/advisories/GHSA-f3vc-4w2g-4762) | moderate | text extraction overflows the call stack |
+| [GHSA-5pwf-qwq7-cwxj](https://github.com/advisories/GHSA-5pwf-qwq7-cwxj) | moderate | `findOne()` / `existsOne()` / `getElementById()` overflow it too |
+| [GHSA-pvqx-4ghw-x6gp](https://github.com/advisories/GHSA-pvqx-4ghw-x6gp) | moderate | comparing positions of deep nodes goes quadratic |
+
+The tree has `domutils 3.2.2` under cheerio and `domutils 1.7.0` under
+`html-to-docx → html-to-vdom → htmlparser2@3`. There is no `domutils` entry in
+`overrides` on `main`, no merged commit mentions it, and `npm audit` reports
+`fixAvailable: false`.
+
+**Correcting two things this entry first said, on the same day.** It said there
+was no 23 December entry and that the remedy was an `overrides` entry to
+`^4.1.2`. Both are wrong, and the second is the dangerous one.
+
+The 23 December entry exists. It is in
+[#2222](https://github.com/octobercomms/claude/pull/2222), **open and
+unmerged**, which is why none of it is on `main` — not because the work never
+happened. And that entry's conclusion is the opposite of the brief's: **the
+`^4.1.2` override was tried on 23 December and it breaks cheerio.** The audit
+went to zero findings in both trees and the lockfile moved two versions, then
+`tests/cheerio-parse5-contract.test.js` failed all seven checks with
+`adapter.isTag is not a function`, because `cheerio@1.2.0`'s parse5 tree adapter
+calls an API `domutils@4` removed. A clean audit and broken HTML parsing in all
+nineteen services. Reverted there, and **do not try it again here**: the five
+are recorded under "Accepted, not fixed" precisely because there is no action
+available while `cheerio@1.2.0` declares `domutils ^3.2.2`. One upstream cheerio
+release clears all five. `htmlparser2@12` and `css-select@7` have moved to
+`^4.0.2`, but those are not the majors cheerio depends on, which is what
+`fixAvailable: false` is reporting.
+
+So the brief's diagnosis was right and its remedy was not. The size cap was
+already named in that same 23 December entry as worth adding on its own merits
+and explicitly "not a substitute for the version fix", which is this change and
+this framing.
+
+**Sixteen to eighteen here against their five** is not a regression: #2222
+is what takes it to five. It deletes `html-to-docx`, a dependency nothing
+imports — `chatExport.js` was rewritten against `docx` and the package was never
+removed — which takes `html-to-vdom`, `htmlparser2@3`, the unreachable nested
+`domutils@1.7.0` and 46 packages with it, and it bumps
+`postcss-selector-parser`. None of that is on `main`. **Merging #2222 is the
+available work here; the override is not.**
+
+The same brief also put the exposure at "10 of the 19 cheerio consumers in
+`src/services/`"; counted here, **all nineteen fetch what they parse**, every
+one from a source somebody else controls — arbitrary client and competitor
+sites, the design press, government portals, and in `mediaAssistant.js` any
+public URL a user pastes. There is no half of this surface that only reads
+documents we produced.
+
+**The size cap is not a mitigation for any of those six, and the gap is wider
+than "partial".** Depth is not size. Measured here, cheerio on the installed
+stack, one `<div>` nested N deep and then `$('body').text()`:
+
+| Nesting depth | Document size | Result |
+|---|---|---|
+| 1,000 | 11 KB | parsed and extracted, 33 ms |
+| 5,000 | 55 KB | `RangeError: Maximum call stack size exceeded`, 83 ms |
+| 20,000 | 220 KB | `RangeError`, 272 ms |
+| 50,000 | 550 KB | `RangeError`, 1,057 ms |
+
+A 55 KB page breaks it. That is **0.6% of the 8 MiB cap**, so no byte limit
+reachable from here touches this class of bug. Do not read the cap as cover for
+the advisories, and do not let its presence justify deferring the version bump.
+What is true, and is why the stack overflow is survivable today: it throws
+synchronously out of `cheerio.load()` rather than hanging, and the callers that
+matter already wrap parsing — `opencalls/ingest.js` catches per source, so one
+hostile page fails one source and the poll continues.
+
+### What the cap does do, and where the figure came from
+
+It bounds bytes into memory, which is a different and real exposure: a gzip
+bomb. axios applies `maxContentLength` to **decompressed** bytes and to a
+chunked response with no `Content-Length`, so a lying header does not get past
+it. Verified against axios 1.21.0: a 4 MiB body sent as 4,098 bytes of gzip
+(1,024x) is refused by a 1 MiB cap.
+
+Measured 1 January 2027, 25 fetches, uncompressed bytes:
+
+| Sample | Range |
+|---|---|
+| all 13 configured `opp_sources` URLs | 8,364 B – 1,628,207 B |
+| smallest: `architecturefoundation.org.uk/news.rss` | 8,364 B |
+| largest of those: `dezeen.com/feed/`, full-content RSS | 1,628,207 B |
+| `architectsjournal.co.uk` articles (4) | 104,990 B – 114,419 B |
+| `architecturetoday.co.uk` articles (4) | 1,676,779 B – 1,698,451 B |
+| heaviest single fetch: `architecturetoday.co.uk` homepage | 2,044,150 B |
+
+So real pages in this corpus top out just under 2 MiB, and Architecture Today
+serves 1.7 MiB for an ordinary article — its normal weight, not an outlier.
+**8 MiB**, about 4x the heaviest measured, and deliberately not tighter: a cap
+a legitimate page hits drops real opportunities silently, which costs more here
+than the memory does. It is also what `rssIngest.js` already used, so the two
+feed paths agree. `robots.txt` gets its own 512 KiB cap in both places that
+fetch one — `siteAudit.js` and `opencalls/robots.js`, the latter by passing
+`maxBytes` to override `http.get`'s default. It is directives, not a document,
+and Google itself stops reading at 500 KiB.
+
+Three files already had a cap, at three different figures — `rssDiscover.js`
+5 MiB, `rssIngest.js` 8 MiB, `snapshotStudio.js` 4 MiB. Those are left as they
+are: each already bounds its fetch, and loosening a working bound to tidy the
+numbers is the wrong trade. New work should take the constant.
+
+### Two traps, both of which bite silently
+
+**An over-cap response carries no `err.response`.** axios reports it as
+`ERR_BAD_RESPONSE` with `err.response === undefined`. Both polite fetchers
+decide whether to retry with `const status = err.response?.status`, so they
+read `undefined`, fall through to the retry branch, and download the page they
+are refusing **three more times** — the cap making things worse, not better.
+`opencalls/http.js` and `tender/http.js` now break out explicitly before that
+check. `tests/response-size-cap.test.js` counts requests, so "refused" and
+"refused once" are separate assertions.
+
+**`validateStatus: () => true` does not suppress it.** Five of these services
+pass that to inspect non-2xx responses themselves, which makes it easy to
+assume nothing throws. An over-cap response throws regardless.
+
+And one consequence worth knowing in `utils/fetchHtml.js`:
+`needsStealthFetch()` returns `true` for `status === 0`, which is what a soft
+failure reports. Without an explicit guard an over-cap page goes to the
+FlareSolverr sidecar, which fetches the same oversized document and renders it
+— a fetch spent defeating our own cap. It short-circuits with
+`fallbackSkipped: 'response_too_large'` before the code that asks whether a
+solver is even configured, which is what the test asserts on, so the check
+cannot pass merely because no sidecar is running.
+
+### Where the caps are
+
+`utils/fetchHtml.js` is the one that buys the most: `siteAudit` page fetches,
+`competitorPages`, `citationStructure` and the `opencalls` render path all go
+through it. `opencalls/http.js` and `tender/http.js` cover their own adapters.
+The rest set it on the call: `agentReadiness`, `aiSeo`, `brandVoice`,
+`contentAudit`, `keywordClusters`, `prEngage`, `prMonitor`, `prTarget`,
+`pressRelease`, `siteAudit` (sitemap and robots).
+
+`contentAudit`, `brandVoice`, `keywordClusters`, `prEngage`, `prTarget`,
+`pressRelease` and `tender/http.js` were not in the brief's list. They have the
+same shape, they fetch from the same kind of source, and `tender/http.js` is
+named in `opencalls/http.js`'s own header as solving the same problem for
+government portals. A list of fetchers maintained by hand is the thing that
+went wrong with the `.db` suites; the guard below is maintained by the check
+rather than by the list.
+
+### The guard
+
+`tests/response-size-cap.test.js`, in the `backend` job. Thirteen checks over
+local HTTP servers, no network. The structural one bracket-matches each
+`axios.get(` call and requires `maxContentLength` **in that call's own
+options** — a file-wide grep would pass a service whose second fetch forgot it,
+which is how the gap appeared in the first place. Its complement checks the
+services behind the three shared fetchers hold no axios of their own.
+
+The load-bearing check is the first: `isResponseTooLarge()` matches axios's own
+message string, because the error carries no status and `ERR_BAD_RESPONSE` also
+means "JSON did not parse". An axios upgrade that rewords it would silently
+turn every caller's size handling back into a generic error — retries back on,
+solver fallback back on. That check fails against the installed axios if the
+wording moves. **If it fails, fix the matcher; do not delete the check.**
+
+Proved by mutation, eight ways: drop `maxContentLength` (4 checks fail), remove
+the no-retry break (3), remove the solver short-circuit (1), reword the matcher
+(6), loosen the cap to 1 GiB (1), drop the cap from one service (1, naming the
+file and line), and let either `robots.txt` fetch fall back to the document cap
+(1 each).
+
+### While in here: axios itself has a finding
+
+[GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r),
+moderate, `allowAbsoluteUrls` bypass redirecting requests from a slash-only
+`baseURL`. Installed 1.21.0, vulnerable `>=1.0.0 <1.22.0`, `fixAvailable: true`,
+and no code here sets a slash-only `baseURL`. Not taken in this change, because
+bumping the library these caps are measured against belongs in its own PR with
+`tests/response-size-cap.test.js` run against the new version.
+
+### The guard did not run at first, and the audit step moved so it would
+
+There is no separate `audit` job: `audit-check.js` was **step 55 of the
+`backend` job**, and `response-size-cap` step 59. So on the first runs of the
+PR that added it the audit step failed and the new guard was **skipped**, along
+with 129 other steps. Confirmed on three runs, 53163099488, 53163584459 and
+53166153705: 56 success, 1 failure, 130 skipped, each time, failing at step 55
+each time.
+
+It was wired in correctly — the suite-coverage loop was satisfied and the suite
+passed locally, 13 checks against a real axios — but "has a step" and "runs"
+are different claims, and only the first was true while a red gate sat ahead of
+it.
+
+The fix, taken on 1 January: `audit-check.js` now runs **last in the `backend`
+job**, after the suite-coverage loop. A red audit still fails the job, and it
+no longer takes 130 steps with it. What the audit reports is a property of the
+lockfile rather than of the diff, which is what makes it the one step whose
+failure should cost nothing else; the comment above it in the workflow says so,
+to stop it drifting back up. The trade is that a red `backend` now means what
+it says on every PR, instead of meaning "something broke and a third of the
+job never ran".
+
+This is the same shape as §22 of the agent guide, "A feature can be fully built
+and still never run", arriving in the job that is supposed to catch it.
 
 ## If a new finding appears
 

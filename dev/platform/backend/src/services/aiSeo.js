@@ -17,6 +17,7 @@ const axios = require('axios');
 const cheerio = require('cheerio');
 const pool = require('../db');
 const claudeService = require('./claude');
+const { MAX_RESPONSE_BYTES } = require('../utils/httpLimits');
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; OctoberMI-AISEO/1.0; +https://platform.octobercomms.com)';
 
@@ -109,6 +110,9 @@ async function fetchAndExtract(url) {
   const res = await axios.get(url, {
     timeout: 20000, maxRedirects: 5, validateStatus: () => true,
     headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml' },
+    // Only the first 12,000 characters of text survive this function, but the
+    // whole document is in memory and through cheerio before that slice.
+    maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
   });
   if (res.status >= 400) throw new Error(`Fetch returned HTTP ${res.status}`);
   if (typeof res.data !== 'string' || !/html/i.test(res.headers['content-type'] || '')) {

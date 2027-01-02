@@ -12,6 +12,7 @@
  */
 const axios = require('axios');
 const cheerio = require('cheerio');
+const { MAX_RESPONSE_BYTES } = require('../utils/httpLimits');
 const db = require('../db');
 const email = require('./emailService');
 const serper = require('./serper');
@@ -29,6 +30,7 @@ async function fetchArticle(url) {
     timeout: 15000, maxRedirects: 0,
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OctoberPlatform/1.0; +https://platform.octobercomms.com)' },
     validateStatus: (s) => s >= 200 && s < 300,
+    maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
   });
   const $ = cheerio.load(html);
   $('script, style, noscript, iframe, header, footer, nav').remove();

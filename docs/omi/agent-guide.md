@@ -4031,6 +4031,41 @@ claiming that a `.db` test protects anything.
 - **A scripted edit needs `assert old in s`.** A python `.replace()` that
   matches nothing changes nothing and says nothing, and the suite goes green
   with the new assertions never run.
+- **A remote fetch takes its size cap from `src/utils/httpLimits.js`.** All
+  nineteen cheerio consumers in `src/services/` fetch what they parse, every
+  one from a source somebody else controls, and a timeout bounds how long that
+  takes, not how big it is. Three traps, all of
+  which fail silently: an over-cap response carries **no `err.response`**, so a
+  retry loop keyed on `err.response?.status` reads `undefined` and re-downloads
+  the page it is refusing; `validateStatus: () => true` does **not** suppress
+  it; and `needsStealthFetch()` returns true for `status === 0`, so in
+  `utils/fetchHtml.js` an over-cap page goes to the FlareSolverr sidecar unless
+  something stops it first. `tests/response-size-cap.test.js` holds all three
+  and pins axios's error wording, which is what the classification matches.
+- **The cap bounds size, not depth, and the `domutils` advisories are about
+  depth.** Cheerio on the installed stack throws
+  `RangeError: Maximum call stack size exceeded` on a **55 KB** page nested
+  5,000 deep, which is 0.6% of the 8 MiB cap. Six `domutils` advisories are
+  open and **accepted, not fixed**: `domutils@4.1.2` is patched and cannot be
+  taken, because `cheerio@1.2.0`'s parse5 tree adapter calls an API it removed
+  (`adapter.isTag is not a function`, all seven checks of
+  `cheerio-parse5-contract.test.js`). Tried and reverted on 23 December. **Do
+  not try the override again** — one upstream cheerio release clears all five
+  packages. Before repeating any claim here, run
+  `node scripts/audit-check.js --all` and read **node's** exit code, not
+  `tail`'s. `docs/omi/dependency-audit.md` has the six and the state.
+- **`audit-check.js` runs last in the `backend` job, and must stay there.** It
+  sat at step 55 of 187 with no `continue-on-error` anywhere in the workflow, so
+  while it failed the job ran 56 steps and **skipped 130** — every guard added
+  after it, new ones included, one of which had never executed on a PR. Moved
+  to the end on 1 January. It has been red since 23 December and a red audit
+  now costs nothing but itself. Keep it last, and keep the habit: a guard with
+  a step is not a guard that ran, so check the run before you claim a change is
+  protected.
+- **The 23 December audit work is in open PR #2222, not on `main`.** That is
+  why `main` still reads "zero findings" and carries `html-to-docx`, a
+  dependency nothing imports. Expect the audit numbers in a doc to disagree
+  with the ones you measure until it merges.
 - L1 masthead stays **big** (display title + kicker), matching Settings.
 - One "Leads" screen now: Biz dev→Leads, and it stays a table. The client-side
   one is Convert→Outreach→Prospects, renamed off the collision.
@@ -4059,7 +4094,8 @@ Treat `total_count: 0` from any status endpoint as **no information**, never as
 "still going".
 
 **Run the whole suite, not your own guards.** The backend job enumerates
-about 64 standalone `node tests/*.test.js` guards, and `npm run test:units`
+**173** standalone `node tests/*.test.js` guards (it said "about 64" until
+1 January 2027, which was years of suites out of date), and `npm run test:units`
 does not touch them. Both failures that day were existing guards broken by a
 change, not new ones:
 
@@ -4078,11 +4114,29 @@ than listing files, so a guard added to CI and not to your script cannot hide:
 
 ```bash
 grep -oE 'node tests/[A-Za-z0-9._-]+\.js' .github/workflows/platform-checks.yml \
-  | sort -u | while read -r t; do (cd dev/platform/backend && $t >/dev/null 2>&1) \
-  || echo "FAILED: $t"; done
+  | sed 's|^node ||' | sort -u > /tmp/suites.txt
+cd dev/platform/backend
+while IFS= read -r t; do
+  node "$t" </dev/null >/dev/null 2>&1 || echo "FAILED: $t"
+done < /tmp/suites.txt
 ```
 
-It takes a few minutes; `captions.test.js` needs ffmpeg and is the slow one.
+It takes about twenty minutes; `captions.test.js` needs ffmpeg and is the slow
+one.
+
+**`</dev/null` is not optional, and leaving it out invents a failure.** This
+command used to pipe the list straight into `while read`, and
+`cues-audit.test.js` runs ffmpeg with `stdio: 'inherit'`, so ffmpeg inherits
+the loop's stdin and eats bytes out of the list. The next line comes back
+truncated — `eadline-inference.test.js` — and the loop reports
+`deadline-inference` as FAILED with `Cannot find module`, on a suite that
+passes 14/14 when you run it on its own. Cost a session twice on 1 January 2027
+before the mangled path in the output was read rather than skimmed. **A FAILED
+line whose path looks wrong is the harness, not the suite: run that one suite
+by itself before believing it.** Also read node's exit code, not the exit code
+of whatever you piped it into: `node x.js | tail -40` reports `tail`'s 0 however
+hard `x.js` failed, which is how `scripts/audit-check.js` can look like it
+passed on sixteen findings.
 
 **`npm run test:browser` needs the browser path in this container.** Playwright
 looks for `chrome-headless-shell` at a path that does not exist here and
