@@ -161,7 +161,18 @@ check('7. the deploy scripts are executable in git, not just on the box', () => 
   const SCRIPTS = ['dev/platform/update.sh', 'dev/platform/deploy.sh'];
 
   const out = execFileSync('git', ['ls-files', '-s', ...SCRIPTS], { cwd: repo, encoding: 'utf8' });
-  const modes = out.trim().split('\n').map(l => l.split(/\s+/));
+  const rows = out.trim().split('\n').map(l => l.split(/\s+/));
+
+  // Stage 0 only. During an unresolved merge `git ls-files -s` lists a
+  // conflicted path once per stage (1=base, 2=ours, 3=theirs), so two scripts
+  // come back as four rows and the count assertion below fails with a number
+  // that tells you nothing about the real problem. Seen on 2 Jan 2027 while
+  // merging main into this very branch.
+  const conflicted = [...new Set(rows.filter(r => r[2] !== '0').map(r => r[3]))];
+  assert.strictEqual(conflicted.length, 0,
+    `unresolved merge conflict in ${conflicted.join(', ')} — resolve and \`git add\` before this can check modes`);
+
+  const modes = rows.filter(r => r[2] === '0');
   assert.strictEqual(modes.length, SCRIPTS.length, `expected ${SCRIPTS.length} scripts, got ${modes.length}`);
 
   for (const [mode, , , file] of modes) {
