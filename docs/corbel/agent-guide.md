@@ -6900,3 +6900,86 @@ pointing at a directory that does not exist, so nothing complained.
 **So when a deploy step is added to `update.sh`, run that step by hand once on
 the box as well.** Config and code that `update.sh` merely *reads* land on the
 same deploy. Changes to `update.sh`'s own instructions do not.
+
+## The corbel.plus cutover, and what it cost to learn (2 Jan 2027)
+
+corbel.plus and www.corbel.plus are served by the same nginx block as
+platform.octobercomms.com, on one certificate covering all three. Verified on
+the box:
+
+    subject=CN = platform.octobercomms.com
+    X509v3 Subject Alternative Name:
+        DNS:corbel.plus, DNS:platform.octobercomms.com, DNS:www.corbel.plus
+
+platform.octobercomms.com SERVES, it does not redirect. Every WordPress plugin
+in the wild pairs through OCTOBERMI_PLATFORM_URL, and so does the Shopify app
+(`OMI_PLATFORM_BASE_URL`, defaulting to that host). It is a live integration
+endpoint, not an alias awaiting retirement.
+
+### `certbot certonly --expand` can silently do nothing
+
+Adding the two names appeared to fail:
+
+    Certificate not yet due for renewal; no action taken.
+
+The certificate had in fact already been expanded, so certbot was right.
+`--expand` is not a force: it widens the name set when certbot decides to
+issue, and a certificate with 89 days left is not due. Worse, certbot stores
+the original issuance flags in
+`/etc/letsencrypt/renewal/<name>.conf` and replays them, so a lineage first
+issued with `--keep-until-expiring` carries that flag into every later run.
+
+**Read `certbot certificates` before reaching for `--force-renewal`.** It
+prints the name set per lineage, which answers "did the expand happen" in one
+command. Forcing would have spent one of Let's Encrypt's five weekly
+duplicate-certificate allowances to reissue a correct certificate.
+
+Prove what nginx actually serves for a hostname, without DNS or a browser:
+
+    echo | openssl s_client -connect 127.0.0.1:443 -servername corbel.plus 2>/dev/null \
+      | openssl x509 -noout -subject -ext subjectAltName -enddate
+
+That is the only check that distinguishes "the certificate on disk is right"
+from "the running nginx is serving it" — a reload can be missing.
+
+### An unclaimed TLS hostname lands on whatever holds default_server
+
+Before the 443 block named corbel.plus, loading it showed the Shopify
+connector's install page, headed "Corbel". Nothing was misrouted: nginx hands
+an unmatched TLS hostname to the default server, which on this box is the
+Shopify app's own site config, outside this repository. `platform.conf`
+declares no `default_server`.
+
+With the wildcard `*.corbel.plus` A record, **every** unmatched subdomain still
+reaches that app. Making our block the default is the candidate fix, but two
+sites both declaring `default_server` on 443 stop nginx starting, so check
+`/etc/nginx/sites-enabled/` first.
+
+### Two certificates on this box are expired
+
+    omi.octobercomms.com          expired 2026-09-07
+    shopify-app.octobercomms.com  expired 2026-09-07
+
+The second is why a browser struck through `https` on that fall-through page:
+the certificate behind that app has been dead since September, independently of
+the name mismatch. The first is the pre-rename hostname and wants removing
+rather than renewing. Neither is monitored; nothing alerted on either.
+
+There is also a redundant standalone `corbel.plus` lineage. Our block reads the
+platform one. `certbot certificates` shows both, so check which the config
+names before assuming.
+
+### One server block, not two
+
+The TLS block is ~200 lines of upload ceilings, proxy timeouts and streaming
+settings, nearly all carrying the comment explaining the outage each prevents.
+A second block for a new hostname forks all of it, and the fork is invisible
+until the copy someone forgot is the one serving. Adding a hostname is a word
+on `server_name` plus a `-d` in deploy.sh's certbot call.
+
+`nginx-hosts.test.js` assertion 4 enforces the pair: it reads the covered names
+from deploy.sh's own certbot invocation and fails if any `server_name` on a 443
+block is not among them. It replaced a weaker check that compared only the
+certificate's *name* against a hand-kept list, which passed the moment one
+block served three hostnames and never asked whether the certificate covered
+them.
