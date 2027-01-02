@@ -67,6 +67,15 @@ SKIP=$(echo "${OMI_DB_SKIP:-}" | tr ',' ' ')
 admin() { node tests/db-admin.js "$1"; }
 
 ALL=""
+# Run with the same variables the db-tests job has, and no more.
+#
+# The job sets DB_HOST/PORT/USER/PASSWORD and nothing else, so a suite that
+# needs ENCRYPTION_KEY, JWT_SECRET or PLATFORM_URL has to supply its own
+# default. Four of them do. Locally the shell usually has all three exported,
+# which hid a missing default in tenant-settings-save until CI failed on it:
+# green here, 500 there. Clearing them makes a local run tell the truth.
+unset ENCRYPTION_KEY JWT_SECRET PLATFORM_URL
+
 for f in tests/*.db.test.js; do ALL="$ALL $(basename "$f" .db.test.js)"; done
 
 # A name that matches nothing is a typo or a rename, and either way the suite

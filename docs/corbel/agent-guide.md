@@ -6615,3 +6615,40 @@ While fixing it, a **false invariant in `src/db.js`** came out. Its comment said
 number was not something anyone was holding to, and a false invariant is worse
 than none: the next person either ignores the whole comment or loses a session
 honouring it. It now says to judge each hit by what it reads.
+
+## The db-tests job gives a suite four variables, and your shell gives it seven (2 Jan 2027)
+
+`tenant-settings-save.db.test.js` passed here and failed in CI, and the shape
+of the failure is worth knowing because it does not look like a missing
+variable. Assertions 1, 2, 5 and 8 failed; 3, 4, 6 and 7 passed. That reads
+like a tenancy bug, because the positive assertions ("the key lands under this
+tenant", "the tenant reads it back") were the ones down, while the negative
+ones ("not in platform_settings", "not in process.env", "the other tenant
+reads null") were green. A 500 satisfies every negative assertion.
+
+The cause: the `db-tests` job sets `DB_HOST`, `DB_PORT`, `DB_USER` and
+`DB_PASSWORD`, and nothing else. No `ENCRYPTION_KEY`. `setOrgSetting` encrypts,
+`encryption.js` throws `ENCRYPTION_KEY not set`, the route returns 500. Four
+suites already knew this and open with
+
+```js
+process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY
+  || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+```
+
+so the convention was there to follow. Any db suite that encrypts, signs a
+token, or builds a link needs its own default for `ENCRYPTION_KEY`,
+`JWT_SECRET` or `PLATFORM_URL`.
+
+What actually hid it was the local run, not the test. The instructions in this
+guide for running the plain suites export all three, and that export leaks into
+the db runner in the same shell, so the suite found a key here and not there.
+`tests/run-db-tests.sh` now `unset`s those three before the loop, which makes a
+local run match the job. If a suite starts failing locally after this, it is
+missing a default, not broken.
+
+The general lesson, which has now cost two sessions: when a suite passes here
+and fails in CI, compare the two ENVIRONMENTS before reading the diff. The
+runner swallows a suite's output, so the useful move is to reproduce the job's
+variables exactly (`env -u ENCRYPTION_KEY -u JWT_SECRET -u PLATFORM_URL ...`)
+and then run the suite file directly to see the real error.

@@ -60,6 +60,15 @@ Module._load = function (req, ...rest) {
 
 const express = require('express');
 const request = require('supertest');
+// This suite encrypts, so it supplies its own key, the way tenant-isolation,
+// asset-truth, edit-assets and reel-outcomes do. The db-tests job sets DB_* and
+// nothing else: without this the route returns 500 ("ENCRYPTION_KEY not set")
+// and assertions 1, 2, 5 and 8 fail while the negative ones still pass, which
+// reads like a tenancy bug rather than a missing variable. It passed on my
+// machine only because I had the variable exported by hand.
+process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY
+  || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
 const pool = require('../src/db');
 const router = require('../src/routes/settings');
 
