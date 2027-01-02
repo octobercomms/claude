@@ -5740,7 +5740,8 @@ request actually names, not by preference:
 |---|---|---|
 | a client or organisation, post-authentication | `runForClient` / `runForOrganisation` | wpConnect, shopifyApp, unsubscribe |
 | an entity whose table chains to `clients` | resolve the owner through the escape, then `runForClient` | videoWorker, watchPublic |
-| an unguessable token on a table chaining to `clients` | `runForToken(sql, token, fn)` | publicProposal, prospectingOptout |
+| an unguessable token on a table chaining to `clients` | `runForToken(sql, token, fn)` | prPortal, prospectingOptout |
+| an unguessable token on a table scoped by `organisation_id` | `runForOrganisationToken(sql, token, fn)` | publicProposal |
 | nothing — the queue decides | `inFirstTenantYielding(fn)` | videoWorker's two claim endpoints |
 
 `inFirstTenantYielding` exists for work queues. The render worker asks for the
@@ -5754,10 +5755,24 @@ worker taking one job at a time and is worth revisiting if that changes.
 cron shadow and the claim, because two copies of "which tenants count" drift.
 
 **Converted:** wpConnect (all 11 routes, through `verifySignature`), shopifyApp,
-unsubscribe, watchPublic, videoWorker, publicProposal, prospectingOptout.
-`integrations` needs nothing: it serves files, not rows.
+unsubscribe, watchPublic, videoWorker, publicProposal, prospectingOptout,
+prPortal. `integrations` needs nothing: it serves files, not rows.
 
-**All converted as of 1 Jan 2027.** The five that named no tenant were settled
+> **This list said "All converted as of 1 Jan 2027" and left prPortal out, and
+> that wrong line cost a client-facing outage.** prPortal carries coverage
+> reports and press-release approvals, the two things we send clients by name,
+> and it was never scoped at all. Every coverage link returned "this coverage
+> link is invalid or has expired" from 275 until Daniel opened one on 2 Jan
+> 2027. Fixed in PR 2249, along with publicProposal, whose lookup was on the
+> list, ran, and still failed: it selected `client_id` from `proposals`, a
+> column that table has never had.
+>
+> `tests/public-route-tenancy.test.js` now holds this claim instead of the
+> prose. It reads how `index.js` mounts the routers and fails when a public one
+> is not covered, because the prose above was wrong for a day and nothing
+> noticed, whereas a guard fails in CI.
+
+The five that named no tenant were settled
 by asking Daniel rather than guessing, because guessing wrong is silent:
 
 | route | how it finds a tenant |
@@ -6983,3 +6998,78 @@ block is not among them. It replaced a weaker check that compared only the
 certificate's *name* against a hand-kept list, which passed the moment one
 block served three hostnames and never asked whether the certificate covered
 them.
+
+## A check whose output contains the value it checks proves nothing (2 Jan 2027)
+
+The chat transport rewrites bare hostnames as markdown links in both
+directions. A command block containing `www.corbel.plus` can arrive in Daniel's
+terminal as `[www.corbel.plus](https://www.corbel.plus)`, which is how a
+mangled value first got into `.env`. That part is well known by now.
+
+The part that cost an hour is the reverse. Output containing a bare hostname is
+rendered as a link in what the agent reads back. So `grep TLS_MONITOR .env`
+shows a markdown link whether the file holds one or not, and **a check whose
+output contains the value being checked cannot distinguish a broken value from
+a broken display.** Three rounds were spent "fixing" a file that had been
+correct since the first `sed`, and the explanation given each time was wrong.
+
+Check by fingerprint instead, so the value never appears in the output:
+
+```bash
+node -e "const h=(require('dotenv').config(),require('./src/services/tlsMonitor').hostsFromEnv()); console.log('count:',h.length,' longest:',Math.max(...h.map(s=>s.length)),' brackets:',h.some(s=>/[\[\]()]/.test(s)))"
+```
+
+Clean reads `count: 3  longest: 25  brackets: false`. Mangled reads
+`longest: 42  brackets: true`. Counts, lengths and booleans survive the
+transport; the strings themselves do not.
+
+## A comment that explains an ordering does not enforce it (2 Jan 2027)
+
+The dependency audit has to be the last step of the `backend` job: a plain `run:`
+step that fails makes Actions skip everything after it, and that step fails
+permanently on an upstream problem. It was moved to the end once. Then it was
+moved again, and the first copy was never removed, so the job carried two
+identical audit steps with the long comment explaining why it must be last
+sitting **between** them.
+
+That comment ends "Adding a step after this one puts it back behind the same
+wall, so add it above instead." Followed literally, it would have put the new
+step directly after the first copy, which is exactly the position it warns
+about. Both copies read correctly in isolation, which is why six sessions of
+reading the file did not catch it; what caught it was a job summary showing
+step 194 failed and step 195 skipped with the same name.
+
+The guard is now two lines inside the existing `Every suite in tests/ is
+actually run above` step: the audit must appear exactly once, and no `- name:`
+step may follow it inside the job. Both were falsified before being trusted.
+
+The general rule, which has now cost time twice in this repo: **when a comment
+asserts an invariant about the file it sits in, something should check the
+invariant.** Prose describing an ordering is not an ordering, in the same way
+the tenancy section's "All converted as of 1 Jan 2027" was not a conversion.
+
+## Look for the mechanism before building one (2 Jan 2027)
+
+Fixing the public-route outage above, the first move was a new migration, a new
+`db.tokenQuery()` escape, a new `utils/publicToken.js` with a six-entry
+table of token sources, and five routers rewired. It worked. It was then
+deleted unused, because `src/tenantScope.js` had held `runForToken` since
+1 January and ten of the eleven public routers already called it.
+
+Worse, the parallel version was broader than the problem: it added
+`FOR SELECT` escape policies to nine tables. Measurement afterwards showed
+**eight of those nine needed nothing at all** — their policies read
+`client_id IN (SELECT id FROM clients)`, and opening `clients` opens the whole
+chain behind it. The real fix was one policy, on `proposals`, the single table
+whose policy compares `app.organisation_id` directly and so chains to nothing.
+
+Two habits would have caught it before the code:
+
+- `grep -rln tenantScope src/routes/` before writing a tenancy helper. It
+  returns eleven files. The one absence in that list *is* the bug, and it
+  points straight at the fix rather than away from it.
+- Verify each policy you are about to add is load-bearing by dropping it and
+  re-measuring. Eight of nine were not. The one that was stayed.
+
+A bug that reproduces does not license a design. Reproduce it, then find out
+what already exists to handle it.

@@ -1025,6 +1025,8 @@ jobs:
         run: node tests/strategist-outcome.test.js
       - name: Guard — the strategist's track record
         run: node tests/strategist-trackRecord.test.js
+      - name: Guard — every public route establishes a tenant
+        run: node tests/public-route-tenancy.test.js
       - name: Syntax check every service and route
         run: |
           set -e
@@ -1071,22 +1073,26 @@ jobs:
             echo "::error::$s is skipped in platform-checks.yml and no workflow names it in OMI_DB_ONLY, so it runs nowhere."
             missing=1
           done
-          [ "$missing" = "0" ] && echo "Every suite in tests/ has a step, the .db runner is wired in, and nothing skipped here runs nowhere."
+          # The audit below is last on purpose, and twice it has not been. It
+          # was moved to the end once, then moved again without the first copy
+          # being removed, so from that commit until 2 Jan 2027 it ran as two
+          # steps with the explanation of why it must be last sitting between
+          # them. A step added "above" that explanation, as it instructs, would
+          # have landed after the first copy and behind the same wall it warns
+          # about. Cheap to check, and it cannot be checked by reading, because
+          # both copies read correctly on their own.
+          audits=$(grep -c '^ *- name: Guard — no known-vulnerable production dependencies$' ../../../.github/workflows/platform-checks.yml)
+          if [ "$audits" != "1" ]; then
+            echo "::error::The dependency audit appears $audits times in platform-checks.yml. It must appear exactly once, as the last step of the backend job."
+            missing=1
+          fi
+          after=$(awk '/^ *- name: Guard — no known-vulnerable production dependencies$/{f=1; next} f && /^  [a-z][a-z-]*:$/{exit} f && /^ *- name:/{c++} END{print c+0}' ../../../.github/workflows/platform-checks.yml)
+          if [ "$after" != "0" ]; then
+            echo "::error::$after step(s) in the backend job run after the dependency audit. A failing audit skips every one of them. Move them above it."
+            missing=1
+          fi
+          [ "$missing" = "0" ] && echo "Every suite in tests/ has a step, the .db runner is wired in, and nothing skipped here runs nowhere. The dependency audit appears once and nothing follows it."
           exit $missing
-      # Last in the job on purpose. Actions stops a job at its first failing
-      # step and nothing in this workflow sets continue-on-error, so while
-      # this sat at step 55 of 187, a red audit took the rest of the job with
-      # it: 56 steps ran, this one failed, 130 were skipped, and the guard
-      # four steps below it had never once executed on a PR. What it reports
-      # is a property of the lockfile, not of the diff, so it is the one
-      # failure that should cost nothing else. Keep it at the end.
-      #
-      # The box installs with --omit=dev, so this asks about that tree only.
-      # It replaced 59 findings (1 critical) on 31 Oct 2026; see
-      # docs/corbel/dependency-audit.md for what was fixed and what is accepted.
-      - name: Guard — no known-vulnerable production dependencies
-        run: node scripts/audit-check.js --all
-
       # LAST in this job, deliberately, and it is the only step here whose
       # position is load-bearing.
       #

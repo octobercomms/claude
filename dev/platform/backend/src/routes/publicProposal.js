@@ -3,13 +3,17 @@
 // and accepts. Tight limiters: these are unauthenticated writes.
 
 const express = require('express');
-const { runForToken } = require('../tenantScope');
+const { runForOrganisationToken } = require('../tenantScope');
 
 // Every route here is reached with a share token and no login, so none of them
 // carries a tenant and each would read and write nothing under row-level
 // security. The token names the proposal, the proposal names its client, and
 // that is the tenant the whole request runs in.
-const BY_TOKEN = `SELECT client_id FROM proposals WHERE token = $1`;
+// Proposals are scoped by organisation, not by client: a proposal hangs off a
+// lead, and neither table carries a client_id. This selected one anyway until
+// 2 Jan 2027, so every public proposal link raised "column client_id does not
+// exist" and the visitor got 404.
+const BY_TOKEN = `SELECT organisation_id FROM proposals WHERE token = $1`;
 
 const rateLimit = require('express-rate-limit');
 const proposals = require('../services/proposals');
@@ -21,7 +25,7 @@ const acceptLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 
 router.get('/:token', readLimiter, async (req, res) => {
   try {
-    const found = await runForToken(BY_TOKEN, req.params.token, async () => {
+    const found = await runForOrganisationToken(BY_TOKEN, req.params.token, async () => {
       const p = await proposals.getByToken(req.params.token);
       if (!p || p.status === 'draft' || p.status === 'lost') return res.status(404).json({ error: 'Not found' });
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -33,7 +37,7 @@ router.get('/:token', readLimiter, async (req, res) => {
 
 router.post('/:token/open', readLimiter, express.json(), async (req, res) => {
   try {
-    await runForToken(BY_TOKEN, req.params.token,
+    await runForOrganisationToken(BY_TOKEN, req.params.token,
       () => proposals.recordOpen(req.params.token, req.body?.session, req.headers['user-agent']));
     res.status(204).end();
   } catch { res.status(204).end(); }
@@ -45,7 +49,7 @@ router.post('/:token/ping', pingLimiter, express.text({ type: 'text/plain' }), a
   try {
     let b = req.body;
     if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
-    await runForToken(BY_TOKEN, req.params.token,
+    await runForOrganisationToken(BY_TOKEN, req.params.token,
       () => proposals.recordPing(req.params.token, b?.session, b?.sections));
     res.status(204).end();
   } catch { res.status(204).end(); }
@@ -57,7 +61,7 @@ router.post('/:token/accept', acceptLimiter, express.json(), async (req, res) =>
     // acceptance accepts it, so a prospect cannot pick a cheaper level than
     // the one the document states.
     let out = null;
-    const found = await runForToken(BY_TOKEN, req.params.token, async () => {
+    const found = await runForOrganisationToken(BY_TOKEN, req.params.token, async () => {
       out = await proposals.accept(req.params.token, {
         name: req.body?.name, agreed: !!req.body?.agreed,
       });
