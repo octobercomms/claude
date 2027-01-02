@@ -7023,6 +7023,31 @@ Clean reads `count: 3  longest: 25  brackets: false`. Mangled reads
 `longest: 42  brackets: true`. Counts, lengths and booleans survive the
 transport; the strings themselves do not.
 
+## A comment that explains an ordering does not enforce it (2 Jan 2027)
+
+The dependency audit has to be the last step of the `backend` job: a plain `run:`
+step that fails makes Actions skip everything after it, and that step fails
+permanently on an upstream problem. It was moved to the end once. Then it was
+moved again, and the first copy was never removed, so the job carried two
+identical audit steps with the long comment explaining why it must be last
+sitting **between** them.
+
+That comment ends "Adding a step after this one puts it back behind the same
+wall, so add it above instead." Followed literally, it would have put the new
+step directly after the first copy, which is exactly the position it warns
+about. Both copies read correctly in isolation, which is why six sessions of
+reading the file did not catch it; what caught it was a job summary showing
+step 194 failed and step 195 skipped with the same name.
+
+The guard is now two lines inside the existing `Every suite in tests/ is
+actually run above` step: the audit must appear exactly once, and no `- name:`
+step may follow it inside the job. Both were falsified before being trusted.
+
+The general rule, which has now cost time twice in this repo: **when a comment
+asserts an invariant about the file it sits in, something should check the
+invariant.** Prose describing an ordering is not an ordering, in the same way
+the tenancy section's "All converted as of 1 Jan 2027" was not a conversion.
+
 ## Look for the mechanism before building one (2 Jan 2027)
 
 Fixing the public-route outage above, the first move was a new migration, a new
