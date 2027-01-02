@@ -1,0 +1,106 @@
+// The hostnames this box answers to, and the one thing that must be true of
+// every one of them: it can renew its certificate.
+//
+// This exists because of how the two halves interact. update.sh copies
+// nginx/platform.conf over /etc/nginx/sites-available on every deploy, so a
+// certificate setup that depends on certbot having edited that file is undone
+// by the next deploy. The webroot method removes the dependency, but only if
+// every port-80 server block actually serves /.well-known/acme-challenge/ —
+// and nginx matches locations inside a server block, not across them, so the
+// location has to be repeated in each one. Miss it on a new host and nothing
+// breaks for 60 days; then that host's certificate silently fails to renew.
+//
+// A missing renewal path is not visible in any test that exercises the app.
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+let passed = 0, failed = 0;
+function check(name, fn) {
+  try { fn(); console.log(`  PASS  ${name}`); passed++; }
+  catch (err) { console.log(`  FAIL  ${name}\n        ${err.message}`); failed++; }
+}
+
+const CONF = fs.readFileSync(path.join(__dirname, '..', '..', 'nginx', 'platform.conf'), 'utf8');
+
+// Split into server blocks by brace depth, so a location's braces don't end one.
+function serverBlocks(src) {
+  const out = [];
+  const re = /\bserver\s*\{/g;
+  let m;
+  while ((m = re.exec(src))) {
+    let depth = 1, i = m.index + m[0].length;
+    while (i < src.length && depth > 0) {
+      if (src[i] === '{') depth++;
+      else if (src[i] === '}') depth--;
+      i++;
+    }
+    out.push(src.slice(m.index, i));
+  }
+  return out;
+}
+const strip = s => s.replace(/^\s*#.*$/gm, '');
+const blocks = serverBlocks(strip(CONF));
+const names = b => ((b.match(/server_name\s+([^;]+);/) || [])[1] || '').trim().split(/\s+/);
+
+check('1. the config parses into the server blocks we think it has', () => {
+  assert.ok(blocks.length >= 3, `expected at least 3 server blocks, found ${blocks.length}`);
+  const all = blocks.flatMap(names);
+  for (const host of ['platform.octobercomms.com', 'corbel.plus', 'www.corbel.plus']) {
+    assert.ok(all.includes(host), `no server block answers for ${host}`);
+  }
+});
+
+check('2. every port-80 block can serve an ACME challenge', () => {
+  const http = blocks.filter(b => /listen\s+80\s*;/.test(b));
+  assert.ok(http.length >= 2, `expected at least 2 port-80 blocks, found ${http.length}`);
+  for (const b of http) {
+    assert.match(b, /location\s+\/\.well-known\/acme-challenge\/\s*\{[^}]*root\s+\/var\/www\/certbot\s*;/,
+      `port-80 block for "${names(b).join(' ')}" cannot serve a certbot challenge, ` +
+      'so its certificate will stop renewing');
+  }
+});
+
+check('3. and nothing redirects the challenge away before it is served', () => {
+  // A `location /` returning 301 is fine; a server-level `return 301` is not,
+  // because it fires before location matching and swallows the challenge.
+  for (const b of blocks.filter(b => /listen\s+80\s*;/.test(b))) {
+    const serverLevel = b.replace(/location[^{]*\{[^}]*\}/g, '');
+    assert.ok(!/\breturn\s+30[12]\b/.test(serverLevel),
+      `port-80 block for "${names(b).join(' ')}" returns a redirect at server level, ` +
+      'which fires before the ACME location and breaks renewal');
+  }
+});
+
+check('4. no TLS block names a certificate for a host without one', () => {
+  // A 443 block pointing at a certificate that does not exist fails nginx -t,
+  // and update.sh validates before reloading — so the whole config rolls back,
+  // including changes that have nothing to do with that host. Certificates are
+  // issued first, then the block goes in.
+  const ISSUED = ['platform.octobercomms.com'];
+  for (const b of blocks.filter(b => /listen\s+443/.test(b))) {
+    const cert = (b.match(/ssl_certificate\s+\/etc\/letsencrypt\/live\/([^/]+)\//) || [])[1];
+    assert.ok(cert, `a TLS block for "${names(b).join(' ')}" names no letsencrypt certificate`);
+    assert.ok(ISSUED.includes(cert),
+      `a TLS block uses the certificate for "${cert}", which is not in the issued list. ` +
+      'Issue it with `certbot certonly --webroot -w /var/www/certbot -d <host>` and add it ' +
+      'to ISSUED here in the same change.');
+  }
+});
+
+check('5. deploy.sh issues certificates the way renewal expects', () => {
+  // Strip shell comments first. The comment above the certbot call explains
+  // why --nginx is wrong, and on the first run this guard flagged that prose
+  // as the fault it was warning about.
+  const deploy = fs.readFileSync(path.join(__dirname, '..', '..', 'deploy.sh'), 'utf8')
+    .replace(/^\s*#.*$/gm, '');
+  assert.ok(/certbot certonly --webroot/.test(deploy),
+    'deploy.sh does not use --webroot, so certbot will edit the nginx config that ' +
+    'update.sh overwrites on the next deploy');
+  assert.ok(!/certbot --nginx/.test(deploy), 'deploy.sh still calls certbot --nginx');
+  assert.ok(/mkdir -p \/var\/www\/certbot/.test(deploy), 'deploy.sh never creates the webroot');
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
