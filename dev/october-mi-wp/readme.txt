@@ -1,13 +1,13 @@
-=== October Marketing Platform ===
+=== Corbel+ ===
 Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.19.0
+Stable tag: 1.20.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-The October Marketing Platform on your site: a modular plugin whose capabilities you switch on as needed — starting with Blog Autopilot. Runs standalone with your own Claude key, or connect to the platform for central oversight.
+Corbel+ on your site: a modular plugin whose capabilities you switch on as needed — starting with Blog Autopilot. Runs standalone with your own Claude key, or connect to the platform for central oversight.
 
 == Description ==
 
@@ -45,6 +45,16 @@ Built by October.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.20.0 =
+* The plugin is called Corbel+, which is what the platform it pairs with is
+  called. It read "October Marketing Platform" in the plugin list, "Corbel+" on
+  its own settings page and "October Marketing" in the admin menu, so a site
+  owner saw three names for one thing. The admin menu moved with it, and so did
+  the alert text that tells you which menu to look under.
+* The plugin folder, its main file, the october-mi text domain and the
+  OCTOBERMI_ constants are unchanged, so this updates in place like any other
+  release.
 
 = 1.19.0 =
 * The product is called Corbel. It was October Marketing Intelligence, then OMI; the name in the log prefix and in the plugin's own text now matches what the platform calls itself, so a site owner reading a log line and a site owner reading the dashboard see one name rather than three.

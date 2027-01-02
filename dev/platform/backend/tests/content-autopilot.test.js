@@ -293,7 +293,7 @@ ok('every outcome is recorded, including the empty ones', () => {
   // filling itself and finds out in a quarterly review that it stopped in
   // week two.
   assert.ok(/INSERT INTO content_autopilot_runs/.test(autopilotSrc));
-  for (const reason of [/No planned topics left/, /No paired October MI WordPress plugin/]) {
+  for (const reason of [/No planned topics left/, /No paired Corbel\+ WordPress plugin/]) {
     assert.ok(reason.test(autopilotSrc), `a run can end for a reason nobody is told about: ${reason}`);
   }
 });

@@ -567,11 +567,11 @@ class OctoberMI_Blog_Alerts {
 			case 'engine':
 				return $managed
 					? __( 'This site runs on a key October manages, so the connection to October has been lost rather than the key being wrong. Get in touch and we will re-pair it.', 'october-mi' )
-					: __( 'Add a working Claude API key under October Marketing, then Settings. A key rotated or revoked somewhere else shows up this way.', 'october-mi' );
+					: __( 'Add a working Claude API key under Corbel+, then Settings. A key rotated or revoked somewhere else shows up this way.', 'october-mi' );
 			case 'cap':
 				return $managed
 					? __( 'The cap on this site is managed by October. Get in touch and we will raise it.', 'october-mi' )
-					: __( 'Raise the monthly cost cap under October Marketing, then Settings, or wait for the month to roll over. The cap is set in US dollars.', 'october-mi' );
+					: __( 'Raise the monthly cost cap under Corbel+, then Settings, or wait for the month to roll over. The cap is set in US dollars.', 'october-mi' );
 			case 'unscheduled':
 				return __( 'Open Blog Autopilot and save the content brief, which books the next post in. If it keeps happening, a caching or optimisation plugin is probably clearing WordPress scheduled tasks.', 'october-mi' );
 			case 'stalled':

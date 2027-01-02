@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+import CorbelMark from '../components/CorbelMark';
 
 export default function LoginPage() {
   useDocumentTitle('Sign in');
@@ -36,11 +37,14 @@ export default function LoginPage() {
 
   return (
     <div className="auth-page">
+      {/* The first screen a licensee ever sees. It carried October's animated
+          mark with alt="October", which is the wrong agency's name on software
+          someone else has licensed. */}
       <div className="auth-logo">
-        <img src="/logo-black.gif" alt="October" />
+        <CorbelMark height={40} />
       </div>
       <div className="auth-card">
-        <div className="caption mb-5">Marketing Intelligence</div>
+        <div className="caption mb-5">Corbel+</div>
         <form onSubmit={handleSubmit} className="stack stack-lg">
           {error && <div className="callout callout-danger">{error}</div>}
           <div className="field">

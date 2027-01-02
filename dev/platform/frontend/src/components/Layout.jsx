@@ -13,6 +13,7 @@ import SectionPanel from './SectionPanel';
 import NavIcon from '../nav/NavIcon';
 import MobileScreenNav from './MobileScreenNav';
 import { SECTIONS, sectionForPath, screenForPath, labelForTab, navCtx, isFocusScreen } from '../nav/sections';
+import CorbelMark from './CorbelMark';
 
 
 export default function Layout() {
@@ -224,7 +225,7 @@ export default function Layout() {
   const topbarTitle = currentSection
     ? [currentSection.title, currentScreenLabel].filter(Boolean)
         .filter((v, i, a) => a.indexOf(v) === i).join(' · ')
-    : 'Marketing Intelligence';
+    : 'Corbel+';
 
   return (
     <div className="app-shell">
@@ -233,7 +234,7 @@ export default function Layout() {
       <ActAsBand />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="app-topbar">
-        {/* On a phone this said "Marketing Intelligence", which is the one
+        {/* On a phone this said the product name, which is the one
             thing you already know: you opened the app. The bar is 56px of
             the most valuable space on the screen, so it answers the question
             you actually have — which client, and which part of it — with the
@@ -250,8 +251,22 @@ export default function Layout() {
         + (navCollapsed ? ' is-collapsed' : '') + (focusScreen ? ' is-icons' : '')}
         onClick={() => setNavOpen(false)}>
         <div className="app-nav-brand">
-          <img src="/logo-black.gif" alt="October" />
-          <div className="brand-sub">Marketing<br/>Intelligence</div>
+          {/* The mark and the name belong to the product, not to October, who
+              are a tenant of it like any licensee. This was October's animated
+              logo with "Corbel+" captioned under it, so the picture and the
+              label disagreed: the GIF spells OCTOBER in its resting frame.
+              It was also 605KB and 125 frames on an infinite loop in permanent
+              chrome, which no prefers-reduced-motion rule can stop, because
+              CSS cannot pause a GIF.
+
+              CorbelMark is inline SVG at fill: currentColor, so the colour
+              comes from CSS here and a tenant's accent can drive it once
+              organisations.accent_colour is served. Per-tenant logo_url is in
+              the schema and nothing reads it yet; when it does, it replaces
+              the mark and the wordmark together, since a tenant's logo already
+              says their name. */}
+          <CorbelMark height={26} className="brand-mark" />
+          <div className="brand-sub">Corbel+</div>
         </div>
 
         <ul className="app-nav-list">

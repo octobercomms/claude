@@ -436,7 +436,7 @@ check_contains( 'and what stopped it', $mail['subject'], 'cost cap' );
 check_contains( 'the body says it is not writing', $mail['body'], 'not writing' );
 check_contains( 'names the remedy', $mail['body'], 'Raise the monthly cost cap' );
 check_contains( 'with the menu path as the menu actually reads',
-	$mail['body'], 'October Marketing, then Settings' );
+	$mail['body'], 'Corbel+, then Settings' );
 // The cap is stored and displayed in US dollars. An email that said "cost cap"
 // without the currency invites somebody to raise it by the wrong amount.
 check_contains( 'states the currency the cap is set in', $mail['body'], 'US dollars' );

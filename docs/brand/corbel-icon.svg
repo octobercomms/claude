@@ -1,11 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!-- App icon. Black in every tenant, deliberately: the icon sits on a home
        screen and in a dock where it identifies the product, not the licensee.
-       Courses scaled to 78% of the logomark and optically centred. -->
+       Courses scaled to 78% of the logomark and optically centred.
+       Ends cut on the same diagonal the widths describe: 64 across per 90
+       down is 38.4 over one bar's 54 height, rounded to 38. -->
   <rect width="512" height="512" rx="114" fill="#111111"/>
   <g fill="#FAFAF8">
-    <rect x="96" y="139" width="320" height="54"/>
-    <rect x="96" y="229" width="256" height="54"/>
-    <rect x="96" y="319" width="192" height="54"/>
+    <polygon points="96,139 416,139 378,193 96,193"/>
+    <polygon points="96,229 352,229 314,283 96,283"/>
+    <polygon points="96,319 288,319 250,373 96,373"/>
   </g>
 </svg>

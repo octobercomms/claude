@@ -2,7 +2,7 @@
 /**
  * Module system.
  *
- * The plugin is a single client-side surface for the October Marketing
+ * The plugin is a single client-side surface for the Corbel+
  * Platform. Each capability (Blog Autopilot first; more later) is a self
  * contained module. A module contributes NOTHING until it is switched on in
  * Settings — no menu item, no admin assets, no hooks, no scheduled jobs — so an
