@@ -6245,3 +6245,70 @@ overlaps. Reverting the CSS to `300px` fails it with
 
 **If you add anything to `ClientTopBar`, run `drive-studio.mjs`.** It is the only
 screen that puts its own controls in that corner.
+
+## A tenant's legal identity, and the settings field that reached nothing (2 Jan 2027)
+
+October's company number, VAT registration and registered address were string
+literals in `pdfService.js`, `emailService.js`, `proposals.js` and
+`ProposalDocument.jsx`. On a licensee's report or proposal that is not a
+branding slip: it states that October Communications Ltd is the contracting
+party. They now live on the `organisations` row (migration 282) and are read
+through `services/organisationIdentity.js`.
+
+**The rule, which matches the provider keys: a tenant that has filled none of
+it in prints NOTHING.** Never a fallback to October's details. An unconfigured
+tenant is inert rather than borrowing ours, and a proposal with no legal strip
+is better than one naming the wrong company.
+
+### Two things this turned up that the audit did not predict
+
+**The hardcoded strings disagreed with each other.** `pdfService.js` and
+`emailService.js` printed *85 Great Portland Street, First Floor, London W1W
+7LT*; `ProposalDocument.jsx` printed *167-169 Great Portland Street, 5th Floor,
+London, W1W 5PF*. Daniel confirms 167-169 is current, so every PDF footer and
+all three email footers had been printing a stale registered address **for
+October itself**, before tenancy came into it. Migration 282 seeds the correct
+one and `organisation-identity.db.test.js` asserts the old one cannot come
+back.
+
+**A Settings field can exist and reach nothing.** Report footer lines have been
+editable in Settings → Report Appearance for a long time, which made this look
+solved. It was not. Every caller read `process.env.REPORT_FOOTER_LINE_*`
+directly, and that variable is hydrated from `platform_settings` at boot
+(`index.js:53`) and again on save (`routes/settings.js:267`). One Node process
+serves every tenant, so one footer printed for all of them.
+
+So: **`/platform-keys` writes to `platform_settings` and mirrors into
+`process.env`, whatever the key.** Several keys in its `SETTINGS_KEYS` array are
+not in `PLATFORM_KEYS` — `PIPELINE_FROM`, `PIPELINE_REPLY_TO`,
+`OUTREACH_SENDING_DOMAIN`, `REPORT_FOOTER_LINE_*` — so they are tenant keys
+being saved through a platform route. `getSetting` reads them correctly
+(organisation-scoped, no env fallback) so a licensee cannot inherit October's
+value, but there is **no UI that writes them per tenant yet**. Splitting that
+route is outstanding.
+
+**If you are making something per-tenant, grep for `process.env.<KEY>` as well
+as `getSetting('<KEY>')`.** The two do not agree, and the env read is the one
+that silently serves every tenant the same answer.
+
+### Outbound mail is half-done on purpose
+
+`senderAddress()` now puts the tenant's name on the From line, so a licensee's
+mail is not signed in October's name. **The address is still the platform's
+authenticated account.** That is not an oversight: Gmail rewrites the From
+header back to `GMAIL_USER` unless the address is a verified alias, and SES
+rejects an unverified one, so an address chosen in a field alone is silently
+undone. Per-tenant sending needs each licensee's own SMTP or SES credentials,
+and a tenant without them must fail to send rather than send as October. That
+is the next piece of work, and `emailService.js` carries the same note.
+
+`getSenderAddress()` was renamed to `senderAddress()` when it became async,
+deliberately: a missed call site is then a `ReferenceError` at load rather than
+`[object Promise]` in a From header at send time. Thirty call sites were
+rewritten. If you make a widely-called helper async, rename it.
+
+### The vendor landing page is not a tenant surface
+
+`HomePage.jsx` still carries October's company number, and should. It is the
+public page where October sells Corbel+; no tenant is logged in and October is
+genuinely the vendor. Do not "fix" it.

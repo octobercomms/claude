@@ -1,6 +1,7 @@
 const nodemailer = require('nodemailer');
 const path = require('path');
 const fs = require('fs');
+const organisationIdentity = require('./organisationIdentity');
 
 const LOGO_GIF_PATH = path.join(__dirname, '../assets/october-logo.gif');
 const LOGO_CID = 'october-logo@octobercomms';
@@ -51,11 +52,19 @@ function escapeForTemplate(str) {
   return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function getSenderAddress() {
-  if (process.env.EMAIL_PROVIDER === 'ses') {
-    return process.env.SES_FROM_EMAIL || process.env.GMAIL_USER;
-  }
-  return `"October Communications" <${process.env.GMAIL_USER}>`;
+// The display name on outbound mail. The ADDRESS is still the platform's
+// authenticated account: Gmail rewrites the From header back to GMAIL_USER
+// unless the address is a verified alias on it, and SES rejects an unverified
+// one outright, so an address chosen here alone is silently undone. Per-tenant
+// sending credentials are the separate piece of work that fixes that; until
+// then this at least stops a licensee's mail being signed in October's name.
+async function senderAddress() {
+  const address = process.env.EMAIL_PROVIDER === 'ses'
+    ? (process.env.SES_FROM_EMAIL || process.env.GMAIL_USER)
+    : process.env.GMAIL_USER;
+  const org = await organisationIdentity.identity();
+  const name = org && (org.legal_name || org.name);
+  return name ? `"${String(name).replace(/"/g, '')}" <${address}>` : address;
 }
 
 function logoAttachment() {
@@ -69,9 +78,10 @@ function logoAttachment() {
 
 async function sendMonthlyReport({ to, clientName, period, summaryHtml, pdfPath, metrics, sections }) {
   const subject = `${clientName} Monthly Report — ${period}`;
+  const legalFooter = await organisationIdentity.footerText();
   const html = sections && sections.length
-    ? buildFullReportEmailHtml({ clientName, period, sections, periodLabel: period })
-    : buildMonthlyEmailHtml({ clientName, period, summaryHtml, metrics });
+    ? buildFullReportEmailHtml({ clientName, period, sections, periodLabel: period, legalFooter })
+    : buildMonthlyEmailHtml({ clientName, period, summaryHtml, metrics, legalFooter });
 
   const attachments = [logoAttachment()];
   if (pdfPath) {
@@ -83,7 +93,7 @@ async function sendMonthlyReport({ to, clientName, period, summaryHtml, pdfPath,
   }
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject,
     html,
@@ -93,9 +103,10 @@ async function sendMonthlyReport({ to, clientName, period, summaryHtml, pdfPath,
 
 async function sendWeeklyReport({ to, clientName, weekLabel, summaryText, metrics, pdfPath, sections }) {
   const subject = `${clientName} Weekly Snapshot — w/c ${weekLabel}`;
+  const legalFooter = await organisationIdentity.footerText();
   const html = sections && sections.length
-    ? buildFullReportEmailHtml({ clientName, period: `w/c ${weekLabel}`, sections, periodLabel: `Weekly Snapshot — w/c ${weekLabel}` })
-    : buildWeeklyEmailHtml({ clientName, weekLabel, summaryText, metrics });
+    ? buildFullReportEmailHtml({ clientName, period: `w/c ${weekLabel}`, sections, periodLabel: `Weekly Snapshot — w/c ${weekLabel}`, legalFooter })
+    : buildWeeklyEmailHtml({ clientName, weekLabel, summaryText, metrics, legalFooter });
 
   const attachments = [logoAttachment()];
   if (pdfPath) {
@@ -107,7 +118,7 @@ async function sendWeeklyReport({ to, clientName, weekLabel, summaryText, metric
   }
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject,
     html,
@@ -145,7 +156,7 @@ async function sendMetaTokenAlert({ clientName, connectorType, reauthoriseUrl })
   `;
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL,
     subject,
     html,
@@ -359,7 +370,7 @@ function buildPositionDistributionEmail(rankings) {
 // Full-report email body — header, every resolved section, footer. Used when
 // the report path supplies `sections`; falls back to the legacy summary-only
 // builders if not.
-function buildFullReportEmailHtml({ clientName, period, periodLabel, sections }) {
+function buildFullReportEmailHtml({ clientName, period, periodLabel, sections, legalFooter = '' }) {
   const sectionsHtml = sections.map(renderEmailSection).filter(Boolean).join('');
   return `<!DOCTYPE html>
 <html>
@@ -401,11 +412,11 @@ function buildFullReportEmailHtml({ clientName, period, periodLabel, sections })
           </td>
         </tr>
 
-        <tr>
+        ${legalFooter ? `<tr>
           <td style="padding:14px 32px;border-top:1px solid #e0e0e0;">
-            <div style="font-size:10px;color:#808080;">Private &amp; Confidential. October Communications Ltd. Company No. 8816416. VAT Registration No. GB 176 6335 82. Registered in England and Wales. Registered address: 85 Great Portland Street, First Floor, London, W1W 7LT. www.octobercomms.com</div>
+            <div style="font-size:10px;color:#808080;">${escapeForTemplate(legalFooter)}</div>
           </td>
-        </tr>
+        </tr>` : ''}
 
       </table>
     </td>
@@ -415,7 +426,7 @@ function buildFullReportEmailHtml({ clientName, period, periodLabel, sections })
 </html>`;
 }
 
-function buildMonthlyEmailHtml({ clientName, period, summaryHtml, metrics = [] }) {
+function buildMonthlyEmailHtml({ clientName, period, summaryHtml, metrics = [], legalFooter = '' }) {
   const metricRows = metrics.slice(0, 8).map((m, i) => `
     <tr style="${i === 0 ? 'background:#fff2cc;' : i % 2 === 1 ? 'background:#f7f7f7;' : ''}">
       <td style="padding:6px 10px;border:1px solid #000;font-size:13px;color:#666;">${escapeHtml(m.label)}</td>
@@ -482,11 +493,11 @@ function buildMonthlyEmailHtml({ clientName, period, summaryHtml, metrics = [] }
         </tr>
 
         <!-- Footer -->
-        <tr>
+        ${legalFooter ? `<tr>
           <td style="padding:14px 32px;border-top:1px solid #e0e0e0;">
-            <div style="font-size:10px;color:#808080;">Private &amp; Confidential. October Communications Ltd. Company No. 8816416. VAT Registration No. GB 176 6335 82. Registered in England and Wales. Registered address: 85 Great Portland Street, First Floor, London, W1W 7LT. www.octobercomms.com</div>
+            <div style="font-size:10px;color:#808080;">${escapeForTemplate(legalFooter)}</div>
           </td>
-        </tr>
+        </tr>` : ''}
 
       </table>
     </td>
@@ -496,7 +507,7 @@ function buildMonthlyEmailHtml({ clientName, period, summaryHtml, metrics = [] }
 </html>`;
 }
 
-function buildWeeklyEmailHtml({ clientName, weekLabel, summaryText, metrics = [] }) {
+function buildWeeklyEmailHtml({ clientName, weekLabel, summaryText, metrics = [], legalFooter = '' }) {
   const metricRows = metrics.slice(0, 8).map((m, i) => `
     <tr style="${i === 0 ? 'background:#fff2cc;' : i % 2 === 1 ? 'background:#f7f7f7;' : ''}">
       <td style="padding:6px 10px;border:1px solid #000;font-size:13px;color:#333;">${escapeHtml(m.label)}</td>
@@ -552,11 +563,11 @@ function buildWeeklyEmailHtml({ clientName, weekLabel, summaryText, metrics = []
         </tr>` : ''}
 
         <!-- Footer -->
-        <tr>
+        ${legalFooter ? `<tr>
           <td style="padding:14px 32px;border-top:1px solid #e0e0e0;">
-            <div style="font-size:10px;color:#808080;">Private &amp; Confidential. October Communications Ltd. Company No. 8816416. VAT Registration No. GB 176 6335 82. Registered in England and Wales. www.octobercomms.com</div>
+            <div style="font-size:10px;color:#808080;">${escapeForTemplate(legalFooter)}</div>
           </td>
-        </tr>
+        </tr>` : ''}
 
       </table>
     </td>
@@ -599,7 +610,7 @@ async function sendConnectorHealthAlert(issues) {
     </div>`;
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL,
     subject: `Platform alert: ${issues.length} connector${issues.length !== 1 ? 's' : ''} need attention`,
     html,
@@ -614,7 +625,7 @@ async function sendConnectorHealthAlert(issues) {
 async function sendOpportunityEmail({ to, subject, html }) {
   if (!to) return;
   return sendMailWithRetry(getTransporter(), {
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to,
     subject,
     html,
@@ -624,7 +635,7 @@ async function sendOpportunityEmail({ to, subject, html }) {
 async function sendTenderDigest({ to, subject, html }) {
   if (!to) return;
   return sendMailWithRetry(getTransporter(), {
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to,
     subject,
     html,
@@ -650,7 +661,7 @@ async function sendSecurityAlert({ findings = [], risk, resolved = false }) {
         <p style="margin-top: 20px;"><a href="${securityUrl}" style="color: #1a1a1a;">View the security dashboard →</a></p>
         <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — security audit</p>
       </div>`;
-    return getTransporter().sendMail({ from: getSenderAddress(), to: process.env.ALERT_EMAIL, subject: 'Security audit: all clear', html });
+    return getTransporter().sendMail({ from: await senderAddress(), to: process.env.ALERT_EMAIL, subject: 'Security audit: all clear', html });
   }
 
   const rows = findings.map(f => `
@@ -674,7 +685,7 @@ async function sendSecurityAlert({ findings = [], risk, resolved = false }) {
     </div>`;
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL,
     subject: `Security audit: ${findings.length} item${findings.length === 1 ? '' : 's'} to resolve`,
     html,
@@ -704,7 +715,7 @@ async function sendVideoReady({ to, clientName, projectName, score, studioUrl, d
       <p style="color:#aaa;font-size:11px;margin-top:32px;">Corbel — Video Studio</p>
     </div>`;
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: to.join(', '),
     subject: `Video ready: ${projectName} (${clientName})`,
     html,
@@ -717,7 +728,7 @@ async function sendVideoReady({ to, clientName, projectName, score, studioUrl, d
 async function sendSnapshotLeadAlert({ company, url, igHandle }) {
   const ig = igHandle ? `<p>Instagram: <strong>${escapeForTemplate(igHandle)}</strong></p>` : '';
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL || 'octobercomms@gmail.com',
     subject: `New Growth Snapshot lead: ${company || url}`,
     text: `${company || url} just ran a Growth Snapshot.\nWebsite: ${url}\n${igHandle ? 'Instagram: ' + igHandle + '\n' : ''}No email entered yet — a good one to look up on Instagram and follow.\nOpen the Studio to curate + follow up.\n${new Date().toUTCString()}`,
@@ -733,7 +744,7 @@ async function sendSnapshotLeadAlert({ company, url, igHandle }) {
 // report. The warm lead: curate the PDF in the Studio and book the call.
 async function sendSnapshotEmailRequest({ company, url, email, name = null, referral = null }) {
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL || 'octobercomms@gmail.com',
     subject: `Full report requested: ${company || url} (${email})`,
     text: `${company || url} entered their email to unlock the full Growth Snapshot.\nEmail: ${email}\nWebsite: ${url}\nOpen the Studio to curate + send the PDF and book the call.\n${new Date().toUTCString()}`,
@@ -748,7 +759,7 @@ async function sendSnapshotEmailRequest({ company, url, email, name = null, refe
 
 async function sendWaitlistSignup(email) {
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: 'octobercomms@gmail.com',
     subject: `New waitlist signup: ${email}`,
     text: `${email} joined the Corbel waitlist on ${new Date().toUTCString()}.`,
@@ -782,7 +793,7 @@ async function sendStrategistBriefing({ to, clientName, period, markdown, recomm
     ${bodyHtml}
   </body></html>`;
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject: `${clientName} — Strategist briefing (${period})`,
     html,
@@ -827,7 +838,7 @@ async function sendAutopilotDigest({ to, dateLabel, perClient }) {
       <p style="color:#aaa;font-size:11px;margin-top:32px">Corbel — social autopilot digest</p>
     </div>`;
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to,
     subject: `Autopilot ${dateLabel} — ${totalPosted} posted${totalFailed ? `, ${totalFailed} failed` : ''}`,
     html,
@@ -886,7 +897,7 @@ async function sendErrorDigest({ to, hours, summary }) {
       <p style="color:#aaa;font-size:11px;margin-top:32px">Corbel — error digest</p>
     </div>`;
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to,
     subject: `Errors — ${total} in last ${hours}h (${summary.groups.length} groups)`,
     html,
@@ -928,7 +939,7 @@ async function sendSpendAlert({ to, reasons, yesterday, monthToDate, monthCap, f
       <p style="color:#aaa;font-size:11px;margin-top:24px">Corbel — spend alert</p>
     </div>`;
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to,
     subject: `AI spend alert — $${yesterday.toFixed(2)} yesterday, $${monthToDate.toFixed(2)} MTD`,
     html,
@@ -943,7 +954,7 @@ function escapeHtmlLocal(str) {
 // Generic PR coverage email (weekly/monthly reports + "you've been featured").
 async function sendPrEmail({ to, subject, html }) {
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject,
     html,
@@ -989,7 +1000,7 @@ async function sendIgWeeklyDigest({ clients, days = 7 }) {
     </div>`;
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL,
     subject: `${total} new IG prospect${total === 1 ? '' : 's'} across ${groups.length} client${groups.length === 1 ? '' : 's'}`,
     html,
@@ -1037,7 +1048,7 @@ async function sendReportReview({ to, clientName, clientId, reportId, reportType
     </div>`;
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to,
     subject: `Review: ${clientName} ${reportType} report (not yet sent)`,
     html,
@@ -1057,7 +1068,7 @@ async function sendPressInterestAlert({ clientName, contactName, outlet, score, 
       <p style="color:#aaa;font-size:11px;margin-top:28px;">Corbel — press interest watch. Sent once per journalist per campaign.</p>
     </div>`;
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL,
     subject: `🔥 Warm journalist: ${contactName} — ${clientName}`,
     html,
@@ -1088,7 +1099,7 @@ async function sendWarmJournalistDigest({ items }) {
       </p>
     </div>`;
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL,
     subject: `🔥 ${items.length} warm journalist${items.length === 1 ? '' : 's'}`,
     html,
@@ -1119,7 +1130,7 @@ async function sendSwipeIdea({ to, clientName, url, platform, title, transcript,
       <p style="color:#999;font-size:12px;margin-top:16px;">Corbel · saved to your swipe file in Corbel → Social → Swipe file.</p>
     </div>`;
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject: `Reel idea${title ? ` — ${title}` : ''}`,
     html,
@@ -1136,7 +1147,7 @@ async function sendClientInvite({ to, clientName, link }) {
     <p><a href="${link}" style="background:#111;color:#fff;padding:11px 20px;border-radius:6px;text-decoration:none;display:inline-block;font-weight:700">Set your password</a></p>
     <p style="color:#666;font-size:12px">Or paste this link into your browser:<br/>${link}<br/><br/>This link expires in 7 days. If you weren't expecting this, you can ignore it.</p>
   </div>`;
-  return getTransporter().sendMail({ from: getSenderAddress(), to, subject: `${clientName ? clientName + ' — ' : ''}your marketing dashboard access`, html });
+  return getTransporter().sendMail({ from: await senderAddress(), to, subject: `${clientName ? clientName + ' — ' : ''}your marketing dashboard access`, html });
 }
 
 // AI Visibility alerts digest — one email to the AM when the weekly check finds
@@ -1171,7 +1182,7 @@ async function sendVisibilityAlerts(groups = []) {
     </div>`;
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL,
     subject: `AI visibility: ${total} alert${total === 1 ? '' : 's'} across ${groups.length} client${groups.length === 1 ? '' : 's'}`,
     html,
@@ -1219,7 +1230,7 @@ async function sendMediaDeskDigest({ to, counts, quietSample = [], moveSample = 
     </div>`;
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to,
     subject: `Media desk — ${counts.total} to review (${counts.newSuggestions} new, ${counts.goneQuiet} quiet, ${counts.dupeClusters + counts.moves} to tidy)`,
     html,
@@ -1273,7 +1284,7 @@ async function sendCertExpiryAlert({ problems = [], alertDays = 14 }) {
     </div>`;
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to: process.env.ALERT_EMAIL,
     subject: `TLS alert: ${problems.length} certificate${problems.length === 1 ? '' : 's'} need attention`,
     html,
@@ -1297,7 +1308,7 @@ const pipeEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&'
 // or the send is rejected outright. Either way the fix is at the provider; this
 // field only says which authorised address to use.
 const { getSetting } = require('../utils/settings');
-const pipelineFrom = async () => (await getSetting('PIPELINE_FROM')) || getSenderAddress();
+const pipelineFrom = async () => (await getSetting('PIPELINE_FROM')) || await senderAddress();
 // The bare address a pipeline email leaves from, with any display name
 // stripped. Exported because the Snapshot send screen has to be able to tell
 // you which address it is: it is the verified sending identity, not the person
@@ -1386,7 +1397,7 @@ async function sendSnapshotToLead({
     .replace(/\s+/g, ' ')
     .trim();
 
-  const from = (await pipelineFrom()) || getSenderAddress();
+  const from = (await pipelineFrom()) || await senderAddress();
   // Replace the display name on the configured From, keeping its address.
   const addr = /<([^>]+)>/.exec(String(from));
   const fromHeader = addr
@@ -1426,7 +1437,7 @@ async function sendPipelineAlert({ subject, headline, lines = [], suggestion, li
     ${link ? `<p><a href="${pipeEsc(link)}" style="color:#111;font-weight:700">Open in Corbel →</a></p>` : ''}
   </div>`;
   const text = `${headline}\n\n${lines.map(l => '- ' + l).join('\n')}${suggestion ? `\n\nSuggested next move:\n${suggestion}` : ''}${link ? `\n\n${link}` : ''}`;
-  return getTransporter().sendMail({ from: getSenderAddress(), to: pipelineAlertTo(), subject, html, text });
+  return getTransporter().sendMail({ from: await senderAddress(), to: pipelineAlertTo(), subject, html, text });
 }
 
 async function sendAccountsDigest({ summary }) {
@@ -1483,7 +1494,7 @@ async function sendAccountsDigest({ summary }) {
   </div>`;
 
   return getTransporter().sendMail({
-    from: getSenderAddress(),
+    from: await senderAddress(),
     to,
     subject: `Accounts Digest: ${summary.period?.start || ''} to ${summary.period?.end || ''}`,
     html,

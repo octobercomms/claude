@@ -8,6 +8,36 @@ sign-off process. Neither is in the repository yet; see **Loose ends**.
 **This file wins** over any implementation plan in `docs/corbel/`. Where a plan
 departs from it, the plan is wrong until Daniel says otherwise.
 
+> ### Superseded in part, 1 January 2027: the deployment model
+>
+> **The Deployment section below is no longer how this is built.** Daniel
+> decided on 1 January 2027 that Corbel+ is **one hosted platform on
+> `corbel.plus` with many logins**, not a separate install per agency. Caro's
+> Hetzner box was never used and has been deleted. October Communications is a
+> tenant of Corbel+ in exactly the same way a licensee is.
+>
+> So "one database per organisation, no cross-tenant query path, no row-level
+> filter to get wrong" is inverted: there is one database, and the separation
+> **is** a row-level filter. It is Postgres row-level security, forced on 208
+> tables, because the code route fails open and the database route fails
+> closed. Migrations 272 to 282 build it.
+>
+> Daniel's words quoted below, "no, i dont need to see their data from my
+> login. in fact, i really shouldn't", still hold and still shape the design.
+> Reading a licensee's data is now possible but deliberately hard and never
+> quiet: it requires platform super admin, which is Daniel's user record alone,
+> one tenant at a time, and every switch writes a row to
+> `platform_act_as_log`.
+>
+> Everything else in this brief stands: the agency tier, section toggles, the
+> activity report, the sign-off pipeline, the coverage tracker and the
+> Mailchimp replacement. Only the deployment model changed.
+>
+> This note exists because the header above claims authority over any
+> implementation plan. Without it, a session reading this file in six months
+> would find "no cross-tenant query path" and a shipped screen that crosses
+> tenants, and would have no way to tell which is current.
+
 ---
 
 ## Who, and what it replaces

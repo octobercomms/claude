@@ -62,12 +62,12 @@ function buildPrintHeaderTemplate(clientName, period) {
 // page numbering is always on the first line.
 function buildPrintFooterTemplate(footerLines = []) {
   const lines = footerLines.filter(Boolean);
-  const defaults = [
-    'Private & Confidential · October Communications Ltd.',
-    'Company No. 8816416 · VAT Registration No. GB 176 6335 82 · Registered in England and Wales',
-    '85 Great Portland Street, First Floor, London W1W 7LT · www.octobercomms.com',
-  ];
-  const [first, ...rest] = lines.length ? lines : defaults;
+  // No defaults. These used to be October's company number, VAT registration
+  // and registered address as literals, so a licensee's report footer stated
+  // that October was the contracting party. The lines now come from the
+  // tenant row via services/organisationIdentity; a tenant that has filled
+  // none of it in gets a page number and nothing else, which is correct.
+  const [first, ...rest] = lines;
   return `<div style="width:100%;font-size:6.5pt;color:#808080;text-align:center;font-family:Arial,sans-serif;padding:0 15mm;line-height:1.5;-webkit-print-color-adjust:exact;box-sizing:border-box;">
     <div style="border-top:0.5pt solid #ccc;padding-top:5pt;">
       Page <span class="pageNumber"></span> of <span class="totalPages"></span>
@@ -302,12 +302,12 @@ function pageHeader(clientName, period) {
   <hr class="pg-hr">`;
 }
 
-function pageFooter() {
+function pageFooter(footerLines = []) {
+  const lines = footerLines.filter(Boolean);
+  if (!lines.length) return '';
   return `
   <div class="pg-footer">
-    <div>Private &amp; Confidential &middot; October Communications Ltd.</div>
-    <div>Company No. 8816416 &middot; VAT Registration No. GB 176 6335 82 &middot; Registered in England and Wales</div>
-    <div>85 Great Portland Street, First Floor, London W1W 7LT &middot; www.octobercomms.com</div>
+    ${lines.map(l => `<div>${escapeForTemplate(l)}</div>`).join('\n    ')}
   </div>`;
 }
 
@@ -559,7 +559,7 @@ function buildPositionDistributionHtml(rankings) {
     </div>`;
 }
 
-function buildWeeklyReportHtml({ client, period, weekLabel, summaryText, metrics = [], rankMovers = [] }) {
+function buildWeeklyReportHtml({ client, period, weekLabel, summaryText, metrics = [], rankMovers = [], footerLines = [] }) {
   const clientName = client.name || '';
 
   const metricRows = metrics.slice(0, 8).map((m, i) => {
@@ -609,7 +609,7 @@ function buildWeeklyReportHtml({ client, period, weekLabel, summaryText, metrics
     <tbody>${rankRows}</tbody>
   </table>` : ''}
 
-  ${pageFooter()}
+  ${pageFooter(footerLines)}
 </div>
 
 </body>

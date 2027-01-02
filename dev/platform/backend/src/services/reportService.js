@@ -20,6 +20,7 @@ const templateRenderer = require('./templateRenderer');
 const { toYmdLocal } = require('../utils/dates');
 const { getSetting } = require('../utils/settings');
 const reportEdits = require('./reportEdits');
+const organisationIdentity = require('./organisationIdentity');
 
 async function generateReport(reportId) {
   const { rows } = await pool.query(
@@ -156,7 +157,7 @@ async function generateTemplatedReport({ report, client, period, periodStart, pe
   }
 
   const htmlContent = pdfService.buildTemplateReportHtml({ client, period, sections: resolved });
-  const footerLines = [process.env.REPORT_FOOTER_LINE_1, process.env.REPORT_FOOTER_LINE_2, process.env.REPORT_FOOTER_LINE_3].filter(Boolean);
+  const footerLines = await organisationIdentity.footerLines();
   const pdfPath = await pdfService.generatePDF(report.id, htmlContent, { printFooter: true, footerLines });
 
   // Email body now mirrors the PDF — we pass the full resolved sections array
@@ -288,7 +289,7 @@ async function generateWeeklyReport(report, period, periodStart, periodEnd, sect
   const htmlContent = buildWeeklyHtmlPreview({ client, period, summaryText, metrics, rankMovers });
 
   // Generate weekly PDF
-  const weeklyPdfHtml = pdfService.buildWeeklyReportHtml({ client, period, weekLabel, summaryText, metrics, rankMovers });
+  const weeklyPdfHtml = pdfService.buildWeeklyReportHtml({ client, period, weekLabel, summaryText, metrics, rankMovers, footerLines: await organisationIdentity.footerLines() });
   const pdfPath = await pdfService.generatePDF(`${report.id}-weekly`, weeklyPdfHtml);
 
   await pool.query(
@@ -418,7 +419,7 @@ function renderSections(report, sections) {
 // file, and the row never disagrees with what it points at.
 async function rerender(report, sections) {
   const htmlContent = renderSections(report, sections);
-  const footerLines = [process.env.REPORT_FOOTER_LINE_1, process.env.REPORT_FOOTER_LINE_2, process.env.REPORT_FOOTER_LINE_3].filter(Boolean);
+  const footerLines = await organisationIdentity.footerLines();
   const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
   const pdfPath = await pdfService.generatePDF(`${report.id}-r${stamp}`, htmlContent, { printFooter: true, footerLines });
   return { htmlContent, pdfPath };

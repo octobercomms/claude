@@ -582,13 +582,40 @@ async function publicPayload(p) {
     book_url: BOOK_URL(),
     contact_email: process.env.PIPELINE_CONTACT_EMAIL || 'hello@octobercomms.com',
     terms_url: process.env.PIPELINE_TERMS_URL || 'https://octobercomms.com/terms-and-conditions/',
+    // Who is contracting, read from the proposal's OWN tenant rather than the
+    // request context. This route is public and token-authenticated, so the
+    // context is the tenant that owns tenantless requests, not necessarily the
+    // tenant whose proposal this is.
+    //
+    // The document used to state October's company number and registered
+    // address as literals, which on a licensee's proposal is a false statement
+    // about the contracting party rather than a branding slip.
+    legal_footer: await owningEntity(p.organisation_id),
   };
+}
+
+// Deliberately returns an empty string when a tenant has filled nothing in: a
+// proposal with no legal strip is better than one naming the wrong company.
+async function owningEntity(organisationId) {
+  if (!organisationId) return '';
+  try {
+    const { rows } = await pool.query(
+      `SELECT name, legal_name, company_number, vat_number, registered_in, registered_address, website
+         FROM organisations WHERE id = $1`, [organisationId]);
+    return require('./organisationIdentity')._internals.footerTextFrom(rows[0] || null);
+  } catch {
+    return '';
+  }
 }
 
 async function getByToken(token) {
   if (!token || token.length < 10) return null;
-  const { rows } = await pool.query('SELECT id FROM proposals WHERE token = $1', [token]);
-  return rows.length ? getProposal(rows[0].id) : null;
+  const { rows } = await pool.query('SELECT id, organisation_id FROM proposals WHERE token = $1', [token]);
+  if (!rows.length) return null;
+  const full = await getProposal(rows[0].id);
+  // getProposal may not select organisation_id; the public payload needs it to
+  // name the contracting party, so carry it across explicitly.
+  return full ? { ...full, organisation_id: full.organisation_id || rows[0].organisation_id } : null;
 }
 
 // ─── Send ───────────────────────────────────────────────────────────────────

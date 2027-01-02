@@ -329,13 +329,17 @@ export default function ProposalDocument({ data, acceptSlot = null }) {
               of text that says what to do instead. */}
           <p className="print-only" style={{ marginTop: 18 }}>
             To accept, open the link in the covering email and agree the terms there, or reply to
-            {data?.contact_email ? ` ${data.contact_email}` : ' the email'} and Daniel will send the Direct Debit link across.
+            {data?.contact_email ? ` ${data.contact_email}` : ' the email'} and we will send the Direct Debit link across.
           </p>
         </section>
 
+        {/* Who is contracting, from the proposal's own tenant. This was
+            October's company number and registered address as literals, so a
+            licensee's proposal stated that October was the party to the
+            agreement. Rendered only when the tenant has supplied it: no strip
+            beats the wrong company's number. */}
         <footer>
-          October Communications Ltd. Company No. 8816416. VAT Registration No. GB 176 6335 82. Registered in England and Wales.
-          Registered address: 167-169 Great Portland Street, 5th Floor, London, W1W 5PF. {data?.contact_email}
+          {data?.legal_footer ? `${data.legal_footer} ` : ''}{data?.contact_email}
           <span className="print-only" style={{ marginTop: 8 }}>
             {c.company_name ? `${c.company_name} · ` : ''}{c.date_label}
           </span>

@@ -4,6 +4,7 @@ const users = require('../services/users');
 
 const { issueToken, tokenCookieOptions, TOKEN_TTL_SECONDS } = require('../authToken');
 const { enabledList } = require('../features');
+const organisationIdentity = require('../services/organisationIdentity');
 
 const router = express.Router();
 
@@ -91,6 +92,16 @@ router.get('/me', authenticate, async (req, res) => {
     composition_editor: !!req.user.composition_editor,
     client_id,
     dataforseo_availability: availabilityForClient(),
+    // Who this tenant is, for the shell. The app footer printed October's
+    // company number and VAT number to every login, licensee or not.
+    // Empty-stringed rather than omitted so the client renders nothing instead
+    // of falling back to ours.
+    organisation: await (async () => {
+      try {
+        const org = await organisationIdentity.identity();
+        return org ? { name: org.legal_name || org.name, legal_footer: organisationIdentity._internals.footerTextFrom(org) } : null;
+      } catch { return null; }
+    })(),
   });
 });
 

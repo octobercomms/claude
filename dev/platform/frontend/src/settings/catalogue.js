@@ -363,8 +363,8 @@ export const KEY_GROUPS = [
     hint: 'Three lines printed at the bottom of every report PDF, beneath the "Page X of Y" line. Edit any time. Leave blank to use the built-in October defaults. Header is locked.',
     keys: [
       { key: 'REPORT_FOOTER_LINE_1', label: 'Footer line 1', placeholder: 'Private & Confidential · October Communications Ltd.', type: 'text' },
-      { key: 'REPORT_FOOTER_LINE_2', label: 'Footer line 2', placeholder: 'Company No. 8816416 · VAT Registration No. GB 176 6335 82 · Registered in England and Wales', type: 'text' },
-      { key: 'REPORT_FOOTER_LINE_3', label: 'Footer line 3', placeholder: '85 Great Portland Street, First Floor, London W1W 7LT · www.octobercomms.com', type: 'text' },
+      { key: 'REPORT_FOOTER_LINE_2', label: 'Footer line 2', placeholder: 'Company No. 12345678 · VAT Registration No. GB 123 4567 89 · Registered in England and Wales', type: 'text' },
+      { key: 'REPORT_FOOTER_LINE_3', label: 'Footer line 3', placeholder: '1 Example Street, London W1 1AA · www.example.com', type: 'text' },
     ],
   },
   // The three Accounts groups carry feature: 'accounts', so they drop out of
