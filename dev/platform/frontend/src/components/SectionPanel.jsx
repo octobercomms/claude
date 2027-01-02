@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, forwardRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { sectionForPath, screenForPath, visibleGroups, slugOf, navCtx } from '../nav/sections';
+import { sectionForPath, screenForPath, visibleGroups, slugOf, navCtx, defaultTabFor } from '../nav/sections';
 import { useAuth } from '../context/AuthContext';
 import NavIcon, { hasNavIcon } from '../nav/NavIcon';
 
@@ -25,7 +25,7 @@ function SectionPanel({ navCollapsed, onToggleNav, icons = false }, ref) {
 
   const section = sectionForPath(location.pathname);
   const clientId = (location.pathname.match(/^\/clients\/([^/]+)/) || [])[1];
-  const activeTab = screenForPath(location.pathname) || section?.defaultTab;
+  const activeTab = screenForPath(location.pathname) || defaultTabFor(section, ctx);
 
   const groups = useMemo(
     () => (section ? visibleGroups(section, ctx) : []),

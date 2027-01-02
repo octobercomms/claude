@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SECTIONS, tabsOf, slugsOf, slugOf, tabForSlug, slugForTab, SLUG_ALIASES, navCtx, visibleGroups, phoneGroups, sectionForPath } from '../src/nav/sections.js';
+import { SECTIONS, tabsOf, slugsOf, slugOf, tabForSlug, slugForTab, SLUG_ALIASES, navCtx, visibleGroups, phoneGroups, sectionForPath, defaultTabFor } from '../src/nav/sections.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (rel) => readFileSync(path.join(SRC, rel), 'utf8');
@@ -467,3 +467,43 @@ function tabForSlugIn(section, slug) {
   }
   return null;
 }
+
+
+// A section's default row is a judgement about the section, not about who is
+// looking at it. When that row is gated and the person does not have it,
+// landing there gives them a screen the API refuses.
+//
+// Time was the live case. Retainer burn is the default and /api/time/burn is
+// requireAdmin, so a viewer clicking Time got a card stuck on "Loading…" and an
+// error toast: the silent blank page this codebase keeps shipping. Burn and
+// Retainers are now gated and the default falls back to the first row they can
+// actually open.
+test('a person who cannot see the default row lands on one they can', () => {
+  const admin  = navCtx({ role: 'admin' });
+  const viewer = navCtx({ role: 'viewer' });
+
+  assert.equal(defaultTabFor(SECTIONS.time, admin), 'burn',
+    'an admin should still land on Retainer burn, which is the screen worth landing on');
+  assert.equal(defaultTabFor(SECTIONS.time, viewer), 'log',
+    'a viewer should land on Log time, not on an admin-only 403');
+
+  const viewerRows = visibleGroups(SECTIONS.time, viewer).flatMap(g => g.rows.map(r => r.tab));
+  assert.deepEqual(viewerRows, ['log'],
+    'a viewer should be offered Log time only; burn and retainers are requireAdmin');
+});
+
+// The general rule, not just Time: whatever a section's default is, every role
+// must land on a row that role can actually see. A section that fails this is
+// one where somebody gated the default and forgot the landing.
+test('every section opens on a row the person can see', () => {
+  for (const [key, section] of Object.entries(SECTIONS)) {
+    for (const role of ['admin', 'viewer', 'client']) {
+      const ctx = { ...navCtx({ role }), features: Object.values(SECTIONS).map(s => s.feature).filter(Boolean) };
+      const rows = visibleGroups(section, ctx).flatMap(g => g.rows.map(r => r.tab));
+      if (!rows.length) continue;   // nothing visible at all, so nothing to land on
+      const landing = defaultTabFor(section, ctx);
+      assert.ok(rows.includes(landing),
+        `${key} opens a ${role} on "${landing}", which is not among their rows: ${rows.join(', ')}`);
+    }
+  }
+});

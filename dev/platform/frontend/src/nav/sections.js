@@ -693,9 +693,11 @@ export const SECTIONS = {
     defaultTab: 'burn',
     groups: [
       { heading: null, rows: [
-        { tab: 'burn',      label: 'Retainer burn' },
+        // Both are requireAdmin server-side (routes/time.js), so a viewer
+        // offered them lands on a 403. Log time is theirs.
+        { tab: 'burn',      label: 'Retainer burn', when: adminOnly },
         { tab: 'log',       label: 'Log time' },
-        { tab: 'retainers', label: 'Retainers' },
+        { tab: 'retainers', label: 'Retainers', when: adminOnly },
       ] },
     ],
   },
@@ -783,6 +785,25 @@ export function visibleGroups(section, ctx) {
   return section.groups
     .map(g => ({ ...g, rows: g.rows.filter(r => !r.when || r.when(ctx)) }))
     .filter(g => g.rows.length > 0);
+}
+
+// The tab a section opens on FOR THIS PERSON.
+//
+// `defaultTab` names the row worth landing on, which is a judgement about the
+// section and not about who is looking at it. When that row is gated and the
+// viewer does not have it, landing there gives them a screen the API refuses.
+// Time was the live case: Retainer burn is the default and is requireAdmin
+// server-side, so a viewer clicking Time got a card stuck on "Loading…" and an
+// error toast, which is the silent blank page this codebase keeps shipping.
+//
+// So the default is a preference, and the first row they can actually see is
+// the fallback. Returns undefined only for a section with no visible rows at
+// all, which is a section they should not have reached.
+export function defaultTabFor(section, ctx) {
+  if (!section) return undefined;
+  const rows = visibleGroups(section, ctx || {}).flatMap(g => g.rows);
+  if (rows.some(r => r.tab === section.defaultTab)) return section.defaultTab;
+  return rows.length ? rows[0].tab : undefined;
 }
 
 // The same list, minus the rows a phone cannot operate. Separate from

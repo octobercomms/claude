@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { SECTIONS, slugForTab, tabForSlug, slugsOf } from '../nav/sections';
+import { SECTIONS, slugForTab, tabForSlug, slugsOf, navCtx, defaultTabFor } from '../nav/sections';
+import { useAuth } from '../context/AuthContext';
 
 // The screen a section page is showing, read from the path.
 //
@@ -25,7 +26,11 @@ export function useScreen(sectionKey) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const tab = (screen && tabForSlug(section, screen)) || section.defaultTab;
+  // Through defaultTabFor, not section.defaultTab, so a person who cannot see
+  // the default row lands on the first row they can. Time's default is
+  // Retainer burn, which is requireAdmin, so a viewer used to land on a 403.
+  const { user } = useAuth();
+  const tab = (screen && tabForSlug(section, screen)) || defaultTabFor(section, navCtx(user));
 
   // An unknown slug falls back to the default tab, above, which is right. What
   // was wrong is that it then RENDERED the default under the wrong URL, with
