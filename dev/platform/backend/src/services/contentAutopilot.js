@@ -401,7 +401,7 @@ function absoluteFor(p) {
   // unset, which is a broken image in every WordPress draft — and the env var
   // not being set is the normal case rather than the exception, because
   // nothing else in the autopilot path needs it.
-  const base = (process.env.PUBLIC_BASE_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+  const base = (process.env.PUBLIC_BASE_URL || 'https://corbel.plus').replace(/\/$/, '');
   if (!p) return '';
   if (/^https?:\/\//i.test(p)) return p;
   return `${base}/${String(p).replace(/^\/+/, '')}`;

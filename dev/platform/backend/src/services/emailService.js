@@ -656,7 +656,7 @@ async function sendTenderDigest({ to, subject, html }) {
 async function sendSecurityAlert({ findings = [], risk, resolved = false }) {
   const alertTo = await alertRecipient();
   if (!alertTo) return;
-  const platformUrl = process.env.PLATFORM_URL || 'https://platform.octobercomms.com';
+  const platformUrl = process.env.PLATFORM_URL || 'https://corbel.plus';
   const securityUrl = `${platformUrl}/settings/security`;
   const sevColour = { critical: '#b3261e', high: '#d1581e', medium: '#9a6b00', low: '#888' };
 
@@ -1028,7 +1028,7 @@ async function sendIgWeeklyDigest({ clients, days = 7 }) {
 // somewhere you could do none of those three. Exported so that stays true:
 // the link is the only thing making the hold-for-review flow reachable.
 function reportReviewUrl(clientId, reportId) {
-  const base = (process.env.PUBLIC_URL || process.env.APP_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+  const base = (process.env.PUBLIC_URL || process.env.APP_URL || 'https://corbel.plus').replace(/\/$/, '');
   return `${base}/clients/${clientId}/reports/${reportId}`;
 }
 
@@ -1166,7 +1166,7 @@ async function sendClientInvite({ to, clientName, link }) {
 async function sendVisibilityAlerts(groups = []) {
   const alertTo = await alertRecipient();
   if (!alertTo || !groups.length) return;
-  const platformUrl = process.env.PLATFORM_URL || 'https://platform.octobercomms.com';
+  const platformUrl = process.env.PLATFORM_URL || 'https://corbel.plus';
   const sevColour = { high: '#c62828', medium: '#9a6b00' };
   const total = groups.reduce((n, g) => n + g.alerts.length, 0);
 
@@ -1204,7 +1204,7 @@ async function sendVisibilityAlerts(groups = []) {
 // One skimmable email; only sent when there's something to act on.
 async function sendMediaDeskDigest({ to, counts, quietSample = [], moveSample = [] }) {
   if (!to?.length || !counts?.total) return;
-  const platformUrl = process.env.PLATFORM_URL || 'https://platform.octobercomms.com';
+  const platformUrl = process.env.PLATFORM_URL || 'https://corbel.plus';
   const hub = `${platformUrl}/settings/tasks`;
 
   const row = (emoji, label, n, detail) => n > 0 ? `
@@ -1464,7 +1464,7 @@ async function sendAccountsDigest({ summary }) {
   const to = String(alertTo).split(/[,\n]/).map(s => s.trim()).filter(Boolean);
   if (!to.length) return;
 
-  const platformUrl = process.env.PLATFORM_URL || 'https://platform.octobercomms.com';
+  const platformUrl = process.env.PLATFORM_URL || 'https://corbel.plus';
   const recon = summary.reconciliation || {};
   const inv = summary.invoices || {};
   const dls = summary.deadlines || [];

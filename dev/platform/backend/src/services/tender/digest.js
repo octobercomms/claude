@@ -70,7 +70,7 @@ async function runDigest({ force = false, log = () => {} } = {}) {
     return { sent: false, reason: 'no new matches' };
   }
 
-  const appUrl = process.env.PLATFORM_URL || 'https://platform.octobercomms.com';
+  const appUrl = process.env.PLATFORM_URL || 'https://corbel.plus';
   const subject = `Corbel tender scan: ${matches.length} to review`;
   try {
     await emailService.sendTenderDigest({ to: email, subject, html: renderHtml(matches, appUrl) });

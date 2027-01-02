@@ -26,7 +26,7 @@ async function gatherPublished(clientId, sinceIso) {
 }
 
 function baseUrl() {
-  return (process.env.PUBLIC_BASE_URL || process.env.APP_BASE_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+  return (process.env.PUBLIC_BASE_URL || process.env.APP_BASE_URL || 'https://corbel.plus').replace(/\/$/, '');
 }
 
 function reportHtml(clientName, summary, items, portalUrl) {

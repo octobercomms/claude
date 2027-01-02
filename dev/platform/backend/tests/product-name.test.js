@@ -243,5 +243,61 @@ check('10. and no alert sends someone to a menu that no longer exists', () => {
   }
 });
 
+check('11. every link the app hands out points at corbel.plus', () => {
+  // corbel.plus became the canonical hostname on 2 Jan 2027. The box still
+  // ANSWERS to platform.octobercomms.com and always will, because every
+  // WordPress plugin already on a client site has that hostname written into
+  // its settings. The two are not in tension: one is what we accept, the other
+  // is what we hand out.
+  //
+  // This guards the handing-out half. These literals are the fallback when
+  // PLATFORM_URL or PUBLIC_BASE_URL is unset, and they reach people — share
+  // links, email footers, booking links, proposal links, opt-out links, the
+  // open-calls and tender digests. A licensee's client clicking one should not
+  // land on a hostname carrying another agency's name.
+  //
+  // Matched as a standalone quoted literal, which is what a fallback looks
+  // like. User-Agent strings embed the URL inside a longer string and are
+  // deliberately NOT caught: they advertise our crawler to third-party sites,
+  // some of which allowlist by UA, so changing them is a separate decision
+  // with its own blast radius. The JSON Schema $ids are likewise left alone —
+  // a schema $id is an identifier, not a link, and changing it invalidates
+  // every document already validated against it.
+  const src = path.join(__dirname, '..', 'src');
+  const offenders = [];
+  (function walk(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== 'node_modules') walk(full); continue; }
+      if (!/\.(js|mjs|cjs)$/.test(e.name)) continue;
+      fs.readFileSync(full, 'utf8').split('\n').forEach((line, i) => {
+        if (/(['"`])https:\/\/platform\.octobercomms\.com\1/.test(line)) {
+          offenders.push(`${path.relative(src, full)}:${i + 1}`);
+        }
+      });
+    }
+  })(src);
+  assert.strictEqual(offenders.length, 0,
+    `these hand out the old hostname as a fallback: ${offenders.join(', ')}. ` +
+    "Use 'https://corbel.plus'. The box still answers to the old name, so " +
+    'nothing breaks by accepting it — but nothing new should advertise it.');
+});
+
+check('12. and the app still recognises its own old hostname', () => {
+  // The other half. Dropping platform.octobercomms.com from the own-domains
+  // set would make our own historic email signature read as a third-party
+  // contact: an auto-reply quotes the footer of the mail it answers, and mail
+  // sent before 2 Jan 2027 carries the old name. The extractor would file it
+  // as a new address for the recipient.
+  const ooo = fs.readFileSync(path.join(__dirname, '..', 'src', 'services', 'oooExtract.js'), 'utf8');
+  const m = ooo.match(/function ownDomains[\s\S]*?\n\}/);
+  assert.ok(m, 'ownDomains() has moved — this guard needs repointing');
+  for (const host of ['corbel.plus', 'platform.octobercomms.com']) {
+    assert.ok(m[0].includes(`'${host}'`),
+      `ownDomains() no longer lists ${host}, so our own footer quoted back at ` +
+      'us would be extracted as a contact change');
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

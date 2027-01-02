@@ -21,7 +21,7 @@ router.post('/invite', requireAdmin, async (req, res) => {
   if (!Array.isArray(clientIds) || !clientIds.length) return res.status(400).json({ error: 'assign at least one client' });
   try {
     const created = await users.inviteClient({ email, clientIds });
-    const base = (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+    const base = (process.env.PLATFORM_URL || 'https://corbel.plus').replace(/\/$/, '');
     const link = `${base}/set-password/${created.invite_token}`;
     let emailed = false, emailError = null;
     try {

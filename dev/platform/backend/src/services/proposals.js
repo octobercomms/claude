@@ -19,7 +19,7 @@ const studio = require('./snapshotStudio');
 const email = require('./emailService');
 const methods = require('./proposalMethods');
 
-const PLATFORM_URL = () => (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+const PLATFORM_URL = () => (process.env.PLATFORM_URL || 'https://corbel.plus').replace(/\/$/, '');
 const BOOK_URL = () => process.env.SNAPSHOT_BOOK_URL || 'https://octobercomms.com/book/';
 const hours = (envKey, dflt) => {
   const n = parseFloat(process.env[envKey]);
