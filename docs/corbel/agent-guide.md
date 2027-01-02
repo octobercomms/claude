@@ -6875,3 +6875,28 @@ root paths redirected to a temporary tree. And when the ACME probe 403s, read
 `error.log` before touching the config: the first run failed because the
 scratchpad's parents are `drwx------ root`, so the `www-data` worker could not
 traverse in. `namei -l` shows it in one line. The config was never at fault.
+
+## A change to update.sh itself lands one deploy late (2 Jan 2027)
+
+The guide already says the deploy lives inside `main()` so that `git reset --hard`
+cannot corrupt the script while bash reads it by byte offset. The consequence was
+not written down, and it cost a cutover step:
+
+**bash parses the whole file before executing any of it.** `main()` is parsed at
+invocation, then `git reset --hard origin/main` (line 30, *inside* main) replaces
+the file on disk, then the rest of the already-parsed `main()` runs. So the body
+that executes on any given deploy is the body from *before* that deploy's pull.
+
+A change to `update.sh` therefore does nothing on the deploy that merges it. It
+takes effect on the next one.
+
+This bit when `mkdir -p /var/www/certbot` was added ahead of the nginx sync
+(line 126). The merge deployed green, nginx picked up the new `platform.conf`
+(the sync reads the file from disk *after* the reset, so config changes do land
+immediately), but the webroot was never created, because that line was in the
+new body and the old body was running. `nginx -t` passes happily with a `root`
+pointing at a directory that does not exist, so nothing complained.
+
+**So when a deploy step is added to `update.sh`, run that step by hand once on
+the box as well.** Config and code that `update.sh` merely *reads* land on the
+same deploy. Changes to `update.sh`'s own instructions do not.
