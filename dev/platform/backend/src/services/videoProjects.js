@@ -16,7 +16,7 @@ const crypto = require('crypto');
 function signMasterUrl(projectId, ttlSec = 6 * 60 * 60) {
   const exp = Math.floor(Date.now() / 1000) + ttlSec;
   const sig = crypto.createHmac('sha256', process.env.JWT_SECRET).update(`video.${projectId}.${exp}`).digest('hex');
-  const base = (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+  const base = (process.env.PLATFORM_URL || 'https://corbel.plus').replace(/\/$/, '');
   return `${base}/api/video/public/${projectId}/master.mp4?exp=${exp}&sig=${sig}`;
 }
 function verifyMasterSig(projectId, exp, sig) {
@@ -188,7 +188,7 @@ async function notifyVideoReady(projectId) {
   for (const e of [...(rr.monthly || []), ...(rr.weekly || [])]) if (e) recips.add(e);
   for (const e of String((await alertRecipient()) || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean)) recips.add(e);
   if (!recips.size) return;
-  const platformUrl = (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+  const platformUrl = (process.env.PLATFORM_URL || 'https://corbel.plus').replace(/\/$/, '');
   await require('./emailService').sendVideoReady({
     to: [...recips], clientName: p.client_name, projectName: p.name, score: p.score,
     studioUrl: `${platformUrl}/clients/${p.client_id}/produce`,

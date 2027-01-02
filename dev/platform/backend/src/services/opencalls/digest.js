@@ -24,7 +24,7 @@ const esc = alerts.escapeHtml;
 // Where Corbel lives, for the one link that lets somebody act on this email. The
 // same seam as services/tender/digest.js.
 function appUrl() {
-  return (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/+$/, '');
+  return (process.env.PLATFORM_URL || 'https://corbel.plus').replace(/\/+$/, '');
 }
 
 function th(label) {

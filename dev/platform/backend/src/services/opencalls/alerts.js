@@ -87,7 +87,7 @@ async function claim(matchId, stage, recipient) {
 // for a decision and gives no way to record one, which is how an alert becomes
 // another unread message.
 function appUrl() {
-  return (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/+$/, '');
+  return (process.env.PLATFORM_URL || 'https://corbel.plus').replace(/\/+$/, '');
 }
 
 function row(label, value) {

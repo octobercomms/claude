@@ -313,7 +313,13 @@ function displayName(text, index, email) {
 // signature and unsubscribe block.
 function ownDomains(extra = []) {
   return new Set([
-    'octobercomms.com', 'nvelope.co', 'platform.octobercomms.com',
+    'octobercomms.com', 'nvelope.co',
+    // Both hostnames, permanently. The canonical name became corbel.plus on
+    // 2 Jan 2027, but an auto-reply quotes the footer of the mail it answers,
+    // and mail sent before then carries platform.octobercomms.com. Dropping
+    // the old name would make our own historic signature read as a contact
+    // change and file it as a new address for the recipient.
+    'corbel.plus', 'www.corbel.plus', 'platform.octobercomms.com',
     ...extra.map((d) => String(d || '').toLowerCase().trim()).filter(Boolean),
   ]);
 }

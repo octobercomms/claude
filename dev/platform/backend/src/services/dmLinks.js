@@ -15,7 +15,7 @@ const { getSetting } = require('../utils/settings');
 const URL_RE = /(https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"])/gi;
 
 async function publicBase() {
-  const s = (await getSetting('PUBLIC_BASE_URL')) || process.env.PUBLIC_BASE_URL || 'https://platform.octobercomms.com';
+  const s = (await getSetting('PUBLIC_BASE_URL')) || process.env.PUBLIC_BASE_URL || 'https://corbel.plus';
   return String(s).replace(/\/+$/, '');
 }
 function shortUrlFor(base, code) { return `${base}/api/social/r/${code}`; }

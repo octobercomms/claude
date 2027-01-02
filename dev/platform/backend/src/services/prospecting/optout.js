@@ -13,7 +13,7 @@ const pool = require('../../db');
 const suppression = require('./suppression');
 
 function platformUrl() {
-  return (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+  return (process.env.PLATFORM_URL || 'https://corbel.plus').replace(/\/$/, '');
 }
 
 // Get (or mint) the stable opt-out token for a prospect. One token per prospect,

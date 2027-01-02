@@ -253,7 +253,7 @@ async function generateHero({ clientId, draft, cluster = null }) {
 // it. Only a publicly reachable base makes the anchor work; without one the
 // generation still runs on the style brief alone.
 function publicUrlFor(filePath) {
-  const base = (process.env.PUBLIC_BASE_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+  const base = (process.env.PUBLIC_BASE_URL || 'https://corbel.plus').replace(/\/$/, '');
   if (!filePath) return null;
   return `${base}/${String(filePath).replace(/^\/+/, '')}`;
 }

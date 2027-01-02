@@ -17,7 +17,7 @@ const studio = require('./snapshotStudio');
 const proposals = require('./proposals');
 const email = require('./emailService');
 
-const PLATFORM_URL = () => (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
+const PLATFORM_URL = () => (process.env.PLATFORM_URL || 'https://corbel.plus').replace(/\/$/, '');
 
 const WEEKDAY = [['09:30', '12:30'], ['13:30', '17:00']];
 const DEFAULTS = {
