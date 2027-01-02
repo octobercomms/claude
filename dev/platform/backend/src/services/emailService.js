@@ -2,6 +2,7 @@ const nodemailer = require('nodemailer');
 const path = require('path');
 const fs = require('fs');
 const organisationIdentity = require('./organisationIdentity');
+const { senderEmail, alertRecipient } = require('../utils/mailConfig');
 
 const LOGO_GIF_PATH = path.join(__dirname, '../assets/october-logo.gif');
 const LOGO_CID = 'october-logo@octobercomms';
@@ -39,9 +40,12 @@ async function sendMailWithRetry(transporter, message, attempts = 4) {
   throw lastErr;
 }
 
-function getTransporter() {
-  const { buildTransporter } = require('../routes/settings');
-  const transporter = buildTransporter();
+// Async since the transport is built from the asking tenant's own
+// credentials. Every caller awaits it; a tenant with none gets the throw from
+// mailTransport() rather than a send on the platform's account.
+async function getTransporter() {
+  const { mailTransport } = require('../routes/settings');
+  const transporter = await mailTransport();
   // Wrap sendMail so every caller gets transient-failure retry for free.
   return { sendMail: (message) => sendMailWithRetry(transporter, message) };
 }
@@ -52,16 +56,17 @@ function escapeForTemplate(str) {
   return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-// The display name on outbound mail. The ADDRESS is still the platform's
-// authenticated account: Gmail rewrites the From header back to GMAIL_USER
+// The From header on outbound mail: this tenant's own sending address, under
+// the name their tenant record holds.
+//
+// The address used to be the platform's authenticated account whatever this
+// returned, because Gmail rewrites From back to the authenticated account
 // unless the address is a verified alias on it, and SES rejects an unverified
-// one outright, so an address chosen here alone is silently undone. Per-tenant
-// sending credentials are the separate piece of work that fixes that; until
-// then this at least stops a licensee's mail being signed in October's name.
+// one outright. So a display name alone was October's mail wearing a
+// licensee's name. The credentials are per tenant now, which is what actually
+// makes the address theirs.
 async function senderAddress() {
-  const address = process.env.EMAIL_PROVIDER === 'ses'
-    ? (process.env.SES_FROM_EMAIL || process.env.GMAIL_USER)
-    : process.env.GMAIL_USER;
+  const address = await senderEmail();
   const org = await organisationIdentity.identity();
   const name = org && (org.legal_name || org.name);
   return name ? `"${String(name).replace(/"/g, '')}" <${address}>` : address;
@@ -92,7 +97,7 @@ async function sendMonthlyReport({ to, clientName, period, summaryHtml, pdfPath,
     });
   }
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject,
@@ -117,7 +122,7 @@ async function sendWeeklyReport({ to, clientName, weekLabel, summaryText, metric
     });
   }
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject,
@@ -155,9 +160,9 @@ async function sendMetaTokenAlert({ clientName, connectorType, reauthoriseUrl })
     </div>
   `;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL,
+    to: alertTo,
     subject,
     html,
   });
@@ -578,7 +583,8 @@ function buildWeeklyEmailHtml({ clientName, weekLabel, summaryText, metrics = []
 }
 
 async function sendConnectorHealthAlert(issues) {
-  if (!process.env.ALERT_EMAIL) return;
+  const alertTo = await alertRecipient();
+  if (!alertTo) return;
 
   const rows = issues.map(i => `
     <tr>
@@ -609,9 +615,9 @@ async function sendConnectorHealthAlert(issues) {
       <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — daily health check</p>
     </div>`;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL,
+    to: alertTo,
     subject: `Platform alert: ${issues.length} connector${issues.length !== 1 ? 's' : ''} need attention`,
     html,
   });
@@ -624,7 +630,7 @@ async function sendConnectorHealthAlert(issues) {
 // every one of those three has a different job; this is the transport only.
 async function sendOpportunityEmail({ to, subject, html }) {
   if (!to) return;
-  return sendMailWithRetry(getTransporter(), {
+  return sendMailWithRetry(await getTransporter(), {
     from: await senderAddress(),
     to,
     subject,
@@ -634,7 +640,7 @@ async function sendOpportunityEmail({ to, subject, html }) {
 
 async function sendTenderDigest({ to, subject, html }) {
   if (!to) return;
-  return sendMailWithRetry(getTransporter(), {
+  return sendMailWithRetry(await getTransporter(), {
     from: await senderAddress(),
     to,
     subject,
@@ -648,7 +654,8 @@ async function sendTenderDigest({ to, subject, html }) {
 // hardening warnings (the known defence-in-depth items) never trigger this, so
 // it stays signal, not noise. See services/securityAudit.js for the diff logic.
 async function sendSecurityAlert({ findings = [], risk, resolved = false }) {
-  if (!process.env.ALERT_EMAIL) return;
+  const alertTo = await alertRecipient();
+  if (!alertTo) return;
   const platformUrl = process.env.PLATFORM_URL || 'https://platform.octobercomms.com';
   const securityUrl = `${platformUrl}/settings/security`;
   const sevColour = { critical: '#b3261e', high: '#d1581e', medium: '#9a6b00', low: '#888' };
@@ -661,7 +668,7 @@ async function sendSecurityAlert({ findings = [], risk, resolved = false }) {
         <p style="margin-top: 20px;"><a href="${securityUrl}" style="color: #1a1a1a;">View the security dashboard →</a></p>
         <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — security audit</p>
       </div>`;
-    return getTransporter().sendMail({ from: await senderAddress(), to: process.env.ALERT_EMAIL, subject: 'Security audit: all clear', html });
+    return (await getTransporter()).sendMail({ from: await senderAddress(), to: alertTo, subject: 'Security audit: all clear', html });
   }
 
   const rows = findings.map(f => `
@@ -684,9 +691,9 @@ async function sendSecurityAlert({ findings = [], risk, resolved = false }) {
       <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — security audit. You only get this when there's a new, actionable issue.</p>
     </div>`;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL,
+    to: alertTo,
     subject: `Security audit: ${findings.length} item${findings.length === 1 ? '' : 's'} to resolve`,
     html,
   });
@@ -714,7 +721,7 @@ async function sendVideoReady({ to, clientName, projectName, score, studioUrl, d
       <p style="color:#999;font-size:12px;margin-top:14px;">Heads up: the file is auto-removed from the server after 7 days — download or grab it from your delivery destination before then.</p>
       <p style="color:#aaa;font-size:11px;margin-top:32px;">Corbel — Video Studio</p>
     </div>`;
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to: to.join(', '),
     subject: `Video ready: ${projectName} (${clientName})`,
@@ -727,9 +734,9 @@ async function sendVideoReady({ to, clientName, projectName, score, studioUrl, d
 // Instagram and following. Goes to the October inbox, not a client.
 async function sendSnapshotLeadAlert({ company, url, igHandle }) {
   const ig = igHandle ? `<p>Instagram: <strong>${escapeForTemplate(igHandle)}</strong></p>` : '';
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL || 'octobercomms@gmail.com',
+    to: alertTo,
     subject: `New Growth Snapshot lead: ${company || url}`,
     text: `${company || url} just ran a Growth Snapshot.\nWebsite: ${url}\n${igHandle ? 'Instagram: ' + igHandle + '\n' : ''}No email entered yet — a good one to look up on Instagram and follow.\nOpen the Studio to curate + follow up.\n${new Date().toUTCString()}`,
     html: `<p><strong>${escapeForTemplate(company || url)}</strong> just ran a Growth Snapshot on their site.</p>
@@ -743,9 +750,9 @@ async function sendSnapshotLeadAlert({ company, url, igHandle }) {
 // Alert #2 — a public Snapshot visitor entered their email to unlock the full
 // report. The warm lead: curate the PDF in the Studio and book the call.
 async function sendSnapshotEmailRequest({ company, url, email, name = null, referral = null }) {
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL || 'octobercomms@gmail.com',
+    to: alertTo,
     subject: `Full report requested: ${company || url} (${email})`,
     text: `${company || url} entered their email to unlock the full Growth Snapshot.\nEmail: ${email}\nWebsite: ${url}\nOpen the Studio to curate + send the PDF and book the call.\n${new Date().toUTCString()}`,
     html: `<p><strong>${escapeForTemplate(company || url)}</strong> entered their email to unlock the full Growth Snapshot.</p>
@@ -758,7 +765,7 @@ async function sendSnapshotEmailRequest({ company, url, email, name = null, refe
 }
 
 async function sendWaitlistSignup(email) {
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to: 'octobercomms@gmail.com',
     subject: `New waitlist signup: ${email}`,
@@ -792,7 +799,7 @@ async function sendStrategistBriefing({ to, clientName, period, markdown, recomm
     ${recsHtml}
     ${bodyHtml}
   </body></html>`;
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject: `${clientName} — Strategist briefing (${period})`,
@@ -837,7 +844,7 @@ async function sendAutopilotDigest({ to, dateLabel, perClient }) {
       ${blocks}
       <p style="color:#aaa;font-size:11px;margin-top:32px">Corbel — social autopilot digest</p>
     </div>`;
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to,
     subject: `Autopilot ${dateLabel} — ${totalPosted} posted${totalFailed ? `, ${totalFailed} failed` : ''}`,
@@ -896,7 +903,7 @@ async function sendErrorDigest({ to, hours, summary }) {
       </table>
       <p style="color:#aaa;font-size:11px;margin-top:32px">Corbel — error digest</p>
     </div>`;
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to,
     subject: `Errors — ${total} in last ${hours}h (${summary.groups.length} groups)`,
@@ -938,7 +945,7 @@ async function sendSpendAlert({ to, reasons, yesterday, monthToDate, monthCap, f
       <p style="color:#888;font-size:12px;margin-top:16px">Turn a feature down in <strong>Settings → AI models</strong> (e.g. Opus → Sonnet/Haiku), or set a hard cap with the <code>AI_MONTHLY_HARD_CAP_USD</code> env var to pause AI when a monthly budget is hit.</p>
       <p style="color:#aaa;font-size:11px;margin-top:24px">Corbel — spend alert</p>
     </div>`;
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to,
     subject: `AI spend alert — $${yesterday.toFixed(2)} yesterday, $${monthToDate.toFixed(2)} MTD`,
@@ -953,7 +960,7 @@ function escapeHtmlLocal(str) {
 
 // Generic PR coverage email (weekly/monthly reports + "you've been featured").
 async function sendPrEmail({ to, subject, html }) {
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject,
@@ -970,7 +977,8 @@ async function sendPrEmail({ to, subject, html }) {
 // about a handful of profiles, and a DM nobody was going to send before the
 // weekend anyway. Discovery still runs daily; this reports it once a week.
 async function sendIgWeeklyDigest({ clients, days = 7 }) {
-  if (!process.env.ALERT_EMAIL) return;
+  const alertTo = await alertRecipient();
+  if (!alertTo) return;
   const groups = (clients || []).filter(c => c.prospects && c.prospects.length);
   if (!groups.length) return;
 
@@ -999,9 +1007,9 @@ async function sendIgWeeklyDigest({ clients, days = 7 }) {
       <p style="color:#666;font-size:12px;margin-top:24px;">Corbel · discovery only, you send the DMs. Weekly.</p>
     </div>`;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL,
+    to: alertTo,
     subject: `${total} new IG prospect${total === 1 ? '' : 's'} across ${groups.length} client${groups.length === 1 ? '' : 's'}`,
     html,
   });
@@ -1047,7 +1055,7 @@ async function sendReportReview({ to, clientName, clientId, reportId, reportType
       </p>
     </div>`;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to,
     subject: `Review: ${clientName} ${reportType} report (not yet sent)`,
@@ -1059,7 +1067,8 @@ async function sendReportReview({ to, clientName, clientId, reportId, reportType
 // interest in a press campaign (repeat opens / a click). One email to the AM so
 // they can strike while it's warm. Sent at most once per journalist per campaign.
 async function sendPressInterestAlert({ clientName, contactName, outlet, score, reason }) {
-  if (!process.env.ALERT_EMAIL) return;
+  const alertTo = await alertRecipient();
+  if (!alertTo) return;
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;">
       <h2 style="margin:0 0 6px;color:#1a1a1a;">A journalist is warming up 🔥</h2>
@@ -1067,9 +1076,9 @@ async function sendPressInterestAlert({ clientName, contactName, outlet, score, 
       <p style="color:#666;font-size:13px;margin:0 0 4px;">They've been flagged <strong>warm</strong> and surfaced on ${escapeForTemplate(clientName)}'s coverage dashboard. A quick, personal follow-up now converts interest into coverage.</p>
       <p style="color:#aaa;font-size:11px;margin-top:28px;">Corbel — press interest watch. Sent once per journalist per campaign.</p>
     </div>`;
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL,
+    to: alertTo,
     subject: `🔥 Warm journalist: ${contactName} — ${clientName}`,
     html,
   });
@@ -1079,7 +1088,8 @@ async function sendPressInterestAlert({ clientName, contactName, outlet, score, 
 // since the last, replacing one-email-each. The per-journalist version buried
 // a real inbox under hundreds of alerts on a large release; see migration 187.
 async function sendWarmJournalistDigest({ items }) {
-  if (!process.env.ALERT_EMAIL || !Array.isArray(items) || !items.length) return;
+  const alertTo = await alertRecipient();
+  if (!alertTo || !Array.isArray(items) || !items.length) return;
   const rows = items.map((it) => `
     <tr>
       <td style="padding:6px 10px 6px 0;border-bottom:1px solid #eee;">
@@ -1098,9 +1108,9 @@ async function sendWarmJournalistDigest({ items }) {
         Change or switch off under Settings → Connections → Email.
       </p>
     </div>`;
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL,
+    to: alertTo,
     subject: `🔥 ${items.length} warm journalist${items.length === 1 ? '' : 's'}`,
     html,
   });
@@ -1129,7 +1139,7 @@ async function sendSwipeIdea({ to, clientName, url, platform, title, transcript,
       <p style="white-space:pre-wrap;color:#333;font-size:14px;line-height:1.5;">${esc(transcript)}</p></details>
       <p style="color:#999;font-size:12px;margin-top:16px;">Corbel · saved to your swipe file in Corbel → Social → Swipe file.</p>
     </div>`;
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to: Array.isArray(to) ? to.join(', ') : to,
     subject: `Reel idea${title ? ` — ${title}` : ''}`,
@@ -1147,14 +1157,15 @@ async function sendClientInvite({ to, clientName, link }) {
     <p><a href="${link}" style="background:#111;color:#fff;padding:11px 20px;border-radius:6px;text-decoration:none;display:inline-block;font-weight:700">Set your password</a></p>
     <p style="color:#666;font-size:12px">Or paste this link into your browser:<br/>${link}<br/><br/>This link expires in 7 days. If you weren't expecting this, you can ignore it.</p>
   </div>`;
-  return getTransporter().sendMail({ from: await senderAddress(), to, subject: `${clientName ? clientName + ' — ' : ''}your marketing dashboard access`, html });
+  return (await getTransporter()).sendMail({ from: await senderAddress(), to, subject: `${clientName ? clientName + ' — ' : ''}your marketing dashboard access`, html });
 }
 
 // AI Visibility alerts digest — one email to the AM when the weekly check finds
 // a share-of-voice drop or a competitor overtaking a client in AI answers.
 // `groups` = [{ clientId, clientName, alerts: [{ kind, severity, title, detail }] }].
 async function sendVisibilityAlerts(groups = []) {
-  if (!process.env.ALERT_EMAIL || !groups.length) return;
+  const alertTo = await alertRecipient();
+  if (!alertTo || !groups.length) return;
   const platformUrl = process.env.PLATFORM_URL || 'https://platform.octobercomms.com';
   const sevColour = { high: '#c62828', medium: '#9a6b00' };
   const total = groups.reduce((n, g) => n + g.alerts.length, 0);
@@ -1181,9 +1192,9 @@ async function sendVisibilityAlerts(groups = []) {
       <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — AI visibility watch. You only get this when share of voice drops or a competitor overtakes a client.</p>
     </div>`;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL,
+    to: alertTo,
     subject: `AI visibility: ${total} alert${total === 1 ? '' : 's'} across ${groups.length} client${groups.length === 1 ? '' : 's'}`,
     html,
   });
@@ -1229,7 +1240,7 @@ async function sendMediaDeskDigest({ to, counts, quietSample = [], moveSample = 
       <p style="color:#aaa;font-size:11px;margin-top:28px">Corbel — media desk digest. You only get this when there's something to review; nothing is added, merged, or archived without your say-so.</p>
     </div>`;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to,
     subject: `Media desk — ${counts.total} to review (${counts.newSuggestions} new, ${counts.goneQuiet} quiet, ${counts.dupeClusters + counts.moves} to tidy)`,
@@ -1242,7 +1253,8 @@ async function sendMediaDeskDigest({ to, counts, quietSample = [], moveSample = 
 // so it's silent in steady state and loud before an expiry can take a site
 // down. `problems` = [{ host, ok, daysLeft?, validTo?, error? }].
 async function sendCertExpiryAlert({ problems = [], alertDays = 14 }) {
-  if (!process.env.ALERT_EMAIL || !problems.length) return;
+  const alertTo = await alertRecipient();
+  if (!alertTo || !problems.length) return;
 
   const rows = problems.map(p => {
     const expired = p.ok && typeof p.daysLeft === 'number' && p.daysLeft < 0;
@@ -1283,9 +1295,9 @@ async function sendCertExpiryAlert({ problems = [], alertDays = 14 }) {
       <p style="color: #aaa; font-size: 11px; margin-top: 32px;">Corbel — daily TLS watch. You only get this when a cert is close to expiry or a host is down.</p>
     </div>`;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
-    to: process.env.ALERT_EMAIL,
+    to: alertTo,
     subject: `TLS alert: ${problems.length} certificate${problems.length === 1 ? '' : 's'} need attention`,
     html,
   });
@@ -1319,7 +1331,11 @@ const pipelineFromAddress = async () => {
   return (m ? m[1] : raw).trim() || null;
 };
 const pipelineReplyTo = async () => (await getSetting('PIPELINE_REPLY_TO')) || undefined;
-const pipelineAlertTo = () => process.env.PIPELINE_ALERT_EMAIL || process.env.ALERT_EMAIL || 'octobercomms@gmail.com';
+// Async like pipelineReplyTo above, and with no hardcoded last resort: a
+// tenant that has set no alert address should not have theirs fall back to
+// ours. sendPipelineAlert below skips the send when this is null.
+const pipelineAlertTo = async () =>
+  (await getSetting('PIPELINE_ALERT_EMAIL')) || (await alertRecipient()) || null;
 
 // The proposal itself — a short personal note and one link. The page is the
 // proposal; the email only has to get it opened.
@@ -1336,7 +1352,7 @@ async function sendProposal({ to, subject, note, link, signoff = 'Daniel' }) {
     <p>${pipeEsc(signoff)}</p>
   </div>`;
   const text = `${note}\n\nYour proposal: ${link}\n\n${signoff}`;
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await pipelineFrom(), replyTo: await pipelineReplyTo(), to, subject, html, text,
   });
 }
@@ -1352,7 +1368,7 @@ async function sendReportNudge({ to, name, company, bookUrl, finding }) {
   const html = text.split(/\n{2,}/).map(p => p === bookUrl
     ? `<p><a href="${pipeEsc(bookUrl)}">Pick a time that suits</a></p>`
     : `<p>${pipeEsc(p)}</p>`).join('');
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await pipelineFrom(), replyTo: await pipelineReplyTo(), to,
     subject: `Your ${company || 'October'} snapshot`,
     html: `<div style="font-family:Arial,Helvetica,sans-serif;line-height:1.6;color:#111;max-width:560px">${html}</div>`,
@@ -1404,7 +1420,7 @@ async function sendSnapshotToLead({
     ? `"${String(senderName).replace(/"/g, '')}" <${addr[1]}>`
     : `"${String(senderName).replace(/"/g, '')}" <${String(from).trim()}>`;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: fromHeader,
     replyTo: replyTo || (await pipelineReplyTo()),
     to,
@@ -1437,12 +1453,15 @@ async function sendPipelineAlert({ subject, headline, lines = [], suggestion, li
     ${link ? `<p><a href="${pipeEsc(link)}" style="color:#111;font-weight:700">Open in Corbel →</a></p>` : ''}
   </div>`;
   const text = `${headline}\n\n${lines.map(l => '- ' + l).join('\n')}${suggestion ? `\n\nSuggested next move:\n${suggestion}` : ''}${link ? `\n\n${link}` : ''}`;
-  return getTransporter().sendMail({ from: await senderAddress(), to: pipelineAlertTo(), subject, html, text });
+  const to = await pipelineAlertTo();
+  if (!to) return;
+  return (await getTransporter()).sendMail({ from: await senderAddress(), to, subject, html, text });
 }
 
 async function sendAccountsDigest({ summary }) {
-  if (!process.env.ALERT_EMAIL) return;
-  const to = process.env.ALERT_EMAIL.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  const alertTo = await alertRecipient();
+  if (!alertTo) return;
+  const to = String(alertTo).split(/[,\n]/).map(s => s.trim()).filter(Boolean);
   if (!to.length) return;
 
   const platformUrl = process.env.PLATFORM_URL || 'https://platform.octobercomms.com';
@@ -1493,7 +1512,7 @@ async function sendAccountsDigest({ summary }) {
     <p style="margin:24px 0 0;font-size:13px;color:#888"><a href="${platformUrl}/accounts" style="color:#555">Open Accounts</a></p>
   </div>`;
 
-  return getTransporter().sendMail({
+  return (await getTransporter()).sendMail({
     from: await senderAddress(),
     to,
     subject: `Accounts Digest: ${summary.period?.start || ''} to ${summary.period?.end || ''}`,
@@ -1502,6 +1521,11 @@ async function sendAccountsDigest({ summary }) {
 }
 
 module.exports = {
+  // Exported because the Accounts digest and the deadline reminder compose
+  // their own messages and need the same From header. They each used to build
+  // it by hand from process.env and hardcode "October Communications", which
+  // named the wrong agency on a licensee's own reminder.
+  senderAddress,
   // Exposed so the report-edit guard can render the same sections array
   // through both renderers and assert they agree. The PDF side
   // (pdfService.buildTemplateReportHtml) is already exported; without this one

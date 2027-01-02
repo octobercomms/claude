@@ -10,6 +10,7 @@
 // problem; the digest names the client so the gap is visible and fixable.
 
 const pool = require('../../db');
+const { alertRecipient } = require('../../utils/mailConfig');
 const emailService = require('../emailService');
 const match = require('./match');
 
@@ -61,7 +62,8 @@ async function sharedRecipients() {
   const s = await match.settings();
   const configured = Array.isArray(s.shared_recipients) ? s.shared_recipients : [];
   if (configured.length) return configured.filter(Boolean);
-  return process.env.ALERT_EMAIL ? [process.env.ALERT_EMAIL] : [];
+  const fallback = await alertRecipient();
+  return fallback ? [fallback] : [];
 }
 
 // Record a send. Returns false when this exact (match, stage, recipient) has

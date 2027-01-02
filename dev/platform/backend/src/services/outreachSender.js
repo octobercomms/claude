@@ -56,8 +56,7 @@ async function senderFields(sending) {
   const cfg = sending || {};
   const fromEmail = cfg.from_email
     || (await getSetting('SES_FROM_EMAIL'))
-    || process.env.SES_FROM_EMAIL
-    || process.env.GMAIL_USER;
+    || (await senderEmail());
   const fromName = cfg.from_name || 'October Communications';
   return {
     fromEmail,
@@ -169,7 +168,7 @@ async function getSesClient() {
   const accessKeyId = await getSetting('SES_ACCESS_KEY_ID');
   const secretAccessKey = await getSetting('SES_SECRET_ACCESS_KEY');
   if (!accessKeyId || !secretAccessKey) return null;
-  const region = (await getSetting('SES_REGION')) || process.env.SES_REGION || 'eu-west-1';
+  const region = (await getSetting('SES_REGION')) || 'eu-west-1';
   const cacheKey = `${accessKeyId}:${region}`;
   if (_sesClient && _sesClient.cacheKey === cacheKey) return _sesClient.client;
   const { SESv2Client } = require('@aws-sdk/client-sesv2');
@@ -203,8 +202,8 @@ async function sendViaSESv2({ from, to, replyTo, subject, text, html, headers })
   return res.MessageId;
 }
 
-function buildSmtpTransport() {
-  return require('../routes/settings').buildTransporter();
+async function buildSmtpTransport() {
+  return await require('../routes/settings').mailTransport();
 }
 
 async function deliver({ from, to, replyTo, subject, text, html, headers, contactId }) {
@@ -233,6 +232,7 @@ async function deliver({ from, to, replyTo, subject, text, html, headers, contac
 // platform fallback address is being used.
 async function resolveSender(clientId) {
   const pool = require('../db');
+const { senderEmail } = require('../utils/mailConfig');
   let mailboxes = [];
   if (clientId) {
     const { rows } = await pool.query(

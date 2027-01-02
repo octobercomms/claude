@@ -3,6 +3,8 @@
 // and tracks their status.
 
 const db = require('../../db');
+const { getSetting } = require('../../utils/settings');
+const { alertRecipient } = require('../../utils/mailConfig');
 
 // UK tax calendar for a standard accounting year ending 31 March.
 // These are the deadlines Daniel needs to hit; the accountant (Beany)
@@ -281,7 +283,7 @@ async function sendAlerts(daysAhead = 14, { now = new Date(), weeklyDay = 1 } = 
     };
   }
 
-  const to = process.env.ACCOUNTS_DIGEST_EMAIL || process.env.ALERT_EMAIL;
+  const to = (await getSetting('ACCOUNTS_DIGEST_EMAIL')) || (await alertRecipient());
   if (!to) return { sent: false, reason: 'no recipient configured' };
 
   const row = (d) => {
@@ -325,12 +327,13 @@ ${rowsIn.map(row).join('\n')}
       + (overdue.length ? `, ${overdue.length} overdue` : '')
     : `Tax deadlines: ${overdue.length} overdue`;
 
-  const { buildTransporter } = require('../../routes/settings');
-  const sender = process.env.EMAIL_PROVIDER === 'ses'
-    ? (process.env.SES_FROM_EMAIL || process.env.GMAIL_USER)
-    : `"October Communications" <${process.env.GMAIL_USER}>`;
+  const { mailTransport } = require('../../routes/settings');
+  // The tenant's own address and name. This used to hardcode "October
+  // Communications", which on a licensee's deadline reminder named the wrong
+  // agency to their own staff.
+  const sender = await require('../../services/emailService').senderAddress();
 
-  await buildTransporter().sendMail({ from: sender, to, subject, html: parts.join('\n') });
+  await (await mailTransport()).sendMail({ from: sender, to, subject, html: parts.join('\n') });
 
   // Record what each deadline in this email was reported as, so the next run
   // can tell whether anything moved. Best-effort: the email has gone, and

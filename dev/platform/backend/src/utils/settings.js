@@ -13,12 +13,17 @@ const ctx = require('../requestContext');
 // report a missing key, which is visible. Getting it wrong the other way is a
 // credential leak, which is not.
 const PLATFORM_KEYS = new Set([
-  // Outbound mail is ours: the platform sends on a tenant's behalf. If a
-  // licensee ever needs mail from their own domain, that becomes per-tenant.
-  'EMAIL_PROVIDER', 'ALERT_EMAIL',
-  'GMAIL_USER', 'GMAIL_APP_PASSWORD',
-  'SES_ACCESS_KEY_ID', 'SES_SECRET_ACCESS_KEY', 'SES_REGION', 'SES_FROM_EMAIL',
-  'SES_SMTP_USER', 'SES_SMTP_PASS',
+  // Outbound mail USED TO BE here, on the reasoning that the platform sends
+  // on a tenant's behalf. It does not survive a licensee: an address field
+  // does not authorise an address, so mail from every tenant left through
+  // October's authenticated account with a different name on it. EMAIL_PROVIDER,
+  // GMAIL_USER, GMAIL_APP_PASSWORD, the six SES_* keys and ALERT_EMAIL are
+  // tenant keys now, resolved through utils/mailConfig.js.
+  //
+  // The platform still sends: the five platform-scoped crons run with no
+  // organisation, and a tenant key with no organisation falls through to
+  // platform_settings and the environment below. One key name, two correct
+  // answers, chosen by context.
   // The install's own address, one per deployment by definition.
   'PLATFORM_URL', 'PUBLIC_BASE_URL',
   // Scraping infrastructure we host and share.

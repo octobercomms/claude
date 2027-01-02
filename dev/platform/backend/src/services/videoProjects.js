@@ -6,6 +6,7 @@
 // live in one place. See docs/corbel/video-autoedit-plan.md.
 
 const pool = require('../db');
+const { alertRecipient } = require('../utils/mailConfig');
 const assets = require('./assets');
 const crypto = require('crypto');
 
@@ -185,7 +186,7 @@ async function notifyVideoReady(projectId) {
   const recips = new Set();
   const rr = p.report_recipients || {};
   for (const e of [...(rr.monthly || []), ...(rr.weekly || [])]) if (e) recips.add(e);
-  for (const e of String(process.env.ALERT_EMAIL || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean)) recips.add(e);
+  for (const e of String((await alertRecipient()) || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean)) recips.add(e);
   if (!recips.size) return;
   const platformUrl = (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
   await require('./emailService').sendVideoReady({

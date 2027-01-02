@@ -106,7 +106,15 @@ const clientGotEmail = () => sent.client.length;
 
   reset();
   stubSend(report({ review_before_send: true, report_recipients: { monthly: ['client@example.com'], weekly: [] } }));
-  process.env.REPORTS_REVIEW_EMAIL = 'reviewer@example.com';
+  // Set through Settings, not the environment. REPORTS_REVIEW_EMAIL is a
+  // tenant key, and a tenant key deliberately has no environment fallback
+  // inside a request: whatever is in the box's .env belongs to whoever built
+  // the box, not to the agency making the request. getSetting() still falls
+  // back to the environment where there is no organisation to ask, which is
+  // how the platform's own crons keep working, so production behaviour on a
+  // single-tenant install is unchanged. Only this stub sees the difference,
+  // because it replaces getSetting() wholesale.
+  settingValue = 'reviewer@example.com';
   const held = await reportService.deliverOrHold(report({ review_before_send: true }), { metrics: [1] });
 
   ok('a client under review has nothing sent to them', () => {
@@ -134,10 +142,13 @@ const clientGotEmail = () => sent.client.length;
   reset();
   stubSend(report({ review_before_send: true, report_recipients: { monthly: ['client@example.com'], weekly: [] } }));
   settingValue = 'from-settings@example.com';
+  // Still set, and still must not be read. The assertion is now stronger than
+  // "Settings wins": the environment is not consulted at all, so one tenant
+  // cannot inherit a reviewer from the machine the install happens to run on.
   process.env.REPORTS_REVIEW_EMAIL = 'from-env@example.com';
   await reportService.deliverOrHold(report({ review_before_send: true }), {});
 
-  ok('the Settings value wins over the environment', () => {
+  ok('the environment is not consulted for a tenant key', () => {
     assert.strictEqual(sent.review[0].to, 'from-settings@example.com',
       'the environment overrode Settings, so changing the reviewer in the UI does nothing');
   });

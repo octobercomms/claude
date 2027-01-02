@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { alertRecipient } = require('../utils/mailConfig');
 const { isEcom } = require('./ecomTypes');
 
 // A symbol for a report table. The frontend has its own version of this for
@@ -338,8 +339,7 @@ async function deliverOrHold(report, overrides) {
   // The report is already at status 'generated', which means rendered and not
   // delivered. That is exactly the state wanted, so nothing moves.
   const reviewer = (await getSetting('REPORTS_REVIEW_EMAIL'))
-    || process.env.REPORTS_REVIEW_EMAIL
-    || process.env.ALERT_EMAIL;
+    || (await alertRecipient());
 
   if (!reviewer) {
     // Do not fall through to sending. A client with review_before_send on has

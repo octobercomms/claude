@@ -3,6 +3,8 @@
 // and upcoming deadlines. Stored in acct_digests and optionally emailed.
 
 const db = require('../../db');
+const { getSetting } = require('../../utils/settings');
+const { alertRecipient } = require('../../utils/mailConfig');
 const deadlines = require('./deadlines');
 const reconcile = require('./reconcile');
 const invoices = require('./invoices');
@@ -331,25 +333,24 @@ async function sendDigestEmail(digestId) {
   const summary = typeof digest.summary === 'string' ? JSON.parse(digest.summary) : digest.summary;
   const html = formatDigestHtml(summary);
 
-  const to = process.env.ACCOUNTS_DIGEST_EMAIL || process.env.ALERT_EMAIL;
+  const to = (await getSetting('ACCOUNTS_DIGEST_EMAIL')) || (await alertRecipient());
   if (!to) throw new Error('No recipient configured (set ACCOUNTS_DIGEST_EMAIL or ALERT_EMAIL)');
 
   let getTransporter;
   try {
     const emailService = require('./../../services/emailService');
-    getTransporter = () => {
-      const { buildTransporter } = require('../../routes/settings');
-      return { sendMail: (msg) => buildTransporter().sendMail(msg) };
+    getTransporter = async () => {
+      const { mailTransport } = require('../../routes/settings');
+      const t = await mailTransport();
+      return { sendMail: (msg) => t.sendMail(msg) };
     };
   } catch {
     throw new Error('Email service not available');
   }
 
-  const sender = process.env.EMAIL_PROVIDER === 'ses'
-    ? (process.env.SES_FROM_EMAIL || process.env.GMAIL_USER)
-    : `"October Communications" <${process.env.GMAIL_USER}>`;
+  const sender = await require('./../../services/emailService').senderAddress();
 
-  await getTransporter().sendMail({
+  await (await getTransporter()).sendMail({
     from: sender,
     to,
     subject: `Accounts Digest: ${summary.period.start} to ${summary.period.end}`,

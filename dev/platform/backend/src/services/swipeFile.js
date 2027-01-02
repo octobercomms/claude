@@ -4,6 +4,8 @@
 // emails it back. The swipe_items table doubles as the worker queue.
 
 const pool = require('../db');
+const { getSetting } = require('../utils/settings');
+const { alertRecipient } = require('../utils/mailConfig');
 const { callClaude } = require('./claude');
 const emailService = require('./emailService');
 
@@ -37,7 +39,10 @@ async function get(clientId, id) {
 
 async function create(clientId, { url, notes, email_to }, userId) {
   if (!isHttpUrl(url)) { const e = new Error('Enter a valid video URL (http/https).'); e.status = 400; throw e; }
-  const defaultTo = process.env.ALERT_EMAIL || process.env.STRATEGIST_RECIPIENTS || process.env.GMAIL_USER || null;
+  const defaultTo = (await alertRecipient())
+    || (await getSetting('STRATEGIST_RECIPIENTS'))
+    || (await getSetting('GMAIL_USER'))
+    || null;
   const to = (email_to && String(email_to).trim()) || defaultTo;
   const { rows } = await pool.query(
     `INSERT INTO swipe_items (client_id, url, platform, notes, email_to, requested_by, status)

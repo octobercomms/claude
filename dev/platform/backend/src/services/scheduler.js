@@ -20,6 +20,11 @@ const reportService = require('./reportService');
 const { toYmdLocal } = require('../utils/dates');
 const dataForSEO = require('../connectors/dataforseo');
 const emailService = require('./emailService');
+// Resolves ALERT_EMAIL for whoever is asking. The error digest and the spend
+// check below are platform-scoped: they run with no tenant context, so this
+// falls through to platform_settings and the environment, which is the
+// platform's own address. A tenant-scoped job gets that tenant's.
+const { alertRecipient } = require('../utils/mailConfig');
 const outreachSender = require('./outreachSender');
 const outreachReplies = require('./outreachReplies');
 const social = require('./social');
@@ -576,7 +581,7 @@ cron.schedule('0 9 * * *', async () => {
   try {
     const errorTracker = require('./errorTracker');
     const summary = await errorTracker.recentSummary({ hours: 24 });
-    const to = (process.env.ALERT_EMAIL || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+    const to = String((await alertRecipient()) || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
     if (to.length && summary.groups.length) {
       await emailService.sendErrorDigest({ to, hours: 24, summary });
     }
@@ -595,7 +600,7 @@ cron.schedule('0 9 * * *', async () => {
 cron.schedule('15 8 * * *', async () => {
   try {
     const budget = require('./budget');
-    const to = (process.env.ALERT_EMAIL || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+    const to = String((await alertRecipient()) || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
     if (!to.length) return;
 
     const yesterday = await budget.dailySpendUsd(1);
@@ -1482,7 +1487,7 @@ async function runAutopilotDigest() {
   }
   const perClient = [...byClient.values()];
   const dateLabel = since.toLocaleDateString('en-GB', { dateStyle: 'medium' });
-  const to = (process.env.ALERT_EMAIL || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  const to = String((await alertRecipient()) || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
   if (!to.length) {
     console.warn('[Autopilot] digest: ALERT_EMAIL not set — skipping send.');
     return;
