@@ -144,16 +144,24 @@ check('6. the product chrome wears the product mark, not October\'s', () => {
 });
 
 check('7. and the mark in code still matches the one in docs/brand', () => {
-  // Two copies of the same geometry drift. The rect widths are a sequence
-  // (410, 328, 246: step 82) continuing october-logomark.svg, so a "tidied"
-  // number in one copy and not the other is a silent divergence.
-  const comp = read(path.join(FRONTEND, 'src', 'components', 'CorbelMark.jsx'));
+  // Two copies of the same geometry drift. The numbers are a sequence, not
+  // arbitrary: widths step by 82 per course and the end cut of 49 is that same
+  // step scaled to one bar's height (82 * 68 / 114). A "tidied" number in one
+  // copy and not the other is a silent divergence, and a cut changed without
+  // the step would put the three ends back off a single line.
+  const comp  = read(path.join(FRONTEND, 'src', 'components', 'CorbelMark.jsx'));
   const brand = read(path.join(__dirname, '..', '..', '..', '..', 'docs', 'brand', 'corbel-logomark.svg'));
-  const rects = src => (src.match(/<rect[^>]*>/g) || [])
-    .map(r => ['x', 'y', 'width', 'height'].map(a => (r.match(new RegExp(a + '="(\\d+)"')) || [])[1]).join(','));
-  assert.deepStrictEqual(rects(comp), rects(brand),
+  const pts = src => (src.match(/points="([^"]+)"/g) || [])
+    .map(m => m.replace(/\s+/g, ' ').trim());
+  assert.deepStrictEqual(pts(comp), pts(brand),
     'CorbelMark.jsx and docs/brand/corbel-logomark.svg have diverged');
-  assert.strictEqual(rects(comp).length, 3, 'the mark is three courses');
+  assert.strictEqual(pts(comp).length, 3, 'the mark is three courses');
+  // Each course is a quadrilateral whose right edge slopes by the cut.
+  for (const p of pts(comp)) {
+    const xy = p.split(' ').map(v => v.split(',').map(Number));
+    assert.strictEqual(xy.length, 4, `a course is not a quadrilateral: ${p}`);
+    assert.strictEqual(xy[1][0] - xy[2][0], 49, `a course's end is not cut by 49: ${p}`);
+  }
 });
 
 check('8. the installed icon is the Corbel icon, not October\'s', () => {
