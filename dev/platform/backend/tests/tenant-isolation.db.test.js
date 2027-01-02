@@ -44,10 +44,17 @@ async function orgs() {
   await pool.query('DELETE FROM organisation_settings WHERE organisation_id = $1', [two]);
 
   // A platform key, stored the old way, shared by everyone.
+  //
+  // This used to be ALERT_EMAIL. It is a TENANT key now: a licensee's
+  // connector-health warnings and weekly digest were landing in our inbox,
+  // which is the same mistake as sending their mail from our account.
+  // FLARESOLVERR_URL replaces it because it is the shape of thing that is
+  // genuinely platform-scoped: a service the INSTALL runs, at one address,
+  // that no tenant pays for or is identified by.
   await pool.query(
-    `INSERT INTO platform_settings (key, value) VALUES ('ALERT_EMAIL', $1)
+    `INSERT INTO platform_settings (key, value) VALUES ('FLARESOLVERR_URL', $1)
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-    [JSON.stringify(encrypt('alerts@example.invalid'))]);
+    [JSON.stringify(encrypt('http://flaresolverr.example.invalid:8191'))]);
 
   // And a provider key sitting in this box's environment, as on every real box.
   process.env.FAL_KEY = 'whoever-built-this-box';
@@ -55,7 +62,7 @@ async function orgs() {
   await ctx.runWith({ organisationId: october, role: 'admin' }, async () => {
     ok(await getSetting('HEYGEN_API_KEY') === 'october-heygen-secret',
        "a tenant reads its own provider key");
-    ok(await getSetting('ALERT_EMAIL') === 'alerts@example.invalid',
+    ok(await getSetting('FLARESOLVERR_URL') === 'http://flaresolverr.example.invalid:8191',
        "a platform key still resolves inside a tenant");
   });
 
@@ -67,7 +74,7 @@ async function orgs() {
        "and specifically never another tenant's key");
     ok(await getSetting('FAL_KEY') === null,
        "a tenant key never resolves from this box's environment");
-    ok(await getSetting('ALERT_EMAIL') === 'alerts@example.invalid',
+    ok(await getSetting('FLARESOLVERR_URL') === 'http://flaresolverr.example.invalid:8191',
        "a platform key is shared, which is the point of the list");
   });
 
@@ -87,8 +94,28 @@ async function orgs() {
   ok(await getSetting('FAL_KEY') === 'whoever-built-this-box',
      "outside a request, legacy behaviour is preserved (the cron gap)");
 
-  ok(isPlatformKey('SES_REGION') && !isPlatformKey('HEYGEN_API_KEY'),
-     "the platform list covers infrastructure and not provider keys");
+  // The line this list draws, restated 2 January 2027.
+  //
+  // It used to read "infrastructure, not provider keys", with SES_REGION as
+  // the infrastructure example. That stopped being true when outbound mail
+  // moved per tenant: SES_REGION, the SMTP credentials and ALERT_EMAIL are
+  // tenant keys now, because a licensee's mail has to leave on their own
+  // account and their alerts have to reach their own inbox.
+  //
+  // The line that survives is narrower: the platform list holds what the
+  // INSTALL is, not what a tenant is. A service the box runs, a URL the box
+  // answers on, a token for reaching the box. Anything a tenant pays for, is
+  // billed for, or is identified by belongs to the tenant.
+  ok(isPlatformKey('FLARESOLVERR_URL') && !isPlatformKey('HEYGEN_API_KEY'),
+     "the platform list covers what the install is, not what a tenant is");
+
+  // Pinned explicitly, so putting any of them back on the platform list fails
+  // here as well as in mail-per-tenant.test.js.
+  for (const key of ['ALERT_EMAIL', 'SES_REGION', 'GMAIL_USER', 'GMAIL_APP_PASSWORD',
+                     'SES_SMTP_USER', 'SES_SMTP_PASS', 'EMAIL_FROM']) {
+    ok(!isPlatformKey(key),
+       `${key} belongs to the sending tenant, not to the platform`);
+  }
 
   console.log(failures ? `\n${failures} failed` : '\nall passed');
   await pool.end();
