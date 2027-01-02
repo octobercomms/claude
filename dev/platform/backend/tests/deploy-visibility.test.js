@@ -34,9 +34,39 @@ const check = (name, ok, detail) => {
 // Pull a location block out by name, so a directive is only credited when it is
 // inside the block it needs to be in. nginx does not inherit add_header into a
 // location that sets its own, which is the trap the file already warns about.
+//
+// Scoped to the TLS server block first, which is a correctness fix and not a
+// convenience. This searched the whole file and took the first `location /` it
+// found. On 2 Jan 2027 a port-80 block for corbel.plus added a one-line
+// `location / { return 301 ...; }` above the SPA's, and because the old pattern
+// needed a closing `\n    }` it did not stop at that one-liner — it ran on past
+// it and returned a span that was not the SPA block at all. The guard reported
+// that index.html had lost its no-cache header and its CSP, neither of which
+// had been touched.
+//
+// Any port-80 block is a redirect or a challenge, never the SPA, so the only
+// `location /` worth checking is the one serving the app over TLS.
+function tlsServerBlock() {
+  const re = /\bserver\s*\{/g;
+  let m;
+  while ((m = re.exec(nginx))) {
+    let depth = 1, i = m.index + m[0].length;
+    while (i < nginx.length && depth > 0) {
+      if (nginx[i] === '{') depth++;
+      else if (nginx[i] === '}') depth--;
+      i++;
+    }
+    const block = nginx.slice(m.index, i);
+    if (/listen\s+443/.test(block)) return block;
+  }
+  return null;
+}
+const TLS = tlsServerBlock();
+
 function locationBlock(name) {
+  if (!TLS) return null;
   const re = new RegExp(`location ${name.replace(/[/]/g, '\\/')} \\{([\\s\\S]*?)\\n    \\}`);
-  const m = nginx.match(re);
+  const m = TLS.match(re);
   return m ? m[1] : null;
 }
 
@@ -49,8 +79,16 @@ check('index.html is served no-cache',
 
 // The headers that were already there must survive beside the new one: nginx
 // add_header is additive within a block, but a careless edit could drop them.
+//
+// Matched as a directive, not as a substring. `includes(h)` passed on a block
+// whose add_header had been deleted, because the comment above it explains what
+// the policy is for and contains the same words. Checked on 2 Jan 2027 by
+// deleting the real directive: the guard stayed green. A comment is not a header.
+const directive = (block, h) =>
+  new RegExp(`^\\s*add_header\\s+${h}\\s`, 'm').test(block);
+
 for (const h of ['Content-Security-Policy', 'X-Frame-Options', 'Strict-Transport-Security']) {
-  check(`the SPA block still sets ${h}`, !!root && root.includes(h),
+  check(`the SPA block still sets ${h}`, !!root && directive(root, h),
     'the cache header must not have displaced the security headers');
 }
 
