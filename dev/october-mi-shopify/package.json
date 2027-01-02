@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
-  "description": "Corbel — Shopify embedded app",
+  "description": "Corbel+ — Shopify embedded app",
   "author": "October Communications",
   "license": "UNLICENSED",
   "scripts": {

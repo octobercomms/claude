@@ -1,6 +1,6 @@
-# Platform API contract — October MI Shopify app
+# Platform API contract — Corbel+ Shopify app
 
-The Shopify app calls two endpoints on the Corbel
+The Shopify app calls two endpoints on the Corbel+
 platform. **Status: the platform-side routes are now implemented** (backend
 `src/routes/shopifyApp.js`, connector `shopify_app`, migration
 `067_shopify_app.sql`). This document remains the contract they're built to
@@ -47,7 +47,7 @@ admin.
 - `access_token` is the Shopify Admin API access token for the offline session,
   passed so the platform can (optionally) call the Admin API directly for
   backfills. The platform should store it encrypted.
-- `pairing_token` is the 24-character token generated in the merchant's October
+- `pairing_token` is the 24-character token generated in the merchant's Corbel+
   dashboard (Settings → Integrations).
 
 ### Expected response (200)

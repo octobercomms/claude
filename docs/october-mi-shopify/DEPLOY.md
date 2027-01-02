@@ -1,4 +1,19 @@
-# Deploying the October MI Shopify app to `omi.octobercomms.com`
+# Deploying the Corbel+ Shopify app
+
+> ⚠️ **Superseded, 2 Jan 2027. Do not follow this as written.**
+>
+> Two things changed under it. Shopify **rejected** the App Store listing, so
+> this app is a rebuild scheduled for later in 2027 rather than a launch in
+> progress. And `omi.octobercomms.com`, the host every command below names, was
+> **retired that same day**: its nginx site was removed and its certificate
+> deleted, after both expired on 2026-09-07 unnoticed. The hostname does not
+> resolve to our box any more.
+>
+> The app's own config now points at `corbel.plus`, which is where a rebuild
+> would be hosted. The steps here are kept for the shape of the work, not as a
+> runbook: re-derive the hostname, the certificate and the nginx vhost when the
+> rebuild actually starts.
+
 
 One-time setup to host the app at the production URL. After this, every `bash /opt/october-source/dev/platform/update.sh` rebuilds and reloads the Shopify app alongside the platform backend.
 
@@ -124,7 +139,7 @@ Confirm when it asks. This pushes `shopify.app.october-marketing-intelligence.to
 
 In a browser:
 
-1. Go to **partners.shopify.com** → Apps → **Corbel** → **Test on development store**
+1. Go to **partners.shopify.com** → Apps → **Corbel+** → **Test on development store**
 2. Click **Install on test store** for your existing dev store
 3. Shopify takes you through OAuth and lands you in the embedded admin at `https://admin.shopify.com/store/october-communications/apps/october-marketing-intelligence`
 4. The pairing screen loads (served by the production app this time, not the Cloudflare tunnel)

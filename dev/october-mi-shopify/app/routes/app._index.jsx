@@ -21,7 +21,7 @@ import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { submitPairing, PLATFORM_BASE_URL } from "../utils/platform.server";
 
-// 24-character pairing token, matching the October MI WordPress plugin UX.
+// 24-character pairing token, matching the Corbel+ WordPress plugin UX.
 const PAIRING_TOKEN_LENGTH = 24;
 
 export const loader = async ({ request }) => {
@@ -58,7 +58,7 @@ export const action = async ({ request }) => {
     return json(
       {
         ok: false,
-        error: `Pairing tokens are ${PAIRING_TOKEN_LENGTH} characters. Please check the token in your October dashboard.`,
+        error: `Pairing tokens are ${PAIRING_TOKEN_LENGTH} characters. Please check the token in your Corbel+ dashboard.`,
       },
       { status: 422 },
     );
@@ -94,7 +94,7 @@ export const action = async ({ request }) => {
       {
         ok: false,
         error:
-          "We couldn't verify that token with Corbel. Please confirm it and try again.",
+          "We couldn't verify that token with Corbel+. Please confirm it and try again.",
       },
       { status: 502 },
     );
@@ -125,7 +125,7 @@ export default function Index() {
 
   return (
     <Page>
-      <TitleBar title="Corbel" />
+      <TitleBar title="Corbel+" />
       <Layout>
         <Layout.Section>
           {connected ? (
@@ -144,7 +144,7 @@ export default function Index() {
                       }}
                     />
                     <Text as="h2" variant="headingMd">
-                      Connected to {pairing.clientName || "your October account"}
+                      Connected to {pairing.clientName || "your Corbel+ account"}
                     </Text>
                   </InlineStack>
                   <Badge tone="success">Live</Badge>
@@ -152,7 +152,7 @@ export default function Index() {
 
                 <Text as="p" tone="subdued">
                   Store activity from <strong>{shop}</strong> is syncing to
-                  Corbel in real time.
+                  Corbel+ in real time.
                 </Text>
 
                 <InlineGrid columns={{ xs: 1, sm: 2 }} gap="400">
@@ -188,7 +188,7 @@ export default function Index() {
 
                 <InlineStack>
                   <Button url={dashboardUrl} target="_blank" variant="primary">
-                    Open your October dashboard
+                    Open your Corbel+ dashboard
                   </Button>
                 </InlineStack>
               </BlockStack>
@@ -197,11 +197,11 @@ export default function Index() {
             <Card>
               <BlockStack gap="400">
                 <Text as="h2" variant="headingMd">
-                  Pair this store with your Corbel
+                  Pair this store with your Corbel+
                   account
                 </Text>
                 <Text as="p" tone="subdued">
-                  Paste the 24-character pairing token from your October
+                  Paste the 24-character pairing token from your Corbel+
                   dashboard. We'll link <strong>{shop}</strong> to your client
                   account and begin syncing store activity.
                 </Text>
@@ -222,7 +222,7 @@ export default function Index() {
                       autoComplete="off"
                       maxLength={PAIRING_TOKEN_LENGTH}
                       placeholder="e.g. 3f9ak2lp7qz8wn4rd6sm0c1v"
-                      helpText={`${PAIRING_TOKEN_LENGTH} characters. Find it under Settings → Integrations in your October dashboard.`}
+                      helpText={`${PAIRING_TOKEN_LENGTH} characters. Find it under Settings → Integrations in your Corbel+ dashboard.`}
                     />
                     <InlineStack>
                       <Button
@@ -240,7 +240,7 @@ export default function Index() {
                 <Text as="p" tone="subdued" variant="bodySm">
                   Don't have a token? Open{" "}
                   <Link url={platformBaseUrl} target="_blank">
-                    your October dashboard
+                    your Corbel+ dashboard
                   </Link>{" "}
                   and generate one under Integrations.
                 </Text>
@@ -258,10 +258,10 @@ export default function Index() {
               <Text as="p" tone="subdued" variant="bodySm">
                 Orders, refunds, customers, products, inventory levels, theme
                 publishes and abandoned checkouts — read-only and forwarded
-                securely to Corbel.
+                securely to Corbel+.
               </Text>
               <Text as="p" tone="subdued" variant="bodySm">
-                October MI never writes to your store and only requests
+                Corbel+ never writes to your store and only requests
                 read-only scopes.
               </Text>
             </BlockStack>

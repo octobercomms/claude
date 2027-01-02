@@ -1,6 +1,13 @@
 # Shopify app — launch checklist
 
-Everything still to do to get **Corbel** live on the Shopify App Store. The code is finished and merged; what's left is operational work: a Shopify Partner app entry, a subdomain to host it on, a privacy policy, listing assets, and the App Store submission itself.
+> ⚠️ **Shopify rejected this listing. Superseded 2 Jan 2027.**
+>
+> The submission was turned down and the app became a rebuild scheduled for
+> later in 2027, not a launch in progress. The subdomain it was to be hosted on,
+> `omi.octobercomms.com`, was retired the same day. Treat the steps below as the
+> shape of the work, and confirm each one still applies before starting it.
+
+Everything still to do to get **Corbel+** live on the Shopify App Store. The code is finished and merged; what's left is operational work: a Shopify Partner app entry, a subdomain to host it on, a privacy policy, listing assets, and the App Store submission itself.
 
 Work through the steps in order. Each step ends with what to send back to me / what I'll do next.
 
@@ -12,7 +19,7 @@ Work through the steps in order. Each step ends with what to send back to me / w
 
 1. Sign in to https://partners.shopify.com. If you don't have a Partner account, create one with `octobercomms.com` as the business email.
 2. **Apps** → **Create app** → **Create app manually**.
-3. App name: `Corbel`.
+3. App name: `Corbel+`.
 4. App URL: leave as a placeholder for now (e.g. `https://omi.octobercomms.com`) — we'll set the real one in step 2.
 5. Allowed redirection URLs: `https://omi.octobercomms.com/auth/callback`, `https://omi.octobercomms.com/auth/shopify/callback`, `https://omi.octobercomms.com/api/auth/callback`.
 6. Create. You'll land on the app's overview page.
@@ -70,7 +77,7 @@ Shopify requires a privacy policy URL on the listing.
 
 **I will:** draft a markdown file `docs/october-mi-shopify/PRIVACY.md` (~500 words) covering:
 - What data the app collects (orders, customers, products, inventory, themes)
-- What we do with it (forward to the October MI platform for marketing analysis)
+- What we do with it (forward to the Corbel+ platform for marketing analysis)
 - Where it's stored (UK, your platform DB)
 - How clients can request deletion (mandatory GDPR webhooks already handle this)
 - Contact for data requests (`privacy@octobercomms.com` or similar)
@@ -100,7 +107,7 @@ Shopify requires visual assets you'll need to produce in Figma / Photoshop / Can
 |---|---|---|
 | **App icon** | 1200×1200 PNG, transparent or solid | The "O" mark on a brand colour background works |
 | **Feature image** | 1600×900 PNG | Hero image at the top of the listing — "Marketing intelligence for Shopify stores" with a screenshot of the platform |
-| **Screenshots** | 1600×900 PNG, 3-5 of them | Show: (1) pairing screen in Shopify admin, (2) connected state with sync stats, (3) the data flowing into the October MI dashboard, (4) a sample report, (5) the Integrations hub |
+| **Screenshots** | 1600×900 PNG, 3-5 of them | Show: (1) pairing screen in Shopify admin, (2) connected state with sync stats, (3) the data flowing into the Corbel+ dashboard, (4) a sample report, (5) the Integrations hub |
 
 You take the screenshots from:
 1. A dev-store install of the app (after step 6 is set up)

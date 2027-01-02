@@ -1,8 +1,8 @@
-// PM2 process config for the October MI Shopify app.
+// PM2 process config for the Corbel+ Shopify app.
 //
 // Lives alongside the platform backend on the same box but as its own PM2
 // process so each can be restarted independently. Port 3002 — the nginx
-// vhost for omi.octobercomms.com proxies here.
+// vhost for corbel.plus proxies here.
 //
 // Real env vars (SHOPIFY_API_KEY, SHOPIFY_API_SECRET, SHOPIFY_APP_URL,
 // SCOPES, OMI_FORWARD_SECRET, DATABASE_URL) come from .env in this folder,

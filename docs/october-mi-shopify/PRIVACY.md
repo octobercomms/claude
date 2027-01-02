@@ -1,14 +1,14 @@
-# Privacy Policy — Corbel (Shopify app)
+# Privacy Policy — Corbel+ (Shopify app)
 
 _Last updated: 9 June 2026_
 
-This policy explains what data the **Corbel** Shopify app (the "App") collects from your store, what it's used for, where it's stored, and how to request deletion.
+This policy explains what data the **Corbel+** Shopify app (the "App") collects from your store, what it's used for, where it's stored, and how to request deletion.
 
 The App is operated by **October Communications Ltd**, registered in England & Wales (company no. 8816416), 85 Great Portland Street, First Floor, London, W1W 7LT.
 
 ## 1. Who this app is for
 
-The App is intended for Shopify merchants whose marketing agency uses the **Corbel** platform to manage their marketing. Your agency asks you to install it so they can see real-time store activity inside their reporting dashboard.
+The App is intended for Shopify merchants whose marketing agency uses the **Corbel+** platform to manage their marketing. Your agency asks you to install it so they can see real-time store activity inside their reporting dashboard.
 
 ## 2. What data the App reads from your store
 
@@ -21,7 +21,7 @@ The App is **read-only** — it never writes to your store, never modifies produ
 - **Themes** — published theme changes (so your agency knows when you launched a redesign)
 - **Checkouts** — including abandoned carts
 
-It also reads your **shop domain** and **shop name** to identify which Corbel account the data belongs to.
+It also reads your **shop domain** and **shop name** to identify which Corbel+ account the data belongs to.
 
 ## 3. What it does NOT collect
 
@@ -31,7 +31,7 @@ It also reads your **shop domain** and **shop name** to identify which Corbel ac
 
 ## 4. What we do with the data
 
-The App forwards the events listed above to your agency's **Corbel** account at `platform.octobercomms.com`, where it appears in their dashboards and reports. Specifically your agency uses it to:
+The App forwards the events listed above to your agency's **Corbel+** account at `platform.octobercomms.com`, where it appears in their dashboards and reports. Specifically your agency uses it to:
 
 - Generate weekly and monthly performance reports for you
 - Power conversion, attribution and retention analysis
@@ -46,7 +46,7 @@ Your data is **never sold**, **never shared with third parties** outside this fl
 - **At rest**: in a PostgreSQL database on infrastructure located in the United Kingdom (eu-west-2, AWS London)
 - **Encryption**: sensitive credentials encrypted at rest with AES-256
 
-October Communications Ltd is the data controller for the storage of this data on the Corbel platform.
+October Communications Ltd is the data controller for the storage of this data on the Corbel+ platform.
 
 ## 6. How long we keep it
 

@@ -1,4 +1,10 @@
-# Status & TODO — October MI Shopify app
+# Status & TODO — Corbel+ Shopify app
+
+> **Shopify rejected the App Store listing.** As of 2 Jan 2027 this app is a
+> rebuild scheduled for later in 2027. The checklist below describes the
+> scaffold that was built, which still stands as code; the launch items are not
+> live work. `omi.octobercomms.com` was retired the same day.
+
 
 ## v1 scope (this scaffold)
 
@@ -60,7 +66,7 @@
 - [ ] **Privacy policy URL** published and linked in the listing + app.
 - [ ] **App tested on a development store** end-to-end (install → pair → events
       flowing → uninstall cleanup).
-- [ ] **Test credentials for reviewer** (req. 4.5.4) — demo Corbel login + starter
+- [ ] **Test credentials for reviewer** (req. 4.5.4) — demo Corbel+ login + starter
       pairing token in the Partner dashboard testing instructions. See
       `REVIEW.md`. (Single-use, 7-day tokens: a lone token is not enough.)
 - [ ] **Performance check** (Shopify's automated install/load checks).
