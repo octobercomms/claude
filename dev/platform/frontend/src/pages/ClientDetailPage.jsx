@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useScreen } from '../hooks/useScreen';
 import ScreenHeading from '../components/ScreenHeading';
-import ClientTimer from '../components/ClientTimer';
 import { PageActionsProvider, PageActionsSlot, PageActions } from '../components/PageActions';
 import { useParams, useNavigate, useSearchParams, Link, Navigate } from 'react-router-dom';
 import { reportStatusLabel, reportStatusTone } from '../utils/reportStatus';
@@ -390,7 +389,10 @@ export default function ClientDetailPage() {
         </div>
         <div className="row" style={{ gap: 'var(--s2)', alignItems: 'center', flexWrap: 'wrap' }}>
           {/* The client is the page, so the timer needs no picker here. */}
-          <ClientTimer clientId={id} clientName={client.name} />
+          {/* The quick timer used to sit here, on the Dashboard hero. It reached
+              6 of 79 client screens; the top bar control reaches all of them,
+              including "move the clock to this client", so this was a third
+              control for one value. Deleted with TimerBar in the same change. */}
           <PageActionsSlot className="hero-actions" />
         </div>
       </header>

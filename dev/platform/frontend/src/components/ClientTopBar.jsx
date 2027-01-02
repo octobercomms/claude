@@ -19,6 +19,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../utils/api';
 import ClientSwitcher from './ClientSwitcher';
+import TimerControl from './TimerControl';
 import { SearchIcon } from './GlobalSearch';
 
 // What each health state means, and how loudly to say it.
@@ -77,6 +78,10 @@ export default function ClientTopBar({ clientId, analystOpen, onToggleAnalyst, o
       >
         <SearchIcon />
       </button>
+      {/* The timer, right after search, matching the global bar's order. It
+          knows which client's page this is, so it offers "start on this one"
+          first and warns when the clock is running on a different client. */}
+      <TimerControl clientId={clientId} />
 
       <button
         type="button"

@@ -1402,6 +1402,21 @@ const handler = (req, res) => {
   // Shaped by the real service's output. The over-burn row matters: a drive
   // that only ever sees healthy clients would not notice the percentage being
   // clamped at 100, which is the one number worth reading on this screen.
+  // What the top-bar timer panel opens with. Recent clients are deliberately
+  // NOT every client in the same order: the panel pins the page's client first
+  // and then orders by when this person last logged against each, so a stub
+  // that returned them alphabetically would hide a broken sort.
+  if (url === '/api/time/recent' && req.method === 'GET') {
+    { res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({
+        clients: C.filter(c => c.active !== false).map(c => ({ id: c.id, name: c.name })),
+        recent: [
+          { client_id: 'c3', last_at: '2026-12-30' },
+          { client_id: 'c1', last_at: '2026-12-22' },
+        ],
+        today_minutes: 95,
+      })); }
+  }
   if (url.startsWith('/api/time/burn')) {
     { res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({

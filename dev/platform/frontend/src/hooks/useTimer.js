@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
+// Re-exported so a caller needs one import, not two.
+export { elapsedSeconds, formatStopwatch, timerTone } from '../utils/stopwatch';
 
 // The running timer, shared by the Time page and the quick control on a
 // client's own page.
@@ -40,6 +42,25 @@ export function useTimer({ onStopped } = {}) {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  // The control mounts once per session, so one fetch on mount is not enough:
+  // start a timer in a second tab and this one would show nothing for the rest
+  // of the day. The backend's own comment anticipates the second tab; nothing
+  // in the frontend acted on it until now.
+  //
+  // Re-read on focus and on becoming visible, which covers the common case
+  // cheaply, plus a slow poll for a tab left open and in view.
+  useEffect(() => {
+    const again = () => { if (!document.hidden) refresh(); };
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('focus', again);
+    const every = setInterval(again, 60000);
+    return () => {
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('focus', again);
+      clearInterval(every);
+    };
+  }, [refresh]);
 
   const start = useCallback(async ({ client_id, note } = {}) => {
     setBusy(true);

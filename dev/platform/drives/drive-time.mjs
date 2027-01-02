@@ -97,18 +97,20 @@ await fetch(`${B}/__time/reset`).catch(() => {});
   await page.close();
 }
 
-// ── The timer bar renders on every screen ───────────────────────────────────
+// ── The timer is in the top bar, on every screen in the product ─────────────
+//
+// This is the whole point of the control: it used to live on /time and on six
+// client screens, so starting one from anywhere else meant navigating away and
+// back. "Every screen" is the claim, so the drive visits screens in four
+// different sections rather than three tabs of the same one.
 {
   const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
   page.on('pageerror', e => errs.push('timer: ' + e.message));
-  for (const slug of ['burn', 'log', 'retainers']) {
-    await page.goto(`${B}/time/${slug}`, { waitUntil: 'networkidle' });
+  for (const path of ['/time/burn', '/time/log', '/clients', '/settings', '/biz-dev']) {
+    await page.goto(`${B}${path}`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(600);
-    const hasStart = await page.evaluate(() =>
-      [...document.querySelectorAll('.app-main button')].some(b => b.textContent.trim() === 'Start'));
-    // A running timer is a fact about right now; it should be visible whichever
-    // screen you are reading, which is also how you notice one you forgot.
-    ok(hasStart, `the timer control is present on /time/${slug}`);
+    const seen = await page.evaluate(() => !!document.querySelector('.topbar-timer-wrap'));
+    ok(seen, `the timer control is in the top bar on ${path}`);
   }
   await page.close();
 }
@@ -152,105 +154,133 @@ await fetch(`${B}/__time/reset`).catch(() => {});
   await page.close();
 }
 
-// ── The quick timer on a client's own page ──────────────────────────────────
+// ── Starting, moving and stopping from the top bar ──────────────────────────
 //
 // Clicked, not just rendered. The Delete button on the Time page shipped
 // calling `api.del`, which does not exist: the page rendered correctly, the
 // drive passed, and every click threw. Rendering is not behaviour.
+//
+// Driven from a screen in another section on purpose. If this only worked from
+// a client page it would be the control it replaced.
 {
   const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
-  page.on('pageerror', e => errs.push('client-timer: ' + e.message));
-  const label = () => page.evaluate(() =>
-    (document.querySelector('[data-testid="client-timer"]')?.innerText || '').replace(/\s+/g, ' ').trim());
+  page.on('pageerror', e => errs.push('topbar-timer: ' + e.message));
+  const pill = () => page.evaluate(() =>
+    (document.querySelector('.topbar-timer')?.innerText || '').replace(/\s+/g, ' ').trim());
+  const panel = () => page.evaluate(() =>
+    (document.querySelector('.topbar-timer-panel')?.innerText || '').replace(/\s+/g, ' ').trim());
+  const openPanel = async () => {
+    await page.click('.topbar-timer-wrap button');
+    await page.waitForTimeout(500);
+  };
 
-  await page.goto(`${B}/clients/c1/dashboard`, { waitUntil: 'networkidle' });
+  await page.goto(`${B}/settings`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(900);
-  ok(/Start timer/.test(await label()), 'a client page offers to start a timer', await label());
+  ok(await page.evaluate(() => !!document.querySelector('.topbar-timer-wrap .client-topbar-icon')),
+    'at rest it is a clock icon, not a pill');
 
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  await page.waitForTimeout(700);
-  const running = await label();
-  ok(/Stop/.test(running) && /\d+m/.test(running), 'starting shows the elapsed figure and Stop', running);
+  await openPanel();
+  ok(/start a timer/i.test(await panel()), 'opening it offers to start one', await panel());
+  ok(/95m|1h 35m/.test(await panel()), 'and says how much is already logged today', await panel());
 
-  // The elapsed chip first shipped with `nav-chip`, which is built for the
-  // dark rail: light text and a 22% white border. On the cream hero it was
-  // grey on cream. Every assertion above still passed, because they read text
-  // and the text was there. So this measures whether it can be seen.
+  // The rows ARE the start button. One click, no Start, no select.
+  const rowCount = await page.evaluate(() => document.querySelectorAll('.topbar-timer-row').length);
+  ok(rowCount >= 3, 'every active client is offered as a row', `${rowCount} rows`);
+
+  await page.click('.topbar-timer-row');
+  await page.waitForTimeout(900);
+  const running = await pill();
+  ok(/\d+:\d\d/.test(running), 'starting shows a stopwatch in the bar', running);
+  ok(await page.evaluate(() => !document.querySelector('.topbar-timer-panel')),
+    'and the panel closes, leaving you where you were');
+
+  // Still running two screens later: this is what the old control could not do.
+  await page.goto(`${B}/clients`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+  ok(/\d+:\d\d/.test(await pill()), 'the running figure survives navigation', await pill());
+
+  // The figure is a clock, not a ledger: `12:07`, never `12m`. Zero-padded
+  // minutes under an hour, because `7:12` reads as seven hours.
+  const shape = await pill();
+  ok(/(^|\s)\d{2}:\d{2}($|\s)|\d+:\d{2}:\d{2}/.test(shape),
+    'the figure is a zero-padded stopwatch, not a rounded minute count', shape);
+
+  // Legibility of the pill. The chip this replaces shipped in `nav-chip`, built
+  // for the dark rail, and rendered grey on cream: every text assertion passed
+  // because the text was there. So this measures whether it can be read.
   const contrast = await page.evaluate(() => {
-    const chip = [...document.querySelectorAll('[data-testid="client-timer"] span')]
-      .find(e => /\d+m/.test(e.textContent));
-    if (!chip) return null;
+    const el = document.querySelector('.topbar-timer-figure');
+    if (!el) return null;
     const lum = (c) => {
       const [r, g, b] = c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number)
         .map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    // Composite the background the way a screen does. The chip's own is a 10%
-    // tint, so reading it alone compares the text against a colour nothing
-    // actually renders — the first version of this check did that and reported
-    // 1.2:1 for a chip the screenshot shows is perfectly legible.
     const parse = (c) => {
       const n = (c.match(/[\d.]+/g) || []).map(Number);
       return { r: n[0] || 0, g: n[1] || 0, b: n[2] || 0, a: n.length > 3 ? n[3] : 1 };
     };
     const over = (fg, bg) => ({
-      r: fg.r * fg.a + bg.r * (1 - fg.a),
-      g: fg.g * fg.a + bg.g * (1 - fg.a),
-      b: fg.b * fg.a + bg.b * (1 - fg.a),
-      a: 1,
+      r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a),
+      b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1,
     });
     const layers = [];
-    for (let el = chip; el; el = el.parentElement) {
-      const c = parse(getComputedStyle(el).backgroundColor);
+    for (let e = el; e; e = e.parentElement) {
+      const c = parse(getComputedStyle(e).backgroundColor);
       if (c.a > 0) layers.push(c);
       if (c.a === 1) break;
     }
     let bgC = layers.pop() || { r: 255, g: 255, b: 255, a: 1 };
     while (layers.length) bgC = over(layers.pop(), bgC);
     const bg = `rgb(${Math.round(bgC.r)}, ${Math.round(bgC.g)}, ${Math.round(bgC.b)})`;
-    const a = lum(getComputedStyle(chip).color), b = lum(bg);
-    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    return { ratio: Math.round(ratio * 10) / 10, fg: getComputedStyle(chip).color, bg };
+    const a = lum(getComputedStyle(el).color), b = lum(bg);
+    return { ratio: Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10,
+             fg: getComputedStyle(el).color, bg };
   });
-  // 3:1, the WCAG floor for a non-text UI indicator, and what this guard is
-  // for: the nav-chip version measured 1.9:1 and could not be read at all.
-  //
-  // Not 4.5:1, deliberately, and worth stating so nobody "fixes" this later by
-  // inventing a local colour. The chip uses the app's own `chip-success`, which
-  // is `--positive` #2e7d32 on `--positive-soft`, and composites to 4.3:1
-  // against the page. That is marginally under AA for small text and it is the
-  // same in all 39 places `chip-success` is used, so it is a question about the
-  // token rather than about this control. Raising it is a design-system change
-  // and is flagged rather than made here.
-  ok(contrast && contrast.ratio >= 3, 'and the elapsed chip is legible on the light hero',
-    contrast ? `${contrast.ratio}:1  ${contrast.fg} on ${contrast.bg}` : 'chip not found');
+  // 4.5:1, AA for small text, and reachable here because the pill is the app's
+  // own --text on --surface rather than a local colour. The chip it replaces
+  // could only manage 4.3:1 and that was a question about a shared token; this
+  // one has no excuse, so it is held to the text bar rather than the 3:1 UI one.
+  ok(contrast && contrast.ratio >= 4.5, 'and the figure clears AA against its own pill',
+    contrast ? `${contrast.ratio}:1  ${contrast.fg} on ${contrast.bg}` : 'figure not found');
 
-  // The state that makes this more than a button: a timer on someone else.
+  await page.screenshot({ path: artifact('time-topbar-running.png') });
+
+  // The state that makes this more than a button: the clock is on one client
+  // while you are reading another's page. The bar is the only thing that can
+  // catch time about to be billed to the wrong place.
   await page.goto(`${B}/clients/c2/dashboard`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(900);
-  const other = await label();
-  ok(/Timer on/.test(other) && /Move here/.test(other),
-    'another client says whose timer is running and offers to move it', other);
+  const elsewhere = await pill();
+  ok(/Falcon|Hillcroft|Atlanta/.test(elsewhere),
+    'on another client the pill names whose clock is running', elsewhere);
 
-  await page.getByRole('button', { name: 'Move here' }).click();
-  await page.waitForTimeout(900);
-  const moved = await label();
-  ok(/Stop/.test(moved), 'moving it leaves this client running', moved);
+  await openPanel();
+  ok(/Move to/.test(await panel()), 'and the panel offers to move it here', await panel());
+  await page.getByRole('button', { name: /^Move to/ }).click();
+  await page.waitForTimeout(700);
+  const list = await panel();
+  ok(/move the timer to/i.test(list), 'which opens the same one-click list', list);
+  await page.click('.topbar-timer-row');
+  await page.waitForTimeout(1000);
+  ok(/\d+:\d\d/.test(await pill()), 'moving it leaves a timer running', await pill());
 
-  // Not "Start" — the timer did not stop, it moved. The client it left now
-  // reports where it went, which is the same third state seen from the other
-  // side and is what stops somebody starting a parallel one.
-  await page.goto(`${B}/clients/c1/dashboard`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(800);
-  const leftBehind = await label();
-  ok(/Timer on Hillcroft/.test(leftBehind) && /Move here/.test(leftBehind),
-    'and the client it left now points at where it went', leftBehind);
+  // Discard: start, get pulled into something else, and today the only way out
+  // is to stop it and then delete the row from Log time.
+  await openPanel();
+  ok(/Discard/.test(await panel()), 'a running timer can be discarded', await panel());
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.waitForTimeout(400);
+  ok(/Discard \d+:\d\d\?/.test(await panel()),
+    'and it asks first, naming what would be thrown away', await panel());
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.waitForTimeout(400);
+  ok(/Stop and log/.test(await panel()), 'Keep leaves it running', await panel());
 
-  await page.goto(`${B}/clients/c2/dashboard`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(800);
-  await page.getByRole('button', { name: 'Stop' }).click();
-  await page.waitForTimeout(800);
-  ok(/Start timer/.test(await label()), 'stopping returns it to Start', await label());
+  await page.getByRole('button', { name: 'Stop and log' }).click();
+  await page.waitForTimeout(1000);
+  ok(await page.evaluate(() => !!document.querySelector('.topbar-timer-wrap .client-topbar-icon')),
+    'stopping returns it to the clock icon');
 
   await page.close();
 }

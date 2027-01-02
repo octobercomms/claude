@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { hasFeature } from '../utils/features';
+import TimerControl from './TimerControl';
 import { Outlet, NavLink, useNavigate, useMatch, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
@@ -452,6 +453,11 @@ export default function Layout() {
             >
               <SearchIcon />
             </button>
+            {/* Immediately after search, in both bars, so "search then timer"
+                is one relative order wherever you are. The two bars disagree
+                about which end of the row they start from, which is a separate
+                problem recorded in the guide. */}
+            <TimerControl readOnly={readOnly} />
           </div>
         )}
         {clientId && !readOnly && (
