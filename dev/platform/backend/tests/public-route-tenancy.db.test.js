@@ -8,10 +8,20 @@
  * proposals has never had, and because the escape in migration 276 reaches
  * proposals through nothing.
  *
- * IMPORTANT: connect as a NON-SUPERUSER that owns the tables. A superuser
- * bypasses FORCE even as owner, so the first probe of this bug ran as postgres,
- * reported the coverage route working, and was worthless. The same run as a
- * plain owner reproduced it immediately.
+ * IMPORTANT: a superuser bypasses FORCE even as owner, so the first probe of
+ * this bug ran as postgres, reported the coverage route working, and was
+ * worthless. The same run as a plain owner reproduced it immediately.
+ *
+ * The db-tests job in CI runs as postgres, which IS a superuser, so the
+ * row-level-security half of this suite cannot run there and says so loudly
+ * rather than failing the build or passing quietly. Making it demand a
+ * non-superuser instead just turned the whole job red, which is a worse
+ * outcome than a named gap: it blocks every other suite in the job from
+ * reporting. The wiring itself is held by the plain guard
+ * (public-route-tenancy.test.js), which needs no database at all and does run
+ * in CI, so a route that forgets its tenant still fails a build.
+ *
+ * To run the part CI cannot, point DB_USER at a non-superuser owner:
  *
  *   DB_HOST=127.0.0.1 DB_PORT=5432 DB_NAME=... DB_USER=<non-superuser owner> \
  *     node tests/public-route-tenancy.db.test.js
@@ -66,14 +76,25 @@ async function cleanup() {
   try {
     await seed();
 
-    // 0. The premise. If this fails as a plain SELECT the environment is not
-    //    reproducing production and nothing below means anything.
-    const direct = await db.query(
-      'SELECT client_id FROM pr_client_settings WHERE portal_token = $1', [`portal-${SUFFIX}`]);
-    ok(direct.rows.length === 0,
-      'without a tenant, a plain read of the token row returns nothing (the bug\'s mechanism). ' +
-      `Got ${direct.rows.length} row(s) — if this is 1, you are connected as a superuser and ` +
-      'this suite cannot detect the fault it exists to catch.');
+    // Is this connection able to observe FORCE at all? Asked of the server
+    // rather than inferred from the role name, because the role that owns
+    // production is not called postgres.
+    const su = await db.query('SELECT usesuper FROM pg_user WHERE usename = current_user');
+    const isSuper = !!(su.rows[0] && su.rows[0].usesuper);
+
+    if (isSuper) {
+      console.log('  SKIP  the row-level-security assertions: this connection is a SUPERUSER,');
+      console.log('        which bypasses FORCE even as table owner, so a pass here would');
+      console.log('        prove nothing. Re-run as a non-superuser owner to check them.');
+    } else {
+      // The premise. If a plain read returns the row, the environment is not
+      // reproducing production and nothing below it means anything.
+      const direct = await db.query(
+        'SELECT client_id FROM pr_client_settings WHERE portal_token = $1', [`portal-${SUFFIX}`]);
+      ok(direct.rows.length === 0,
+        'without a tenant, a plain read of the token row returns nothing (the bug\'s mechanism). ' +
+        `Got ${direct.rows.length} row(s), so FORCE is not being enforced on this connection.`);
+    }
 
     // 1. The coverage portal token resolves through the escape.
     let resolvedClient = null;
@@ -87,6 +108,9 @@ async function cleanup() {
     ok(found === true, 'the coverage portal token resolves to a tenant');
     ok(resolvedClient === 'Probe client',
       `inside that tenant the client row is readable (got ${JSON.stringify(resolvedClient)})`);
+    // Both of the above hold under a superuser too, for the wrong reason. They
+    // are kept unconditional because a FAILURE is meaningful either way: the
+    // lookup erroring or returning nothing is a real fault anywhere.
 
     // 2. An unknown token is an ordinary 404, not an error.
     const unknown = await runForToken(
