@@ -497,6 +497,36 @@ for (const [asked, want, row] of [
   await p.waitForTimeout(700);
   const t = await text(p);
 
+  // Nothing in the Studio's own bar may sit under the app's fixed controls.
+  //
+  // This is checked as geometry rather than left to the click below, because
+  // the failure mode is silent: the screen renders perfectly, every text
+  // assertion passes, and only a click times out thirty seconds later with a
+  // message about pointer interception that names search rather than the cause.
+  //
+  // It has happened. The reservation in index.css was a hand-counted 300px; the
+  // bar reached 332px when the timer joined it, and Export went under the
+  // search icon. It is measured from ClientTopBar now, and this is the guard
+  // that says so in one line instead of a stack trace.
+  {
+    const clash = await p.evaluate(() => {
+      const bar = document.querySelector('.client-topbar');
+      if (!bar) return 'no client-topbar on a client screen';
+      const over = bar.getBoundingClientRect();
+      const hits = [];
+      for (const el of document.querySelectorAll('.studio-bar button, .studio-bar a')) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (r.right > over.left && r.left < over.right
+            && r.bottom > over.top && r.top < over.bottom) {
+          hits.push(`${(el.textContent || '').trim() || el.className} at ${Math.round(r.left)}..${Math.round(r.right)}`);
+        }
+      }
+      return hits.length ? `${hits.join('; ')} under the bar at ${Math.round(over.left)}..${Math.round(over.right)}` : '';
+    });
+    say(!clash, "no Studio control is under the app's fixed bar", clash);
+  }
+
   // Autosave is 1500ms, Export flushes before it renders, and the state is
   // displayed — three affordances for one fact, and this was the one that did
   // nothing the other two did not.

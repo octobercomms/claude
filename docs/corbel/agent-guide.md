@@ -6196,3 +6196,52 @@ Still open, and explicitly Daniel's call rather than a defect: `declineWhole` in
 keyboard `e`/`d` act on an unmarked client; `reviewed` is in `STATUS_CHIP` but
 nothing in the UI sets it; and one platform-wide "Ingest sources" screen would
 retire two separate source registries.
+
+## A drive that CRASHES reports no failure, and a sweep by grep misses it (2 Jan 2027)
+
+`drive-studio.mjs` went red in CI on a commit that had just passed a local sweep
+of every drive. The sweep was wrong, not CI.
+
+A drive that fails an assertion prints `FAIL …` and a `N passed, M failed`
+tally. A drive that **throws** prints neither. It dies with a stack trace and a
+non-zero exit code, so a loop that decides with
+
+```bash
+if echo "$out" | grep -qE "FAIL|[0-9]+ failed"; then   # WRONG
+```
+
+calls it a pass. Decide on the **exit code**:
+
+```bash
+out=$(node "$f" 2>&1); code=$?
+if [ $code -ne 0 ]; then ... fi
+```
+
+CI already does this. Any local sweep must too.
+
+### What it was hiding
+
+Adding the timer to `ClientTopBar` took that bar from about 290px to 332px.
+`.client-topbar` is `position: fixed`, so it takes no layout space, and
+`index.css` reserved room for it with a **hand-counted** `padding-right: 300px`
+on `.studio-bar`. At 332px the Studio's Export button ended up underneath the
+search icon. Playwright then spent thirty seconds retrying a click and failed
+with a message naming **search** as the interceptor, which points at the wrong
+element entirely.
+
+Nothing else could have caught it. Every text assertion passed. The screenshot
+looked correct. The button was visible, enabled and stable; it simply could not
+be clicked.
+
+`ClientTopBar` now publishes its measured width as `--client-topbar-w` via a
+`ResizeObserver`, and `.studio-bar` reserves
+`calc(var(--client-topbar-w, 300px) + 24px + var(--s4))`. So the next control
+added to that bar costs nobody an afternoon.
+
+`drive-studio.mjs` also has an explicit geometry guard now: it intersects every
+`.studio-bar` button and link against the fixed bar's rectangle and names what
+overlaps. Reverting the CSS to `300px` fails it with
+`Export at 1049..1128 under the bar at 1084..1416` instead of a stack trace.
+
+**If you add anything to `ClientTopBar`, run `drive-studio.mjs`.** It is the only
+screen that puts its own controls in that corner.
