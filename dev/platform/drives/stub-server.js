@@ -177,6 +177,12 @@ const API = {
   // is per page, so the same file can check what the agency sees and what a
   // client sees in one run.
   '/api/auth/me': { id: 'u1', username: 'daniel', role: 'admin' },
+  // The tenants a platform admin can borrow. October is the admin's own, and
+  // the band filters it out of the picker by home_organisation_id.
+  '/api/platform/organisations': [
+    { id: 'org-oct', name: 'October Communications', slug: 'october', is_active: true },
+    { id: 'org-caro', name: 'Caro Communications', slug: 'caro', is_active: true },
+  ],
   // Produce → Studio. Until these existed the editor rendered its empty state
   // in every drive, so nothing about the editor could be checked in a browser
   // and the critique had to intercept /api/compose/* in a script of its own.
@@ -1322,6 +1328,23 @@ const handler = (req, res) => {
   if (url === '/api/auth/me' && /(?:^|;\s*)stubrole=client(?:;|$)/.test(req.headers.cookie || '')) {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ id: 'u2', username: 'oculi', role: 'client', client_id: 'c1' }));
+  }
+
+  // The act-as band's two states, by cookie, the same way stubrole=client
+  // works above. `platform` is a platform admin at home; `actas` is the same
+  // admin inside Caro, with a deadline 94 minutes out so the countdown has
+  // something real to render.
+  if (url === '/api/auth/me' && /(?:^|;\s*)stubrole=(platform|actas)(?:;|$)/.test(req.headers.cookie || '')) {
+    const acting = /(?:^|;\s*)stubrole=actas(?:;|$)/.test(req.headers.cookie || '');
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({
+      id: 'u1', username: 'daniel', role: 'admin',
+      is_platform_admin: true,
+      home_organisation_id: 'org-oct',
+      acting_as: acting ? 'org-caro' : null,
+      act_as_expires_at: acting ? new Date(Date.now() + 94 * 60 * 1000).toISOString() : null,
+      organisation: { name: acting ? 'Caro Communications Ltd' : 'October Communications Ltd', legal_footer: '' },
+    }));
   }
 
   if (req.method === 'GET') {

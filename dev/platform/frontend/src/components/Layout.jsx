@@ -3,6 +3,7 @@ import { hasFeature } from '../utils/features';
 import TimerControl from './TimerControl';
 import { Outlet, NavLink, useNavigate, useMatch, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ActAsBand from './ActAsBand';
 import { api } from '../utils/api';
 import ClientTopBar, { ChatIcon } from './ClientTopBar';
 import GlobalSearch, { SearchIcon } from './GlobalSearch';
@@ -79,11 +80,20 @@ export default function Layout() {
   // Clients page already lists every client). Switch clients via the header
   // ClientSwitcher. A client-role login only ever has one, so this is a no-op
   // for them.
+  // Keyed by the tenant in force, not one global key. With a single key, acting
+  // as a licensee and then going home left October's Workspace row and global
+  // search pointing at the licensee's client id. RLS refused it, so it showed
+  // as an empty screen rather than as their data — but the id had crossed over,
+  // and the next tenant to be borrowed would have inherited it too.
+  // acting_as is the borrowed tenant's id, or null at home. /me does not send
+  // organisation_id, so 'home' is the deliberate key for the admin's own tenant
+  // rather than a fallback that happens to work.
+  const pathKey = `lastClientPath:${user?.acting_as || 'home'}`;
   useEffect(() => {
-    if (clientId) { try { localStorage.setItem('lastClientPath', location.pathname); } catch { /* ignore */ } }
-  }, [clientId, location.pathname]);
+    if (clientId) { try { localStorage.setItem(pathKey, location.pathname); } catch { /* ignore */ } }
+  }, [clientId, location.pathname, pathKey]);
   let lastClientPath = null;
-  try { lastClientPath = localStorage.getItem('lastClientPath'); } catch { /* ignore */ }
+  try { lastClientPath = localStorage.getItem(pathKey); } catch { /* ignore */ }
   // A client login has exactly one client — Workspace always jumps into it,
   // never the all-clients directory, and never the Dashboard: that is the
   // agency's workspace. Agency users get their last-visited client, or the
@@ -218,6 +228,9 @@ export default function Layout() {
 
   return (
     <div className="app-shell">
+      {/* First child, and fixed at y=0: which tenant you are writing into is
+          the one thing that must never be scrolled away or collapsed. */}
+      <ActAsBand />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="app-topbar">
         {/* On a phone this said "Marketing Intelligence", which is the one

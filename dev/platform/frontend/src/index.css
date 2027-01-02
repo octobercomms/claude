@@ -171,7 +171,45 @@ button { font-family: inherit; }
 }
 .skip-link:focus { left: var(--s4); top: var(--s2); }
 
-.app-shell { display: flex; min-height: 100vh; background: var(--page-bg); }
+/* How tall the act-as band is: 0 when nobody is borrowing a tenant, 36px while
+   one is. Six rules read it, and five fail silently without it: the nav and the
+   section panel would each overflow by the band's height, the focus screen
+   would scroll by it, and the two fixed top-right bars would sit UNDER the
+   band, putting search and the timer inside it. Set on the document element by
+   ActAsBand, not hardcoded, so the band's height and the space reserved for it
+   cannot disagree. */
+:root { --act-as-h: 0px; }
+
+.app-shell { display: flex; min-height: 100vh; background: var(--page-bg); padding-top: var(--act-as-h); }
+
+/* The band. Fixed at the very top, above everything, across the full width.
+   #1a1a1a against the page while acting as, measured at 16.52:1 — the state
+   change has to be unmissable from the corner of the eye, because the cost of
+   not noticing it is writing into someone else's tenant. A tinted strip at
+   1.51:1 is below the 3:1 WCAG asks of a meaningful non-text boundary. */
+.act-as-band {
+  position: fixed; top: 0; left: 0; right: 0; height: 36px; z-index: 300;
+  display: flex; align-items: center; gap: var(--s3);
+  padding: 0 var(--s4);
+  font-size: var(--fs-caption);
+  background: var(--text); color: var(--surface);
+  border-bottom: 1px solid var(--text);
+}
+.act-as-band.is-home { background: var(--surface-raised); color: var(--text); border-bottom-color: var(--card-border); }
+.act-as-band-who { font-weight: 600; }
+.act-as-band-spacer { flex: 1; }
+.act-as-band select {
+  font: inherit; color: inherit; background: transparent;
+  border: 1px solid currentColor; border-radius: var(--radius-sm);
+  padding: 2px 6px; max-width: 260px;
+}
+.act-as-band select option { color: var(--text); background: var(--surface); }
+.act-as-band button {
+  font: inherit; color: inherit; background: transparent; cursor: pointer;
+  border: 1px solid currentColor; border-radius: var(--radius-sm); padding: 2px 10px;
+}
+.act-as-band button:disabled { opacity: 0.5; cursor: default; }
+.act-as-band-left { opacity: 0.75; font-variant-numeric: tabular-nums; }
 
 .app-nav {
   /* 184px. Was 170px, itself down from 240px. The sub-link indent drops with
@@ -191,7 +229,7 @@ button { font-family: inherit; }
   color: var(--sidebar-fg);
   border-right: var(--border-w) solid var(--sidebar-border);
   display: flex; flex-direction: column; flex-shrink: 0;
-  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  position: sticky; top: var(--act-as-h); height: calc(100vh - var(--act-as-h)); overflow-y: auto;
   transition: width 120ms ease;
 }
 
@@ -225,7 +263,7 @@ button { font-family: inherit; }
      a margin nobody looks at. The mockup pays none of it and neither does
      any editing application. The horizontal gutter stays, because it costs
      the picture nothing. */
-  height: 100dvh;
+  height: calc(100dvh - var(--act-as-h));
   overflow: hidden;
   padding: 0 var(--s3);
   display: flex;
@@ -2285,7 +2323,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* ─── Client switcher (floating top-right, only on /clients/:id/* pages) ── */
 .client-switcher {
   position: fixed;
-  top: 18px;
+  top: calc(18px + var(--act-as-h));
   right: 24px;
   z-index: 50;
 }
@@ -2297,7 +2335,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
    top-right so they are reachable from every page in the workspace. */
 .client-topbar {
   position: fixed;
-  top: 18px;
+  /* Below the act-as band, not under it. At top: 18px flat, a 36px band covers
+     the bar by 18px, which hides the search field and the timer. */
+  top: calc(18px + var(--act-as-h));
   right: 24px;
   /* Under the analyst panel, which covers it while open. That used to strand
      you with Escape as the only exit, so the bar slid left to stay reachable;
@@ -2552,7 +2592,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
   border: 2px solid var(--canvas, #fff);
 }
 @media (max-width: 900px) {
-  .client-topbar { top: 10px; right: 12px; gap: 6px; }
+  .client-topbar { top: calc(10px + var(--act-as-h)); right: 12px; gap: 6px; }
   .client-topbar-icon { width: 30px; height: 30px; }
 }
 .client-switcher-trigger {
@@ -3018,7 +3058,7 @@ a:hover > .card-stat,
   color: var(--sidebar-fg);
   border-left: 1px solid var(--panel-divider);
   border-right: var(--border-w) solid var(--sidebar-border);
-  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  position: sticky; top: var(--act-as-h); height: calc(100vh - var(--act-as-h)); overflow-y: auto;
   display: flex; flex-direction: column;
 }
 

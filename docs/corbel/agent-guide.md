@@ -6470,3 +6470,74 @@ and need nothing. Check with:
 for t in tests/*.test.js; do case "$t" in *.db.test.js) continue;; esac
   grep -q "node $t" ../../../.github/workflows/platform-checks.yml || echo "MISSING: $t"; done
 ```
+
+## The act-as band, and the six rules that size against the window (2 Jan 2027)
+
+A platform admin's tenant picker is a **36px band fixed at y=0**, not a row in
+the nav. The nav scrolls, collapses to icons, and is hidden on the focus
+screens; a state whose cost is writing into someone else's data cannot live
+somewhere it can be scrolled away.
+
+At home it is `--surface-raised` with dark text and says "Platform admin".
+While a tenant is borrowed it flips to `--text` with white text. Measured in
+the drive: **17.40:1** for its own text, background luminance **0.010**. A tint
+measures 1.51:1, below the 3:1 WCAG asks of a meaningful non-text boundary, so
+it would read as decoration.
+
+### `--act-as-h`, and why it is set from JavaScript
+
+`0px` normally, `36px` while the band renders. `ActAsBand` sets it on
+`document.documentElement`, the same way `ClientTopBar` publishes
+`--client-topbar-w`, so the band's height and the space reserved for it cannot
+disagree and every rule sees it wherever it sits in the DOM.
+
+**Six rules read it, and five fail silently without it.** The ux-critic report
+named four; two more turned up by grepping for full-height and fixed-top rules:
+
+| rule | without the variable |
+|---|---|
+| `.app-shell` padding-top | content starts under the band |
+| `.app-nav` top + height | **900px nav in a 900px window**, overflows by 36 |
+| `.section-panel` top + height | same, on every screen that has one |
+| `.app-main.is-focus` height | the focus screen scrolls by 36px |
+| `.client-topbar` top | **covered by 18px: search and the timer are inside the band** |
+| `.client-switcher` top | same |
+
+Measured by falsifying, not asserted. Reverting the `.client-topbar` rule put
+the bar at y=18 under a band ending at 36, with **all six of its controls
+covered**; reverting the nav rule gave `nav 900px, window 900px`. This is the
+identical failure to the Studio export button in December, and again nothing
+threw. `drive-actas.mjs` intersects the band against every `button, a, input`
+inside the fixed bar, and asserts the bar moves down by exactly 36px and no
+more. Drives are auto-discovered by `for f in drive-*.mjs`, so it needed no CI
+wiring; `tests/drives-portable.test.js` and `tests/drive-fixtures.test.js`
+police it and both pass.
+
+### Three hazards the band had to deal with
+
+1. **Every tab switches at once.** The claim rides an httpOnly cookie on
+   `path: '/'`, so switching tenant in one tab switches them all while they
+   keep their stale band. The switch writes `actAsTenant` to `localStorage`
+   and other tabs reload on the `storage` event. A reload beats a band that
+   lies.
+2. **`lastClientPath` was one global key.** After acting as a licensee,
+   October's own Workspace row and global search pointed at the licensee's
+   client id (`Layout.jsx`, written at :83, read at :94 and passed to
+   `GlobalSearch` at :522). RLS refused it, so it showed as an empty screen
+   rather than as their data, but the id had crossed over and the next borrowed
+   tenant would have inherited it. Keyed `lastClientPath:<acting_as|home>` now.
+   `/me` does not send `organisation_id`, so `'home'` is the deliberate key for
+   the admin's own tenant, not a fallback that happens to work.
+3. **The claim lapses mid-session.** The band counts down and reloads when it
+   passes, so a lapsed session lands at home rather than on a screen whose data
+   it can no longer read.
+
+The stub grew two cookie roles alongside `stubrole=client`: `platform` (admin
+at home) and `actas` (admin inside Caro, with a deadline 94 minutes out so the
+countdown renders something real).
+
+### Still not done on this
+
+`routes/uiPrefs.js:43` uses `db.query` rather than `identityQuery`, so Daniel's
+own type-scale preferences should vanish while he acts as a licensee. Reported
+by the ux-critic, **not yet verified by me, and not fixed.**

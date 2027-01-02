@@ -98,6 +98,11 @@ async function authenticate(req, res, next) {
       home_organisation_id: rows[0].organisation_id,
       is_platform_admin: rows[0].is_platform_admin,
       acting_as: !!actingAs,
+      // When the borrowed tenant lapses, so the band can count down and the
+      // app can drop home on its own rather than waiting for a failed write.
+      act_as_expires_at: actingAs && payload.act_as_exp
+        ? new Date(Number(payload.act_as_exp) * 1000).toISOString()
+        : null,
       features: actingFeatures || rows[0].features || {},
       can_use_visualise: rows[0].can_use_visualise,
       composition_editor: rows[0].composition_editor,

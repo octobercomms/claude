@@ -88,6 +88,11 @@ router.get('/me', authenticate, async (req, res) => {
     // Platform operator, for the tenant picker. Absent for everyone else.
     is_platform_admin: !!req.user.is_platform_admin,
     acting_as: req.user.acting_as ? req.user.organisation_id : null,
+    // Null unless a tenant is borrowed. The band reads it to count down, and
+    // the shell reloads when it passes so a lapsed session lands at home
+    // instead of on a screen whose data it can no longer read.
+    act_as_expires_at: req.user.act_as_expires_at || null,
+    home_organisation_id: req.user.home_organisation_id || null,
     can_use_visualise: !!req.user.can_use_visualise,
     composition_editor: !!req.user.composition_editor,
     client_id,
