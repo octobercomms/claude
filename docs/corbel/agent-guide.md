@@ -6652,3 +6652,81 @@ and fails in CI, compare the two ENVIRONMENTS before reading the diff. The
 runner swallows a suite's output, so the useful move is to reproduce the job's
 variables exactly (`env -u ENCRYPTION_KEY -u JWT_SECRET -u PLATFORM_URL ...`)
 and then run the suite file directly to see the real error.
+
+## A migration cannot write its own backfill under FORCE (2 Jan 2027)
+
+This cost a half-applied production deploy and two failed migrations. Read it
+before writing any migration that touches data.
+
+`deploy.sh` creates the app role as the **owner** of every table and not a
+superuser. Migration 275 sets `FORCE ROW LEVEL SECURITY`, and FORCE is exactly
+the flag that stops an owner bypassing its own policies. Every policy reads
+`app.organisation_id`. `migrations/run.js` never set it.
+
+So **from 275 onward, an `UPDATE` inside a migration matched nothing.** Not an
+error. Not a warning. A report of zero rows changed, which on an empty test
+database is indistinguishable from a backfill with nothing to do.
+
+Migration 278 applied cleanly on production and left
+`outreach_contacts.organisation_id` NULL across 20,335 rows. 279 then died on
+`contains null values`, at step 2 of `update.sh`'s 8, so the backend was never
+restarted and the old code went on querying a database that now answered every
+question with zero rows. 283 failed identically on `time_entries`, and 284
+would have been third.
+
+Measured as a non-superuser owner, on a FORCEd table of two rows with no
+tenant set:
+
+| | |
+|---|---|
+| plain `SELECT` | sees 0 of 2 |
+| `SET row_security = off` | **ERROR**, hinting at `NO FORCE` |
+| `ALTER TABLE ... NO FORCE` | sees 2 of 2 |
+
+`row_security = off` only helps a role with `BYPASSRLS`, and granting that to
+the app role would defeat the whole model, since the app connects as the same
+role. `NO FORCE` is the only route, and Postgres's own hint says so.
+
+`run.js` now lifts FORCE on whatever is forced, applies the migration, and
+restores exactly that list, inside the migration's existing transaction so a
+rollback restores FORCE too.
+
+**The part worth internalising.** This guide already recorded that a superuser
+bypasses FORCE, complete with the measured table. I wrote that, and then ran
+every migration as `postgres` anyway, because that is what the `.db` harness
+does and what the local recipe in this guide does. Knowing a fact and testing
+in the environment where it matters are different things. When a claim depends
+on *who is connecting*, test it as that role:
+
+```bash
+psql -h 127.0.0.1 -U postgres -d <db> -q <<'SQL'
+CREATE ROLE appowner LOGIN PASSWORD 'appowner';   -- not a superuser
+GRANT ALL ON SCHEMA public TO appowner;
+ALTER SCHEMA public OWNER TO appowner;
+SQL
+# extensions first, as a superuser, the way deploy.sh does
+psql -h 127.0.0.1 -U postgres -d <db> -q -c 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp";' -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm;'
+DB_USER=appowner DB_PASSWORD=appowner DB_NAME=<db> node migrations/run.js
+```
+
+`tests/migration-owner-rls.db.test.js` now does this automatically, and its
+first assertion checks the bug still reproduces, so it fails loudly rather than
+passing vacuously if the database stops matching production.
+
+**Recovering a box stuck mid-migration.** Lift FORCE across the database as
+`postgres`, recording the list in a table; run `update.sh`; restore from that
+list; then check for stragglers. The null report is one statement:
+
+```sql
+SELECT * FROM (
+  SELECT c.table_name,
+         (xpath('/row/c/text()',
+                query_to_xml(format('SELECT count(*) AS c FROM public.%I WHERE organisation_id IS NULL',
+                                    c.table_name), false, true, '')))[1]::text::bigint AS null_rows
+    FROM information_schema.columns c
+    JOIN information_schema.tables t
+      ON t.table_name = c.table_name AND t.table_schema = c.table_schema
+   WHERE c.table_schema = 'public' AND c.column_name = 'organisation_id'
+     AND t.table_type = 'BASE TABLE'
+) q WHERE null_rows > 0 ORDER BY null_rows DESC;
+```
