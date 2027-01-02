@@ -5,6 +5,22 @@
 const express = require('express');
 const router = express.Router();
 const pr = require('../services/pr');
+const { runForToken } = require('../tenantScope');
+
+// Every route here is opened by a client with no login, so the request carries
+// no tenant of its own and row-level security hides the very row the token
+// names. The token IS the credential, so resolving it is the identity lookup,
+// exactly as on the other public routes. Without this the page reports
+// "invalid or has expired" for a link that is perfectly good, which is what it
+// did from migration 275 (2 Jan 2027) until this was wired up: every other
+// public router got a tenant in that pass and this one was missed.
+//
+// Two token kinds: the portal token on pr_client_settings (coverage reports)
+// and the review token on pr_press_releases (approval pages). Both tables are
+// scoped by `client_id IN (SELECT id FROM clients)`, and clients carries the
+// SELECT-only escape from migration 276, so the lookup needs no new policy.
+const COVERAGE_BY_TOKEN = 'SELECT client_id FROM pr_client_settings WHERE portal_token = $1';
+const REVIEW_BY_TOKEN = 'SELECT client_id FROM pr_press_releases WHERE review_token = $1';
 const prPress = require('../services/prPress');
 const pdfService = require('../services/pdfService');
 const fs = require('fs');
@@ -28,7 +44,10 @@ function coverageLogoDataUri() {
 // catch-all /:token coverage route so the two-segment paths match first.
 router.get('/review/:token', async (req, res) => {
   try {
-    const data = await prPress.getByReviewToken(req.params.token);
+    let data = null;
+    await runForToken(REVIEW_BY_TOKEN, req.params.token, async () => {
+      data = await prPress.getByReviewToken(req.params.token);
+    });
     if (!data) return res.status(404).json({ error: 'Not found' });
     res.json(data);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -36,7 +55,10 @@ router.get('/review/:token', async (req, res) => {
 
 router.post('/review/:token/approve', async (req, res) => {
   try {
-    const data = await prPress.approveByToken(req.params.token, (req.body || {}).approver);
+    let data = null;
+    await runForToken(REVIEW_BY_TOKEN, req.params.token, async () => {
+      data = await prPress.approveByToken(req.params.token, (req.body || {}).approver);
+    });
     if (!data) return res.status(404).json({ error: 'Not found' });
     res.json(data);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -44,7 +66,10 @@ router.post('/review/:token/approve', async (req, res) => {
 
 router.get('/:token', async (req, res) => {
   try {
-    const data = await pr.getCoverageByToken(req.params.token);
+    let data = null;
+    await runForToken(COVERAGE_BY_TOKEN, req.params.token, async () => {
+      data = await pr.getCoverageByToken(req.params.token);
+    });
     if (!data) return res.status(404).json({ error: 'Not found' });
     res.json(data);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -52,7 +77,10 @@ router.get('/:token', async (req, res) => {
 
 router.get('/:token/download', async (req, res) => {
   try {
-    const data = await pr.getCoverageByToken(req.params.token);
+    let data = null;
+    await runForToken(COVERAGE_BY_TOKEN, req.params.token, async () => {
+      data = await pr.getCoverageByToken(req.params.token);
+    });
     if (!data) return res.status(404).send('Not found');
     const esc = (v) => {
       const s = String(v == null ? '' : v);
@@ -78,7 +106,10 @@ router.get('/:token/download', async (req, res) => {
 // downloaded; brand palette mirrors the public page.
 router.get('/:token/pdf', async (req, res) => {
   try {
-    const data = await pr.getCoverageByToken(req.params.token);
+    let data = null;
+    await runForToken(COVERAGE_BY_TOKEN, req.params.token, async () => {
+      data = await pr.getCoverageByToken(req.params.token);
+    });
     if (!data) return res.status(404).send('Not found');
     const html = renderCoveragePdfHtml(data);
     const buf = await pdfService.generatePDFBuffer(html, { printFooter: false });

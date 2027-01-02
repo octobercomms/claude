@@ -1025,6 +1025,8 @@ jobs:
         run: node tests/strategist-outcome.test.js
       - name: Guard — the strategist's track record
         run: node tests/strategist-trackRecord.test.js
+      - name: Guard — every public route establishes a tenant
+        run: node tests/public-route-tenancy.test.js
       - name: Syntax check every service and route
         run: |
           set -e

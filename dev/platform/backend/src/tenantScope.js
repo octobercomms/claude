@@ -88,6 +88,25 @@ async function runForToken(sql, token, fn) {
   return true;
 }
 
+// The same thing, for a token whose row names an organisation rather than a
+// client. Proposals are the case: a proposal belongs to a lead, and neither a
+// proposal nor a lead carries a client_id, so runForToken's contract cannot be
+// met however the query is written. It was written anyway, selecting a
+// client_id that proposals has never had, so every public proposal link raised
+// "column client_id does not exist" and answered 404. Found 2 Jan 2027 while
+// fixing the coverage routes.
+//
+// The query must return one organisation_id column and is run through the same
+// SELECT-only escape. Same false-for-unknown contract, so a route can answer
+// 404 on a stale link rather than 500.
+async function runForOrganisationToken(sql, token, fn) {
+  if (!token) return false;
+  const { rows } = await db.identityQuery(sql, [token]);
+  if (!rows.length || !rows[0].organisation_id) return false;
+  await runForOrganisation(rows[0].organisation_id, fn);
+  return true;
+}
+
 // Run fn as the tenant named by a platform setting.
 //
 // Some requests name no tenant at all and no amount of resolving finds one:
@@ -188,7 +207,7 @@ async function forEachClientOf(contactId, fn) {
 }
 
 module.exports = {
-  runForClient, runForOrganisation, runForToken,
+  runForClient, runForOrganisation, runForToken, runForOrganisationToken,
   runForPublicFunnel, runForMailflowIngest, runForSettingOrganisation,
   organisationFromSetting, forgetSettingOrganisations,
   activeOrganisations, inFirstTenantYielding,
