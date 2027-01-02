@@ -43,16 +43,20 @@
 /* ------------------------------------------------------------- corrections */
 
 /*
- * #685BC7 on black is 3.91:1, under the 4.5:1 that WCAG AA asks for body text.
- * Two fixes, both keeping the hue: white rather than black on a purple fill
- * (5.37:1), and a lighter purple for purple-on-black text (#766ACC, 4.70:1).
+ * The purple band keeps the live site's black text. White on that purple reads
+ * better (5.37:1 against 3.91:1, where WCAG AA asks 4.5:1 for body text), but
+ * the brief is to reproduce the site, and black against white is the single
+ * most visible difference between the two pages: it covers the tallest section
+ * on the page. Restoring the contrast is this rule with #fff put back.
+ *
+ * The lighter purple below is for purple text on a black ground, which is a
+ * different case and is not a visible departure from the design.
  */
 :root {
   --purple: #685bc7;
   --purple-on-dark: #766acc;
 }
 
-.slant--awards,
 .button--purple {
   color: #fff;
 }
@@ -166,24 +170,75 @@
 
 /*
  * The live site has 9 to 13 tap targets under 24 px on every page. 44 px is
- * the size a finger actually hits.
+ * the size a finger actually hits, and that is what the buttons get.
+ *
+ * The footer's list of links gets 24 px, which is what WCAG 2.5.8 asks for at
+ * AA, rather than 44. At 44 the five links made that column 220 px tall
+ * against the design's 104 px, which is more of a departure than the two
+ * pixels it was buying: live's own rows are 21 px.
  */
-.nav__list a,
-.footer__list a,
-.button,
-.header__menu-icon-wrapper {
+.button {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
 }
 
+.footer__list a {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/*
+ * The header menu is left at its own size. Its links are 32 px tall, already
+ * past the 24 px WCAG 2.5.8 asks for, and forcing 44 px here stretched the
+ * menu from 29 px line spacing to 44 and pushed the whole header 17 px taller
+ * than the design. Accessibility was not the reason the two sites looked
+ * different; this rule was.
+ */
+
+/* --------------------------------------------------------------- the grid */
+
+/*
+ * The site's column grid is written as `.columns > div`, so the second child
+ * gets half the width and a gutter. The primary navigation is a <nav> here,
+ * for the landmark a <div> does not give, and matched none of those rules: it
+ * collapsed to the width of its own text and dragged the social icons in
+ * beside the menu instead of leaving them at the right edge. These two rules
+ * give <nav> in that slot what a <div> in it already gets.
+ */
+@media (min-width: 768px) {
+  .columns > nav:nth-child(-1n + 2) {
+    width: calc(50% - 1.25vw);
+  }
+
+  .columns > nav:nth-child(2) {
+    margin-left: 2.5vw;
+  }
+}
+
+/*
+ * The menu button is sized but never given a display here. The site's own
+ * stylesheet hides it above 767px and shows it below, and an unconditional
+ * display on this selector overrides that and leaves a stray + in the corner
+ * of every desktop page, which is what it did until it was caught by putting
+ * the two sites side by side.
+ */
 .header__menu-icon-wrapper {
   min-width: 44px;
+  min-height: 44px;
+  align-items: center;
   justify-content: center;
   background: none;
   border: 0;
   cursor: pointer;
   color: inherit;
+}
+
+@media (max-width: 767px) {
+  .header__menu-icon-wrapper {
+    display: inline-flex;
+  }
 }
 
 /* -------------------------------------------------------- reduced motion */
@@ -237,4 +292,174 @@ main {
     overflow-wrap: break-word;
     hyphens: auto;
   }
+}
+
+/* ------------------------------------------------- blocks and the grid */
+
+/*
+ * The group block wraps its children in .wp-block-group__inner-container, so
+ * a section built from blocks has one child where the grid expects two, and
+ * `.columns > div:nth-child(-1n+2)` sizes the wrapper instead of the columns
+ * inside it. A page assembled from patterns then put its heading and its
+ * prose in a single half-width stack against the right edge.
+ *
+ * display: contents takes the wrapper out of the layout and leaves its
+ * children as the section's own flex items, so the grid sees what it was
+ * written for. The wrapper carries no semantics, so nothing is lost from the
+ * accessibility tree with it.
+ */
+.columns > .wp-block-group__inner-container {
+  display: contents;
+}
+
+/*
+ * display: contents hides the wrapper from layout but not from the selector,
+ * so `.columns > div` still matches the wrapper and never the columns inside
+ * it. Without these the two halves fall back to sizing on their own content,
+ * which came out 587px against 624px instead of an even split.
+ */
+@media (min-width: 768px) {
+  .columns > .wp-block-group__inner-container > div:nth-child(-1n + 2) {
+    width: calc(50% - 1.25vw);
+  }
+
+  .columns > .wp-block-group__inner-container > div:nth-child(2) {
+    margin-left: 2.5vw;
+  }
+}
+
+/* ------------------------------------------------------- judges on mobile */
+
+/*
+ * Above 767px a judge's photograph and biography are both shown. Below it the
+ * stylesheet hides them and `is-open` brings them back, so the chevron needs
+ * something to press. Live uses a bare svg with a click handler, which leaves
+ * keyboard users no way in; this is a real button stripped back to look the
+ * same.
+ */
+.judge__toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.judge__toggle .toggle {
+  transition: transform 0.3s ease;
+}
+
+.judge.is-open .judge__toggle .toggle {
+  transform: rotate(180deg);
+}
+
+@media (min-width: 768px) {
+  /* Both parts are open at this width, so the control has nothing to say. */
+  .judge__toggle { display: none; }
+}
+
+/* -------------------------------------------- menu on pages it does not list */
+
+/*
+ * The stylesheet shows only the current item at rest above 767px, and names
+ * the three pages that show the whole menu instead: the home page, the terms
+ * and the privacy policy. A page outside the menu altogether matches none of
+ * those rules, so every item stayed hidden and the header collapsed to the
+ * logo. That was every page of the collaborators board.
+ *
+ * Same treatment as the three the design already names.
+ */
+@media (min-width: 768px) {
+  .nav-shows-all:not(.is-scrolling) .nav__list li {
+    display: list-item;
+  }
+
+  .nav-shows-all:not(.is-scrolling) .nav__list .menu-item {
+    display: none;
+  }
+}
+
+/* ------------------------------------------- the entry button stays clickable */
+
+/*
+ * The intro section's button sits close to the top edge of the purple band
+ * below it, and that band is later in the document, so where the button
+ * reaches the diagonal the band paints over it: the last word of "Take part in
+ * the 2027 prize" disappeared and that end of the link stopped answering the
+ * mouse (elementFromPoint returned the section, not the anchor).
+ *
+ * On the live site the button happens to clear the edge, but only because its
+ * own webfont fails to load there and the fallback face sets the paragraphs
+ * above it in fewer lines. That is luck, not layout, so the section is given a
+ * stacking context of its own rather than the button being nudged to suit one
+ * font.
+ */
+section.intro {
+  position: relative;
+  /*
+   * Above 1, not 1: the band below is itself position:relative with z-index 1,
+   * so at equal depth the later element in the document won and the diagonal
+   * still covered the button. The diagonal is a ::before that reaches above its
+   * own section's top edge, which is how it crossed into this one.
+   */
+  z-index: 2;
+}
+
+/* ------------------------------------------------------------------ footer */
+
+/*
+ * The live site carries these two as an inline style tag in the markup, so the
+ * stylesheet has no rule for either. The logo and the creative partner credit
+ * stack in the first column of the baseline row, the credit under the logo.
+ */
+.footer__logo {
+  display: block;
+  text-decoration: none;
+}
+
+.footer__logo .txt-large {
+  /*
+   * A stand-in until the real mark is uploaded, so it is sized to the space
+   * the design leaves for it rather than to the heading scale, which made this
+   * column 203px tall against the design's 123px.
+   */
+  font-size: 1.75rem;
+  line-height: 1.1;
+  display: block;
+  max-width: 7ch;
+}
+
+.footer__logo img {
+  display: block;
+  width: auto;
+  max-width: 120px;
+  height: auto;
+}
+
+.footer__partner {
+  display: block;
+  margin-top: 40px;
+  text-decoration: none;
+}
+
+.footer__partner img {
+  display: block;
+  width: auto;
+  max-width: 200px;
+  height: auto;
+}
+
+/* The standing links read as a plain stacked list, as they do on live. */
+.footer__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }

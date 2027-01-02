@@ -31,7 +31,21 @@ declare(strict_types=1);
 // It is written into the markup rather than added by script, so it holds
 // before JavaScript runs and on a page where JavaScript never does.
 ?>
-<header class="header background-inherit wrapper columns txt-medium txt-uppercase">
+<?php
+// The header has three states on the home page and one everywhere else, so the
+// class that fixes its colour is written here only where it does not change.
+//
+// On the home page the live site runs: transparent at the very top, amber
+// (.home-scroll) as soon as the page moves, then .background-inherit once the
+// hero has gone up behind the header, from which point the colour follows the
+// band on screen. Writing .background-inherit into the markup lost the first
+// two of those: the header was solid mint from the top down.
+$header_classes = ['header', 'wrapper', 'columns', 'txt-medium', 'txt-uppercase'];
+if (!is_front_page()) {
+    $header_classes[] = 'background-inherit';
+}
+?>
+<header class="<?php echo esc_attr(implode(' ', $header_classes)); ?>">
     <div class="header__logo-wrapper">
         <?php
         $logo = sprintf(
@@ -59,14 +73,18 @@ declare(strict_types=1);
     <nav class="nav" aria-label="Primary">
         <div class="nav__inner">
             <?php
+            // is-collapsed is the state the live list carries at rest; the
+            // open state is added by script when the menu button is pressed.
             wp_nav_menu([
                 'theme_location' => 'primary',
                 'container'      => false,
-                'menu_class'     => 'nav__list',
+                'menu_class'     => 'nav__list is-collapsed',
                 'depth'          => 1,
                 'fallback_cb'    => false,
             ]);
             ?>
+
+            <?php echo davidson_social_links(); // escaped in the function ?>
         </div>
     </nav>
 </header>

@@ -8,6 +8,7 @@ const db = require('../db');
 const pr = require('./pr');
 const serper = require('./serper');
 const { getSetting } = require('../utils/settings');
+const { MAX_RESPONSE_BYTES } = require('../utils/httpLimits');
 let cheerio;
 try { cheerio = require('cheerio'); } catch (e) { cheerio = null; }
 
@@ -63,7 +64,10 @@ async function ingest(clientId, hit, source) {
 async function fetchRss(rssUrl) {
   if (!cheerio) return [];
   try {
-    const { data } = await axios.get(rssUrl, { timeout: 15000 });
+    const { data } = await axios.get(rssUrl, {
+      timeout: 15000,
+      maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
+    });
     const $ = cheerio.load(data, { xmlMode: true });
     const hits = [];
     $('entry').each((i, el) => { // Atom (Google Alerts)

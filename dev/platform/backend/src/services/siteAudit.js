@@ -18,6 +18,7 @@ const pool = require('../db');
 const { extractPhrases, hasUnclearFocus } = require('../utils/keywordExtract');
 const { fetchRenderedHtml } = require('../utils/fetchHtml');
 const { looksLikeChallenge, looksLikeEmptyShell } = require('../utils/challengeDetect');
+const { MAX_RESPONSE_BYTES, MAX_ROBOTS_BYTES } = require('../utils/httpLimits');
 
 const MAX_PAGES = 30;
 const REQUEST_DELAY_MS = 800;
@@ -39,6 +40,10 @@ async function fetchSitemapUrls(root) {
     const { data, status } = await axios.get(`${root}/sitemap.xml`, {
       timeout: REQUEST_TIMEOUT_MS, validateStatus: () => true,
       headers: { 'User-Agent': USER_AGENT },
+      // A sitemap may legitimately run to tens of thousands of <loc> entries,
+      // and this reads the whole thing into a string before the regex. Only
+      // MAX_PAGES of them are ever crawled, so the cap costs nothing real.
+      maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
     });
     if (status !== 200 || typeof data !== 'string') return [];
     const urls = Array.from(data.matchAll(/<loc>([^<]+)<\/loc>/g)).map(m => m[1].trim());
@@ -48,7 +53,10 @@ async function fetchSitemapUrls(root) {
       const inner = [];
       for (const s of sub.slice(0, 3)) {
         try {
-          const r = await axios.get(s, { timeout: REQUEST_TIMEOUT_MS, validateStatus: () => true, headers: { 'User-Agent': USER_AGENT } });
+          const r = await axios.get(s, {
+            timeout: REQUEST_TIMEOUT_MS, validateStatus: () => true, headers: { 'User-Agent': USER_AGENT },
+            maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
+          });
           if (typeof r.data === 'string') {
             inner.push(...Array.from(r.data.matchAll(/<loc>([^<]+)<\/loc>/g)).map(m => m[1].trim()));
           }
@@ -65,6 +73,8 @@ async function fetchRobotsTxt(root) {
     const { data, status } = await axios.get(`${root}/robots.txt`, {
       timeout: REQUEST_TIMEOUT_MS, validateStatus: () => true,
       headers: { 'User-Agent': USER_AGENT },
+      // Directives, not a document — its own much tighter bound.
+      maxContentLength: MAX_ROBOTS_BYTES, maxBodyLength: MAX_ROBOTS_BYTES,
     });
     if (status !== 200 || typeof data !== 'string') return { disallow: [] };
     const disallow = [];

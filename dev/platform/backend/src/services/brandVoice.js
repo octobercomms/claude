@@ -14,6 +14,7 @@
 
 const axios = require('axios');
 const cheerio = require('cheerio');
+const { MAX_RESPONSE_BYTES } = require('../utils/httpLimits');
 const pool = require('../db');
 const claudeService = require('./claude');
 
@@ -46,6 +47,7 @@ async function fetchPageText(url) {
     const { data, status, headers } = await axios.get(url, {
       timeout: 12000, maxRedirects: 5, validateStatus: () => true,
       headers: { 'User-Agent': USER_AGENT, 'Accept': 'text/html' },
+      maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
     });
     if (status >= 400 || typeof data !== 'string' || !/html/i.test(headers['content-type'] || '')) return null;
     const $ = cheerio.load(data);

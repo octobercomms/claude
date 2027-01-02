@@ -15,6 +15,7 @@ const axios = require('axios');
 const cheerio = require('cheerio');
 const pool = require('../db');
 const { fetchRenderedHtml } = require('../utils/fetchHtml');
+const { MAX_RESPONSE_BYTES } = require('../utils/httpLimits');
 
 // A real browser UA — many sites 403 an obviously-automated agent. The main
 // homepage fetch goes through fetchRenderedHtml, which additionally falls back
@@ -33,6 +34,7 @@ async function fetchText(url) {
   const res = await axios.get(url, {
     timeout: 15000, maxRedirects: 5, validateStatus: () => true,
     headers: { 'User-Agent': USER_AGENT, 'Accept': 'text/html,text/plain,*/*', 'Accept-Language': 'en-GB,en;q=0.9' },
+    maxContentLength: MAX_RESPONSE_BYTES, maxBodyLength: MAX_RESPONSE_BYTES,
   });
   return { status: res.status, contentType: res.headers['content-type'] || '', body: typeof res.data === 'string' ? res.data : '' };
 }

@@ -30,6 +30,7 @@
 // group because it has looser rules would be the opposite of reading the file.
 
 const http = require('./http');
+const { MAX_ROBOTS_BYTES } = require('../../utils/httpLimits');
 
 // Cache per host for the process lifetime; callers also persist the verdict on
 // the source row, which is what survives a restart.
@@ -154,6 +155,9 @@ async function check(url, { userAgent, refresh = false } = {}) {
       acceptHtml: true,
       userAgent,
       retries: 1,
+      // Directives, not a document. Same tighter bound siteAudit's robots
+      // fetch takes, rather than the 8 MiB one http.get defaults to.
+      maxBytes: MAX_ROBOTS_BYTES,
       // 404 and 410 are answers: no robots.txt means no restrictions.
       allowStatus: s => (s >= 200 && s < 300) || s === 404 || s === 410,
     });
