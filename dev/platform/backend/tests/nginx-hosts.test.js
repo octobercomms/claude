@@ -111,12 +111,25 @@ check('6. the deploy scripts are executable in git, not just on the box', () => 
   // cause (a mode bit in git).
   const { execFileSync } = require('child_process');
   const repo = path.join(__dirname, '..', '..', '..', '..');
-  const out = execFileSync('git', ['ls-files', '-s', 'dev/platform/update.sh', 'dev/platform/deploy.sh'],
-    { cwd: repo, encoding: 'utf8' });
+  const SCRIPTS = ['dev/platform/update.sh', 'dev/platform/deploy.sh'];
+
+  const out = execFileSync('git', ['ls-files', '-s', ...SCRIPTS], { cwd: repo, encoding: 'utf8' });
   const modes = out.trim().split('\n').map(l => l.split(/\s+/));
-  assert.strictEqual(modes.length, 2, `expected 2 scripts, got ${modes.length}`);
+  assert.strictEqual(modes.length, SCRIPTS.length, `expected ${SCRIPTS.length} scripts, got ${modes.length}`);
+
   for (const [mode, , , file] of modes) {
     assert.strictEqual(mode, '100755', `${file} is ${mode} in git, so it is not executable on the box`);
+
+    // And the mode on disk has to agree with it. core.fileMode is true here,
+    // so `git add` stages the file's real filesystem mode — which means
+    // `git update-index --chmod=+x` alone looks right in `ls-files -s` and is
+    // then silently undone by the next `git add` of that file. That is exactly
+    // what happened on 2 Jan 2027: the index read 100755, the commit carried
+    // 100644, and only CI saw it. The fix is chmod on disk, so check disk.
+    const onDisk = fs.statSync(path.join(repo, file)).mode;
+    assert.ok(onDisk & 0o111,
+      `${file} is executable in the index but not on disk, so the next \`git add\` ` +
+      'will quietly revert it — run `chmod +x` on the file itself');
   }
 });
 
