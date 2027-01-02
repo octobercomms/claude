@@ -102,5 +102,23 @@ check('5. deploy.sh issues certificates the way renewal expects', () => {
   assert.ok(/mkdir -p \/var\/www\/certbot/.test(deploy), 'deploy.sh never creates the webroot');
 });
 
+check('6. the deploy scripts are executable in git, not just on the box', () => {
+  // update.sh ends with `git reset --hard origin/main`, so the file mode comes
+  // from the repository. Both scripts were committed 100644, which means
+  // `./update.sh` gives "Permission denied" on the box, and a chmod +x there is
+  // undone by the next deploy — the fix reverts itself, forever. Recorded here
+  // because the symptom (a shell error on a server) looks nothing like the
+  // cause (a mode bit in git).
+  const { execFileSync } = require('child_process');
+  const repo = path.join(__dirname, '..', '..', '..', '..');
+  const out = execFileSync('git', ['ls-files', '-s', 'dev/platform/update.sh', 'dev/platform/deploy.sh'],
+    { cwd: repo, encoding: 'utf8' });
+  const modes = out.trim().split('\n').map(l => l.split(/\s+/));
+  assert.strictEqual(modes.length, 2, `expected 2 scripts, got ${modes.length}`);
+  for (const [mode, , , file] of modes) {
+    assert.strictEqual(mode, '100755', `${file} is ${mode} in git, so it is not executable on the box`);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
