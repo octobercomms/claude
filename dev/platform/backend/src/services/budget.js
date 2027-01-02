@@ -27,19 +27,41 @@
 // spend, which is fine for a backstop.
 
 const pool = require('../db');
+const ctx = require('../requestContext');
 
-let _mtdCache = { at: 0, total: 0 };
+// Every cache in this file is keyed by the asking tenant.
+//
+// They were all global, which in one install serving one agency was simply a
+// cache. Serving several it is a leak in the path of every AI request:
+// assertUnderHardCap() runs on each call to Claude, reads the month-to-date
+// total from _mtdCache and the cap from _capCache, and both were whatever the
+// last tenant through the door put there. So one agency spending past its cap
+// paused another agency's AI with a message naming a figure they never spent,
+// and the reverse let a tenant run past its own cap on somebody else's lower
+// total. _capCache is the worst of the three on its own terms: the cap is a
+// per-tenant SETTING, so caching it globally hands one licensee another
+// licensee's budget.
+//
+// 'platform' is the key for code with no tenant, which is the five
+// platform-scoped crons. They get their own entry rather than sharing one
+// with whichever tenant ran last.
+function cacheKey() { return ctx.organisationId() || 'platform'; }
+
+const _mtdCache = new Map();
 const MTD_TTL_MS = 60 * 1000;
 
 async function monthlySpendUsd({ fresh = false } = {}) {
   const now = Date.now();
-  if (!fresh && now - _mtdCache.at < MTD_TTL_MS) return _mtdCache.total;
+  const key = cacheKey();
+  const hit = _mtdCache.get(key);
+  if (!fresh && hit && now - hit.at < MTD_TTL_MS) return hit.total;
   const { rows } = await pool.query(
     `SELECT COALESCE(SUM(cost_usd), 0)::float AS total
        FROM api_cost_events WHERE ts >= date_trunc('month', now())`
   );
-  _mtdCache = { at: now, total: rows[0]?.total || 0 };
-  return _mtdCache.total;
+  const total = rows[0]?.total || 0;
+  _mtdCache.set(key, { at: now, total });
+  return total;
 }
 
 // Total spend for a single calendar day, dayOffset days ago (0 = today so far,
@@ -70,20 +92,25 @@ async function topFeatures({ days = 1, limit = 6 } = {}) {
 // The monthly hard cap, from the Settings 'AI_MONTHLY_HARD_CAP_USD' value
 // (getSetting falls back to the env var of the same name). null = no cap.
 // Cached 30s so the per-call gate stays cheap.
-let _capCache = { at: 0, cap: undefined };
+const _capCache = new Map();
 const CAP_TTL_MS = 30 * 1000;
 async function hardCapUsd() {
   const now = Date.now();
-  if (_capCache.cap !== undefined && now - _capCache.at < CAP_TTL_MS) return _capCache.cap;
+  const key = cacheKey();
+  const hit = _capCache.get(key);
+  if (hit && hit.cap !== undefined && now - hit.at < CAP_TTL_MS) return hit.cap;
   let raw = null;
   try { raw = await require('../utils/settings').getSetting('AI_MONTHLY_HARD_CAP_USD'); }
   catch { /* fall back to env below */ }
   const v = parseFloat(raw != null ? raw : (process.env.AI_MONTHLY_HARD_CAP_USD || ''));
   const cap = Number.isFinite(v) && v > 0 ? v : null;
-  _capCache = { at: now, cap };
+  _capCache.set(key, { at: now, cap });
   return cap;
 }
-function clearCapCache() { _capCache = { at: 0, cap: undefined }; }
+// Clears this tenant's entry only. Clearing the whole map would make one
+// tenant saving a cap re-read the setting for everybody, which is harmless but
+// hides a mistake: if a caller needs every tenant cleared it should say so.
+function clearCapCache() { _capCache.delete(cacheKey()); }
 
 // Recent average actual cost per call for a feature — the basis for a pre-spend
 // estimate. null when there's no billing history yet.
@@ -219,12 +246,12 @@ async function assertUnderTaskCap(task) {
   }
   if (budget.monthly_cap_usd == null) return;
   const now = Date.now();
-  const hit = _taskSpendCache.get(task);
+  const hit = _taskSpendCache.get(`${cacheKey()}:${task}`);
   let spent;
   if (hit && now - hit.at < TASK_SPEND_TTL_MS) spent = hit.total;
   else {
     spent = await taskSpendUsd(task, { features: budget.features });
-    _taskSpendCache.set(task, { at: now, total: spent });
+    _taskSpendCache.set(`${cacheKey()}:${task}`, { at: now, total: spent });
   }
   if (spent >= budget.monthly_cap_usd) {
     const err = new Error(
@@ -257,7 +284,7 @@ async function taskCapReached(task) {
  * sweep that does one contact a second.
  */
 function noteTaskSpend(task, costUsd) {
-  const hit = _taskSpendCache.get(task);
+  const hit = _taskSpendCache.get(`${cacheKey()}:${task}`);
   if (hit) hit.total += Number(costUsd) || 0;
 }
 function clearTaskSpendCache() { _taskSpendCache.clear(); }

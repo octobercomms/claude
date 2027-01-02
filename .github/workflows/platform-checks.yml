@@ -319,6 +319,8 @@ jobs:
         run: node tests/tenant-scoped-reads.test.js
       - name: Guard — outbound mail uses the sending tenant's own credentials
         run: node tests/mail-per-tenant.test.js
+      - name: Guard — one tenant's AI spend cannot pause another tenant's AI
+        run: node tests/budget-cache-tenancy.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe

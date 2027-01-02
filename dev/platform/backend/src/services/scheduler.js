@@ -624,7 +624,19 @@ cron.schedule('15 8 * * *', async () => {
   } catch (err) {
     console.error('[Scheduler] AI spend check failed:', err.message);
   }
-}, { scope: 'platform' } /* polls OUR Anthropic billing with the admin key and mails ALERT_EMAIL */);
+});  /* TENANT-SCOPED, corrected 2 January 2027. The comment here used to say
+        this polls OUR Anthropic billing with the admin key, and on that
+        reasoning it was marked scope:'platform'. It does not: ANTHROPIC_ADMIN_KEY
+        is read in usageTracking.js, nowhere near this. Every figure this job
+        uses comes from budget.js reading api_cost_events, which is tenant-owned,
+        so running it unscoped read ZERO ROWS under RLS and the spend alert
+        could never fire. Measured as a plain role with no tenant set: $0 over
+        0 rows, against $1.73 over 2 rows for the owning tenant. That was true
+        under migration 275's client_id policy too, so the alert has been blind
+        since enforcement was written, not since 284.
+        It belongs per tenant anyway: each licensee brings their own keys and is
+        billed by Anthropic directly, so each wants its own spend alert from its
+        own ledger, to its own address. */
 
 // Daily connector health check: 07:30 AM
 cron.schedule('30 7 * * *', async () => {
