@@ -79,7 +79,18 @@ nginx -t && systemctl reload nginx
 # certbot run fails as a whole if any one name fails to validate, and on a
 # fresh box corbel.plus may not have DNS yet. Losing the platform certificate
 # over that is not a trade worth making.
-certbot certonly --webroot -w /var/www/certbot -d platform.octobercomms.com \
+# All three names on ONE certificate, because nginx picks ssl_certificate per
+# server block and the three share a block. A cert per hostname would force a
+# second 443 block, and that means duplicating 200 lines of upload ceilings and
+# proxy timeouts that must not drift apart.
+#
+# --cert-name pins the lineage so this expands the existing certificate rather
+# than starting a new one. Without it, adding a name can produce
+# /etc/letsencrypt/live/platform.octobercomms.com-0001 while nginx carries on
+# reading the old path — which keeps working until the day it expires.
+certbot certonly --webroot -w /var/www/certbot \
+  -d platform.octobercomms.com -d corbel.plus -d www.corbel.plus \
+  --cert-name platform.octobercomms.com --expand \
   --non-interactive --agree-tos -m hello@octobercomms.com --keep-until-expiring
 
 # 12. PM2 — launched via ecosystem.config.js so the process inherits
