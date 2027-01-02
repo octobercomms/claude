@@ -22,7 +22,7 @@
 //
 //   declining actually sends a PATCH and the row changes — a fixture read back
 //   from a frozen stub would pass against a screen that sent nothing.
-import pw from './pw.mjs';
+import pw, { artifact } from './pw.mjs';
 
 const browser = await pw.chromium.launch({ args: ['--no-sandbox'] });
 const B = 'http://127.0.0.1:4599';
@@ -434,6 +434,116 @@ const main = () => 'div.app-main, .app-main';
     .map(e => e.placeholder || e.tagName).join(' | '));
   ok(/https/.test(fields) && /selector/.test(fields),
     'adding one asks for a URL and a parsing rule', fields);
+  await page.close();
+}
+
+// ── The other doors into Open Calls ─────────────────────────────────────────
+//
+// The section had exactly one way in: the rail link. Everything static passed
+// on that, because one door is a door. What it cost was that the module needing
+// daily attention was the one you had to remember to visit.
+//
+// Three doors now, and all three have to be real: a read-out that renders but
+// links nowhere, or links to an unfiltered list, is a worse door than none.
+{
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+  page.on('pageerror', e => errs.push('doors: ' + e.message));
+
+  // 1. The rail heading. Open calls was a rail row floating between Biz dev
+  //    and Time with nothing saying what kind of thing it is.
+  await page.goto(`${B}/clients`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(900);
+  const heading = await page.evaluate(() => {
+    const h = document.querySelector('.app-nav-heading');
+    if (!h) return null;
+    // What sits under it, in order, until the next heading.
+    const rows = [];
+    for (let el = h.nextElementSibling; el; el = el.nextElementSibling) {
+      if (el.classList.contains('app-nav-heading')) break;
+      const t = (el.innerText || '').trim().split('\n')[0];
+      if (t) rows.push(t);
+    }
+    return { word: h.innerText.trim(), rows };
+  });
+  ok(heading && /agency/i.test(heading.word), 'the rail names the agency block',
+    heading ? heading.word : '(no heading)');
+  ok(heading && heading.rows.includes('Open calls'),
+    'and Open calls sits inside it rather than floating',
+    heading ? heading.rows.join(' | ') : '');
+  // The heading must not be a link or a toggle: one that can hide four rows is
+  // a way to lose them, and losing one of these was the complaint.
+  ok(await page.evaluate(() => {
+    const h = document.querySelector('.app-nav-heading');
+    return !!h && !h.querySelector('a, button') && h.tagName !== 'A' && h.tagName !== 'BUTTON';
+  }), 'and it is a label, not a collapsible group');
+
+  // 2. The client card read-out.
+  const card = await page.evaluate(() => {
+    const el = [...document.querySelectorAll('a[href*="/open-calls?client="]')]
+      .find(a => a.closest('.grid, [class*="grid"]') || true);
+    return el ? { text: el.innerText.replace(/\s+/g, ' ').trim(), href: el.getAttribute('href') } : null;
+  });
+  ok(card && /waiting/.test(card.text), 'a client card says how many calls are waiting',
+    card ? card.text : '(no read-out on any card)');
+  ok(card && /\/open-calls\?client=/.test(card.href),
+    'and the row is a link into that client, not into the unfiltered list',
+    card ? card.href : '');
+
+  // The arithmetic the reader would otherwise do. A bare date makes them work
+  // out whether it matters; the count only matters next to how long is left.
+  ok(card && /(today|tomorrow|\d+ days left|closed)/.test(card.text),
+    'and says how long is left rather than printing a date', card ? card.text : '');
+
+  // Clicking it has to land on the filtered view, not just the section.
+  await page.click('a[href*="/open-calls?client="]');
+  await page.waitForTimeout(1200);
+  const landed = await page.evaluate(() => ({
+    url: location.pathname + location.search,
+    h1: document.querySelector('.app-main h1')?.textContent?.trim() || '',
+  }));
+  ok(/\/open-calls/.test(landed.url) && /client=/.test(landed.url),
+    'the card opens Open calls filtered to that client', landed.url);
+  ok(landed.h1.length > 0, 'and the screen renders rather than throwing', landed.h1);
+
+  // 3. The band on the client's own Earned screen, which is where somebody sits
+  //    when they are thinking about that client's profile.
+  await page.goto(`${B}/clients/c1/pr?tab=coverage`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  const band = await page.evaluate(() => {
+    const el = document.querySelector('.opencalls-readout');
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    return {
+      text: el.innerText.replace(/\s+/g, ' ').trim(),
+      href: el.getAttribute('href'),
+      tight: el.classList.contains('is-tight'),
+      edge: cs.borderLeftColor,
+      // The band must not look like an error. A whole panel in --negative reads
+      // as something broken, and a deadline approaching is not a fault.
+      bg: cs.backgroundColor,
+    };
+  });
+  ok(band && /open calls? waiting on a decision/i.test(band.text),
+    "the client's Earned screen carries the read-out", band ? band.text : '(no band)');
+  ok(band && /\/open-calls\?client=c1/.test(band.href),
+    'and it links to that client, not the section root', band ? band.href : '');
+  ok(band && /Nearest closes/.test(band.text),
+    'and names when the nearest one closes', band ? band.text : '');
+  // The fixture's nearest deadline is days away, so this should be the urgent
+  // treatment. If it is not, the threshold or the data moved.
+  ok(band && band.tight, 'a deadline inside the week reads as tight', band ? String(band.tight) : '');
+  ok(band && band.edge !== band.bg,
+    'the urgency is on the edge, so the band does not read as an error',
+    band ? `edge ${band.edge} on ${band.bg}` : '');
+
+  // A client with nothing waiting gets nothing, not a "0 waiting" line: a row
+  // that is always there is a row that stops being read.
+  await page.goto(`${B}/clients/c3/pr?tab=coverage`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  ok(await page.evaluate(() => !document.querySelector('.opencalls-readout')),
+    'a client with nothing waiting is given no read-out at all');
+
+  await page.screenshot({ path: artifact('opencalls-doors.png'), fullPage: false });
   await page.close();
 }
 

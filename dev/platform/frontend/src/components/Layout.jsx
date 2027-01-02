@@ -341,6 +341,34 @@ export default function Layout() {
               <NavLink to="/settings" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="settings" />Settings</NavLink>
             </li>
           )}
+          {/* ── Agency ──
+              Everything below this line is the agency's own work rather than a
+              client's: the media database, the new-business pipeline, the
+              awards and open calls, the hours.
+
+              Daniel asked whether Open calls should merge into Biz dev under a
+              renamed heading. It should not. They run on the same machinery
+              but serve opposite beneficiaries — Biz dev wins work for the
+              agency, Open calls wins recognition for clients — so a licensee
+              switches one off and needs the other most, and no honest name
+              covers both. Open calls was never in the wrong place. It had one
+              door, which is a different problem and the one now fixed: a read-
+              out on every client card and on each client's Earned screen, plus
+              this heading, so the rail link is a destination rather than the
+              only way to remember the section exists.
+
+              Not a collapsible group. A heading that can hide four rows is a
+              way to lose them, and losing one of these was the complaint.
+
+              Admin-only, because the rows it heads are not all admin-only:
+              Time and Guide render for every role, so on a client login an
+              ungated heading would put the word "Agency" over the only two
+              rows that login has. Guide does sit under it for an admin, and
+              deliberately: it is October's own operating manual, which is
+              agency material rather than a client's. */}
+          {user?.role === 'admin' && (
+            <li className="app-nav-heading" aria-hidden="true">Agency</li>
+          )}
           {/* Database and Biz dev were groups inside Settings. Neither is
               configuration — the media database is a working surface edited
               all day, and Biz dev is the agency's own pipeline — so both are

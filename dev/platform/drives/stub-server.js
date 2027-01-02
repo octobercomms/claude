@@ -957,6 +957,14 @@ const OPP_SEED = () => ({
       source_name: 'Architecture Today',
       raw_content: 'Entries invited for the 2027 garden and landscape awards.',
       matches: [
+        // Declined, deliberately. Without a client who HAS matches but has
+        // nothing waiting, the drive's "a client with nothing waiting gets no
+        // read-out" assertion passes because that client is absent from the
+        // summary entirely — which is a different thing, and leaves the guard
+        // that suppresses an empty read-out untested.
+        { id: 'm5', client_id: 'c3', client_name: 'Falcon Interiors', match_score: '0.60',
+          match_reason: 'Landscape work, but out of region for this one.',
+          status: 'declined', outcome: null, owner_name: null, owner_email: null },
         { id: 'm4', client_id: 'c2', client_name: 'Hillcroft Gardens', match_score: '0.79',
           match_reason: 'Two completed garden schemes in the UK, which is what the award asks for.',
           status: 'new', outcome: null, owner_name: null, owner_email: null },
@@ -1053,6 +1061,31 @@ function oppRoute(req, res, url) {
       return true;
     }
     return send(200, { settings: oppSettings() });
+  }
+  // The per-client read-out. Derived from the same fixture the list is built
+  // from, so the stub cannot show a count the list does not justify — which is
+  // the only way a read-out drive is worth running.
+  if (url === '/api/opportunities/summary/by-client') {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const by = {};
+    for (const o of OPP.opportunities) {
+      if (!o.type || o.type === 'noise') continue;
+      const live = !o.deadline || new Date(o.deadline) >= today;
+      for (const m of o.matches) {
+        const st = m.status || 'new';
+        const row = by[m.client_id] || (by[m.client_id] = {
+          waiting: 0, entering: 0, awaiting_outcome: 0, next_deadline: null });
+        if (st === 'entering') row.entering += 1;
+        else if (st === 'awaiting_outcome') row.awaiting_outcome += 1;
+        else if (['new', 'reviewed'].includes(st) && live) {
+          row.waiting += 1;
+          if (o.deadline && (!row.next_deadline || o.deadline < row.next_deadline)) {
+            row.next_deadline = o.deadline;
+          }
+        }
+      }
+    }
+    return send(200, { clients: by });
   }
   if (url === '/api/opportunities/status/summary') {
     return send(200, {

@@ -17,6 +17,7 @@ const classify = require('../services/opencalls/classify');
 const match = require('../services/opencalls/match');
 const alerts = require('../services/opencalls/alerts');
 const digest = require('../services/opencalls/digest');
+const summary = require('../services/opencalls/summary');
 
 const router = express.Router();
 router.use(authenticate);
@@ -380,6 +381,14 @@ router.post('/digest', async (req, res) => {
       return res.json({ preview: true, html: out.html, open: out.open, missed: out.missed, gaps: out.gaps });
     }
     res.json(await digest.runDigest({ to: body.to || null }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// One line per client, for the read-outs that give Open Calls its other doors.
+// The query lives in the service so this route and its test cannot disagree.
+router.get('/summary/by-client', async (_req, res) => {
+  try {
+    res.json({ clients: await summary.byClient() });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

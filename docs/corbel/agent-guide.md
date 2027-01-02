@@ -6081,3 +6081,118 @@ While in `users.js`: note that nothing there can set `is_platform_admin`. The
 column is absent from the update list, which is what migration 280 intended. An
 October admin can change roles, which is theirs to do, but cannot grant the
 cross-tenant power. Keep it that way.
+
+## The timer is in the top bar now, and there is only one of it (2 Jan 2027)
+
+Daniel asked for "the Time section to be an icon up by the search on all pages".
+What moved is the **timer**. The section stayed, and that distinction matters
+for anyone asked to finish the job: Retainer burn and Retainers are admin-only
+commercial analysis with a month picker and a sortable table, Log time is a
+month-long editable ledger, and burn is the one screen that says who is being
+over-serviced. None of those is a popover.
+
+`components/TimerControl.jsx` is **the only timer control in the product**. Two
+others were deleted in the same change, which was the condition for building a
+third: `TimerBar` in `TimePage.jsx` and `ClientTimer` on the client Dashboard
+(`components/ClientTimer.jsx`, deleted). If either comes back, this one should
+go. Three controls for one value, in three vocabularies, was worse than the
+friction the move removes.
+
+What was measured before it: the timer was reachable on **6 of 79** client
+screens and on no global screen except `/time`. Starting one from a client's
+Releases screen took five actions and two page loads, and the fifth was
+navigating back to where you were.
+
+Things worth knowing before editing it:
+
+- The figure is derived from `started_at` on every tick, never counted up. A
+  throttled background tab and a sleeping laptop both recover exactly. The
+  one-second interval exists **only to force a re-render**; it is not the clock.
+- `utils/stopwatch.js` holds the pure functions because `hooks/useTimer.js`
+  imports the api layer and so cannot be loaded by a unit test. A stopwatch
+  (`12:07`) and a ledger (`1h 42m`) are deliberately different vocabularies;
+  harmonising one into the other breaks the other.
+- The pill's figure lane is fixed at 54px, the measured width of `12:42:07` at
+  12px/700 tabular. The pill does not change width for a whole working day.
+- `useTimer` now re-reads on focus, on `visibilitychange`, and every 60s. The
+  backend comment always anticipated a second tab; nothing in the frontend acted
+  on it until now.
+- `GET /api/time/recent` is scoped to the caller **in the service, with no
+  parameter that could widen it**. The obvious way to build that list is from
+  `entries()`, which returns everyone's rows for an admin unless `user_id` is
+  passed, so an admin's panel would have offered the agency's recent clients as
+  their own.
+- `clients` has an `active` column, not `is_active`. `is_active` is the
+  organisations convention. A query written from memory will throw.
+
+Still open, flagged and not built: the two bars disagree about which end of the
+row they start from, so search sits at x=1442 outside a client and x=1186 inside
+it, a 256px jump. The timer is adjacent to search in both, which is what Daniel
+asked for, but "the same place everywhere" is not yet literally true.
+
+## Open calls was never in the wrong place. It had one door (2 Jan 2027)
+
+Daniel asked whether Open calls should merge into Biz dev under a renamed
+section title. **It should not**, and the reasoning is worth keeping because the
+question will come back:
+
+- They run on the same machinery and serve **opposite beneficiaries**. Biz dev
+  wins work for the agency; Open calls wins recognition for clients.
+- A licensee switches Biz dev off and needs Open calls most. Caro is the worked
+  example.
+- No honest name covers both. Every candidate either describes one and lies
+  about the other, or is vague enough to describe nothing.
+
+The actual problem was measured: **exactly one door**. `Layout.jsx` had the rail
+link, `App.jsx` had the route, and one internal link sat inside the section
+itself. Nothing on a client's own pages mentioned that four awards were sitting
+undecided against their name, so the module that needs daily attention was the
+one you had to remember to visit.
+
+Three doors now:
+
+1. A read-out row on each client card in the directory (`ClientsPage.jsx`).
+2. A band on each client's Earned → Coverage screen
+   (`components/OpenCallsForClient.jsx`), which is where somebody sits when they
+   are thinking about that client's profile.
+3. An **Agency** heading in the rail, covering Database, Biz dev, Open calls and
+   Time, so the link is a destination rather than the only reminder the section
+   exists. Admin-only, because Time and Guide render for every role and an
+   ungated heading would put "Agency" over the only two rows a client login has.
+
+Rules these read-outs follow, all of them load-bearing:
+
+- **The number must be clearable.** `waiting` counts only undecided matches whose
+  deadline has not passed. A count that includes passed deadlines can never be
+  worked to zero, so it stops being read within a week, which is precisely how
+  the rail link stopped being noticed.
+- **Nothing waiting means no row at all.** A permanent "0 waiting" on 79 cards is
+  noise.
+- **The nearest deadline is the nearest UNDECIDED one.** The nearest overall keeps
+  pointing at something already entered.
+- **Days left, not a date.** The arithmetic is the point.
+- **Urgency lives on the left edge**, not the text. A whole band in `--negative`
+  reads as an error, and a deadline approaching is not a fault.
+
+The query lives in `services/opencalls/summary.js`, not inline in the route,
+because the test and the route must not be able to disagree. The first version
+of that test held its own transcription of the SQL, which passes for exactly as
+long as nobody edits one of the two.
+
+`opp_matches` has **no `organisation_id`**: it is scoped through its parent.
+`match_score` is `numeric(3,2)`, a 0-1 fraction, so `80` overflows.
+
+### A drive assertion that passed for the wrong reason
+
+`drive-opencalls.mjs` asserts that a client with nothing waiting gets no
+read-out. It passed with the guard removed, because the fixture's third client
+had **no matches at all** and so was absent from the summary entirely, which is a
+different thing. The stub now gives `c3` a `declined` match, so that client has a
+row with `waiting: 0` and the guard is actually under test. Falsifying assertions
+one at a time is the only way this surfaced.
+
+Still open, and explicitly Daniel's call rather than a defect: `declineWhole` in
+`OpenCallsPage.jsx` has no undo where per-client decline has six seconds; the
+keyboard `e`/`d` act on an unmarked client; `reviewed` is in `STATUS_CHIP` but
+nothing in the UI sets it; and one platform-wide "Ingest sources" screen would
+retire two separate source registries.

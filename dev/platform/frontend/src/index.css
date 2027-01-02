@@ -1334,6 +1334,23 @@ button.smap-node:focus-visible { outline: var(--border-w) solid var(--text); out
 .app-nav-list {
   list-style: none; padding: var(--s3) 0; margin: 0; flex: 1;
 }
+/* A quiet divider with a word on it, separating the agency's own work from
+   the client-scoped rows above. aria-hidden on the element: it labels a region
+   for the eye, and a screen reader meeting a list item that is not a link
+   reads it as an empty row. */
+.app-nav-heading {
+  margin: var(--s4) 0 var(--s2);
+  padding-top: var(--s3);
+  border-top: var(--border-w) solid var(--sidebar-border);
+  font: 700 var(--fs-caption)/1 var(--font);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--sidebar-muted);
+  list-style: none;
+}
+/* Collapsed to icons there is no room for the word, but the rule still does
+   its job, so the text goes and the line stays. */
+.app-nav.is-icons .app-nav-heading { font-size: 0; margin: var(--s3) 0; padding-top: var(--s3); }
+
 .app-nav-footer {
   padding: var(--s4) var(--s4) var(--s5);
   border-top: 1px solid var(--sidebar-border);
@@ -2314,6 +2331,28 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .client-topbar-icon.tone-warning  { color: var(--warning);  border-color: var(--warning); }
 .client-topbar-icon.tone-negative.active,
 .client-topbar-icon.tone-warning.active { color: var(--surface); }
+/* ── The open-calls read-out on a client's own screens ─────────────────────
+   A band, not a card: it sits above the screen's real content and has to read
+   as a pointer somewhere else rather than as another panel to work in. */
+.opencalls-readout {
+  display: flex; align-items: baseline; gap: var(--s3);
+  padding: var(--s3) var(--s4); margin-bottom: var(--s4);
+  background: var(--surface-raised);
+  border: var(--border-w) solid var(--card-border);
+  border-left: 3px solid var(--text);
+  border-radius: var(--r-sm);
+  color: var(--text); text-decoration: none;
+  font: 400 var(--fs-body)/1.4 var(--font);
+}
+.opencalls-readout:hover { border-color: var(--text); }
+.opencalls-readout-count { font-weight: 700; }
+.opencalls-readout-when { color: var(--text-muted); font-size: var(--fs-caption); }
+.opencalls-readout-go { margin-left: auto; font-weight: 700; }
+/* The left edge carries the urgency, not the text: a whole band in --negative
+   reads as an error, and a deadline approaching is not an error. */
+.opencalls-readout.is-tight { border-left-color: var(--negative); }
+.opencalls-readout.is-tight .opencalls-readout-when { color: var(--negative); font-weight: 600; }
+
 /* ── The timer in the top bar ──────────────────────────────────────────────
    At rest it is a 34px circle like the cog and the plug. Running, it becomes
    a pill carrying the figure: one element, one target, one state change,

@@ -18,6 +18,7 @@ import PressCampaignWizard from '../components/PressCampaignWizard';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import PressCampaignDetail from '../components/PressCampaignDetail';
 import PrBacklinkTotal from '../components/PrBacklinkTotal';
+import OpenCallsForClient from '../components/OpenCallsForClient';
 import { roWrite } from '../utils/readOnly';
 import { useAuth } from '../context/AuthContext';
 
@@ -1106,6 +1107,11 @@ export default function ClientPRPage() {
               table; per-campaign attribution now lives on each campaign's own
               Results, so all the screen had left was the total, and a screen
               for one total is a screen nobody opens. */}
+          {/* Open calls against this client: the second door the section never
+              had. Earned is where somebody sits when they are thinking about
+              this client's profile, so it is where an award deadline is worth
+              knowing about. */}
+          <OpenCallsForClient clientId={id} />
           <PrBacklinkTotal clientId={id} />
           {/* A search result whose row is not here. The list loads the most
               recent 500, so an old entry can be addressed and not present —
