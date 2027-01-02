@@ -273,6 +273,45 @@ async function deleteEntry(id, actor) {
   return { deleted: true };
 }
 
+// What the quick timer panel needs, in one request: every client it could
+// start on, which of them this person worked on most recently, and how much
+// they have logged today.
+//
+// Scoped to the caller unconditionally. Deliberately NOT built from entries(),
+// which returns EVERYONE's rows for an admin unless user_id is passed: "my
+// recent clients" has no reading under which it means the agency's. The one
+// place that distinction could go wrong is here, so it is not a parameter.
+//
+// today_minutes counts logged time only. A running timer has minutes NULL and
+// contributes nothing until it stops, which is right: the panel shows the
+// running figure separately, and adding an in-progress estimate to a ledger
+// total would make the two disagree.
+//
+// SUM already ignores NULLs, so `minutes IS NOT NULL` is not what delivers
+// that and removing it changes no result. Measured, not assumed: taking the
+// clause out left all seven assertions passing. It stays because it states the
+// intent at the point of the query, and the test pins the behaviour rather
+// than the clause.
+async function recentForPanel(userId) {
+  const { rows: clients } = await pool.query(
+    `SELECT id, name FROM clients WHERE active = TRUE ORDER BY name`);
+
+  const { rows: recent } = await pool.query(
+    `SELECT client_id, MAX(entry_date) AS last_at
+       FROM time_entries
+      WHERE user_id = $1 AND client_id IS NOT NULL
+      GROUP BY client_id
+      ORDER BY MAX(entry_date) DESC
+      LIMIT 8`, [userId]);
+
+  const { rows: today } = await pool.query(
+    `SELECT COALESCE(SUM(minutes), 0)::int AS minutes
+       FROM time_entries
+      WHERE user_id = $1 AND entry_date = CURRENT_DATE AND minutes IS NOT NULL`, [userId]);
+
+  return { clients, recent, today_minutes: today[0].minutes };
+}
+
 /** Entries for a month, newest day first, for the log screen. */
 async function entries({ month, client_id, user_id, limit = 500 } = {}) {
   const { start: from, end: to } = monthRange(month);
@@ -410,5 +449,6 @@ module.exports = {
   setRetainer, retainerHistory,
   start, stop, running, logManual, updateEntry, deleteEntry, entries,
   burn,
+  recentForPanel,
   _internals: { monthRange, round2, MAX_ENTRY_MINUTES, SUSPICIOUS_MINUTES },
 };

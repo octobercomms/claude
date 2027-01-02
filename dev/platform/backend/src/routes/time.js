@@ -39,6 +39,10 @@ router.post('/timer/start', wrap(req => time.start(req.user.id, req.body || {}))
 
 router.post('/timer/stop', wrap(req => time.stop(req.user.id, req.body || {})));
 
+// One request for everything the quick timer panel opens with. Scoped to the
+// caller in the service, not here, so no route can ask for someone else's.
+router.get('/recent', wrap(req => time.recentForPanel(req.user.id)));
+
 /* ─── Entries ───────────────────────────────────────────────────────────── */
 
 // Time that has already happened.
