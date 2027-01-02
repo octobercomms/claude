@@ -57,7 +57,7 @@ async function handleCallback(code) {
     redirect_uri: process.env.GOOGLE_REDIRECT_URI,
     grant_type: 'authorization_code',
   });
-  if (!data.refresh_token) throw new Error('Google did not return a refresh token. Remove OMI from your Google account permissions and connect again.');
+  if (!data.refresh_token) throw new Error('Google did not return a refresh token. Remove Corbel from your Google account permissions and connect again.');
   const granted = String(data.scope || '').split(/\s+/);
   const missing = SCOPES.split(' ').filter(s => !granted.includes(s));
   if (missing.length) throw new Error('Calendar access was not fully granted. Tick both calendar boxes on the Google consent screen.');

@@ -1,33 +1,12 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const { authenticate } = require('../middleware/auth');
 const users = require('../services/users');
 
+const { issueToken, tokenCookieOptions, TOKEN_TTL_SECONDS } = require('../authToken');
+const { enabledList } = require('../features');
+const organisationIdentity = require('../services/organisationIdentity');
+
 const router = express.Router();
-
-const TOKEN_TTL_SECONDS = 86400; // 24h, matches the JWT expiry
-
-// httpOnly so page scripts can't read the session token (defence-in-depth
-// against XSS); SameSite=Lax so it isn't sent on cross-site POST/fetch (CSRF
-// protection) while same-origin SPA calls still carry it; Secure in production
-// (HTTPS only). Path=/ so it covers the whole API.
-function tokenCookieOptions() {
-  return {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: TOKEN_TTL_SECONDS * 1000,
-  };
-}
-
-function issueToken(user) {
-  return jwt.sign(
-    { id: user.id, username: user.username, role: user.role },
-    process.env.JWT_SECRET,
-    { expiresIn: '24h' }
-  );
-}
 
 router.post('/login', async (req, res) => {
   const { username, password } = req.body;
@@ -48,7 +27,12 @@ router.post('/login', async (req, res) => {
 });
 
 router.post('/refresh', authenticate, (req, res) => {
-  res.cookie('token', issueToken(req.user), tokenCookieOptions());
+  // Carry the act-as claim across a refresh. Without this a platform admin
+  // inspecting a licensee is silently returned to their own tenant the first
+  // time the client refreshes, mid-session and with no indication why.
+  res.cookie('token',
+    issueToken(req.user, req.user.acting_as ? req.user.organisation_id : null),
+    tokenCookieOptions());
   res.json({ expiresIn: TOKEN_TTL_SECONDS });
 });
 
@@ -95,10 +79,34 @@ router.get('/me', authenticate, async (req, res) => {
     id: req.user.id,
     username: req.user.username,
     role: req.user.role,
+    // The tenant's switched-on features, as a plain list. The enabled set is
+    // sent rather than the raw overrides so the defaults live in one place
+    // (src/features.js) instead of being mirrored in the client, where they
+    // would drift. A feature missing from this list is off, which is what
+    // makes an unloaded session hide a section rather than flash it.
+    features: enabledList(req.user.features),
+    // Platform operator, for the tenant picker. Absent for everyone else.
+    is_platform_admin: !!req.user.is_platform_admin,
+    acting_as: req.user.acting_as ? req.user.organisation_id : null,
+    // Null unless a tenant is borrowed. The band reads it to count down, and
+    // the shell reloads when it passes so a lapsed session lands at home
+    // instead of on a screen whose data it can no longer read.
+    act_as_expires_at: req.user.act_as_expires_at || null,
+    home_organisation_id: req.user.home_organisation_id || null,
     can_use_visualise: !!req.user.can_use_visualise,
     composition_editor: !!req.user.composition_editor,
     client_id,
     dataforseo_availability: availabilityForClient(),
+    // Who this tenant is, for the shell. The app footer printed October's
+    // company number and VAT number to every login, licensee or not.
+    // Empty-stringed rather than omitted so the client renders nothing instead
+    // of falling back to ours.
+    organisation: await (async () => {
+      try {
+        const org = await organisationIdentity.identity();
+        return org ? { name: org.legal_name || org.name, legal_footer: organisationIdentity._internals.footerTextFrom(org) } : null;
+      } catch { return null; }
+    })(),
   });
 });
 

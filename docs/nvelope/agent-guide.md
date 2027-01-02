@@ -36,12 +36,12 @@ findings below are recorded as debts rather than incidents.
 
 ## 2. The decision, which is settled
 
-Not a merge of nvelope and OMI. A control plane and a render plane.
+Not a merge of nvelope and Corbel. A control plane and a render plane.
 
 | | Where | What |
 |---|---|---|
 | Render plane | nvelope.co, or the client's own site | Serves the landing page and advice hub |
-| Control plane | OMI | Configures a client, launches a site, generates PDFs, monitors ads, runs the loop |
+| Control plane | Corbel | Configures a client, launches a site, generates PDFs, monitors ads, runs the loop |
 
 And a direction split that matters more than it sounds:
 
@@ -83,7 +83,7 @@ Decided after arguing it out, and worth not relitigating:
 
 ### Gated files
 
-Serve them **through OMI**, with expiring signed URLs, never from the client's
+Serve them **through Corbel**, with expiring signed URLs, never from the client's
 uploads folder. `mediaStore` already has disk and R2 drivers behind one
 interface and signed URLs. On twenty client sites, twenty public uploads
 folders is twenty leaks; one signed endpoint is one implementation.
@@ -239,13 +239,13 @@ plugin will store its own assets.
 |---|---|---|
 | 1 | ~~Endings route by answer; conversions gated per ending~~ | Done, #2107 |
 | 2 | ~~Platform distributes more than one plugin~~ | Done, #2111 |
-| 3 | Plugin skeleton: post type, meta, settings, OMI pairing, brand CSS layer | Nothing. Start here |
+| 3 | Plugin skeleton: post type, meta, settings, Corbel pairing, brand CSS layer | Nothing. Start here |
 | 4 | Own templates for landing page and advice hub, scoped CSS | 3 |
-| 5 | Server-side gate: submit, OMI issues a signed expiring URL | 3, and OMI endpoint work |
+| 5 | Server-side gate: submit, Corbel issues a signed expiring URL | 3, and Corbel endpoint work |
 | 6 | Install the plugin on nvelope.co; cut the child theme back to CSS | 4, 5 |
 | 7 | On-demand branded PDFs from `brand_assets`, served signed | 5 |
 | 8 | Two-way data connector, replacing today's read-only pull | 3 |
-| 9 | Per-site health reporting into OMI | 3, 8 |
+| 9 | Per-site health reporting into Corbel | 3, 8 |
 | 10 | Ad optimisation loop actuating on Meta | Meta App Review, plus real conversion data from 1 |
 
 Step 3's brand CSS layer is mostly a port: `nvelope_studio_typography_head()`
@@ -324,7 +324,7 @@ which is why `data-asset-gated="{{…}}"` renders as literal text on every card.
 |---|---|
 | `dev/nvelope-theme/` | The child theme as of 23 Nov 2026. A snapshot and a specification, not the thing to keep editing |
 | `dev/oc-forms/` | October Forms, including `class-ocf-endings.php` |
-| `docs/oc-forms/API.md` | The read-only API OMI consumes, including `outcome` |
+| `docs/oc-forms/API.md` | The read-only API Corbel consumes, including `outcome` |
 | `docs/nvelope/platform-audit-2026-11-21.md` | The full admin audit. Accurate except where section 4 above corrects it |
 | `docs/nvelope/platform-audit-brief.md` | The brief that produced it, for re-running |
 | `dev/platform/backend/src/services/wpPluginPackage.js` | Plugin registry and zip builder |

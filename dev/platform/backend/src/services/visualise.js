@@ -6,7 +6,7 @@
 // Storage mirrors brandAssets: image/mask files on local disk per client
 // (uploads/<client_id>/visualise/), served through an authed route; rows hold
 // the served URL. Generated images are downloaded from fal and stored locally
-// (fal URLs are ephemeral). See docs/omi/visualise-studio.md.
+// (fal URLs are ephemeral). See docs/corbel/visualise-studio.md.
 
 const fs = require('fs');
 const path = require('path');

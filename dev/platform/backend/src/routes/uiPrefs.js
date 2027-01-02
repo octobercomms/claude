@@ -42,7 +42,13 @@ async function readCompany() {
 
 async function readUser(userId) {
   try {
-    const { rows } = await db.query('SELECT ui_prefs FROM users WHERE id = $1', [userId]);
+    // identityQuery, not query. A person's own type scale is a property of
+    // their account, not of a tenant's data, and `users` is tenant-scoped: read
+    // through the ordinary connection while a platform admin is acting as a
+    // licensee, this matches 0 rows and their own preferences disappear.
+    // Measured as a plain role on 2 Jan 2027: 1 row at home, 0 while acting as.
+    // Keyed on the authenticated user's own id, so it reads exactly one row.
+    const { rows } = await db.identityQuery('SELECT ui_prefs FROM users WHERE id = $1', [userId]);
     if (!rows.length) return {};
     const prefs = rows[0].ui_prefs || {};
     return typeScale.sanitise(prefs.type_scale || {}).values;
@@ -74,7 +80,10 @@ router.put('/type-scale/me', async (req, res) => {
     // Replace rather than merge: the editor sends every token it is overriding,
     // so a token missing from the payload is one the user has just reset. A
     // merge would make a reset impossible without a second endpoint.
-    await db.query(
+    // Same reason as readUser, and worse: through the ordinary connection this
+    // UPDATE matches 0 rows while acting as, so the save reports success and
+    // changes nothing.
+    await db.identityQuery(
       `UPDATE users
           SET ui_prefs = COALESCE(ui_prefs, '{}'::jsonb) || jsonb_build_object('type_scale', $2::jsonb)
         WHERE id = $1`,

@@ -7,7 +7,7 @@
     "containerId": "0000000000",
     "containerVersionId": "1",
     "name": "October MI v1",
-    "description": "October Marketing Intelligence GTM container template. Parameterise client IDs via the User-Defined constant variables after import.",
+    "description": "Corbel GTM container template. Parameterise client IDs via the User-Defined constant variables after import.",
     "container": {
       "path": "accounts/0000000000/containers/0000000000",
       "accountId": "0000000000",
@@ -990,7 +990,7 @@
           {
             "type": "TEMPLATE",
             "key": "url",
-            "value": "https://platform.octobercomms.com/api/mi-pixel?client_id={{OMI Client ID}}&event=page_view&page_url={{Page URL}}&page_path={{Page Path}}&referrer={{Referrer}}&cb={{Random Number}}"
+            "value": "https://platform.octobercomms.com/api/mi-pixel?client_id={{Corbel Client ID}}&event=page_view&page_url={{Page URL}}&page_path={{Page Path}}&referrer={{Referrer}}&cb={{Random Number}}"
           },
           {
             "type": "BOOLEAN",
@@ -1017,7 +1017,7 @@
           {
             "type": "TEMPLATE",
             "key": "url",
-            "value": "https://platform.octobercomms.com/api/mi-pixel?client_id={{OMI Client ID}}&event=purchase&page_url={{Page URL}}&value={{DLV - ecommerce.value}}&currency={{DLV - ecommerce.currency}}&transaction_id={{DLV - ecommerce.transaction_id}}&cb={{Random Number}}"
+            "value": "https://platform.octobercomms.com/api/mi-pixel?client_id={{Corbel Client ID}}&event=purchase&page_url={{Page URL}}&value={{DLV - ecommerce.value}}&currency={{DLV - ecommerce.currency}}&transaction_id={{DLV - ecommerce.transaction_id}}&cb={{Random Number}}"
           },
           {
             "type": "BOOLEAN",
@@ -1277,7 +1277,7 @@
         "accountId": "0000000000",
         "containerId": "0000000000",
         "variableId": "34",
-        "name": "OMI Client ID",
+        "name": "Corbel Client ID",
         "type": "c",
         "parameter": [
           {

@@ -287,7 +287,7 @@ async function alertAM({ clientName, contactName, outlet, score, reason }) {
 
 // Surface the warm journalist on the CLIENT's dashboard coverage/PR area, so the
 // client immediately sees "these contacts are interested". Wired to the real
-// coverage mechanism (see mapping in docs/platform/press-outreach) — the warm
+// coverage mechanism (see mapping in docs/corbel/press-outreach) — the warm
 // flag on outreach_contact_clients (warm_at/warm_reason) is already set above, so
 // the client-facing view reads from there; this hook is where an explicit
 // coverage-list row is created if the coverage model needs one.

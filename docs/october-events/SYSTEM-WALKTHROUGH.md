@@ -51,7 +51,7 @@ front-ends read and write it; neither stores its own copy.
 ## 2. Surface A — wp-admin (the October Events plugin)
 
 One top-level menu (named after the site's brand, e.g. "Atlanta Design Festival"),
-with these screens. Each gets the OMI admin styling and a "what you can do here"
+with these screens. Each gets the Corbel admin styling and a "what you can do here"
 bento at the top.
 
 | # | Menu item | Slug | What it does |

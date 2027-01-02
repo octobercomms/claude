@@ -1,7 +1,7 @@
 // Tender Agent — admin API (Phase 1: ingest). Org-level, so it is agency-staff
 // only (the read-only `client` role is blocked). Lists sources and ingested
 // notices and runs the ingest on demand. Scoring, briefs and the digest arrive
-// in later phases — see docs/platform/tender-agent/STACK.md.
+// in later phases — see docs/corbel/tender-agent/STACK.md.
 
 const express = require('express');
 const path = require('path');

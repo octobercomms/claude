@@ -1,8 +1,8 @@
-# Brief for the OMI agent — build the platform side of the plugin connection
+# Brief for the Corbel agent — build the platform side of the plugin connection
 
-**You are working in `dev/platform` (the OMI backend).** A client-side WordPress plugin —
+**You are working in `dev/platform` (the Corbel backend).** A client-side WordPress plugin —
 **October Marketing Platform** (`dev/october-mi-wp`) — has been built to run a Claude-powered
-blog engine on client sites, standalone *or* connected to OMI. The plugin half of "connected"
+blog engine on client sites, standalone *or* connected to Corbel. The plugin half of "connected"
 mode is done. This brief is the **platform side** you need to build so managed keys, the
 remote kill-switch, and (later) research enrichment work end to end.
 
@@ -15,7 +15,7 @@ remote kill-switch, and (later) research enrichment work end to end.
   connector (`connectors/wordpressPlugin.js`).
 - **Signature contract** (already enforced on every non-pair wp-connect route): the plugin sends
   `X-Signature` = hex **HMAC-SHA256 of the exact raw JSON body**, keyed with the site's
-  `refresh_secret`; plus `X-Timestamp` (Unix seconds, ±5 min replay window) and `X-OMI-Client`
+  `refresh_secret`; plus `X-Timestamp` (Unix seconds, ±5 min replay window) and `X-Corbel-Client`
   (the `client_id`). Reuse this verification for the new routes.
 - The plugin's outbound envelope wraps every payload as
   `{ client_id, site_url, sent_at, ...payload }`.
@@ -28,7 +28,7 @@ remote kill-switch, and (later) research enrichment work end to end.
 ## 2. Build: `POST /api/wp-connect/generate` (the managed-key proxy)
 
 This is why the plugin never holds a managed key: in managed mode it sends the model request
-here and OMI performs the call with the platform-held Anthropic key.
+here and Corbel performs the call with the platform-held Anthropic key.
 
 - **Auth:** verify the HMAC signature + timestamp exactly like the other wp-connect routes.
   Look up the `wordpress_plugin` connector by `client_id`; reject if it is missing, `revoked`,
@@ -93,9 +93,9 @@ here and OMI performs the call with the platform-held Anthropic key.
 ## 3. Build: dashboard "Disconnect / revoke site" (the kill-switch)
 
 The scenario: a client locks October out of their WordPress admin but the plugin is still
-installed and using a **managed** key. October must be able to cut them off from the OMI side.
+installed and using a **managed** key. October must be able to cut them off from the Corbel side.
 
-- Add a control in the OMI dashboard (client → connectors → `wordpress_plugin`) that:
+- Add a control in the Corbel dashboard (client → connectors → `wordpress_plugin`) that:
   1. Sets the connector `status = 'revoked'`, and
   2. **Rotates/destroys the `refresh_secret`** for that site.
 - Effect: from that moment, every signed call from the site — event pushes, `generate`, and
@@ -126,7 +126,7 @@ generate the post's hero. The platform generates via its own image provider (**f
 
 ## 4. Build later (optional now): enrichment endpoints
 
-In connected mode the plugin can offload the heavy, paid, infra-bound research to OMI instead of
+In connected mode the plugin can offload the heavy, paid, infra-bound research to Corbel instead of
 each client site needing its own API keys.
 
 - Suggested: `POST /api/wp-connect/enrich` (same HMAC auth) with

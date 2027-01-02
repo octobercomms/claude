@@ -1,5 +1,5 @@
 // Best-effort fetch of a Loom video from its public share URL, for one-time
-// migration into the in-OMI recorder. Loom has no official list/download API,
+// migration into the in-Corbel recorder. Loom has no official list/download API,
 // so we try two methods, most-reliable first:
 //   1. yt-dlp — a maintained Loom extractor (the platform already uses yt-dlp on
 //      the worker). Handles Loom's endpoint quirks far better than a hand-rolled
@@ -7,7 +7,7 @@
 //   2. Loom's (undocumented) transcoded-url endpoint — a fallback that only
 //      works when the video has downloads enabled.
 // Either way, a per-link failure surfaces the real reason so the caller can fall
-// back to a manual file upload. See docs/omi/loom-replacement-plan.md.
+// back to a manual file upload. See docs/corbel/loom-replacement-plan.md.
 
 const axios = require('axios');
 const { spawn } = require('child_process');

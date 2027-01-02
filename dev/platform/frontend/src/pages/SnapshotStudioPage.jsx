@@ -412,7 +412,7 @@ function SendCard({ lead, onLead, hasDraft }) {
   );
 }
 
-// Sales pipeline controls (docs/omi/sales-pipeline.md): who, how they found
+// Sales pipeline controls (docs/corbel/sales-pipeline.md): who, how they found
 // us, the call and its brief, the call notes, then the proposal.
 function PipelineCard({ lead, onLead, patch }) {
   const toast = useToast();

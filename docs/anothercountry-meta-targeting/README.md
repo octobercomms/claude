@@ -132,9 +132,9 @@ The framing around "Andromeda" is real. Meta's algorithm shift has made broad Ad
 
 <!-- ─────────────────────────────────────────────────────────────────────── -->
 
-## OMI editor's note — corrections & how this is wired into the platform
+## Corbel editor's note — corrections & how this is wired into the platform
 
-_Added by the October team when this brief was folded into OMI. The client-facing
+_Added by the October team when this brief was folded into Corbel. The client-facing
 guidance above is preserved verbatim; the notes below are the operational version
 we actually run on._
 
@@ -155,7 +155,7 @@ blind — but once a value-based lookalike seed exists, feeding that lookalike *
 an Advantage+ Shopping campaign is often better than a manual ad set. It's "pause
 until you have a seed", not "never use ASC again".
 
-**Where this lives in OMI:**
+**Where this lives in Corbel:**
 
 - **Strategist** — the methodology is distilled into the `meta-audiences` playbook
   fragment (`dev/platform/backend/src/data/marketingPlaybooks/meta-audiences.md`)

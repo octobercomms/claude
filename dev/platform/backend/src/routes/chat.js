@@ -141,7 +141,7 @@ const TOOLS = [
 // Each PESO pillar Overview (Paid, Earned, Shared, Owned) fronts a chat that
 // runs this same agent with a pillar persona: the base read tools above, plus a
 // grounding tool that pulls the pillar's live overview, plus ONE "make it"
-// action that produces and PERSISTS a real deliverable inside OMI. Everything
+// action that produces and PERSISTS a real deliverable inside Corbel. Everything
 // here is internal/reversible — the agent never sends an email, publishes to a
 // live site, or schedules to a live account (enforced by the pillar prompt and
 // by only wiring internal service calls).
@@ -828,7 +828,7 @@ async function toolGetPillarOverview(clientId, pillar, { days } = {}) {
 }
 
 // Run a pillar's flagship "make it" action. Every branch calls an internal
-// service that persists a draft/batch inside OMI (or, for Earned, returns a
+// service that persists a draft/batch inside Corbel (or, for Earned, returns a
 // ranked target list) — nothing here sends, publishes, or schedules anything.
 async function toolGeneratePillarDeliverable(pillar, clientId, input = {}) {
   try {
@@ -931,7 +931,7 @@ British English. Commercially minded. When you use tools, briefly mention what y
 // The PESO pillar personas — the same tool-using agent, scoped to one pillar and
 // pointed at doing the work: it grounds itself in the pillar's live overview,
 // pulls data with the read tools, and uses its single action tool to actually
-// make + save a deliverable inside OMI. The hard boundary keeps every
+// make + save a deliverable inside Corbel. The hard boundary keeps every
 // outward-facing / irreversible step (send, publish, go-live) with the account
 // manager — the agent prepares, the AM presses the button.
 const PILLAR_META = {
@@ -947,9 +947,9 @@ function buildPillarSystemPrompt(pillar, client, connectorList) {
 
 You are here to DO the work, not just describe it. Start by pulling the live picture with get_pillar_overview, and use your other tools (live connector data, SEO rankings, CRO/funnel findings, anomalies, reports, the context log) proactively so everything you say is grounded in real numbers, not guesses.
 
-You can make things: ${m.make}. When the account manager asks you to produce something, use your action tool to actually create it — it saves into OMI, ready for them to review — then tell them what you made and where to find it. You can also draft copy, plans and analysis directly in your reply, which the AM can download as a PDF or Word document (or prefix a request with /report for a formatted one).
+You can make things: ${m.make}. When the account manager asks you to produce something, use your action tool to actually create it — it saves into Corbel, ready for them to review — then tell them what you made and where to find it. You can also draft copy, plans and analysis directly in your reply, which the AM can download as a PDF or Word document (or prefix a request with /report for a formatted one).
 
-Hard boundary — you never take irreversible or outward-facing actions. Do not ${m.avoid}. Anything that leaves OMI or goes live is the account manager's decision: prepare the draft, then tell them exactly which button to press. Never invent figures, client facts or results — if you don't have the data, say so plainly.
+Hard boundary — you never take irreversible or outward-facing actions. Do not ${m.avoid}. Anything that leaves Corbel or goes live is the account manager's decision: prepare the draft, then tell them exactly which button to press. Never invent figures, client facts or results — if you don't have the data, say so plainly.
 
 Connected data sources: ${connectorList}
 Client: ${client.name} | Domain: ${client.domain || 'not set'} | Monthly focus: ${client.monthly_focus || 'not set'}

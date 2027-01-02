@@ -4,7 +4,7 @@
 // Owned → Email as a distinct tab (logically separate from the owned-list cold
 // email suite; different reputation, compliance basis, sending identity).
 //
-// Talks to /api/prospecting/*. See docs/platform/outreach/PLAN.md.
+// Talks to /api/prospecting/*. See docs/corbel/outreach/PLAN.md.
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { api } from '../utils/api';

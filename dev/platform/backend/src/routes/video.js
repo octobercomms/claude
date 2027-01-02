@@ -1,6 +1,6 @@
 // Video Studio routes (platform side, slice 1). Create projects, take clip
 // uploads, enqueue a pipeline run, poll status. The dedicated worker drains the
-// queue (videoProjects worker contract). See docs/omi/video-autoedit-plan.md.
+// queue (videoProjects worker contract). See docs/corbel/video-autoedit-plan.md.
 
 const express = require('express');
 const path = require('path');

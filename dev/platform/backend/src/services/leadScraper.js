@@ -6,7 +6,7 @@
 //
 // This is the "free first pass": no per-lookup cost, built on infra the
 // platform already runs. Paid finders stay as the fallback for email-pattern
-// guessing where nothing is on the page. See docs/omi/lead-scraper-plan.md.
+// guessing where nothing is on the page. See docs/corbel/lead-scraper-plan.md.
 //
 // Slice 1: a single URL. Multi-page crawl + ICP/Serper discovery + run history
 // land in later slices.

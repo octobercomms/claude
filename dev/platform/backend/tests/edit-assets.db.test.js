@@ -2,7 +2,7 @@
  * An edit that finishes rendering lands in the client's asset library.
  *
  * Not in CI: the runner has no Postgres, and a test that SKIPs is a test that
- * is not running. Run it locally per docs/omi/agent-guide.md §3:
+ * is not running. Run it locally per docs/corbel/agent-guide.md §3:
  *
  *   DB_HOST=localhost DB_NAME=omi DB_USER=omi DB_PASSWORD=omi \
  *     node tests/edit-assets.db.test.js

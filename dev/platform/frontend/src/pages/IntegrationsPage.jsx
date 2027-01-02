@@ -53,11 +53,11 @@ const SECTIONS = [
     title: 'WordPress / WooCommerce plugin',
     summary: 'Install the plugin, paste a pairing token — data flows out to us.',
     body: [
-      'For WooCommerce/WordPress clients, the **October Marketing Intelligence** plugin replaces fragile REST polling: the site pushes orders, customers, products, inventory, content and SEO scores out to the platform (and can receive draft posts back).',
+      'For WooCommerce/WordPress clients, the **Corbel** plugin replaces fragile REST polling: the site pushes orders, customers, products, inventory, content and SEO scores out to the platform (and can receive draft posts back).',
       '**Get the file:** use **Download WordPress plugin** in the Tools panel above (served straight from the platform).',
       '**Install (on the client\'s WordPress):** Plugins → Add New → Upload Plugin → choose the ZIP → Activate.',
       '**Updates are automatic:** the plugin updates itself from the platform — no token, no re-upload. When a new version is deployed here, paired sites pick it up on the WordPress Updates screen and install it on schedule.',
-      '**Pair it:** in WP admin go to **Tools → October Marketing Intelligence**, paste a **pairing token**, and click Connect. Generate the token below (Tools panel → pick the client → WordPress).',
+      '**Pair it:** in WP admin go to **Tools → Corbel**, paste a **pairing token**, and click Connect. Generate the token below (Tools panel → pick the client → WordPress).',
       '**Verify:** the plugin\'s admin screen shows "Connected to [client name]", last sync, and a count of events pushed. The connector also appears on the client\'s Connectors tab.',
       'Publishing back: the Organic → Publish step can push drafts straight into the client\'s WordPress through the plugin (bypassing the WAF). Pick the plugin connector as the WordPress target.',
     ],
@@ -67,7 +67,7 @@ const SECTIONS = [
     title: 'Shopify app',
     summary: 'Install from the App Store, pair with a token — webhooks flow in.',
     body: [
-      'For Shopify clients, the **October Marketing Intelligence** app syncs orders, customers, products, inventory, themes and abandoned checkouts in real time via webhooks, and handles the mandatory GDPR webhooks.',
+      'For Shopify clients, the **Corbel** app syncs orders, customers, products, inventory, themes and abandoned checkouts in real time via webhooks, and handles the mandatory GDPR webhooks.',
       '**Get the app:** the public **App Store listing is pending review**. Until it\'s live, install via the Partner dashboard preview link (ask the admin). The app code lives in `dev/october-mi-shopify/` for reference.',
       '**Pair it:** after install, the app\'s embedded admin asks for a **pairing token**. Generate one below (Tools panel → pick the client → Shopify) and paste it in. The admin then shows "Connected to [client name]".',
       '**Verify:** the connector appears on the client\'s Connectors tab and starts receiving order/customer/product events.',
@@ -76,7 +76,7 @@ const SECTIONS = [
   {
     id: 'gtm',
     title: 'Google Tag Manager container',
-    summary: 'One import sets up GA4, Meta, TikTok, LinkedIn + the OMI pixel.',
+    summary: 'One import sets up GA4, Meta, TikTok, LinkedIn + the Corbel pixel.',
     body: [
       'A pre-built GTM container with GA4 enhanced-ecommerce events, Meta Pixel, TikTok Pixel, LinkedIn Insight Tag and the October MI tracking pixel — all parameterised so the same file works for every client.',
       '**Get the file:** use **Download GTM container** in the Tools panel below (`october-mi-v1.json`).',
@@ -196,7 +196,7 @@ function IntegrationTools() {
         {token && (
           <div style={{ marginTop: 'var(--s3)', padding: 'var(--s3) var(--s4)', background: 'var(--surface-raised)', border: 'var(--border-w) solid var(--card-border)', borderRadius: 'var(--r-sm)' }}>
             <div className="body-sm text-muted" style={{ marginBottom: 'var(--s2)' }}>
-              {token.surface === 'shopify' ? 'Shopify' : 'WordPress'} pairing token for <strong>{clientName}</strong> — single use, valid {token.days || 7} days. Paste it into the {token.surface === 'shopify' ? 'app’s embedded admin' : 'plugin’s Tools → October Marketing Intelligence screen'}.
+              {token.surface === 'shopify' ? 'Shopify' : 'WordPress'} pairing token for <strong>{clientName}</strong> — single use, valid {token.days || 7} days. Paste it into the {token.surface === 'shopify' ? 'app’s embedded admin' : 'plugin’s Tools → Corbel screen'}.
             </div>
             <div style={{ display: 'flex', gap: 'var(--s2)' }}>
               <input className="input" readOnly value={token.value} onFocus={e => e.target.select()} style={{ fontFamily: 'monospace' }} />

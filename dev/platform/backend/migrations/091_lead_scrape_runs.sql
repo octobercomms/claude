@@ -1,6 +1,6 @@
 -- Lead-scraper run history — backs the async ICP scrape (slice 3): describe an
 -- audience, Serper finds candidate sites, the scraper crawls each and the
--- contacts accumulate into one run the UI polls. See docs/omi/lead-scraper-plan.md.
+-- contacts accumulate into one run the UI polls. See docs/corbel/lead-scraper-plan.md.
 
 CREATE TABLE IF NOT EXISTS lead_scrape_runs (
   id          SERIAL PRIMARY KEY,

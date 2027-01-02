@@ -1,4 +1,4 @@
-# Shopify App Store listing copy — October Marketing Intelligence
+# Shopify App Store listing copy — Corbel
 
 Copy-paste-ready content for each field in the Partner dashboard listing form. Tweak the voice if anything reads wrong, then ping me to commit the final version.
 
@@ -6,7 +6,7 @@ Copy-paste-ready content for each field in the Partner dashboard listing form. T
 
 ## App name
 
-**October Marketing Intelligence**
+**Corbel**
 
 (Fixed — must match the app's registered name.)
 
@@ -20,7 +20,7 @@ Copy-paste-ready content for each field in the Partner dashboard listing form. T
 
 ### Alternative taglines to consider
 
-- _"Real-time Shopify sync for agencies using October Marketing Intelligence."_ (78 chars)
+- _"Real-time Shopify sync for agencies using Corbel."_ (78 chars)
 - _"Connect your store to your agency's marketing dashboard."_ (56 chars)
 - _"Read-only data sync for your marketing agency."_ (47 chars)
 
@@ -40,7 +40,7 @@ Use this in the **About this app** section.
 
 > ### Built for agency-managed Shopify stores
 >
-> If your marketing is run by an agency using the **October Marketing Intelligence** platform, this app keeps their dashboards and reports in sync with everything happening in your store — orders, customers, products, inventory, themes, and abandoned checkouts — in real time.
+> If your marketing is run by an agency using the **Corbel** platform, this app keeps their dashboards and reports in sync with everything happening in your store — orders, customers, products, inventory, themes, and abandoned checkouts — in real time.
 >
 > One install, one pairing token from your agency, and the connection runs in the background. No spreadsheets to send. No screenshots. No "can you grab last week's numbers?" emails.
 >
@@ -53,7 +53,7 @@ Use this in the **About this app** section.
 > - **Themes** — when you publish a redesign or A/B test
 > - **Abandoned checkouts** — captured for remarketing automation
 >
-> ### What October Marketing Intelligence does with it
+> ### What Corbel does with it
 >
 > Your agency uses this live feed to:
 >
@@ -68,13 +68,13 @@ Use this in the **About this app** section.
 >
 > ### Where your data lives
 >
-> All forwarded data is stored on October Marketing Intelligence infrastructure in the United Kingdom (London, AWS eu-west-2). Encrypted in transit with TLS and at rest with AES-256. We're GDPR-compliant and handle Shopify's mandatory data-request, customer-redact and shop-redact webhooks automatically.
+> All forwarded data is stored on Corbel infrastructure in the United Kingdom (London, AWS eu-west-2). Encrypted in transit with TLS and at rest with AES-256. We're GDPR-compliant and handle Shopify's mandatory data-request, customer-redact and shop-redact webhooks automatically.
 >
 > Your data is **never sold**, **never shared with third parties** outside this flow, and **never used to train AI models**.
 >
 > ### Pricing
 >
-> Free. The app is a connector for the October Marketing Intelligence platform — your agency holds the subscription, you get the integration at no cost.
+> Free. The app is a connector for the Corbel platform — your agency holds the subscription, you get the integration at no cost.
 >
 > ### Need help?
 >
@@ -90,7 +90,7 @@ Use this in the **About this app** section.
 
 ## Pricing details
 
-Free for merchants. The app is a connector for the October Marketing Intelligence platform; the platform subscription is held by the marketing agency you work with.
+Free for merchants. The app is a connector for the Corbel platform; the platform subscription is held by the marketing agency you work with.
 
 ---
 
@@ -143,9 +143,9 @@ Suggested primary + secondary:
 
 For when you publish `octobercomms.com/support/shopify`. Roughly 150 words.
 
-> # October Marketing Intelligence — Shopify support
+> # Corbel — Shopify support
 >
-> The October Marketing Intelligence Shopify app keeps your store data in sync with your marketing agency's reporting dashboard. If something's not working, this page is the fastest way to get it fixed.
+> The Corbel Shopify app keeps your store data in sync with your marketing agency's reporting dashboard. If something's not working, this page is the fastest way to get it fixed.
 >
 > ### Common questions
 >

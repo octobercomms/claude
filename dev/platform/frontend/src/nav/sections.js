@@ -60,6 +60,11 @@
 
 // `ctx` is { readOnly, canVisualise }.
 const agencyOnly = (ctx) => !ctx.readOnly;
+// Stricter than agencyOnly: the rail gates these on admin, and until the
+// routes behind them scope by user_clients a viewer who found the screen could
+// read every client's matches, not only their own. So all three nav surfaces
+// say admin, rather than two saying one thing and the rail another.
+const adminOnly = (ctx) => !!ctx.admin;
 
 // The one place the viewer is turned into a ctx.
 //
@@ -80,7 +85,18 @@ const agencyOnly = (ctx) => !ctx.readOnly;
 // same thing, so the two cannot drift apart again in silence.
 export function navCtx(user) {
   const readOnly = user?.role === 'client';
-  return { readOnly, canVisualise: !readOnly || !!user?.can_use_visualise };
+  return {
+    readOnly,
+    canVisualise: !readOnly || !!user?.can_use_visualise,
+    // Admin, for the rows the rail already gates on it. Before this, the rail
+    // checked role === 'admin' while these rows checked agencyOnly, so a
+    // VIEWER got the section in the panel and in search and no rail entry: a
+    // working screen they could not find again. The same failure this file's
+    // header warns about, from the third direction.
+    admin: user?.role === 'admin',
+    // The tenant's switched-on features, so every nav surface reads one list.
+    features: user?.features || [],
+  };
 }
 
 export const SECTIONS = {
@@ -406,7 +422,7 @@ export const SECTIONS = {
       // Make holds the four screens that originate something. Studio is first
       // and is named for what it is, because the row that is the video editor
       // spent a week labelled "Video" in a list of five equals, which is how
-      // the agreed studio consolidation (docs/omi/briefs/produce-studio.md)
+      // the agreed studio consolidation (docs/corbel/briefs/produce-studio.md)
       // came to be read as six co-equal doors. Transcribe and Audio are not
       // in that list: both operate on a file that already exists, which is
       // Media's job, and the per-clip versions of both already live inside
@@ -657,12 +673,12 @@ export const SECTIONS = {
     defaultTab: 'radar',
     groups: [
       { heading: null, rows: [
-        { tab: 'radar', label: 'Radar', keywords: ['awards', 'open call', 'deadline', 'riba', 'competition'], when: agencyOnly },
-        { tab: 'week',  label: 'This week', slug: 'this-week', keywords: ['digest', 'monday'], when: agencyOnly },
+        { tab: 'radar', label: 'Radar', keywords: ['awards', 'open call', 'deadline', 'riba', 'competition'], when: adminOnly },
+        { tab: 'week',  label: 'This week', slug: 'this-week', keywords: ['digest', 'monday'], when: adminOnly },
       ] },
       { heading: 'Coverage', rows: [
-        { tab: 'clients', label: 'Clients & owners', keywords: ['profile', 'owner', 'eligibility'], when: agencyOnly },
-        { tab: 'sources', label: 'Sources', keywords: ['feed', 'robots', 'poll'], when: agencyOnly },
+        { tab: 'clients', label: 'Clients & owners', keywords: ['profile', 'owner', 'eligibility'], when: adminOnly },
+        { tab: 'sources', label: 'Sources', keywords: ['feed', 'robots', 'poll'], when: adminOnly },
       ] },
     ],
   },
@@ -677,9 +693,11 @@ export const SECTIONS = {
     defaultTab: 'burn',
     groups: [
       { heading: null, rows: [
-        { tab: 'burn',      label: 'Retainer burn' },
+        // Both are requireAdmin server-side (routes/time.js), so a viewer
+        // offered them lands on a 403. Log time is theirs.
+        { tab: 'burn',      label: 'Retainer burn', when: adminOnly },
         { tab: 'log',       label: 'Log time' },
-        { tab: 'retainers', label: 'Retainers' },
+        { tab: 'retainers', label: 'Retainers', when: adminOnly },
       ] },
     ],
   },
@@ -687,6 +705,12 @@ export const SECTIONS = {
     key: 'accounts',
     leaf: 'accounts',
     title: 'Accounts',
+    // Switched off for every tenant (backend/src/features.js). Declared on the
+    // section so the one flag reaches the nav, the mobile nav, the section
+    // panel and global search together: Daniel asked for no evidence on the
+    // front end, and a searchable screen for a section with no menu entry is
+    // exactly the trace that gets missed.
+    feature: 'accounts',
     scope: 'global',
     base: () => '/accounts',
     defaultTab: 'reconcile',
@@ -702,7 +726,7 @@ export const SECTIONS = {
         { tab: 'deadlines',  label: 'Deadlines' },
         { tab: 'vat',        label: 'VAT' },
       ] },
-      // "Automation" named a promise OMI no longer keeps. The extension is
+      // "Automation" named a promise Corbel no longer keeps. The extension is
       // what helps at the moment of reconciliation, so the group says so.
       { heading: 'Reconciling in Xero', rows: [
         { tab: 'extension',  label: 'Extension' },
@@ -761,6 +785,25 @@ export function visibleGroups(section, ctx) {
   return section.groups
     .map(g => ({ ...g, rows: g.rows.filter(r => !r.when || r.when(ctx)) }))
     .filter(g => g.rows.length > 0);
+}
+
+// The tab a section opens on FOR THIS PERSON.
+//
+// `defaultTab` names the row worth landing on, which is a judgement about the
+// section and not about who is looking at it. When that row is gated and the
+// viewer does not have it, landing there gives them a screen the API refuses.
+// Time was the live case: Retainer burn is the default and is requireAdmin
+// server-side, so a viewer clicking Time got a card stuck on "Loading…" and an
+// error toast, which is the silent blank page this codebase keeps shipping.
+//
+// So the default is a preference, and the first row they can actually see is
+// the fallback. Returns undefined only for a section with no visible rows at
+// all, which is a section they should not have reached.
+export function defaultTabFor(section, ctx) {
+  if (!section) return undefined;
+  const rows = visibleGroups(section, ctx || {}).flatMap(g => g.rows);
+  if (rows.some(r => r.tab === section.defaultTab)) return section.defaultTab;
+  return rows.length ? rows[0].tab : undefined;
 }
 
 // The same list, minus the rows a phone cannot operate. Separate from
@@ -850,6 +893,11 @@ export function tabsOf(section) {
 export function allScreens(ctx = {}) {
   const out = [];
   for (const section of Object.values(SECTIONS)) {
+    // A section gated on a feature the tenant does not have contributes no
+    // searchable screens. ctx.features is the enabled list from /api/auth/me;
+    // absent, it reads as empty, so a gated section stays out while that
+    // request is in flight rather than flashing into the results.
+    if (section.feature && !(ctx.features || []).includes(section.feature)) continue;
     for (const group of visibleGroups(section, ctx)) {
       for (const row of group.rows) {
         out.push({

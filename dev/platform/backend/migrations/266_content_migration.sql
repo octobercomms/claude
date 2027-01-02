@@ -4,7 +4,7 @@
 -- plan, which is the point: some of the thousand already exist in worse form,
 -- and the old posts hold the real numbers the new ones need.
 --
--- The decision needs two facts about every URL and OMI only had one. It could
+-- The decision needs two facts about every URL and Corbel only had one. It could
 -- already tell which pages are THIN, via content_audits. It could not tell
 -- which are quietly EARNING, because Search Console was pulled for reporting
 -- and never stored per page. Those are different questions and only one of
@@ -35,8 +35,8 @@ CREATE INDEX IF NOT EXISTS idx_gsc_page_stats_client
 
 -- Old URL to new URL, and what to do with it.
 --
--- Recorded rather than applied: OMI does not own the client's redirects, and
--- the output is a list somebody puts into the site. A redirect OMI thought it
+-- Recorded rather than applied: Corbel does not own the client's redirects, and
+-- the output is a list somebody puts into the site. A redirect Corbel thought it
 -- had made and had not is worse than no redirect at all.
 CREATE TABLE IF NOT EXISTS content_redirects (
   id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

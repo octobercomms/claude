@@ -86,8 +86,17 @@ for (const k of ['PIPELINE_FROM', 'PIPELINE_REPLY_TO']) {
 
 // And the runtime half: the endpoint must report what it ignored, so a key
 // that slips past this test still fails loudly rather than silently.
+// The response shape, not its field order. This used to anchor on `ignored`
+// being the LAST key in the json call, so adding a field after it failed a
+// test about something else entirely.
 check('the save endpoint reports ignored keys',
-  /const ignored = Object\.keys\(req\.body/.test(route) && /ignored,?\s*\}\)/.test(route));
+  /const ignored = Object\.keys\(req\.body/.test(route) && /res\.json\(\{[^}]*\bignored\b/.test(route));
+
+// Same class of silent failure, added with per-tenant settings: a tenant key
+// sent by a request that carries no organisation cannot be saved, and saying
+// nothing would report Saved over a value that went nowhere.
+check('and reports tenant keys it could not place',
+  /noTenant\.push\(key\)/.test(route) && /res\.json\(\{[^}]*\bnoTenant\b/.test(route));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

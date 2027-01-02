@@ -2,7 +2,7 @@
 //
 // It used to be three copies of `window.location.href = '/login'`, one per
 // transport (fetch, XHR upload, download). On 1 November one of them locked
-// OMI's login screen into a reload loop: FeatureCostProvider sits above the
+// Corbel's login screen into a reload loop: FeatureCostProvider sits above the
 // router, so it mounts on every page including /login, and it asked an
 // admin-only endpoint for what each AI feature costs. Signed out, that
 // answers 401. The 401 branch navigated to /login. The app remounted, the

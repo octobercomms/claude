@@ -209,7 +209,7 @@ export default function CompositionEditorPage({
    * IT IS NOW THE ADDRESS. It comes from `?open=` in the URL rather than from
    * component state in the tab above, so a reel can be linked, pasted into a
    * message and reached with Back — which is what every other record type in
-   * OMI already gets from `useOpenState`. The composition was the only one
+   * Corbel already gets from `useOpenState`. The composition was the only one
    * without it, and that, rather than its styling, was what made the
    * composition `<select>` load-bearing: it was a navigation system standing
    * in for a URL nobody had written.

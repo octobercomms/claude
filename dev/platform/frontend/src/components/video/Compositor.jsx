@@ -547,7 +547,7 @@ const Compositor = React.forwardRef(function Compositor({
         el.load();
       }
       if (el.__omiSource) { try { el.__omiSource.disconnect(); } catch {} }
-      if (el.__omiGain) { try { el.__omiGain.disconnect(); } catch {} }
+      if (el.__corbelGain) { try { el.__corbelGain.disconnect(); } catch {} }
     }
     m.current.elements.clear();
   }, []);
@@ -564,7 +564,7 @@ const Compositor = React.forwardRef(function Compositor({
         el.load();
       }
       if (el.__omiSource) { try { el.__omiSource.disconnect(); } catch {} }
-      if (el.__omiGain) { try { el.__omiGain.disconnect(); } catch {} }
+      if (el.__corbelGain) { try { el.__corbelGain.disconnect(); } catch {} }
       st.elements.delete(sourceId);
     }
   }, [composition?.sources]);

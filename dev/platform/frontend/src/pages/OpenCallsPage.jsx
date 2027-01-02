@@ -32,7 +32,7 @@ import ListDetail from '../components/shells/ListDetail';
 //      set" is a link to the form that sets one.
 //
 // Keyboard: j/k to move, Enter to open, e to mark entering, d to decline, u to
-// undo, ? for the list. Copied from VideoBatchReviewPage, which is OMI's other
+// undo, ? for the list. Copied from VideoBatchReviewPage, which is Corbel's other
 // twenty-at-a-time triage screen and had keys before this one did. Two triage
 // screens in one app with different keys is worse than either choice.
 export default function OpenCallsPage() {
@@ -262,9 +262,9 @@ function Radar() {
     return [...by.values()];
   }, [rows]);
 
-  // Needs a person: OMI could not read a deadline, or has not read the page at
+  // Needs a person: Corbel could not read a deadline, or has not read the page at
   // all. The unextracted case used to be in no filter but "Everything", so the
-  // item OMI understood least was the one it hid best.
+  // item Corbel understood least was the one it hid best.
   const needsPerson = (g) => !g.extracted_at || g.needs_manual_check || (!g.deadline && !!g.extracted_at);
 
   // Counted in the unit each filter selects in, which is the only way a chip
@@ -474,7 +474,7 @@ function Radar() {
 
       {/* The long tail as one quiet line rather than a dropdown called More.
           Six filters behind an unlabelled select is where features go to die,
-          and one of them was the only route to an item OMI had not read. */}
+          and one of them was the only route to an item Corbel had not read. */}
       <p style={{ margin: 0, fontSize: 'var(--fs-caption)', color: 'var(--text-subtle)', display: 'flex', gap: 'var(--s2)', flexWrap: 'wrap', alignItems: 'baseline' }}>
         <span>Also:</span>
         {LONG_TAIL.map(t => (
@@ -712,7 +712,7 @@ function Band({ item, threshold, relevant, first, selected, cursored, onSelect, 
   // A band shows the clients the active filter is about and counts the rest on
   // one line. Showing every match on every row put two live decision buttons
   // under a chip that said one decision was waiting, and the second was a
-  // client OMI had already scored below the line.
+  // client Corbel had already scored below the line.
   const shownMatches = item.matches.filter(relevant);
   const hidden = item.matches.length - shownMatches.length;
 
@@ -860,7 +860,7 @@ function Detail({ id, rows, threshold, onDecide, onDeadline, onClose, busy }) {
     return (
       <div className="card">
         <p style={{ margin: 0, fontSize: 'var(--fs-caption)', color: 'var(--text-subtle)' }}>
-          Pick a call to read the published eligibility, what OMI made of it, and what has been sent.
+          Pick a call to read the published eligibility, what Corbel made of it, and what has been sent.
         </p>
       </div>
     );
@@ -877,7 +877,7 @@ function Detail({ id, rows, threshold, onDecide, onDeadline, onClose, busy }) {
         </p>
         <p style={{ margin: '0 0 var(--s3)', fontSize: 'var(--fs-caption)', color: 'var(--text-subtle)' }}>
           It may have been removed from the source, or the link is wrong. Nothing has been lost from
-          the log: a deadline that passed while OMI was watching is still counted.
+          the log: a deadline that passed while Corbel was watching is still counted.
         </p>
         <button onClick={onClose} className="btn-secondary">Close</button>
       </div>
@@ -950,7 +950,7 @@ function Detail({ id, rows, threshold, onDecide, onDeadline, onClose, busy }) {
         </dl>
       </div>
 
-      {/* OMI's read sits above the published eligibility: the reason is the
+      {/* Corbel's read sits above the published eligibility: the reason is the
           claim and the eligibility is the evidence, and a person reads the
           claim then verifies it. The two must not look alike, or a model's
           thirty words acquire the authority of the body's own rules. */}
@@ -1049,7 +1049,7 @@ function MatchCard({ m, o, days, onDecide, busy }) {
         margin: '0 0 var(--s1)', fontSize: 'var(--fs-caption)', letterSpacing: '0.4px',
         textTransform: 'uppercase', color: 'var(--text-subtle)',
       }}>
-        OMI&apos;s read · {m.client_name}
+        Corbel&apos;s read · {m.client_name}
         {m.match_score != null && <span className="num-tabular"> · {Number(m.match_score).toFixed(2)}</span>}
       </p>
       <p style={{ margin: '0 0 var(--s2)', fontSize: '13px' }}>{m.match_reason || 'No reason recorded.'}</p>

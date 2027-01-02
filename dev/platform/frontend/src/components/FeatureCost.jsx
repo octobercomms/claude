@@ -75,7 +75,7 @@ export function useTaskBudget(task) {
   };
 }
 
-// Every figure here is USD, because every provider OMI buys from bills in
+// Every figure here is USD, because every provider Corbel buys from bills in
 // USD. The `$` is therefore the correct symbol rather than a default one, and
 // the tooltip says so outright: October works in USD, GBP and EUR, and the
 // house rule is that a number whose currency is left to be guessed reads as a

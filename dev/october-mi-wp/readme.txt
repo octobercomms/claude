@@ -3,7 +3,7 @@ Contributors: octobercomms
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 8.3
-Stable tag: 1.18.0
+Stable tag: 1.19.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,7 +11,7 @@ The October Marketing Platform on your site: a modular plugin whose capabilities
 
 == Description ==
 
-October Marketing Intelligence links your store to the October platform. Instead of
+Corbel links your store to the October platform. Instead of
 the platform polling your WooCommerce/WordPress REST API (which web application
 firewalls such as Cloudflare or Sucuri routinely challenge), **your site initiates
 every connection**. Server-initiated outbound HTTPS is never WAF-challenged, so the
@@ -39,12 +39,17 @@ Built by October.
 == Installation ==
 
 1. Install and activate the plugin.
-2. Go to **Tools → October Marketing Intelligence**.
+2. Go to **Tools → Corbel**.
 3. Paste the 24-character pairing token from your October dashboard and click
    **Connect**.
 4. (Optional) Add a GitHub update token so the plugin can update itself.
 
 == Changelog ==
+
+= 1.19.0 =
+* The product is called Corbel. It was October Marketing Intelligence, then OMI; the name in the log prefix and in the plugin's own text now matches what the platform calls itself, so a site owner reading a log line and a site owner reading the dashboard see one name rather than three.
+* The headers the plugin sends the platform are renamed to match: X-OMI-Client and X-OMI-Version become X-Corbel-Client and X-Corbel-Version. Nothing breaks on an older plugin. The platform reads both names and will keep doing so until every site has updated, because the platform deploys in one go and these plugins update one site at a time.
+* No change to what the plugin does, what it sends, or when.
 
 = 1.18.0 =
 * Autopilot posts have been publishing with no picture. On a site using a key October manages, the plugin asks the platform to draw the hero image, the platform had no endpoint to answer with, and the call came back 404. The plugin read that as "not built yet", fell through to a Google image key the site does not hold, and published the post as it was. Nothing on the screen said a picture had been attempted; the only record was a line in the log.

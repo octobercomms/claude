@@ -1,6 +1,9 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { hasFeature } from '../utils/features';
+import TimerControl from './TimerControl';
 import { Outlet, NavLink, useNavigate, useMatch, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ActAsBand from './ActAsBand';
 import { api } from '../utils/api';
 import ClientTopBar, { ChatIcon } from './ClientTopBar';
 import GlobalSearch, { SearchIcon } from './GlobalSearch';
@@ -77,11 +80,20 @@ export default function Layout() {
   // Clients page already lists every client). Switch clients via the header
   // ClientSwitcher. A client-role login only ever has one, so this is a no-op
   // for them.
+  // Keyed by the tenant in force, not one global key. With a single key, acting
+  // as a licensee and then going home left October's Workspace row and global
+  // search pointing at the licensee's client id. RLS refused it, so it showed
+  // as an empty screen rather than as their data — but the id had crossed over,
+  // and the next tenant to be borrowed would have inherited it too.
+  // acting_as is the borrowed tenant's id, or null at home. /me does not send
+  // organisation_id, so 'home' is the deliberate key for the admin's own tenant
+  // rather than a fallback that happens to work.
+  const pathKey = `lastClientPath:${user?.acting_as || 'home'}`;
   useEffect(() => {
-    if (clientId) { try { localStorage.setItem('lastClientPath', location.pathname); } catch { /* ignore */ } }
-  }, [clientId, location.pathname]);
+    if (clientId) { try { localStorage.setItem(pathKey, location.pathname); } catch { /* ignore */ } }
+  }, [clientId, location.pathname, pathKey]);
   let lastClientPath = null;
-  try { lastClientPath = localStorage.getItem('lastClientPath'); } catch { /* ignore */ }
+  try { lastClientPath = localStorage.getItem(pathKey); } catch { /* ignore */ }
   // A client login has exactly one client — Workspace always jumps into it,
   // never the all-clients directory, and never the Dashboard: that is the
   // agency's workspace. Agency users get their last-visited client, or the
@@ -216,6 +228,9 @@ export default function Layout() {
 
   return (
     <div className="app-shell">
+      {/* First child, and fixed at y=0: which tenant you are writing into is
+          the one thing that must never be scrolled away or collapsed. */}
+      <ActAsBand />
       <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="app-topbar">
         {/* On a phone this said "Marketing Intelligence", which is the one
@@ -339,6 +354,34 @@ export default function Layout() {
               <NavLink to="/settings" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="settings" />Settings</NavLink>
             </li>
           )}
+          {/* ── Agency ──
+              Everything below this line is the agency's own work rather than a
+              client's: the media database, the new-business pipeline, the
+              awards and open calls, the hours.
+
+              Daniel asked whether Open calls should merge into Biz dev under a
+              renamed heading. It should not. They run on the same machinery
+              but serve opposite beneficiaries — Biz dev wins work for the
+              agency, Open calls wins recognition for clients — so a licensee
+              switches one off and needs the other most, and no honest name
+              covers both. Open calls was never in the wrong place. It had one
+              door, which is a different problem and the one now fixed: a read-
+              out on every client card and on each client's Earned screen, plus
+              this heading, so the rail link is a destination rather than the
+              only way to remember the section exists.
+
+              Not a collapsible group. A heading that can hide four rows is a
+              way to lose them, and losing one of these was the complaint.
+
+              Admin-only, because the rows it heads are not all admin-only:
+              Time and Guide render for every role, so on a client login an
+              ungated heading would put the word "Agency" over the only two
+              rows that login has. Guide does sit under it for an admin, and
+              deliberately: it is October's own operating manual, which is
+              agency material rather than a client's. */}
+          {user?.role === 'admin' && (
+            <li className="app-nav-heading" aria-hidden="true">Agency</li>
+          )}
           {/* Database and Biz dev were groups inside Settings. Neither is
               configuration — the media database is a working surface edited
               all day, and Biz dev is the agency's own pipeline — so both are
@@ -354,7 +397,7 @@ export default function Layout() {
               <NavLink to="/biz-dev" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="bizdev" />Biz dev</NavLink>
             </li>
           )}
-          {/* Admin-only, like Database, Biz dev and Accounts. The API admits
+          {/* Admin-only, like Database and Biz dev. The API admits
               any non-client role, and the account leads who receive these
               alerts may be viewers, so letting them in is a deliberate
               decision rather than a default: the routes do not scope by
@@ -367,7 +410,12 @@ export default function Layout() {
           <li>
             <NavLink to="/time" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="time" />Time</NavLink>
           </li>
-          {user?.role === 'admin' && (
+          {/* Accounts is switched off for every tenant (backend/src/features.js),
+              so this renders for nobody today. Gated rather than deleted: Daniel
+              asked to revisit it another day, and the gate is one registry line
+              to reverse. hasFeature returns false while /me is in flight, so it
+              never flashes into the menu on load. */}
+          {user?.role === 'admin' && hasFeature(user, 'accounts') && (
             <li>
               <NavLink to="/accounts" style={({ isActive }) => linkStyle(isActive)}><NavIcon name="accounts" />Accounts</NavLink>
             </li>
@@ -446,6 +494,11 @@ export default function Layout() {
             >
               <SearchIcon />
             </button>
+            {/* Immediately after search, in both bars, so "search then timer"
+                is one relative order wherever you are. The two bars disagree
+                about which end of the row they start from, which is a separate
+                problem recorded in the guide. */}
+            <TimerControl readOnly={readOnly} />
           </div>
         )}
         {clientId && !readOnly && (

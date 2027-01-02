@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useRef, useState } from 
 
 // Asking for one value, in a way that cannot silently do nothing.
 //
-// Fourteen places in OMI called window.prompt(). I removed one of them from
+// Fourteen places in Corbel called window.prompt(). I removed one of them from
 // the Journalists delete and wrote the reason in the commit message: prompt()
 // returns null without showing anything in some embedded views, so the code
 // after it never runs and the button reads as broken. Having made that

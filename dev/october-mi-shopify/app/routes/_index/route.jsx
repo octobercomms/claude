@@ -20,9 +20,9 @@ export default function Index() {
   return (
     <div className={styles.index}>
       <div className={styles.content}>
-        <h1 className={styles.heading}>October Marketing Intelligence</h1>
+        <h1 className={styles.heading}>Corbel</h1>
         <p className={styles.text}>
-          Connect your Shopify store to October Marketing Intelligence for
+          Connect your Shopify store to Corbel for
           real-time commerce signals across orders, customers, products and
           inventory — all feeding your October dashboard.
         </p>

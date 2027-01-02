@@ -404,7 +404,7 @@ router.post('/clients/:clientId/coverage/extract', async (req, res) => {
 // Coverage from the browser extension — the same step 1, for a page our
 // server cannot fetch.
 //
-// The extension does not hold a credential. It opens an OMI tab with what it
+// The extension does not hold a credential. It opens an Corbel tab with what it
 // read in the URL fragment, and the app posts it here with the session cookie
 // it already has, so there is no long-lived token to store in a browser
 // profile or leak from an extension's storage, and no new way in.
@@ -1871,7 +1871,7 @@ router.post('/press-releases/:prId/check-claims', async (req, res) => {
 /**
  * Run the detector over one release, on an explicit press.
  *
- * The honest reason this exists, recorded so it is not re-litigated: OMI's own
+ * The honest reason this exists, recorded so it is not re-litigated: Corbel's own
  * checker reads the visible tells and the specificity, and a trained classifier
  * reads a learned style space. On one real release the two said 94 and 82% AI.
  * Until the bench says whether they move together, the second number is worth
@@ -1902,7 +1902,7 @@ router.post('/press-releases/:prId/detect', requireAdmin, async (req, res) => {
 
   try {
     const result = await pangram.detect(text);
-    // The OMI reading is stored alongside, so the pair is captured at the
+    // The Corbel reading is stored alongside, so the pair is captured at the
     // moment both were true rather than reconstructed later from a body that
     // has since been edited.
     const own = await humanity.analyse(row.body_html, {}, { names: [row.brand] });

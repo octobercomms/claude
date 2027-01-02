@@ -254,7 +254,7 @@ async function addContact(name, email, location, company) {
   } catch (err) {
     // Without this the finally block's process.exit masks the throw and the run
     // prints "all passed" having executed almost nothing. That exact false pass
-    // happened twice in this repo; see docs/omi/agent-guide.md.
+    // happened twice in this repo; see docs/corbel/agent-guide.md.
     console.log(`  FAIL threw: ${err.message}`);
     console.log(err.stack.split('\n').slice(1, 4).join('\n'));
     failures++;

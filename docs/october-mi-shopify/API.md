@@ -1,6 +1,6 @@
 # Platform API contract — October MI Shopify app
 
-The Shopify app calls two endpoints on the October Marketing Intelligence
+The Shopify app calls two endpoints on the Corbel
 platform. **Status: the platform-side routes are now implemented** (backend
 `src/routes/shopifyApp.js`, connector `shopify_app`, migration
 `067_shopify_app.sql`). This document remains the contract they're built to
@@ -16,9 +16,9 @@ Every request the app sends carries:
 | Header | Value |
 |--------|-------|
 | `Content-Type` | `application/json` |
-| `X-OMI-Source` | `shopify-app` |
-| `X-OMI-Shop-Domain` | the `*.myshopify.com` domain |
-| `X-OMI-Signature` | hex HMAC-SHA256 of the **raw request body** keyed with the shared `OMI_FORWARD_SECRET` |
+| `X-Corbel-Source` | `shopify-app` |
+| `X-Corbel-Shop-Domain` | the `*.myshopify.com` domain |
+| `X-Corbel-Signature` | hex HMAC-SHA256 of the **raw request body** keyed with the shared `OMI_FORWARD_SECRET` |
 
 The platform must recompute the HMAC over the exact raw body with the shared
 secret and reject mismatches (401). This is independent of Shopify's own
@@ -65,7 +65,7 @@ and flips the admin to the "Connected to [client name]" state.
 
 ### Errors
 
-- `401` invalid `X-OMI-Signature`.
+- `401` invalid `X-Corbel-Signature`.
 - `422` unknown/expired `pairing_token`. The app shows a "couldn't verify that
   token" banner.
 

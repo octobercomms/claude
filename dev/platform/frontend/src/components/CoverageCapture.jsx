@@ -162,7 +162,7 @@ export function CaptureCard({ fields, children, hideHeadline }) {
 /**
  * The raw capture, behind a disclosure.
  *
- * Daniel asked to see exactly what OMI holds, and this is it. It sits under
+ * Daniel asked to see exactly what Corbel holds, and this is it. It sits under
  * the provenance sentence rather than beside the row, because the sentence is
  * what changes a decision and the JSON is what settles an argument about a
  * particular field. A button marked with braces in a table row is the clearest

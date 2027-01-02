@@ -1,8 +1,8 @@
 <?php
 /**
  * Current-state diagnostics, Tier 1: public SEO metrics for a cold prospect's
- * domain via DataForSEO (no access to their accounts needed). Tier 2 (OMI API,
- * for connected clients) is a separate integration once OMI exposes a read API.
+ * domain via DataForSEO (no access to their accounts needed). Tier 2 (Corbel API,
+ * for connected clients) is a separate integration once Corbel exposes a read API.
  *
  * Produces a short "where you are now" snapshot the wizard can drop into the
  * Situation section. Degrades to an empty result when credentials are absent.

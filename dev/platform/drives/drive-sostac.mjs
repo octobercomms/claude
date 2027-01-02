@@ -45,7 +45,7 @@ const perPhase = await page.evaluate((phases) => {
     out[title] = {
       aim: d.querySelector('p')?.innerText.trim() || '',
       steps: [...d.querySelectorAll('ol li')].map(li => li.innerText.trim()),
-      omi: [...d.querySelectorAll('p')].map(p => p.innerText.trim()).find(t => t.startsWith('In OMI:')) || '',
+      omi: [...d.querySelectorAll('p')].map(p => p.innerText.trim()).find(t => t.startsWith('In Corbel:')) || '',
     };
   }
   return out;
@@ -57,7 +57,7 @@ for (const p of PHASES) {
   if (!m) continue;
   ok(m.aim.length > 40, `${p}: the aim is a sentence, not a label`, m.aim.slice(0, 60));
   ok(m.steps.length >= 4, `${p}: ${m.steps.length} steps`);
-  ok(/^In OMI: /.test(m.omi) && m.omi.includes('→'), `${p}: names the screens`, m.omi.slice(0, 70));
+  ok(/^In Corbel: /.test(m.omi) && m.omi.includes('→'), `${p}: names the screens`, m.omi.slice(0, 70));
 }
 
 // The guidance is specific. A generic method would survive a find-and-replace

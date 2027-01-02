@@ -1,5 +1,5 @@
 // AI Social Audit — runs the "audit my Instagram" analysis over the social
-// performance data OMI already ingests (published posts + their engagement,
+// performance data Corbel already ingests (published posts + their engagement,
 // plus the weekly competitor scrape), rather than a third-party connector.
 // Claude reads content mix, posting cadence/timing, what's actually working
 // for THIS account, and the competitor set, and returns a structured audit

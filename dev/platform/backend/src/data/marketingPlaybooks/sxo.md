@@ -1,4 +1,4 @@
-<!-- Distilled from AgriciDaniel/claude-seo + seranking/seo-skills (both MIT) — SXO. See docs/omi/seo-skills-integration-plan.md. -->
+<!-- Distilled from AgriciDaniel/claude-seo + seranking/seo-skills (both MIT) — SXO. See docs/corbel/seo-skills-integration-plan.md. -->
 ## Search Experience Optimisation (SXO)
 
 Read the SERP backwards. The page-types already ranking on page 1 ARE Google's revealed answer to what searchers want for this query — so match the winning *format* before optimising the content. Shipping a 3,000-word essay into a SERP full of comparison tables and free tools loses however good the prose is: it's the wrong page-type for the intent.

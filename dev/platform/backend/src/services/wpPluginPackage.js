@@ -29,7 +29,7 @@ const PLUGINS = {
   'october-marketing-intelligence': {
     slug: 'october-marketing-intelligence',
     dir: 'october-mi-wp',
-    name: 'October Marketing Intelligence',
+    name: 'Corbel',
     homepage: 'https://octobercomms.com',
   },
 };

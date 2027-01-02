@@ -4,7 +4,7 @@
 -- cap checked inside callClaude. That has two holes.
 --
 --   1. One runaway background job consumes the whole allowance, and every
---      other AI feature in OMI stops with it — chat, report narratives,
+--      other AI feature in Corbel stops with it — chat, report narratives,
 --      press pitches. A cap meant as a backstop becomes an outage.
 --   2. The media researchers (journalistScout, pressMediaResearch,
 --      prospecting/research) call the Anthropic SDK directly, because they

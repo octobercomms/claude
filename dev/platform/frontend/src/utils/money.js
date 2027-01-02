@@ -8,7 +8,7 @@
 // reads as a fact. `/sales-traffic/:id` now reports the store's own currency,
 // and this is the one place that turns an amount plus a currency into text.
 
-// Enough to cover the currencies OMI's connectors actually report. Anything
+// Enough to cover the currencies Corbel's connectors actually report. Anything
 // else falls through to Intl, which gives a code rather than a symbol — a
 // correct "CHF 1,200" beats a wrong "£1,200".
 const SYMBOLS = {

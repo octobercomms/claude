@@ -86,8 +86,7 @@ async function buildReadiness(campaignId) {
 
   // DNS — SPF / DKIM / DMARC for the sending domain
   const fromEmail = campaign.from_email
-    || (await getSetting('SES_FROM_EMAIL'))
-    || process.env.SES_FROM_EMAIL;
+    || (await getSetting('SES_FROM_EMAIL'));
   const domain = fromEmail ? fromEmail.split('@')[1].toLowerCase() : null;
   stats.sending_domain = domain;
   if (!domain) {
@@ -214,7 +213,7 @@ async function checkSesSandbox() {
     if (!accessKeyId || !secretAccessKey) {
       return { configured: false, in_sandbox: null };
     }
-    const region = (await getSetting('SES_REGION')) || process.env.SES_REGION || 'eu-west-1';
+    const region = (await getSetting('SES_REGION')) || 'eu-west-1';
     const { SESv2Client, GetAccountCommand } = require('@aws-sdk/client-sesv2');
     const client = new SESv2Client({ region, credentials: { accessKeyId, secretAccessKey } });
     const res = await client.send(new GetAccountCommand({}));

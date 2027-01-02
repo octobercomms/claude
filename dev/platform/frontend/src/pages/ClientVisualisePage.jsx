@@ -4,7 +4,7 @@ import { api } from '../utils/api';
 import { useFeatureCost } from '../components/FeatureCost';
 import { useToast } from '../context/ToastContext';
 
-// Visualise — image generation + surgical-refinement studio (docs/omi/visualise-studio.md).
+// Visualise — image generation + surgical-refinement studio (docs/corbel/visualise-studio.md).
 // Phase 2: Library + the Generate studio (create project → inputs + guided
 // fields → configurable generation → pick the best variation). The correction
 // canvas, lock and 4K export land in later phases.

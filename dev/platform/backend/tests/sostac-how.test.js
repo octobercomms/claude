@@ -6,7 +6,7 @@
 // promissory note, and Daniel reported the item again.
 //
 // The expensive failure mode here is not a missing phase. It is guidance that
-// names a screen OMI does not have: a confident instruction to open
+// names a screen Corbel does not have: a confident instruction to open
 // "Convert → Objectives" is worse than silence, because the reader trusts it
 // and then concludes the platform is broken. The first draft of this file
 // named eleven screens that do not exist. So the guard that matters is the
@@ -60,7 +60,7 @@ ok('the panel renders the method, from the shared module', () => {
   assert.ok(/const method = howFor\(ph\.title\)/.test(panel), 'keyed on the phase the card is drawing');
   assert.ok(/How to work this phase/.test(panel));
   assert.ok(/method\.steps\.map/.test(panel), 'the steps, not only the aim');
-  assert.ok(/In OMI: \{method\.omi\}/.test(panel));
+  assert.ok(/In Corbel: \{method\.omi\}/.test(panel));
 });
 
 ok('a tailored item still wins', () => {
@@ -106,7 +106,7 @@ ok('every screen the guidance names actually exists', () => {
       .sort((a, b) => b.length - a.length)[0];
     if (!hit) bad.push(`${section} → ${after.split(/[,.;:]| (?=[a-z])/)[0]}`);
   }
-  assert.deepStrictEqual(bad, [], `guidance names screens OMI does not have: ${bad.join('; ')}`);
+  assert.deepStrictEqual(bad, [], `guidance names screens Corbel does not have: ${bad.join('; ')}`);
 });
 
 ok('and the sections it names are real sections', () => {

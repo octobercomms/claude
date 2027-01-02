@@ -55,7 +55,7 @@ class OCF_Submission {
 	/**
 	 * Which ending the visitor reached, and whether it counted as a
 	 * conversion. Stored rather than only returned to the browser: the event
-	 * fired on the page is gone the moment the tab closes, and OMI reads this
+	 * fired on the page is gone the moment the tab closes, and Corbel reads this
 	 * table. Without it there is no way to ask how many qualified enquiries a
 	 * client had last month, which is the number the whole funnel exists to
 	 * move.

@@ -1,4 +1,4 @@
-// Book-a-call admin (docs/omi/booking.md): calendar connection, availability
+// Book-a-call admin (docs/corbel/booking.md): calendar connection, availability
 // rules, upcoming bookings. Admin-only.
 
 const express = require('express');

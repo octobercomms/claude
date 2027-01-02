@@ -43,12 +43,22 @@ CREATE OR REPLACE FUNCTION update_updated_at_column() RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
 $$ LANGUAGE plpgsql;
 
-DROP TABLE IF EXISTS time_entries, client_retainers, clients, users CASCADE;
+DROP TABLE IF EXISTS time_entries, client_retainers, clients, users, organisations CASCADE;
+
+-- Enough of the tenancy tables for migration 283 to apply. The suite builds
+-- its own schema, so anything 283 references has to exist here too.
+CREATE TABLE organisations (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name VARCHAR(160) NOT NULL,
+  slug VARCHAR(80) NOT NULL UNIQUE
+);
+INSERT INTO organisations (name, slug) VALUES ('October Communications', 'october');
 
 CREATE TABLE clients (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   name VARCHAR(255) NOT NULL,
-  active BOOLEAN NOT NULL DEFAULT true
+  active BOOLEAN NOT NULL DEFAULT true,
+  organisation_id UUID REFERENCES organisations(id)
 );
 CREATE TABLE users (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -62,7 +72,22 @@ async function main() {
   // ones that will exist on the box and not a copy that can drift.
   const fs = require('fs');
   const path = require('path');
-  await pool.query(fs.readFileSync(path.join(__dirname, '..', 'migrations', '268_time_tracking.sql'), 'utf8'));
+  // 268 creates the table; 283 adds kind and moves the tenant column onto it.
+  // Both are read from disk rather than copied, which is the whole point of
+  // this suite: a copy drifts, and the constraints are what is under test.
+  for (const m of ['268_time_tracking.sql', '283_time_entries_internal.sql']) {
+    await pool.query(fs.readFileSync(path.join(__dirname, '..', 'migrations', m), 'utf8'));
+  }
+
+  // Every tenant-scoped INSERT takes organisation_id from the column default,
+  // which reads app.organisation_id. In production requestContext sets that per
+  // request; this suite has no request, so it is set on the database itself and
+  // every pooled connection picks it up. Without it the service's own inserts
+  // fail the NOT NULL, which is the constraint working, not a defect.
+  const { rows: orgs } = await pool.query(`SELECT id FROM organisations WHERE slug = 'october'`);
+  const { rows: dbs } = await pool.query('SELECT current_database() AS db');
+  await pool.query(`ALTER DATABASE "${dbs[0].db}" SET app.organisation_id = '${orgs[0].id}'`);
+  await pool.query(`SET app.organisation_id = '${orgs[0].id}'`);
 
   const { rows: cs } = await pool.query(
     `INSERT INTO clients (name) VALUES ('Falcon'), ('Atlanta'), ('Unpriced Ltd') RETURNING id, name`
@@ -72,8 +97,8 @@ async function main() {
   const dan = us[0].id;
 
   const entry = (client, date, minutes) => pool.query(
-    `INSERT INTO time_entries (client_id, user_id, minutes, entry_date, source)
-     VALUES ($1, $2, $3, $4, 'manual')`,
+    `INSERT INTO time_entries (client_id, kind, user_id, minutes, entry_date, source, organisation_id)
+     VALUES ($1, 'client', $2, $3, $4, 'manual', (SELECT id FROM organisations WHERE slug = 'october'))`,
     [id(client), dan, minutes, date]
   );
 

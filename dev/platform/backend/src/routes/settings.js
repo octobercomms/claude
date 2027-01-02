@@ -9,7 +9,19 @@ const { encrypt, decrypt } = require('../utils/encryption');
 // so the ReferenceError was swallowed and the setting silently fell back to
 // its default. A stored AI_DAILY_ALERT_USD or PRESS_WARM_ALERTS has therefore
 // never been read.
-const { getSetting } = require('../utils/settings');
+const { getSetting, setOrgSetting, isPlatformKey } = require('../utils/settings');
+const ctx = require('../requestContext');
+const { mailConfig, senderEmail, canSend } = require('../utils/mailConfig');
+const organisationIdentity = require('../services/organisationIdentity');
+
+// The From header for this tenant: their sending address, under their own
+// name as the tenant record holds it.
+async function senderAddressFor() {
+  const address = await senderEmail();
+  const org = await organisationIdentity.identity();
+  const name = org && (org.legal_name || org.name);
+  return name ? `"${String(name).replace(/"/g, '')}" <${address}>` : address;
+}
 const nodemailer = require('nodemailer');
 const dataforseo = require('../connectors/dataforseo');
 const flaresolverr = require('../services/flaresolverr');
@@ -36,13 +48,13 @@ const SETTINGS_KEYS = [
   'OMI_FORWARD_SECRET',
   'ZOHO_CLIENT_ID', 'ZOHO_CLIENT_SECRET', 'ZOHO_REDIRECT_URI',
   'CLAUDE_API_KEY', 'ANTHROPIC_ADMIN_KEY',
-  // Which API key ids on the Anthropic organisation are OMI's. Normally left
-  // blank: the Costs poller identifies OMI's own key by matching the saved
+  // Which API key ids on the Anthropic organisation are Corbel's. Normally left
+  // blank: the Costs poller identifies Corbel's own key by matching the saved
   // CLAUDE_API_KEY against each key's partial hint. Set it by hand when that
   // cannot work — the admin key is not allowed to list keys, or the key was
   // replaced in the Anthropic console. Without a match, no spend figure is
   // shown, because the alternative is reporting the whole account's bill as
-  // OMI's.
+  // Corbel's.
   'ANTHROPIC_OMI_KEY_IDS',
   // DeepSeek — selectable per question in the AI Data Analyst (cheap/fast model).
   'DEEPSEEK_API_KEY',
@@ -96,7 +108,7 @@ const SETTINGS_KEYS = [
   'HUNTER_API_KEY', 'ICYPEAS_API_KEY', 'ICYPEAS_API_SECRET', 'ICYPEAS_USER_ID', 'SERPER_API_KEY',
   // Manual credit checkpoints for providers with no balance API — the AM types
   // their current dashboard balance and the cost panel ticks it down by the
-  // usage OMI logs (searches / images / videos). *_AS_OF is auto-stamped.
+  // usage Corbel logs (searches / images / videos). *_AS_OF is auto-stamped.
   'SERPER_CREDITS',
   'REPLICATE_CREDITS', 'IDEOGRAM_CREDITS', 'ARCADS_CREDITS', 'ADOBE_CREDITS',
   'PEOPLEDATALABS_API_KEY', 'SERPAPI_API_KEY',
@@ -131,6 +143,10 @@ const SETTINGS_KEYS = [
   // the Set badge. That is exactly what these two did when the fields were
   // added to the Settings page and not to this array.
   'PIPELINE_FROM', 'PIPELINE_REPLY_TO', 'PIPELINE_SENDERS',
+  // Was env-only, so it was unsettable from here and, once it became a
+  // tenant key, unreadable inside a request (a tenant key has no env
+  // fallback, by design). It has to be on this allowlist to exist at all.
+  'PIPELINE_ALERT_EMAIL',
   'SES_ACCESS_KEY_ID', 'SES_SECRET_ACCESS_KEY',
   'OUTREACH_SENDING_DOMAIN', 'OUTREACH_DEFAULT_REPLY_TO',
   'ALERT_EMAIL',
@@ -154,11 +170,22 @@ router.use(requireAdmin);
 // GET masked settings (•••• if set)
 router.get('/platform-keys', async (req, res) => {
   try {
-    const result = await db.query('SELECT key FROM platform_settings');
-    const saved = new Set(result.rows.map(r => r.key));
+    // The badge has to come from whichever table getSetting() will read, or it
+    // lies. It used to read platform_settings for every key, so a tenant key
+    // showed "Set" while getSetting() returned null for that tenant: the field
+    // appeared saved and the feature stayed dead. Proven with the real
+    // getSetting before this was changed.
+    const orgId = ctx.organisationId();
+    const platform = new Set((await db.query('SELECT key FROM platform_settings')).rows.map(r => r.key));
+    const mine = new Set(orgId
+      ? (await db.query('SELECT key FROM organisation_settings WHERE organisation_id = $1', [orgId])).rows.map(r => r.key)
+      : []);
     const settings = {};
     for (const key of SETTINGS_KEYS) {
-      settings[key] = saved.has(key) ? '••••••••' : (process.env[key] ? '••••••••' : '');
+      const set = isPlatformKey(key)
+        ? (platform.has(key) || !!process.env[key])
+        : mine.has(key);
+      settings[key] = set ? '••••••••' : '';
     }
     res.json(settings);
   } catch (err) {
@@ -218,20 +245,35 @@ router.get('/workspace-links', async (req, res) => {
 // GET revealed settings (decrypted values)
 router.get('/platform-keys/values', async (req, res) => {
   try {
-    const result = await db.query('SELECT key, value FROM platform_settings');
+    // This route hands back DECRYPTED secrets, so it has to answer per
+    // tenant. It used to read platform_settings for every key and fill the
+    // rest from process.env, which on a licensee's screen is the platform's
+    // own vault: October's provider keys, in their browser, admin-only within
+    // their own tenant but not ours. A tenant sees its own keys; the
+    // platform's are for a platform admin.
+    const orgId = ctx.organisationId();
     const settings = {};
-    for (const row of result.rows) {
-      try {
-        settings[row.key] = decrypt(JSON.parse(row.value)) || '';
-      } catch {
-        settings[row.key] = '';
+
+    function decryptInto(rows) {
+      for (const row of rows) {
+        try { settings[row.key] = decrypt(JSON.parse(row.value)) || ''; }
+        catch { settings[row.key] = ''; }
       }
     }
-    // Fill in env vars for keys not in DB
-    for (const key of SETTINGS_KEYS) {
-      if (!settings[key] && process.env[key]) settings[key] = process.env[key];
-      if (!settings[key]) settings[key] = '';
+
+    if (orgId) {
+      decryptInto((await db.query(
+        'SELECT key, value FROM organisation_settings WHERE organisation_id = $1', [orgId])).rows);
     }
+    if (req.user && req.user.is_platform_admin) {
+      const platform = (await db.query('SELECT key, value FROM platform_settings')).rows
+        .filter(r => isPlatformKey(r.key));
+      decryptInto(platform);
+      for (const key of SETTINGS_KEYS) {
+        if (!settings[key] && isPlatformKey(key) && process.env[key]) settings[key] = process.env[key];
+      }
+    }
+    for (const key of SETTINGS_KEYS) if (!settings[key]) settings[key] = '';
     res.json(settings);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -247,10 +289,36 @@ router.post('/platform-keys', async (req, res) => {
   try {
     const updates = [];
     const cleared = [];
+    // Tenant keys sent by a caller with no tenant context. Reported rather
+    // than silently dropped, for the same reason `ignored` is.
+    const noTenant = [];
     for (const key of SETTINGS_KEYS) {
       if (!Object.prototype.hasOwnProperty.call(req.body, key)) continue;
       const val = req.body[key];
       if (val === '••••••••') continue;
+
+      // A tenant's own key goes to that tenant's row, which is the only place
+      // getSetting() looks for it inside a request. Writing it to
+      // platform_settings, as this loop used to for every key, meant a
+      // licensee's key never reached the app AND became the value every
+      // cron and boot path read, through the process.env write below.
+      // Both were measured before this split existed.
+      if (!isPlatformKey(key)) {
+        const orgId = ctx.organisationId();
+        if (!orgId) { noTenant.push(key); continue; }
+        if (val === '' || val === null) {
+          await db.query('DELETE FROM organisation_settings WHERE organisation_id = $1 AND key = $2', [orgId, key]);
+          cleared.push(key);
+        } else {
+          await setOrgSetting(orgId, key, val);
+          updates.push(key);
+        }
+        // Deliberately NOT process.env: that is one variable for the whole
+        // process, so a tenant writing it would hand their credential to
+        // every other tenant's cron.
+        continue;
+      }
+
       if (val === '' || val === null) {
         await db.query('DELETE FROM platform_settings WHERE key = $1', [key]);
         delete process.env[key];
@@ -284,7 +352,8 @@ router.post('/platform-keys', async (req, res) => {
     // error rather than a success toast.
     const ignored = Object.keys(req.body || {}).filter(k => !SETTINGS_KEYS.includes(k));
     if (ignored.length) console.warn(`[settings] ignored unknown keys: ${ignored.join(', ')}`);
-    res.json({ updated: updates, cleared, ignored });
+    if (noTenant.length) console.warn(`[settings] no tenant context, not saved: ${noTenant.join(', ')}`);
+    res.json({ updated: updates, cleared, ignored, noTenant });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -468,15 +537,16 @@ router.post('/test-email', async (req, res) => {
   const { to } = req.body;
   if (!to) return res.status(400).json({ error: 'Missing to address' });
   try {
-    const transporter = buildTransporter();
-    const from = process.env.EMAIL_PROVIDER === 'ses'
-      ? process.env.SES_FROM_EMAIL
-      : `"October Communications" <${process.env.GMAIL_USER}>`;
+    const transporter = await mailTransport();
+    // The tenant's own address and name, not October's. This route is how a
+    // licensee checks their credentials work, so signing the test in our name
+    // would hide exactly the thing being tested.
+    const from = await senderAddressFor();
     await transporter.sendMail({
       from,
       to,
-      subject: 'October Marketing Intelligence — Test Email',
-      text: 'This is a test email from October Marketing Intelligence.',
+      subject: 'Corbel — Test Email',
+      text: 'This is a test email from Corbel.',
     });
     res.json({ ok: true });
   } catch (err) {
@@ -484,19 +554,41 @@ router.post('/test-email', async (req, res) => {
   }
 });
 
-function buildTransporter() {
-  if (process.env.EMAIL_PROVIDER === 'ses') {
-    const region = process.env.SES_REGION || 'eu-west-1';
+// Renamed from buildTransporter when it became async and per-tenant. The
+// rename is the point: a call site that was not updated is now a
+// ReferenceError at require time instead of `undefined.sendMail`, or worse, a
+// Promise whose .sendMail is undefined only when mail is actually sent. The
+// same trick caught 30 stale getSenderAddress() sites in December.
+async function mailTransport() {
+  const cfg = await mailConfig();
+  if (!(await canSend(cfg))) {
+    // Deliberately a throw, not a fall back to the platform's account. A
+    // licensee with no credentials of their own must fail to send rather than
+    // send as October: the recipient would see our address, our SPF and our
+    // reputation on their agency's mail.
+    throw new Error(
+      'No outbound mail credentials for this organisation. Add them in Settings → Email before sending.');
+  }
+  if (cfg.provider === 'ses') {
+    const region = cfg.SES_REGION || 'eu-west-1';
     return nodemailer.createTransport({
       host: `email-smtp.${region}.amazonaws.com`,
       port: 587,
       secure: false,
-      auth: { user: process.env.SES_SMTP_USER, pass: process.env.SES_SMTP_PASS },
+      auth: { user: cfg.SES_SMTP_USER, pass: cfg.SES_SMTP_PASS },
     });
   }
+  // Explicit host and port, not nodemailer's `service: 'gmail'` shortcut.
+  // The shortcut dials 465, which Hetzner blocks outbound on these boxes
+  // while 587 is open, so it fails as a connection timeout that reads like a
+  // credentials problem. Found on a fresh instance: its settings table has no
+  // EMAIL_PROVIDER yet, so it takes this branch and cannot send at all. Same
+  // account and credentials either way, only a port that works.
   return nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+    host: 'smtp.gmail.com',
+    port: 587,
+    secure: false,
+    auth: { user: cfg.GMAIL_USER, pass: cfg.GMAIL_APP_PASSWORD },
   });
 }
 
@@ -895,7 +987,7 @@ router.get('/dataforseo-estimate', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ── Mailboxes OMI reads ──────────────────────────────────────────────────────
+// ── Mailboxes Corbel reads ──────────────────────────────────────────────────────
 // Admin-only (the router guards above apply): these carry IMAP credentials.
 // Passwords are encrypted at rest and never returned by any endpoint here.
 //
@@ -942,4 +1034,4 @@ router.post('/inboxes/test', async (req, res) => {
 
 module.exports = router;
 module.exports.foldFeatureCosts = foldFeatureCosts;
-module.exports.buildTransporter = buildTransporter;
+module.exports.mailTransport = mailTransport;

@@ -16,7 +16,7 @@ import { downloadCsv, csvSlug } from '../utils/csv';
 // one holding the addresses — and /pitch-match merges them into one list.
 //
 // Three ways in, because the story arrives three ways: pick a release already
-// in OMI, paste a URL, or type the gist. The picker fills the box rather than
+// in Corbel, paste a URL, or type the gist. The picker fills the box rather than
 // replacing it, so the wording stays editable.
 //
 // The list ends in an action. A ranked table you cannot act on is a lookup

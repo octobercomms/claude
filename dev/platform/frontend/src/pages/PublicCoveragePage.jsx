@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
 // Public, token-gated client coverage page — no login. Plain fetch (no auth).
-// Restyled to match the platform's October Marketing Intelligence look
+// Restyled to match the platform's Corbel look
 // (yellow accent, black ink, off-white surface) so the page a client sees
 // reads as part of the same product they're billed for.
 

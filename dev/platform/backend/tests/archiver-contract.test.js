@@ -30,7 +30,7 @@
  * `overrides` entry under `archiver` pulls glob past GHSA-3g3m-2fjr-6pw4
  * (9.0.0 – 14.0.1) and minimatch past GHSA-g3hv-75wg-m249 (7.0.0 – 11.0.0).
  * Scoped rather than global on purpose, so nodemon's own minimatch — dev-only
- * and already an accepted trade-off in docs/omi/dependency-audit.md — is left
+ * and already an accepted trade-off in docs/corbel/dependency-audit.md — is left
  * where it is.
  *
  * An override is only as good as the consumer it overrides, so this zips a

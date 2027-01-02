@@ -5,7 +5,7 @@
 -- deliberate choice for that client. The column defaulted to false — not
 -- paused, which is to say live — so every client created since migration 046
 -- was on a cron that posts to Instagram, Facebook and LinkedIn without
--- anybody clicking go. That is the opposite of OMI's standing rule.
+-- anybody clicking go. That is the opposite of Corbel's standing rule.
 --
 -- So the default flips, and every existing client is paused. The review has
 -- never run the autopilot, so nothing that was deliberately live is being

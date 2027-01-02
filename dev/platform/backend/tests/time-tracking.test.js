@@ -74,9 +74,34 @@ const stubs = {
         return { rows: live ? [{ ...live, client_name: 'Falcon' }] : [] };
       }
       if (/INSERT INTO time_entries/.test(sql)) {
-        const row = { id: `e${timeEntries.length + 1}`, client_id: params[0], user_id: params[1] };
-        if (/NOW\(\), CURRENT_DATE/.test(sql)) Object.assign(row, { started_at: 'srv', minutes: null, source: 'timer' });
-        else Object.assign(row, { minutes: params[2], entry_date: params[3], source: 'manual' });
+        // Built by reading the statement's own column list, not by position.
+        // This stub used to hardcode params[0..3]; adding `kind` as the second
+        // column shifted user_id and minutes along and two assertions started
+        // reading a user id as a duration. Parsing the columns means the next
+        // column to be added costs nothing here.
+        const row = { id: `e${timeEntries.length + 1}` };
+        const m = sql.match(/INSERT INTO time_entries\s*\(([^)]*)\)\s*VALUES\s*\(([\s\S]*?)\)\s*RETURNING/i);
+        const cols = m[1].split(',').map(c => c.trim());
+        // Split the VALUES list on top-level commas only, so COALESCE(...) and
+        // any other call stays in one piece.
+        const vals = [];
+        let depth = 0, cur = '';
+        for (const ch of m[2]) {
+          if (ch === '(') depth++;
+          if (ch === ')') depth--;
+          if (ch === ',' && depth === 0) { vals.push(cur); cur = ''; continue; }
+          cur += ch;
+        }
+        vals.push(cur);
+        cols.forEach((col, i) => {
+          const expr = (vals[i] || '').trim();
+          const ph = expr.match(/\$(\d+)/);
+          if (ph) row[col] = params[Number(ph[1]) - 1];
+          else if (/NOW\(\)/i.test(expr)) row[col] = 'srv';
+          else if (/CURRENT_DATE/i.test(expr)) row[col] = 'today';
+          else row[col] = expr.replace(/^'|'$/g, '');
+        });
+        if (row.minutes === undefined) row.minutes = null;
         timeEntries.push(row);
         return { rows: [row] };
       }

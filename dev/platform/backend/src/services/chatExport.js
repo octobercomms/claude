@@ -15,6 +15,7 @@ const { marked } = require('marked');
 const docxlib = require('docx');
 const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, AlignmentType, WidthType, BorderStyle } = docxlib;
 const pdfService = require('./pdfService');
+const organisationIdentity = require('./organisationIdentity');
 
 marked.setOptions({ gfm: true, breaks: false });
 
@@ -72,11 +73,7 @@ async function markdownToPdfBuffer(markdown, opts = {}) {
   // .page wrapper added another 42pt of padding on top, roughly doubling the
   // margins. printFooter:true + the configured footer lines give the same
   // "Page X of Y · company details" footer as the reports.
-  const footerLines = [
-    process.env.REPORT_FOOTER_LINE_1,
-    process.env.REPORT_FOOTER_LINE_2,
-    process.env.REPORT_FOOTER_LINE_3,
-  ].filter(Boolean);
+  const footerLines = await organisationIdentity.footerLines();
   return pdfService.generatePDFBuffer(html, { printFooter: true, footerLines });
 }
 

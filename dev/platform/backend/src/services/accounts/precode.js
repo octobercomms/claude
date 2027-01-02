@@ -40,10 +40,10 @@ async function getEligibleSuppliers() {
 // what to build instead, not just that something threw.
 async function createSpendTransaction(token, params) {
   const err = new Error(
-    'OMI does not write to Xero. createSpendTransaction is frozen: this is the '
+    'Corbel does not write to Xero. createSpendTransaction is frozen: this is the '
     + 'function that wrote 236 fictional transactions into the live org between '
-    + '11 Nov and 2 Dec 2026. Pre-coding belongs in OMI as a suggestion, or in '
-    + 'Xero as a Bank Rule set up by hand. See docs/omi/briefs/xero-write-freeze.md.'
+    + '11 Nov and 2 Dec 2026. Pre-coding belongs in Corbel as a suggestion, or in '
+    + 'Xero as a Bank Rule set up by hand. See docs/corbel/briefs/xero-write-freeze.md.'
   );
   err.code = 'XERO_WRITE_FROZEN';
   throw err;
@@ -66,7 +66,7 @@ async function createSpendTransaction(token, params) {
       Contact: contactId ? { ContactID: contactId } : { Name: contactName },
       BankAccount: { AccountID: bankAccountId },
       Date: date || new Date().toISOString().split('T')[0],
-      Reference: reference || `OMI pre-coded: ${contactName}`,
+      Reference: reference || `Corbel pre-coded: ${contactName}`,
       CurrencyCode: currency || 'GBP',
       LineItems: [{
         Description: reference || `${contactName} payment`,

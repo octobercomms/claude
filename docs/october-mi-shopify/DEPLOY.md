@@ -124,7 +124,7 @@ Confirm when it asks. This pushes `shopify.app.october-marketing-intelligence.to
 
 In a browser:
 
-1. Go to **partners.shopify.com** → Apps → **October Marketing Intelligence** → **Test on development store**
+1. Go to **partners.shopify.com** → Apps → **Corbel** → **Test on development store**
 2. Click **Install on test store** for your existing dev store
 3. Shopify takes you through OAuth and lands you in the embedded admin at `https://admin.shopify.com/store/october-communications/apps/october-marketing-intelligence`
 4. The pairing screen loads (served by the production app this time, not the Cloudflare tunnel)

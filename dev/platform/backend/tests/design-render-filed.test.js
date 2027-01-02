@@ -1,7 +1,7 @@
 // Guard — a finished design is findable.
 //
 // Design export was entirely client-side: the canvas rasterised, the browser
-// downloaded the file, and nothing in OMI knew a design had ever been
+// downloaded the file, and nothing in Corbel knew a design had ever been
 // finished. The asset library — the one thing that can answer "what have we
 // made for this client" — could not see the design studio at all.
 //

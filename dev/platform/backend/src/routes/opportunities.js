@@ -5,7 +5,7 @@
 // read about other clients. Same posture as the Tender Agent's routes.
 //
 // POST /poll exists so an external scheduler can drive the job if Daniel
-// prefers that to OMI's own cron. The logic stays in one place either way, so
+// prefers that to Corbel's own cron. The logic stays in one place either way, so
 // nothing is lost by choosing one and nothing is duplicated.
 
 const express = require('express');
@@ -17,6 +17,7 @@ const classify = require('../services/opencalls/classify');
 const match = require('../services/opencalls/match');
 const alerts = require('../services/opencalls/alerts');
 const digest = require('../services/opencalls/digest');
+const summary = require('../services/opencalls/summary');
 
 const router = express.Router();
 router.use(authenticate);
@@ -195,7 +196,7 @@ router.patch('/matches/:id', async (req, res) => {
 //
 // The extractor returns null rather than guessing, which is right, and it flags
 // the item. But runChase requires a deadline, so without this endpoint the
-// items OMI was least sure about are the ones it mechanically guarantees to
+// items Corbel was least sure about are the ones it mechanically guarantees to
 // miss: flagged, unchaseable and silent. Setting a date by hand clears the
 // flag, because a person has now read the page.
 router.patch('/:id/deadline', async (req, res) => {
@@ -380,6 +381,14 @@ router.post('/digest', async (req, res) => {
       return res.json({ preview: true, html: out.html, open: out.open, missed: out.missed, gaps: out.gaps });
     }
     res.json(await digest.runDigest({ to: body.to || null }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// One line per client, for the read-outs that give Open Calls its other doors.
+// The query lives in the service so this route and its test cannot disagree.
+router.get('/summary/by-client', async (_req, res) => {
+  try {
+    res.json({ clients: await summary.byClient() });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

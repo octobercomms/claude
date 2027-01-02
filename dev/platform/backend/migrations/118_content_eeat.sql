@@ -5,7 +5,7 @@
 -- (citation-readiness) assessment, a deterministic rubric-weighted overall
 -- grade, and a publish verdict. Methodology mined (MIT) from
 -- AgriciDaniel/claude-seo + seranking/seo-skills — see
--- docs/omi/seo-skills-integration-plan.md.
+-- docs/corbel/seo-skills-integration-plan.md.
 
 ALTER TABLE content_audits
   ADD COLUMN IF NOT EXISTS eeat_json JSONB,          -- { factors: {experience,expertise,authoritativeness,trust,cite:{grade,note}}, signals: {...} }

@@ -9,7 +9,7 @@
 // Tier-0 (API key only) — the AM pastes PAGESPEED_API_KEY in Settings; no
 // OAuth. Degrades cleanly: unconfigured throws a friendly 503, never a crash.
 // Methodology (thresholds, field-preferred) mined from claude-seo +
-// seranking/seo-skills — see docs/omi/seo-skills-integration-plan.md.
+// seranking/seo-skills — see docs/corbel/seo-skills-integration-plan.md.
 
 const axios = require('axios');
 const { getSetting } = require('../utils/settings');

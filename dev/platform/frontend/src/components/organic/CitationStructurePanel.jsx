@@ -108,8 +108,8 @@ export default function CitationStructurePanel({ clientId }) {
           </button>
         </div>
         <div className="body-xs text-subtle" style={{ marginTop: 'var(--s2)' }}>
-          The sweep covers pages OMI has published for this client, one at a time so the site isn’t hit with
-          concurrent requests. Paste any URL above to score a page OMI didn’t publish.
+          The sweep covers pages Corbel has published for this client, one at a time so the site isn’t hit with
+          concurrent requests. Paste any URL above to score a page Corbel didn’t publish.
         </div>
       </div>
 

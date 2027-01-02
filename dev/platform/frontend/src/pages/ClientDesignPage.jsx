@@ -899,7 +899,7 @@ export default function ClientDesignPage({ clientId: clientIdProp } = {}) {
 
   // File a rendered page in the client's asset library.
   //
-  // Export was entirely client-side, so nothing in OMI knew a design had ever
+  // Export was entirely client-side, so nothing in Corbel knew a design had ever
   // been finished: the library — the one thing that can answer "what have we
   // made for this client" — could not see the design studio at all.
   //

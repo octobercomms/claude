@@ -1,4 +1,4 @@
-// Conversational social post planner — see docs/platform/social-posts-planner.md.
+// Conversational social post planner — see docs/corbel/social-posts-planner.md.
 //
 // Phase 2 (this revision):
 //   - Agentic loop with grounding tools: Claude can call get_winners,

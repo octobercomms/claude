@@ -10,7 +10,7 @@
 //
 // The page behind this card is the preview. Settings carries a hero, a display
 // heading, captions, field labels, body text, buttons and a table, which is a
-// fair sample of OMI, and it is the only preview that cannot lie about what a
+// fair sample of Corbel, and it is the only preview that cannot lie about what a
 // change does. The card itself is pinned (see `.type-editor` in index.css), so
 // the control that undoes a broken scale stays readable however broken the
 // scale is.
@@ -59,7 +59,7 @@ export default function TypeScalePanel() {
   useEffect(() => {
     load().then(d => {
       // The escape hatch, for the case where the scale is too small to read the
-      // screen that fixes it. Typed into the browser, not clicked in OMI:
+      // screen that fixes it. Typed into the browser, not clicked in Corbel:
       // /settings/text-size?reset
       if (d && new URLSearchParams(window.location.search).has('reset')) {
         saveOwn({}).then(() => toast('Your own text size is cleared.', 'success'));

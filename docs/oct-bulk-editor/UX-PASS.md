@@ -1,6 +1,6 @@
 # Bulk Editor — UX pass (v1.13.0)
 
-Follow-up to the OMI restyle, targeting "still overwhelming." Four changes:
+Follow-up to the Corbel restyle, targeting "still overwhelming." Four changes:
 
 ## 1. Tooltips
 Every column header and the main controls (Save, Apply, Export/Import, group-by,

@@ -1,6 +1,6 @@
 // The briefs folder has to stay findable, and its index has to stay true.
 //
-// docs/omi/briefs/ exists because an agreed decision that lives only in a
+// docs/corbel/briefs/ exists because an agreed decision that lives only in a
 // conversation does not survive the session that heard it. The Produce studio
 // layout was agreed, mocked as an artifact, and then production shipped six
 // separate nav rows, because the mockup was a chat link and the only thing in
@@ -18,7 +18,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const DOCS = path.join(__dirname, '../../../../docs/omi');
+const DOCS = path.join(__dirname, '../../../../docs/corbel');
 const BRIEFS = path.join(DOCS, 'briefs');
 
 const read = (p) => fs.readFileSync(p, 'utf8');
@@ -26,7 +26,7 @@ let passed = 0;
 const ok = (what, fn) => { fn(); passed += 1; void what; };
 
 ok('the folder and its rule exist', () => {
-  assert.ok(fs.existsSync(BRIEFS), 'docs/omi/briefs/ is gone');
+  assert.ok(fs.existsSync(BRIEFS), 'docs/corbel/briefs/ is gone');
   const readme = read(path.join(BRIEFS, 'README.md'));
   assert.match(readme, /A brief outranks a plan/,
     'the README no longer states the rule that gives a brief its authority');
@@ -34,7 +34,7 @@ ok('the folder and its rule exist', () => {
 
 ok('the guide still points at the folder', () => {
   const guide = read(path.join(DOCS, 'agent-guide.md'));
-  assert.match(guide, /docs\/omi\/briefs\//,
+  assert.match(guide, /docs\/corbel\/briefs\//,
     'agent-guide.md stopped pointing at briefs/ — nothing else loads it, so the '
     + 'folder becomes invisible exactly the way the mockup was');
   // CLAUDE.md is what points at the guide, which is what points at briefs.

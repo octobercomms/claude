@@ -1,8 +1,8 @@
-// Original research, from data OMI already holds.
+// Original research, from data Corbel already holds.
 //
 // The one piece of 2026 search advice that nobody can copy: publish a figure
 // that exists nowhere else, and both Google and the answer engines have to
-// cite you for it. The usual suggestion is to survey fifty people. OMI does
+// cite you for it. The usual suggestion is to survey fifty people. Corbel does
 // not need to. It already holds, across every client it runs: site audits and
 // their issues, AI visibility runs (whether a brand is named when a real
 // question is put to an answer engine), rank history, and press coverage
@@ -43,7 +43,7 @@ function metric({ id, label, value, unit, sample, basis, claim }) {
   };
 }
 
-/** Of the sites OMI has audited, how healthy are they? */
+/** Of the sites Corbel has audited, how healthy are they? */
 async function siteHealth() {
   const { rows } = await pool.query(
     `SELECT DISTINCT ON (client_id) client_id, score
@@ -320,7 +320,7 @@ function verifyFigures(markdown, publishable) {
   for (const m of publishable) {
     allowed.add(String(m.value));
     allowed.add(String(m.sample));
-    // Numbers in OMI's own sentences are fair to repeat: the label and the
+    // Numbers in Corbel's own sentences are fair to repeat: the label and the
     // claim are where a threshold like "scoring under 50" is defined, and a
     // note restating its own metric definition is not inventing anything.
     //

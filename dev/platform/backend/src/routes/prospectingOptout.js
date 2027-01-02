@@ -4,6 +4,19 @@
 // before the auth middleware so a recipient can always get off the list.
 
 const express = require('express');
+const { runForToken } = require('../tenantScope');
+
+// Same shape as the unsubscribe route: the link is the credential, so the
+// tenant comes from the token. And for the same reason it matters more here
+// than elsewhere, an opt-out that silently changes nothing must not answer
+// "you won't be emailed again", so a token that resolves to no tenant is
+// reported rather than confirmed.
+const BY_TOKEN = `SELECT c.client_id
+                    FROM prospecting_optout_tokens o
+                    JOIN prospecting_prospects p ON p.id = o.prospect_id
+                    JOIN prospecting_campaigns c ON c.id = p.campaign_id
+                   WHERE o.token = $1 LIMIT 1`;
+
 const optout = require('../services/prospecting/optout');
 
 const router = express.Router();
@@ -30,7 +43,10 @@ function page(title, body) {
 router.get('/', async (req, res) => {
   const token = req.query.t;
   try {
-    const out = await optout.optOut(token, { actor: 'recipient' });
+    let out = { ok: false };
+    await runForToken(BY_TOKEN, token, async () => {
+      out = await optout.optOut(token, { actor: 'recipient' });
+    });
     if (!out.ok) {
       return res.status(400).type('html').send(page('Link not recognised',
         'This link is not valid. If you would rather not be emailed, just reply to the message you received and we will remove you.'));
@@ -46,7 +62,10 @@ router.get('/', async (req, res) => {
 // POST — Gmail/Yahoo one-click (List-Unsubscribe-Post). Same effect, no page.
 router.post('/', async (req, res) => {
   try {
-    const out = await optout.optOut(req.query.t, { actor: 'one-click' });
+    let out = { ok: false };
+    await runForToken(BY_TOKEN, req.query.t, async () => {
+      out = await optout.optOut(req.query.t, { actor: 'one-click' });
+    });
     return res.status(out.ok ? 200 : 400).end();
   } catch { return res.status(500).end(); }
 });

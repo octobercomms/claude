@@ -1,4 +1,4 @@
-// The mailboxes OMI reads.
+// The mailboxes Corbel reads.
 //
 // One inbox was always a bug waiting to surface, and it surfaced the expensive
 // way: October sends press releases with a reply-to of press@ while the poll

@@ -3,7 +3,7 @@
 // an approval can be hours old and the world may have changed (a fresh opt-out,
 // a revoked identity). Nothing here can send without: an approved human action,
 // an authenticated sending identity (SPF/DKIM/DMARC verified), a suppression
-// re-check, and the daily cap. See docs/platform/outreach/PLAN.md.
+// re-check, and the daily cap. See docs/corbel/outreach/PLAN.md.
 
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
@@ -17,7 +17,7 @@ const draft = require('./draft');
 // creds (smtp_json). If it doesn't, we fall back to the platform default
 // transport — fine for October's own dogfooding, but a per-identity domain is
 // the real deliverability design.
-function transportFor(identity) {
+async function transportFor(identity) {
   const cfg = identity && identity.smtp_json;
   if (cfg && cfg.host) {
     return nodemailer.createTransport({
@@ -27,8 +27,8 @@ function transportFor(identity) {
       auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
     });
   }
-  const { buildTransporter } = require('../../routes/settings');
-  return buildTransporter();
+  const { mailTransport } = require('../../routes/settings');
+  return await mailTransport();
 }
 
 function fromHeader(identity) {
@@ -124,7 +124,7 @@ async function sendMessage(messageId, { actor = 'system', ignoreCap = false } = 
   const token = await optout.tokenFor(ctx.prospect_id);
   const optOutLink = optout.optOutUrl(token);
   const { text, html } = composeBody(ctx.body, { identity: ctx, optOutLink });
-  const transporter = transportFor(ctx);
+  const transporter = await transportFor(ctx);
 
   try {
     await transporter.sendMail({

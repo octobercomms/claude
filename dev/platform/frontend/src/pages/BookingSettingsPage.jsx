@@ -65,7 +65,7 @@ export default function BookingSettingsPage() {
           </div>
         ) : (
           <div className="row between center wrap" style={{ gap: 'var(--s2)' }}>
-            <div className="body-sm">Connect the Google account whose calendar takes bookings. OMI reads only busy times, never event details, and creates the Meet events.</div>
+            <div className="body-sm">Connect the Google account whose calendar takes bookings. Corbel reads only busy times, never event details, and creates the Meet events.</div>
             <button className="btn btn-primary" onClick={() => window.open('/auth/google/calendar/start', 'gcal', 'width=520,height=680')}>Connect Google Calendar</button>
           </div>
         )}

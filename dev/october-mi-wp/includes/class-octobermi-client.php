@@ -13,7 +13,7 @@
  *   - X-Signature: hex HMAC-SHA256 of the exact raw body, keyed with the
  *     refresh_secret.
  *   - X-Timestamp: Unix seconds at send time (lets the platform reject replays).
- *   - X-OMI-Client: the client_id issued at pairing.
+ *   - X-Corbel-Client: the client_id issued at pairing.
  *
  * Sends are non-blocking by default (fire-and-forget) so a hook never slows a
  * checkout or a save. A small blocking retry is available for calls whose
@@ -83,8 +83,8 @@ class OctoberMI_Client {
 				'Accept'        => 'application/json',
 				'X-Signature'   => $signature,
 				'X-Timestamp'   => $timestamp,
-				'X-OMI-Client'  => $settings['client_id'],
-				'X-OMI-Version' => OCTOBERMI_VERSION,
+				'X-Corbel-Client'  => $settings['client_id'],
+				'X-Corbel-Version' => OCTOBERMI_VERSION,
 				'User-Agent'    => 'OctoberMI-WP/' . OCTOBERMI_VERSION,
 			),
 			'body'        => $body,

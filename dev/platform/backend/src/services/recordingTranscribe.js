@@ -1,10 +1,10 @@
-// Best-effort transcription for in-OMI recordings. The video pipeline's Whisper
+// Best-effort transcription for in-Corbel recordings. The video pipeline's Whisper
 // call lives only on the worker box, so this is a small, self-contained backend
 // path: pull the stored file, extract a compact audio track with ffmpeg, and
 // send it to OpenAI Whisper, then store the text on recordings.transcript (which
 // the watch page already surfaces). Fire-and-forget from the upload/import
 // routes — it never blocks a response, and no-ops cleanly when OPENAI_API_KEY or
-// ffmpeg isn't present. See docs/omi/loom-replacement-plan.md.
+// ffmpeg isn't present. See docs/corbel/loom-replacement-plan.md.
 
 const { spawn } = require('child_process');
 const os = require('os');

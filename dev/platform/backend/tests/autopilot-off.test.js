@@ -1,7 +1,7 @@
 /**
  * The Shared autopilot is off unless somebody turned it on.
  *
- * It is the one thing in OMI that acts without a human clicking go, and it
+ * It is the one thing in Corbel that acts without a human clicking go, and it
  * was kept rather than deleted on exactly that condition. The column
  * defaulted to false — not paused, i.e. live — so every client created since
  * migration 046 was on a cron that posts to Instagram, Facebook and LinkedIn

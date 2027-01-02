@@ -10,6 +10,7 @@
 // itself is unauthenticated but HMAC-verified, like the WP/Shopify ingests.
 
 const axios = require('axios');
+const { runForClient } = require('../tenantScope');
 const crypto = require('crypto');
 const pool = require('../db');
 const { encrypt, decrypt } = require('../utils/encryption');
@@ -78,7 +79,7 @@ async function setLiveConfig(clientId, { enabled, ig_user_id, page_token, commen
 
 async function findClientByIgId(igUserId) {
   if (!igUserId) return null;
-  const { rows } = await pool.query(
+  const { rows } = await pool.identityQuery(
     `SELECT client_id, enabled, page_token_encrypted, comment_keywords, public_reply, public_reply_text
        FROM social_dm_bot WHERE ig_user_id = $1`, [igUserId]
   );
@@ -161,14 +162,29 @@ async function handleWebhook(body) {
   if (!body || !Array.isArray(body.entry)) return;
   for (const entry of body.entry) {
     const igId = entry.id;
-    for (const m of entry.messaging || []) {
-      try { await handleDm(igId, m); } catch (err) { console.error('[dm] message handler:', err.message); }
-    }
-    for (const ch of entry.changes || []) {
-      if (ch.field === 'comments') {
-        try { await handleComment(igId, ch.value); } catch (err) { console.error('[dm] comment handler:', err.message); }
+
+    // Meta signs the payload but names no tenant, so the client has to be
+    // resolved from the IG account id before anything touches a table. It is
+    // resolved here rather than inside handleDm because `alreadySeen` runs
+    // first and reads social_dm_events: with no tenant that query returns
+    // nothing, every message looks new, and Meta's retries get processed
+    // again. findClientByIgId uses the SELECT-only escape from migration 276
+    // (social_dm_bot reaches its tenant through clients).
+    let target = null;
+    try { target = await findClientByIgId(igId); }
+    catch (err) { console.error('[dm] client lookup:', err.message); continue; }
+    if (!target) continue;                          // not a client we manage
+
+    await runForClient(target.clientId, async () => {
+      for (const m of entry.messaging || []) {
+        try { await handleDm(igId, m); } catch (err) { console.error('[dm] message handler:', err.message); }
       }
-    }
+      for (const ch of entry.changes || []) {
+        if (ch.field === 'comments') {
+          try { await handleComment(igId, ch.value); } catch (err) { console.error('[dm] comment handler:', err.message); }
+        }
+      }
+    });
   }
 }
 

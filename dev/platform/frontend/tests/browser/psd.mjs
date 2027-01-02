@@ -283,7 +283,7 @@ try {
     naming.order.join() === 'ADF 2026-1.psd,ADF 2026-6.psd,ADF 2026-44.psd',
     naming.order.join(' '));
 
-  // --- the round trip: PSD in, OMI, PSD out, read back ---------------------
+  // --- the round trip: PSD in, Corbel, PSD out, read back ---------------------
   //
   // The point of the PSD export is that nothing made here is stuck here, and
   // the only honest way to check that is to read the export back with the

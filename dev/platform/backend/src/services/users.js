@@ -1,11 +1,16 @@
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const pool = require('../db');
+const { runForOrganisation, activeOrganisations } = require('../tenantScope');
 
 const BCRYPT_ROUNDS = 12;
 
+// Login, which by definition happens before anyone is authenticated and so
+// before any tenant is known. findById below deliberately stays scoped: its
+// callers all run after authentication, and one of them is the admin route
+// that fetches a user by id, which must not reach another tenant's.
 async function findByUsername(username) {
-  const { rows } = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
+  const { rows } = await pool.identityQuery('SELECT * FROM users WHERE username = $1', [username]);
   return rows[0] || null;
 }
 
@@ -111,18 +116,37 @@ function canAccessClient(visibleIds, clientId) {
 // password change made through the UI and caused real lockouts when env
 // drifted. The new behaviour leaves existing admins alone; the operator
 // manages their password via /api/auth/change-password instead.
+// Boot-time bootstrap admin. Runs inside the install's own organisation, and
+// has to: it is called from app.listen with no request and therefore no tenant,
+// and under row-level security that broke it twice over. The existence check
+// read nothing, so every boot thought there was no admin, and the insert had no
+// organisation_id, so the policy refused it. Found by running the real stack as
+// a non-superuser on 1 Jan 2027; as the owner or a superuser it all passes.
+//
+// The organisation is resolved rather than assumed because this is the one
+// place a tenantless write is legitimate. activeOrganisations is the shared
+// definition of "which tenants count", so this cannot drift from the crons.
 async function seedAdminIfMissing() {
   const username = process.env.ADMIN_USERNAME;
   const password = process.env.ADMIN_PASSWORD;
   if (!username || !password) return;
-  const { rows } = await pool.query("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1");
-  if (rows.length) return;
-  const hash = password.startsWith('$2') ? password : await bcrypt.hash(password, BCRYPT_ROUNDS);
-  await pool.query(`
-    INSERT INTO users (username, password_hash, role)
-    VALUES ($1, $2, 'admin')
-    ON CONFLICT (username) DO NOTHING
-  `, [username, hash]);
+
+  const orgs = await activeOrganisations();
+  if (!orgs.length) {
+    console.warn('[seed] no active organisation, so no tenant to create the admin in');
+    return;
+  }
+
+  await runForOrganisation(orgs[0].id, async () => {
+    const { rows } = await pool.query("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1");
+    if (rows.length) return;
+    const hash = password.startsWith('$2') ? password : await bcrypt.hash(password, BCRYPT_ROUNDS);
+    await pool.query(`
+      INSERT INTO users (username, password_hash, role, organisation_id)
+      VALUES ($1, $2, 'admin', $3)
+      ON CONFLICT (username) DO NOTHING
+    `, [username, hash, orgs[0].id]);
+  });
 }
 
 // Change a user's own password — verifies the current password before

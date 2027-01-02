@@ -3,9 +3,10 @@
 // The platform creates projects, takes clip uploads, and enqueues a pipeline
 // run. A dedicated worker box drains `video_jobs`. The claim/complete helpers
 // below are the contract that worker uses — kept here so the queue semantics
-// live in one place. See docs/omi/video-autoedit-plan.md.
+// live in one place. See docs/corbel/video-autoedit-plan.md.
 
 const pool = require('../db');
+const { alertRecipient } = require('../utils/mailConfig');
 const assets = require('./assets');
 const crypto = require('crypto');
 
@@ -185,7 +186,7 @@ async function notifyVideoReady(projectId) {
   const recips = new Set();
   const rr = p.report_recipients || {};
   for (const e of [...(rr.monthly || []), ...(rr.weekly || [])]) if (e) recips.add(e);
-  for (const e of String(process.env.ALERT_EMAIL || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean)) recips.add(e);
+  for (const e of String((await alertRecipient()) || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean)) recips.add(e);
   if (!recips.size) return;
   const platformUrl = (process.env.PLATFORM_URL || 'https://platform.octobercomms.com').replace(/\/$/, '');
   await require('./emailService').sendVideoReady({
@@ -238,7 +239,7 @@ async function patchProject(projectId, { score, output_url } = {}) {
   );
   // Index it the moment an output exists. Before the library, a finished edit
   // was reachable only by opening the project that made it, so nothing else in
-  // OMI could offer it: not the scheduler, not another section, not a search.
+  // Corbel could offer it: not the scheduler, not another section, not a search.
   //
   // The output_url check is about log noise rather than correctness: this
   // function is also called to record a QA score alone, and assets.record

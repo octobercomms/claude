@@ -21,7 +21,6 @@ export default function TimePage() {
   const toast = useToast();
 
   const [clients, setClients] = useState([]);
-  const [live, setLive] = useState(null);
 
   const loadClients = useCallback(async () => {
     try { setClients(await api.get('/clients')); }
@@ -29,12 +28,7 @@ export default function TimePage() {
     // eslint-disable-next-line
   }, []);
 
-  const loadTimer = useCallback(async () => {
-    try { setLive(await api.get('/time/timer')); }
-    catch { /* a missing timer is not an error worth a toast */ }
-  }, []);
-
-  useEffect(() => { loadClients(); loadTimer(); }, [loadClients, loadTimer]);
+  useEffect(() => { loadClients(); }, [loadClients]);
 
   return (
     <div className="stack" style={{ gap: 'var(--s5)' }}>
@@ -45,92 +39,18 @@ export default function TimePage() {
         </h1>
       </div>
 
-      <TimerBar live={live} clients={clients} onChange={loadTimer} />
+      {/* The timer used to render here as well. It now lives in the top bar on
+          every screen (components/TimerControl.jsx), so a second control for
+          the same value roughly 40px below the first would be two controls in
+          two vocabularies for one running timer. Deleted rather than hidden. */}
 
       {screen === 'burn' && <Burn />}
-      {screen === 'log' && <LogScreen clients={clients} onTimerChange={loadTimer} />}
+      {screen === 'log' && <LogScreen clients={clients} />}
       {screen === 'retainers' && <Retainers clients={clients} />}
     </div>
   );
 }
 
-/* ─── The timer ───────────────────────────────────────────────────────────── */
-
-function TimerBar({ live, clients, onChange }) {
-  const toast = useToast();
-  const [clientId, setClientId] = useState('');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  // Ticks only to redraw the elapsed figure; the duration that gets stored is
-  // computed server-side from NOW(), so this clock is cosmetic and a wrong one
-  // cannot invent hours.
-  const [, setTick] = useState(0);
-  const timerRef = useRef(null);
-
-  useEffect(() => {
-    if (!live) { clearInterval(timerRef.current); return undefined; }
-    timerRef.current = setInterval(() => setTick(t => t + 1), 1000);
-    return () => clearInterval(timerRef.current);
-  }, [live]);
-
-  async function start() {
-    if (!clientId) { toast('Pick a client first.', 'error'); return; }
-    setBusy(true);
-    try { await api.post('/time/timer/start', { client_id: clientId, note: note || null }); setNote(''); await onChange(); }
-    catch (e) { toast(e.message, 'error'); }
-    setBusy(false);
-  }
-
-  async function stop() {
-    setBusy(true);
-    try {
-      const r = await api.post('/time/timer/stop', {});
-      await onChange();
-      if (r.capped) {
-        // Never silently file a forgotten timer as 24 hours.
-        toast(`That timer ran ${(r.elapsed_minutes / 60).toFixed(1)} hours. Recorded 24h — correct it in Log time.`, 'error');
-      } else if (r.needs_review) {
-        toast(`Recorded ${(r.entry.minutes / 60).toFixed(1)} hours. Worth checking that is right.`, 'error');
-      } else {
-        toast(`Recorded ${formatMinutes(r.entry.minutes)}.`, 'success');
-      }
-    } catch (e) { toast(e.message, 'error'); }
-    setBusy(false);
-  }
-
-  if (live) {
-    const mins = Math.max(0, Math.round((Date.now() - new Date(live.started_at).getTime()) / 60000));
-    return (
-      <div className="card" style={{ borderColor: 'var(--accent)' }}>
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 'var(--s3)' }}>
-          <div style={{ minWidth: 0 }}>
-            <div className="caption">Running</div>
-            <div className="h3" style={{ marginTop: 4 }}>{live.client_name} · {formatMinutes(mins)}</div>
-            {live.note && <div className="body-xs text-muted">{live.note}</div>}
-          </div>
-          <button className="btn btn-primary" onClick={stop} disabled={busy}>
-            {busy ? 'Stopping…' : 'Stop'}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="card">
-      <div className="caption mb-3">Start a timer</div>
-      <div className="row wrap" style={{ gap: 'var(--s2)', alignItems: 'flex-end' }}>
-        <select className="input" value={clientId} onChange={e => setClientId(e.target.value)} style={{ maxWidth: 240 }}>
-          <option value="">Client…</option>
-          {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <input className="input" placeholder="What are you doing? (optional)" value={note}
-          onChange={e => setNote(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
-        <button className="btn btn-secondary" onClick={start} disabled={busy || !clientId}>Start</button>
-      </div>
-    </div>
-  );
-}
 
 /* ─── Burn ────────────────────────────────────────────────────────────────── */
 
@@ -228,7 +148,7 @@ function Burn() {
 
 /* ─── Log ─────────────────────────────────────────────────────────────────── */
 
-function LogScreen({ clients, onTimerChange }) {
+function LogScreen({ clients }) {
   const toast = useToast();
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [rows, setRows] = useState([]);
@@ -246,10 +166,18 @@ function LogScreen({ clients, onTimerChange }) {
   async function add() {
     setBusy(true);
     try {
-      await api.post('/time/log', form);
+      // Translate the one select back into the pair the server takes. Sending
+      // both a client and a kind is refused, by the service and by a check
+      // constraint, so it is deliberately one or the other.
+      const { client_id, ...rest } = form;
+      const payload = String(client_id).startsWith('kind:')
+        ? { ...rest, kind: String(client_id).slice(5) }
+        : { ...rest, client_id, kind: 'client' };
+      await api.post('/time/log', payload);
       setForm(f => ({ ...f, hours: '', note: '' }));
       await load();
-      await onTimerChange();
+      // The running timer is not touched by logging PAST time, so the refresh
+      // that used to sit here only ever refreshed the deleted TimerBar.
       toast('Logged.', 'success');
     } catch (e) { toast(e.message, 'error'); }
     setBusy(false);
@@ -278,6 +206,8 @@ function LogScreen({ clients, onTimerChange }) {
             onChange={e => setForm(f => ({ ...f, client_id: e.target.value }))}>
             <option value="">Client…</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value="kind:internal">Internal (no client)</option>
+            <option value="kind:new_business">New business (no client)</option>
           </select>
           {/* Hours, because that is how people say it. The server takes either
               and stores minutes. */}
@@ -311,7 +241,13 @@ function LogScreen({ clients, onTimerChange }) {
             {rows.map(r => (
               <tr key={r.id} style={{ borderTop: '1px solid var(--card-border)' }}>
                 <td style={td}>{String(r.entry_date).slice(0, 10)}</td>
-                <td style={td}>{r.client_name}</td>
+                <td style={td}>
+                  {r.client_name || (
+                    <span className="muted">
+                      {r.kind === 'new_business' ? 'New business' : r.kind === 'internal' ? 'Internal' : '—'}
+                    </span>
+                  )}
+                </td>
                 <td style={{ ...td, textAlign: 'right' }}>
                   <input className="input" defaultValue={(r.minutes / 60).toFixed(2).replace(/\.00$/, '')}
                     style={{ width: 70, textAlign: 'right' }}

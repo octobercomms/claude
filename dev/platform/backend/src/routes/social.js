@@ -43,7 +43,7 @@ const router = express.Router();
  * One helper rather than four call sites, because the library is only worth
  * having if everything lands in it: before this, Shared's production wrote to
  * social_post_media alone, which carries no client_id, so a reel made here was
- * reachable only by opening the post that made it. Nothing else in OMI could
+ * reachable only by opening the post that made it. Nothing else in Corbel could
  * offer it.
  *
  * The post row stays the record of the production run. The library row is the
@@ -836,9 +836,9 @@ router.post('/clients/:clientId/report', async (req, res) => {
     // The page says what the download covers without opening it: a report
     // that silently left out half an account is the failure mode here.
     res.setHeader('X-Report-Posts', String(data.totals.posts));
-    res.setHeader('X-Report-Via-Omi', String(data.totals.via_omi));
+    res.setHeader('X-Report-Via-Corbel', String(data.totals.via_corbel));
     res.setHeader('X-Report-Connected', data.connected ? '1' : '0');
-    res.setHeader('Access-Control-Expose-Headers', 'X-Report-Posts, X-Report-Via-Omi, X-Report-Connected');
+    res.setHeader('Access-Control-Expose-Headers', 'X-Report-Posts, X-Report-Via-Corbel, X-Report-Connected');
     res.send(pdf);
   } catch (err) {
     console.error('[social-report] failed:', err);

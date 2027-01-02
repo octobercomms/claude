@@ -10,7 +10,7 @@
 // the session cookie the browser already has. Nothing to store in an extension
 // profile, nothing to leak, nothing new to authenticate.
 //
-// Why the extension exists at all: OMI can read most of the design press from
+// Why the extension exists at all: Corbel can read most of the design press from
 // a pasted link. It fails on two things, and neither is a paywall. A Cloudflare
 // rule or a WAF returns 403 to a datacentre IP, and a JS-rendered page returns
 // a shell with no article in it. Both happen on free pieces as much as walled

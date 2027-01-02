@@ -1,6 +1,6 @@
 # Shopify app — launch checklist
 
-Everything still to do to get **October Marketing Intelligence** live on the Shopify App Store. The code is finished and merged; what's left is operational work: a Shopify Partner app entry, a subdomain to host it on, a privacy policy, listing assets, and the App Store submission itself.
+Everything still to do to get **Corbel** live on the Shopify App Store. The code is finished and merged; what's left is operational work: a Shopify Partner app entry, a subdomain to host it on, a privacy policy, listing assets, and the App Store submission itself.
 
 Work through the steps in order. Each step ends with what to send back to me / what I'll do next.
 
@@ -12,7 +12,7 @@ Work through the steps in order. Each step ends with what to send back to me / w
 
 1. Sign in to https://partners.shopify.com. If you don't have a Partner account, create one with `octobercomms.com` as the business email.
 2. **Apps** → **Create app** → **Create app manually**.
-3. App name: `October Marketing Intelligence`.
+3. App name: `Corbel`.
 4. App URL: leave as a placeholder for now (e.g. `https://omi.octobercomms.com`) — we'll set the real one in step 2.
 5. Allowed redirection URLs: `https://omi.octobercomms.com/auth/callback`, `https://omi.octobercomms.com/auth/shopify/callback`, `https://omi.octobercomms.com/api/auth/callback`.
 6. Create. You'll land on the app's overview page.

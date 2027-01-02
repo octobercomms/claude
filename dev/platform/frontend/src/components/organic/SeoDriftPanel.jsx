@@ -1,7 +1,7 @@
 // SEO drift — Integration E. "Git for SEO": capture a baseline of the client's
 // SEO signals (rankings, site-audit score/issues, backlinks, authority) before
 // a risky change, then compare current signals against it and severity-code
-// every regression. Reads tables OMI already populates — no external API call.
+// every regression. Reads tables Corbel already populates — no external API call.
 
 import React, { useEffect, useState } from 'react';
 import { api } from '../../utils/api';

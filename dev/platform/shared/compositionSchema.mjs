@@ -79,7 +79,7 @@ export function buildSchema() {
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     $id: 'https://platform.octobercomms.com/schema/composition-v1.json',
-    title: 'OMI Composition',
+    title: 'Corbel Composition',
     description:
       'One Composition in, one ffmpeg filter_complex out. The same object drives'
       + ' the browser preview, so what validates here is what the export produces.'

@@ -1,4 +1,4 @@
-// A mailbox OMI reads can be opened without a password.
+// A mailbox Corbel reads can be opened without a password.
 //
 // press@ failed on 25 October with AUTHENTICATIONFAILED and could not be fixed
 // by typing a new app password, because Google no longer issues one for that
@@ -21,7 +21,7 @@ await page.waitForTimeout(1200);
 const panel = () => page.evaluate(() => document.querySelector('.app-main').innerText);
 
 let text = await panel();
-ok(/Mailboxes OMI reads/.test(text), 'the panel renders');
+ok(/Mailboxes Corbel reads/.test(text), 'the panel renders');
 
 // The three mailboxes, each showing how it authenticates.
 ok(/press@/.test(text) && /hello@/.test(text) && /studio@/.test(text), 'all three mailboxes are listed');

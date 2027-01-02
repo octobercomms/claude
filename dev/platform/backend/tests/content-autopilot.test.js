@@ -5,7 +5,7 @@
 // a result: nothing it does may publish live. Everything else here is
 // recoverable — a bad image is deleted, a weak article is rewritten — but an
 // autopilot that posts to a client's public site is a thing the client finds
-// out about from Google, and OMI's whole content pipeline was built around not
+// out about from Google, and Corbel's whole content pipeline was built around not
 // doing it.
 //
 //   node tests/content-autopilot.test.js
@@ -86,7 +86,7 @@ ok('and defaults to draft when the site has not opted in', () => {
     'the site setting does not default to false, so a site publishes live the moment it pairs');
 });
 
-ok('OMI asks rather than tells, and defaults to draft', () => {
+ok('Corbel asks rather than tells, and defaults to draft', () => {
   assert.ok(/status: publishMode === 'auto' \? 'publish' : 'draft'/.test(autopilotSrc),
     'the push does not send a status derived from the configured publish mode');
   assert.ok(/publishMode = 'draft'/.test(autopilotSrc),
@@ -173,7 +173,7 @@ ok('the illustration is absolute even with no base URL configured', () => {
 });
 
 ok('the illustration is linked absolutely', () => {
-  // The post lives on the client's domain and the image lives on OMI. A
+  // The post lives on the client's domain and the image lives on Corbel. A
   // relative src renders as a broken image in wp-admin, which is exactly the
   // kind of fault that looks like the whole feature is broken.
   process.env.PUBLIC_BASE_URL = 'https://platform.octobercomms.com';

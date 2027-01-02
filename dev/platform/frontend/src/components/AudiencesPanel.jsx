@@ -272,7 +272,7 @@ export default function AudiencesPanel({ clientId, view = 'segments' }) {
             <div className="row between center" style={{ gap: 'var(--s3)', flexWrap: 'wrap' }}>
               <div style={{ minWidth: 0 }}>
                 <p className="body-sm">
-                  Connect a <strong>Shopify or WooCommerce</strong> store on the Setup → Connectors tab and OMI will
+                  Connect a <strong>Shopify or WooCommerce</strong> store on the Setup → Connectors tab and Corbel will
                   walk the last 12 months of orders to map where your customers are by postcode — useful for
                   layering geography onto competitor-adjacent and cold prospecting audiences.
                 </p>

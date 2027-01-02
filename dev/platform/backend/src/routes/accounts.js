@@ -359,10 +359,10 @@ router.post('/queue/auto-confirm', async (req, res) => {
 // beside the bank line in Xero, which is where it gets applied.
 router.post('/queue/write-back', async (req, res) => {
   res.status(410).json({
-    error: 'OMI is read-only against Xero. Write-back is frozen.',
+    error: 'Corbel is read-only against Xero. Write-back is frozen.',
     instead: 'Auto-confirm the queue. The Xero Brain extension shows the '
       + 'confirmed coding beside the bank line while you reconcile.',
-    brief: 'docs/omi/briefs/xero-write-freeze.md',
+    brief: 'docs/corbel/briefs/xero-write-freeze.md',
   });
 });
 
@@ -768,7 +768,7 @@ router.get('/drive/files', async (req, res) => {
   }
 });
 
-// The one write OMI still makes, by Daniel's decision on 7 December 2026.
+// The one write Corbel still makes, by Daniel's decision on 7 December 2026.
 //
 // In bounds because it is one row, triggered by a person who can see what
 // matched what. That is hard rule 2 applied to an inferred match, and it is
@@ -799,7 +799,7 @@ router.post('/drive/attach-all', async (req, res) => {
     reason: 'A match is inferred, so a person approves it. Attach all pushed '
       + 'every matched row with nobody looking at any of them.',
     instead: 'Attach the rows you want from the invoice table, one at a time.',
-    brief: 'docs/omi/briefs/xero-write-freeze.md',
+    brief: 'docs/corbel/briefs/xero-write-freeze.md',
   });
 });
 
@@ -1269,12 +1269,12 @@ router.get('/precode/preview', async (req, res) => {
 // and is not coming back in this form.
 router.post('/precode/run', async (req, res) => {
   res.status(410).json({
-    error: 'OMI is read-only against Xero. Pre-coding is frozen.',
+    error: 'Corbel is read-only against Xero. Pre-coding is frozen.',
     reason: 'Four runs of this job wrote 236 fictional transactions totalling '
       + 'GBP 78,407.20 into the live org between 11 Nov and 2 Dec 2026.',
-    instead: 'Pre-coding advice belongs in OMI as a suggestion, or in Xero as a '
+    instead: 'Pre-coding advice belongs in Corbel as a suggestion, or in Xero as a '
       + 'Bank Rule set up by hand at the point of reconciliation.',
-    brief: 'docs/omi/briefs/xero-write-freeze.md',
+    brief: 'docs/corbel/briefs/xero-write-freeze.md',
   });
 });
 

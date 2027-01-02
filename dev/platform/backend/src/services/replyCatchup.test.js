@@ -86,7 +86,7 @@ check('hyphenated opt-out', unsubPhrase('I want to opt-out.', 'Re: x') === 'opt-
 
 // ── A One-Click opt-out is not a reply ──────────────────────────────────────
 // Gmail's List-Unsubscribe One-Click sends a mail whose subject is
-// "unsubscribe" (OMI's own header asks for that) and whose body is boilerplate.
+// "unsubscribe" (Corbel's own header asks for that) and whose body is boilerplate.
 // It must be actioned as an opt-out and must NOT be counted as a reply: the
 // first live scan found these behind 8 open sends each, and marking them
 // replied would have inflated the reply rate with machine traffic.

@@ -1,6 +1,6 @@
 // Instagram DM autoresponder — phase 1 (the ManyChat + Claude play).
 //
-// This is the "brain + drafts" half, owned inside OMI: configure a per-client
+// This is the "brain + drafts" half, owned inside Corbel: configure a per-client
 // bot persona (brand voice, FAQs, behaviour) once, then (a) generate a library
 // of on-brand reply templates for the common triggers, and (b) draft a live
 // reply to any pasted incoming DM/comment so the AM can see exactly how the bot

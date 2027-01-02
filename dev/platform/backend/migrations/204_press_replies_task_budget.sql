@@ -16,7 +16,7 @@
 --
 -- press_replies is its own task rather than part of press_outreach, because
 -- the two must be able to stop independently. Capping or pausing outbound
--- sending should not blind OMI to what comes back, and a flood of inbound
+-- sending should not blind Corbel to what comes back, and a flood of inbound
 -- replies should not halt a release mid-send.
 
 INSERT INTO ai_task_budgets (task, label, features, monthly_cap_usd, note) VALUES

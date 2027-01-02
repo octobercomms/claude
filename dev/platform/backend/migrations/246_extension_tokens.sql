@@ -1,6 +1,6 @@
 -- Extension API tokens for the Xero Brain Chrome extension.
 -- Scoped bearer tokens stored in chrome.storage.local, used for
--- cross-origin requests from the extension to OMI's accounts API.
+-- cross-origin requests from the extension to Corbel's accounts API.
 
 CREATE TABLE IF NOT EXISTS acct_extension_tokens (
   id          bigserial PRIMARY KEY,
@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS acct_extension_tokens (
 CREATE INDEX IF NOT EXISTS acct_ext_tokens_hash_idx
   ON acct_extension_tokens (token_hash) WHERE revoked_at IS NULL;
 
--- Pre-coding log: every transaction OMI writes to Xero on Daniel's behalf.
+-- Pre-coding log: every transaction Corbel writes to Xero on Daniel's behalf.
 -- Shown in the Friday digest so he sees what went into his ledger.
 
 CREATE TABLE IF NOT EXISTS acct_precode_log (

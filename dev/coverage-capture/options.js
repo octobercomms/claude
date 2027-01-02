@@ -1,4 +1,4 @@
-// The one setting: which OMI to hand a capture to. Kept in sync storage so a
+// The one setting: which Corbel to hand a capture to. Kept in sync storage so a
 // second machine signed into the same Chrome profile needs no setup.
 
 const DEFAULT_BASE = 'https://omi.octobercomms.com';
@@ -25,7 +25,7 @@ document.getElementById('save').addEventListener('click', async () => {
   try {
     new URL(value);
   } catch (e) {
-    status.textContent = 'That is not an address OMI can be reached at.';
+    status.textContent = 'That is not an address Corbel can be reached at.';
     return;
   }
   await chrome.storage.sync.set({ omiBase: value });

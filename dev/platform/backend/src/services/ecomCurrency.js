@@ -12,7 +12,7 @@
 // meaningless, and the honest answer is to show it unlabelled and say why
 // rather than stamping one store's symbol on a mixed figure.
 
-// The same question comes up wherever OMI sums money across connectors, and
+// The same question comes up wherever Corbel sums money across connectors, and
 // the sources need naming in the note: a Paid page saying "Stores report
 // different currencies" about two Google Ads accounts would read as a bug.
 // So the rule lives here once and the caller supplies the noun.

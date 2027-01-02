@@ -1,4 +1,4 @@
-<!-- Distilled from AgriciDaniel/claude-seo + seranking/seo-skills (both MIT) — E‑E‑A‑T + CITE content quality. See docs/omi/seo-skills-integration-plan.md. -->
+<!-- Distilled from AgriciDaniel/claude-seo + seranking/seo-skills (both MIT) — E‑E‑A‑T + CITE content quality. See docs/corbel/seo-skills-integration-plan.md. -->
 ## E‑E‑A‑T + CITE content quality
 
 Grade content the way Google's Quality Rater Guidelines do — on **Experience, Expertise, Authoritativeness, Trust** — and, separately, on how **citable** it is to AI answer engines (CITE). Trust is the single most heavily weighted factor; a page can't outrank its trust ceiling.

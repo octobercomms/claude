@@ -8,7 +8,7 @@
 --
 -- Second: "yoast often suggests lots of things to make it a better post ... so
 -- what we build is hitting all of that." Every draft is now scored against
--- Yoast's checks and against the citation-structure check OMI already had, and
+-- Yoast's checks and against the citation-structure check Corbel already had, and
 -- a draft that fails gets one rewrite against the specific failures before it
 -- is pushed. The scores are stored so an article that still falls short is
 -- visible rather than being discovered in wp-admin.

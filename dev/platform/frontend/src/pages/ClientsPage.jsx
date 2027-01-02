@@ -21,6 +21,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
+import { deadlineIsTight, deadlineWord } from '../utils/openCalls';
 import ClientHomeDashboard from '../components/ClientHomeDashboard';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import Pip from '../components/ui/Pip';
@@ -42,6 +43,7 @@ export default function ClientsPage() {
   // clients are historical records kept for the editorial-log / publications
   // history, not for active work.
   const [filter, setFilter] = useState('active'); // 'active' | 'archived' | 'all'
+  const [openCalls, setOpenCalls] = useState({});
 
   // A client (read-only) login never sees the all-clients directory — they get
   // their own personalised landing instead.
@@ -50,8 +52,17 @@ export default function ClientsPage() {
     Promise.all([
       api.get('/clients'),
       api.get('/dashboard').catch(() => null),
+      // Open calls waiting against each client. One request for the whole
+      // directory, not one per card. Caught rather than awaited hard: a card
+      // without its read-out is a card, while a directory that fails to render
+      // because a secondary figure was unavailable is a broken page.
+      api.get('/opportunities/summary/by-client').catch(() => null),
     ])
-      .then(([list, dash]) => { setClients(list || []); setSummary(dash); })
+      .then(([list, dash, calls]) => {
+        setClients(list || []);
+        setSummary(dash);
+        setOpenCalls(calls?.clients || {});
+      })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -256,7 +267,7 @@ export default function ClientsPage() {
       )}
 
       <div className="grid gap-s4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
-        {visible.map(client => <ClientCard key={client.id} client={client} />)}
+        {visible.map(client => <ClientCard key={client.id} client={client} openCalls={openCalls[client.id]} />)}
       </div>
       {!visible.length && (
         <div className="card text-center text-subtle" style={{ padding: 'var(--s6)' }}>
@@ -283,7 +294,7 @@ function Stat({ label, value, sub, subTone, feature = false, fn, to }) {
   );
 }
 
-function ClientCard({ client }) {
+function ClientCard({ client, openCalls }) {
   const connectors = client.connectors || [];
   const total = connectors.length;
   const active = connectors.filter(c => c.status === 'active').length;
@@ -315,6 +326,33 @@ function ClientCard({ client }) {
               <StatusBadge status={client.last_report.status} /> {formatDate(client.last_report.created_at)}
             </strong>
           </div>
+        )}
+        {/* Open calls waiting on a decision for THIS client.
+            The section had one door: the rail link. Nothing here said that
+            four awards were sitting undecided against a client's name, so the
+            module that needs looking at daily was the one you had to remember
+            to visit. The whole row is a link into that client's own filtered
+            view, so reading it and acting on it are the same gesture.
+
+            Shown only when there is something to do. A permanent "0 waiting"
+            on 79 cards is noise, and noise is what made the rail link easy to
+            stop noticing. */}
+        {client.active && openCalls && openCalls.waiting > 0 && (
+          <Link
+            to={`/open-calls?client=${client.id}`}
+            className="flex justify-between items-center text-[length:var(--fs-body)] text-muted no-underline hover:text-ink"
+          >
+            <span>Open calls</span>
+            <strong className="text-ink font-semibold flex items-center gap-s2">
+              {openCalls.waiting} waiting
+              {openCalls.next_deadline && (
+                <span className={deadlineIsTight(openCalls.next_deadline)
+                  ? 'text-negative font-semibold' : 'text-subtle font-normal'}>
+                  · {deadlineWord(openCalls.next_deadline)}
+                </span>
+              )}
+            </strong>
+          </Link>
         )}
         {client.active && client.strategy && client.strategy.total > 0 && (
           <div className="flex justify-between items-center gap-s2 text-[length:var(--fs-body)] text-muted">

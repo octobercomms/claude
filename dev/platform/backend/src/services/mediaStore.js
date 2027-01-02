@@ -5,7 +5,7 @@
 //   MEDIA_STORE=disk   (default) — files under backend/recordings-store/,
 //                       streamed by the app (supports HTTP range for seeking).
 //   MEDIA_STORE=r2     — Cloudflare R2 via the S3-compatible API. Wired in
-//                       phase 3 (see docs/omi/loom-replacement-plan.md); the
+//                       phase 3 (see docs/corbel/loom-replacement-plan.md); the
 //                       R2_* env vars drive it. Until then `disk` is used.
 //
 // Interface (all async where I/O):
@@ -147,7 +147,7 @@ const disk = {
 // our own endpoint (uploadDescriptor stays 'app' mode) and we stream it to R2
 // server-side — a presigned direct-to-R2 PUT is a later optimisation that needs
 // bucket CORS. Playback redirects to a short-lived presigned GET so the bytes
-// come straight from R2. See docs/omi/loom-replacement-plan.md.
+// come straight from R2. See docs/corbel/loom-replacement-plan.md.
 const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 

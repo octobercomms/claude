@@ -40,7 +40,7 @@ $field = function ( $key, $label, $type = 'text', $note = '' ) use ( $s ) {
 		<div class="ocp-settings-grid">
 		<div class="ocp-card">
 		<h2><?php esc_html_e( 'Brand & design tokens', 'oc-proposals' ); ?></h2>
-		<p class="description"><?php esc_html_e( 'Defaults match the OMI design system. Change fonts and colours to re-skin everything — web, PDF and admin.', 'oc-proposals' ); ?></p>
+		<p class="description"><?php esc_html_e( 'Defaults match the Corbel design system. Change fonts and colours to re-skin everything — web, PDF and admin.', 'oc-proposals' ); ?></p>
 		<table class="form-table" role="presentation">
 			<?php
 			$field( 'font_family', __( 'Font family', 'oc-proposals' ) );

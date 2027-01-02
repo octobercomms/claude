@@ -1,4 +1,4 @@
-// PR → Coverage → "From a link". Paste a coverage URL; OMI reads the
+// PR → Coverage → "From a link". Paste a coverage URL; Corbel reads the
 // publisher's own article data and shows you the piece. You check it is the
 // right article and log it.
 //
@@ -109,7 +109,7 @@ export default function CoverageFromUrlModal({ clientId, onClose, onSaved }) {
         {step === 'input' && (
           <>
             <p className="body-sm text-muted" style={{ marginTop: 0 }}>
-              Paste the URL of a published article. OMI reads the publication's own article data:
+              Paste the URL of a published article. Corbel reads the publication's own article data:
               headline, byline, date, standfirst and lead image.
             </p>
             <div className="row" style={{ gap: 'var(--s2)', flexWrap: 'wrap' }}>

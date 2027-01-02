@@ -694,7 +694,7 @@ async function renderOverview() {
   ));
   main.appendChild(pageGuide('overview'));
 
-  // Headline KPI cards — the festival's key numbers (first one highlighted, like OMI).
+  // Headline KPI cards — the festival's key numbers (first one highlighted, like Corbel).
   const cur = k.currency || '';
   const yr = k.year ? String(k.year) : '';
   const stats = el('<div class="oe-stats"></div>');

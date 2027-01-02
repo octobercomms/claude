@@ -1,4 +1,4 @@
-// October Marketing Intelligence — design tokens v2.
+// Corbel — design tokens v2.
 //
 // Dark-mode, app-like visual language inspired by David Ogaga's portfolio
 // (https://me.muz.li/davings/david-ogaga-design-portfolio-2): big bold

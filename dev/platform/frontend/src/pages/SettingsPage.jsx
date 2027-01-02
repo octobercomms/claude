@@ -28,12 +28,13 @@ import { DashboardPanel, ReconcilePanel, RulesPanel, InvoicesPanel, DeadlinesPan
 // The catalogue these render lives in settings/catalogue.js, so the search
 // palette can find a credential by name.
 
-// Two-level navigation (mirrors OMI's suite pages): three top-level sections,
+// Two-level navigation (mirrors Corbel's suite pages): three top-level sections,
 // each with sub-tabs. Connection sub-tabs that show provider keys map to one or
 // more of the CATEGORIES above; the rest render a dedicated panel.
 import ReportsPage from './ReportsPage';
 import CheckerBenchPage from './CheckerBenchPage';
 import { KEY_GROUPS, CATEGORIES, SUBTAB_CATS } from '../settings/catalogue';
+import { hasFeature } from '../utils/features';
 import RecordTools from '../components/database/RecordTools';
 import DatabaseToolsPage from './ContactCleanupPage';
 import StatStrip from '../components/shells/StatStrip';
@@ -50,7 +51,7 @@ import { usePrompt } from '../context/PromptContext';
 // nav/sections.js holds the labels; this holds the keys it must agree with.
 const SECTIONS = [
   // Costs is its own section above Connections, and the row is Usage: what the
-  // month has cost is not a connection. AI is split into the models OMI sends
+  // month has cost is not a connection. AI is split into the models Corbel sends
   // text to and the services that generate something. "Other" is gone, its
   // four unrelated groups re-filed. See nav/sections.js for the reasoning.
   { key: 'costs', subs: [
@@ -138,7 +139,7 @@ const MAINTENANCE_PATH = `${SECTIONS_NAV.database.base()}/${slugForTab(SECTIONS_
 
 export default function SettingsPage() {
   useDocumentTitle('Settings');
-  const { readOnly } = useAuth();
+  const { readOnly, user } = useAuth();
   const [values, setValues] = useState({});
   const [revealed, setRevealed] = useState(false);
   const [visibleKeys, setVisibleKeys] = useState({});
@@ -224,6 +225,17 @@ export default function SettingsPage() {
           title: group.title,
           ok: false,
           message: `Not saved: ${saved.ignored.join(', ')}. The server does not accept ${saved.ignored.length === 1 ? 'this key' : 'these keys'} yet.`,
+        });
+        return;
+      }
+      // A tenant's own key needs to know which tenant, and the request had no
+      // organisation on it. Same class of bug as `ignored` above: it would
+      // otherwise report Saved over a value that went nowhere.
+      if (saved?.noTenant?.length) {
+        setSectionResult({
+          title: group.title,
+          ok: false,
+          message: `Not saved: ${saved.noTenant.join(', ')}. ${saved.noTenant.length === 1 ? 'This key belongs' : 'These keys belong'} to an organisation and the request had none.`,
         });
         return;
       }
@@ -412,8 +424,13 @@ export default function SettingsPage() {
         <input type="password" name="password" style={{ display: 'none' }} autoComplete="current-password" readOnly />
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 'var(--s4)', alignItems: 'start' }}>
-          {CATEGORIES.filter(cat => SUBTAB_CATS[tab].includes(cat.title)).map(cat => {
-            const groupsInCat = KEY_GROUPS.filter(g => g.category === cat.title);
+          {/* A category or group carrying `feature` drops out while that feature
+              is off for this tenant, so a switched-off section leaves no API
+              keys behind on the Settings page. */}
+          {CATEGORIES.filter(cat => SUBTAB_CATS[tab].includes(cat.title))
+                     .filter(cat => !cat.feature || hasFeature(user, cat.feature)).map(cat => {
+            const groupsInCat = KEY_GROUPS.filter(g => g.category === cat.title)
+                                          .filter(g => !g.feature || hasFeature(user, g.feature));
             const configuredCount = groupsInCat.filter(g => g.keys.some(k => values[k.key] === '••••••••')).length;
 
             // No accordion, and no card around the category. A sub-tab
@@ -1261,7 +1278,7 @@ function MField({ label, children, full }) { return <label className="field" sty
 // Google Apps Script add-on's config, with a Regenerate (rotate) button.
 // What prompt caching is doing, per feature.
 //
-// Anthropic's console estimates a saving; this says where it is, from OMI's
+// Anthropic's console estimates a saving; this says where it is, from Corbel's
 // own cost log, which already stores every call's usage payload including the
 // cache fields. Three states, because each needs the opposite fix:
 //
@@ -1299,7 +1316,7 @@ function PromptCachePanel() {
           <p className="body-sm text-muted" style={{ maxWidth: 680, lineHeight: 1.5 }}>
             Repeated input can be cached and re-sent at a tenth of the price. Writing to the
             cache costs a quarter more than not caching, so a feature that writes and never
-            reads is paying a premium nobody collects. Measured from OMI&apos;s own cost log.
+            reads is paying a premium nobody collects. Measured from Corbel&apos;s own cost log.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 'var(--s2)' }}>
@@ -1398,7 +1415,7 @@ function PrAddonPanel() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'var(--s3)' }}>
         <div>
           <h2 className="caption">PR · Gmail add-on</h2>
-          <p className="body-sm text-muted">Connect the OMI for Gmail add-on so you can look up journalists, log threads, and capture contacts from your inbox. Paste these two values into the add-on's setup.</p>
+          <p className="body-sm text-muted">Connect the Corbel for Gmail add-on so you can look up journalists, log threads, and capture contacts from your inbox. Paste these two values into the add-on's setup.</p>
         </div>
         <button {...roWrite(readOnly, { onClick: regenerate, disabled: busy })} className="btn btn-primary" style={{ padding: 'var(--s2) var(--s4)' }}>{busy ? 'Generating…' : (key ? 'Regenerate' : 'Generate key')}</button>
       </div>
@@ -1506,7 +1523,7 @@ function CostsPanel() {
               <div style={{ marginTop: 'var(--s5)', paddingTop: 'var(--s4)', borderTop: 'var(--border-w) solid var(--card-border)' }}>
                 <div className="caption" style={{ marginBottom: 'var(--s1)' }}>No balance API — estimated from a manual checkpoint</div>
                 <p className="body-sm text-muted" style={{ marginBottom: 'var(--s3)' }}>
-                  These providers don’t expose a balance to read. Enter your current dashboard balance in each provider’s settings above and OMI ticks it down by what it generates. It’s an estimate — exact only if OMI is the only thing using that key.
+                  These providers don’t expose a balance to read. Enter your current dashboard balance in each provider’s settings above and Corbel ticks it down by what it generates. It’s an estimate — exact only if Corbel is the only thing using that key.
                 </p>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 'var(--s3)' }}>
                   {manual.map(r => <ProviderCard key={r.name} entry={r} />)}
@@ -2615,7 +2632,7 @@ function ContactsLibrary() {
     }
   }
   // Manually opt a journalist out (do-not-contact, workspace-wide) — the AM's
-  // belt-and-braces for someone who unsubscribed a way OMI can't detect.
+  // belt-and-braces for someone who unsubscribed a way Corbel can't detect.
   async function optOutOne(r) {
     if (!confirm(`Mark ${r.name || r.email || 'this journalist'} do-not-contact? They won't be emailed for ANY client, any queued sends are cancelled, and they're kept out of future audiences. You can undo this.`)) return;
     try { await api.post(`/outreach/contacts/${r.id}/do-not-contact`, {}); await reload(); }
@@ -3424,7 +3441,7 @@ function SpendControlsPanel() {
   return (
     <div className="card" style={{ marginBottom: 'var(--s4)' }}>
       <h2 className="caption">Spend controls</h2>
-      <p className="body-sm text-muted">Cap AI spend and get warned before it runs away. The cap pauses all AI features in OMI once month-to-date spend reaches it; it resets on the 1st.</p>
+      <p className="body-sm text-muted">Cap AI spend and get warned before it runs away. The cap pauses all AI features in Corbel once month-to-date spend reaches it; it resets on the 1st.</p>
       {loading && !data ? <p className="body-sm text-muted">Loading…</p> : (
         <>
           {loadErr && (
@@ -3449,7 +3466,7 @@ function SpendControlsPanel() {
           </div>
           {capBelowMtd && (
             <div className="callout callout-danger" style={{ marginTop: 'var(--s3)', fontSize: 'var(--fs-body)' }}>
-              ⚠️ You've already spent {fmt(mtd)} this month, which is at or above this cap. Saving it will <strong>pause all AI in OMI until the 1st</strong>. Set a higher number for this month if you don't want that.
+              ⚠️ You've already spent {fmt(mtd)} this month, which is at or above this cap. Saving it will <strong>pause all AI in Corbel until the 1st</strong>. Set a higher number for this month if you don't want that.
             </div>
           )}
           {msg && <p className="body-sm" style={{ marginTop: 'var(--s3)', color: msg.startsWith('Error') ? 'var(--negative)' : 'var(--text-muted)' }}>{msg}</p>}
@@ -3460,7 +3477,7 @@ function SpendControlsPanel() {
   );
 }
 
-// Per-task budgets. The hard cap above is one number for all of OMI, which
+// Per-task budgets. The hard cap above is one number for all of Corbel, which
 // means a runaway background job takes chat, reports and press pitches down
 // with it. These are per-task allowances: a task that reaches its budget
 // stops on its own and nothing else is affected. Spend resets on the 1st, so
@@ -3501,7 +3518,7 @@ function TaskBudgetsPanel() {
       <h2 className="caption">Task budgets</h2>
       <p className="body-sm text-muted">
         A monthly allowance per task. When a task reaches its budget it stops and
-        everything else in OMI keeps running. Budgets reset on the 1st, so a long
+        everything else in Corbel keeps running. Budgets reset on the 1st, so a long
         background job carries on next month from where it stopped. Blank = no
         budget, the task runs freely under the overall cap above.
       </p>

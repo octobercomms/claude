@@ -7,7 +7,7 @@
 //
 // Crucially the search runs at Anthropic's end (the web_search tool), NOT from
 // our server — so it sidesteps the portal firewalls/rate-limits that block our
-// direct API fetches. OMI already uses this exact tool in services/claude.js
+// direct API fetches. Corbel already uses this exact tool in services/claude.js
 // (researchBriefing), so it's a proven capability on this box.
 //
 // Claude searches, reads pages, and returns a JSON array of open notices; we

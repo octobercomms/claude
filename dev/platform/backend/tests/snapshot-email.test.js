@@ -163,7 +163,7 @@ const snapshotEmail = require('../src/services/snapshotEmail');
   ok(sent[0].replyTo === 'dn@octobercomms.com', 'with their address as reply-to', sent[0].replyTo);
   ok(sent[0].greetingName === 'Jo', 'greeting uses their first name only', String(sent[0].greetingName));
   // Without a BCC there is no copy of the real message anywhere: SES retains
-  // nothing and OMI stores only the subject and body.
+  // nothing and Corbel stores only the subject and body.
   ok(sent[0].bcc === 'dn@octobercomms.com', 'the sender is BCCd their own copy', String(sent[0].bcc));
   ok(Buffer.isBuffer(sent[0].pdf) && sent[0].pdf.length > 0, 'with the PDF attached', `${sent[0].pdf.length} bytes`);
   ok(res.sent_to === 'jo@falcon.example', 'and reports where it went', res.sent_to);
@@ -208,8 +208,8 @@ const snapshotEmail = require('../src/services/snapshotEmail');
   }
   const captured = [];
   const settingsRoute = require('../src/routes/settings');
-  const realBuild = settingsRoute.buildTransporter;
-  settingsRoute.buildTransporter = () => ({ sendMail: async (m) => { captured.push(m); return { messageId: 'x' }; } });
+  const realBuild = settingsRoute.mailTransport;
+  settingsRoute.mailTransport = async () => ({ sendMail: async (m) => { captured.push(m); return { messageId: 'x' }; } });
   process.env.PIPELINE_FROM = '"October Communications" <hello@octobercomms.com>';
   const realEmail = require('../src/services/emailService');
   await realEmail.sendSnapshotToLead({
@@ -218,7 +218,7 @@ const snapshotEmail = require('../src/services/snapshotEmail');
     subject: 'S', body: 'One.\n\nTwo.',
     pdf: Buffer.from('%PDF-1.4'), company: 'Falcon Enamelware',
   });
-  settingsRoute.buildTransporter = realBuild;
+  settingsRoute.mailTransport = realBuild;
 
   const m = captured[0] || {};
   ok(/^"Caro Fisher" </.test(String(m.from)), 'the From display name is the chosen sender', String(m.from));

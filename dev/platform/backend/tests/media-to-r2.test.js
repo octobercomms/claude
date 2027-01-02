@@ -1,4 +1,4 @@
-// The disk-to-R2 copy, and in particular the one flag in OMI that deletes
+// The disk-to-R2 copy, and in particular the one flag in Corbel that deletes
 // client video.
 //
 // `--prune-verified` frees the disk copy of every object it has put in R2.

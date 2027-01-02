@@ -3,7 +3,7 @@
 IP banning and broad abuse-blocking belong at the **edge**, not in app code.
 App-level `express-rate-limit` blunts spam, but a determined attacker is best
 stopped before the request reaches the origin. Cloudflare sits in front of both
-October apps (OMI's box and the October Events Pages app), so use it.
+October apps (Corbel's box and the October Events Pages app), so use it.
 
 ## 1. IP Access Rules (the "I wish I could IP ban" gap)
 Dashboard → **Security → WAF → Tools → IP Access Rules**. Add a rule:
@@ -28,7 +28,7 @@ Mirror the app's own `authLimiter` so brute-force is stopped at the edge too.
 ## 4. Make sure the origin sees the real IP
 The app must trust Cloudflare's forwarded IP or every rate limit/ban keys off
 Cloudflare's IP instead of the user's:
-- Express: `app.set('trust proxy', 1)` (OMI already does this) so
+- Express: `app.set('trust proxy', 1)` (Corbel already does this) so
   `req.ip` / `express-rate-limit` use `CF-Connecting-IP` via `X-Forwarded-For`.
 - Lock the origin's firewall so it **only** accepts traffic from Cloudflare IP
   ranges — otherwise an attacker who learns the origin IP bypasses the edge

@@ -10,13 +10,21 @@ const pool = require('../db');
 // call below without per-call edits — and any later additions
 // automatically get the same treatment.
 const PLATFORM_TZ = 'Europe/London';
-const _origSchedule = cron.schedule.bind(cron);
-cron.schedule = (expr, fn, opts = {}) => _origSchedule(expr, fn, { timezone: PLATFORM_TZ, ...opts });
+
+// The same shadow also gives every job a tenant: see services/tenantCron.js
+// for why, and why per-tenant is the default rather than the opt-in.
+const { makeScheduler } = require('./tenantCron');
+cron.schedule = makeScheduler(cron, pool, PLATFORM_TZ);
 const { decrypt } = require('../utils/encryption');
 const reportService = require('./reportService');
 const { toYmdLocal } = require('../utils/dates');
 const dataForSEO = require('../connectors/dataforseo');
 const emailService = require('./emailService');
+// Resolves ALERT_EMAIL for whoever is asking. The error digest and the spend
+// check below are platform-scoped: they run with no tenant context, so this
+// falls through to platform_settings and the environment, which is the
+// platform's own address. A tenant-scoped job gets that tenant's.
+const { alertRecipient } = require('../utils/mailConfig');
 const outreachSender = require('./outreachSender');
 const outreachReplies = require('./outreachReplies');
 const social = require('./social');
@@ -73,7 +81,7 @@ cron.schedule('35 6 * * 1', async () => { // weekly (Monday) — it's the only p
 });
 
 // Opportunity Radar — awards, open calls and submission deadlines.
-// See docs/omi/briefs/opportunity-radar.md, which outranks any plan.
+// See docs/corbel/briefs/opportunity-radar.md, which outranks any plan.
 //
 // 07:10 daily: sweep what has closed, poll every active source, extract the
 // fields from anything new, score it against each client profile, alert the
@@ -82,7 +90,7 @@ cron.schedule('35 6 * * 1', async () => { // weekly (Monday) — it's the only p
 // of the value gone. It sits after the tender ingest so the two are not
 // competing for the same minute.
 //
-// This runs in OMI rather than in n8n, which the brief originally proposed. The
+// This runs in Corbel rather than in n8n, which the brief originally proposed. The
 // reason is in the brief: a poller living outside the repo is the one part with
 // no tests, no deploy and no error digest, and a silently stopped poller is
 // indistinguishable from a quiet week. POST /api/opportunities/poll runs the
@@ -112,7 +120,7 @@ cron.schedule('20 8 * * *', async () => {
 // keeps sending human-paced (never round-the-clock bursts) while respecting each
 // campaign's daily cap. Nothing here sends anything that wasn't approved by a
 // human; the compliance gates all live in services/prospecting/send.js.
-// Sales pipeline (docs/omi/sales-pipeline.md): proposal decay alerts to
+// Sales pipeline (docs/corbel/sales-pipeline.md): proposal decay alerts to
 // Daniel (unopened / opened-no-reply / cooling) and the single Stage 2 report
 // nudge. Every 15 min so an alert lands close to its threshold.
 cron.schedule('*/15 * * * *', async () => {
@@ -164,7 +172,7 @@ cron.schedule('30 2 * * *', async () => {
     // 25, not 150. This is a backlog drain that has been running every night
     // as if it were a daily need: each outlet costs an AI call, and the
     // queue converges either way — it just converges six times cheaper.
-    // ~$5/month of the October 2026 bill. See docs/omi/ai-cost.md.
+    // ~$5/month of the October 2026 bill. See docs/corbel/ai-cost.md.
     const res = await require('./outletResolve').sweepMissing({ limit: 25, log: (m) => console.log('[Scheduler]', m) });
     console.log(`[Scheduler] Feed coverage: discover ${disc.found}/${disc.checked} feeds; resolve ${res.websites} websites, ${res.feeds} feeds from ${res.checked} unknown-site outlets`);
   } catch (e) { console.error('[Scheduler] Feed coverage sweep failed:', e.message); }
@@ -273,7 +281,7 @@ cron.schedule('30 7 * * *', async () => {
     const r = await require('./tlsMonitor').runCheck();
     if (r.alerts) console.warn(`[Scheduler] TLS watch: ${r.alerts}/${r.checked} domain(s) need attention`);
   } catch (e) { console.error('[Scheduler] TLS watch failed:', e.message); }
-});
+}, { scope: 'platform' } /* the install serves one certificate, not one per tenant */);
 
 // Daily at 08:00 — Instagram discovery autopilot. Re-runs each enabled
 // client's saved query and stores any NEW public profiles found. Discovery
@@ -499,7 +507,7 @@ cron.schedule('30 * * * *', async () => {
   } catch (err) {
     console.error('[OAuth] state cleanup failed:', err.message);
   }
-});
+}, { scope: 'platform' } /* oauth_used_states is global: nonces are not anybody's data */);
 
 // AI Visibility (AEO): Monday 05:00. Runs every active prompt across
 // every supported engine for every client that has prompts configured.
@@ -573,7 +581,7 @@ cron.schedule('0 9 * * *', async () => {
   try {
     const errorTracker = require('./errorTracker');
     const summary = await errorTracker.recentSummary({ hours: 24 });
-    const to = (process.env.ALERT_EMAIL || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+    const to = String((await alertRecipient()) || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
     if (to.length && summary.groups.length) {
       await emailService.sendErrorDigest({ to, hours: 24, summary });
     }
@@ -582,7 +590,7 @@ cron.schedule('0 9 * * *', async () => {
   } catch (err) {
     console.error('[errors] digest failed:', err.message);
   }
-});
+}, { scope: 'platform' } /* error_log is global, and the digest goes to whoever runs the box */);
 
 // Daily AI/API spend check: 08:15. Emails ALERT_EMAIL when yesterday's spend or
 // month-to-date spend crosses a threshold, so a runaway feature (e.g. press
@@ -592,7 +600,7 @@ cron.schedule('0 9 * * *', async () => {
 cron.schedule('15 8 * * *', async () => {
   try {
     const budget = require('./budget');
-    const to = (process.env.ALERT_EMAIL || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+    const to = String((await alertRecipient()) || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
     if (!to.length) return;
 
     const yesterday = await budget.dailySpendUsd(1);
@@ -616,7 +624,19 @@ cron.schedule('15 8 * * *', async () => {
   } catch (err) {
     console.error('[Scheduler] AI spend check failed:', err.message);
   }
-});
+});  /* TENANT-SCOPED, corrected 2 January 2027. The comment here used to say
+        this polls OUR Anthropic billing with the admin key, and on that
+        reasoning it was marked scope:'platform'. It does not: ANTHROPIC_ADMIN_KEY
+        is read in usageTracking.js, nowhere near this. Every figure this job
+        uses comes from budget.js reading api_cost_events, which is tenant-owned,
+        so running it unscoped read ZERO ROWS under RLS and the spend alert
+        could never fire. Measured as a plain role with no tenant set: $0 over
+        0 rows, against $1.73 over 2 rows for the owning tenant. That was true
+        under migration 275's client_id policy too, so the alert has been blind
+        since enforcement was written, not since 284.
+        It belongs per tenant anyway: each licensee brings their own keys and is
+        billed by Anthropic directly, so each wants its own spend alert from its
+        own ledger, to its own address. */
 
 // Daily connector health check: 07:30 AM
 cron.schedule('30 7 * * *', async () => {
@@ -656,7 +676,7 @@ cron.schedule('30 2 * * *', async () => {
   } catch (err) {
     console.error('[security] audit failed:', err.message);
   }
-});
+}, { scope: 'platform' } /* audits the install itself; security_audit_runs is global */);
 
 // Authority numbers for the month: 07:00 on the 1st.
 //
@@ -1087,7 +1107,7 @@ cron.schedule('0 21 * * 0', async () => {
       if (inferred.inferred) console.log(`[Accounts] Deadline inference: ${inferred.inferred} of ${inferred.checked} marked as filed`);
     } catch (dlErr) { console.warn('[Accounts] Deadline inference skipped:', dlErr.message); }
   } catch (e) { console.error('[Accounts] reconcile failed:', e.message); }
-});
+}, { feature: 'accounts' });
 
 // Accounts pre-coding ran here, at Wednesday 20:00, and is DELETED.
 //
@@ -1108,8 +1128,8 @@ cron.schedule('0 21 * * 0', async () => {
 //
 // What the operator actually wanted from it is pre-coding advice at the
 // moment of reconciliation, which Xero does natively with Bank Rules and
-// which has no API to create. OMI's job is to say which rules are worth
-// making. See docs/omi/briefs/xero-write-freeze.md.
+// which has no API to create. Corbel's job is to say which rules are worth
+// making. See docs/corbel/briefs/xero-write-freeze.md.
 
 // Accounts weekly digest: Friday 07:30. Builds the digest and emails it.
 // Lands at the end of the working week so anything flagged can be triaged
@@ -1121,7 +1141,7 @@ cron.schedule('30 7 * * 5', async () => {
     const r = await accounts.digest.buildAndSend();
     console.log(`[Accounts] weekly digest built: ${r.summary.reconciliation.confirmedThisWeek} confirmed, ${r.summary.invoices.missing} missing invoices, emailed: ${r.emailed}`);
   } catch (e) { console.error('[Accounts] weekly digest failed:', e.message); }
-});
+}, { feature: 'accounts' });
 
 // Tax deadline alerts: weekday mornings. Emails a reminder when a filing or
 // payment deadline falls within the next 14 days. Runs daily rather than
@@ -1132,7 +1152,7 @@ cron.schedule('15 8 * * 1-5', async () => {
     const r = await accounts.deadlines.sendAlerts(14);
     if (r.sent) console.log(`[Accounts] deadline alert: ${r.count} due, emailed ${r.to}`);
   } catch (e) { console.error('[Accounts] deadline alert failed:', e.message); }
-}, { timezone: 'Europe/London' });
+}, { timezone: 'Europe/London', feature: 'accounts' });
 
 // GTM Brain Phase 0 — weekly baseline snapshot of stale crucial items per
 // client. Runs after the strategist briefing so the snapshot reflects the
@@ -1479,7 +1499,7 @@ async function runAutopilotDigest() {
   }
   const perClient = [...byClient.values()];
   const dateLabel = since.toLocaleDateString('en-GB', { dateStyle: 'medium' });
-  const to = (process.env.ALERT_EMAIL || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  const to = String((await alertRecipient()) || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
   if (!to.length) {
     console.warn('[Autopilot] digest: ALERT_EMAIL not set — skipping send.');
     return;

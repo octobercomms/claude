@@ -5,7 +5,7 @@ let nextCompositionId = 100;
 const batchActions = [];
 // The browser-drive stub.
 //
-// A fake OMI backend on port 4599 serving the REAL built frontend out of
+// A fake Corbel backend on port 4599 serving the REAL built frontend out of
 // frontend/dist, so a drive exercises the shipped bundle rather than a dev
 // server. Every route answers a shape the real API answers, and several of
 // them reproduce a specific bug that was once live, which is why some of the
@@ -18,7 +18,7 @@ const batchActions = [];
 // It imports the real adsCurrency resolver rather than a hand-written copy,
 // so a drive checks the shipped rule and not a convenient version of it.
 //
-// See docs/omi/browser-drives.md for why these exist and how to write one.
+// See docs/corbel/browser-drives.md for why these exist and how to write one.
 
 const http = require('http');
 let LAST_SOCIAL_EXPORT = null;
@@ -107,7 +107,7 @@ let backfillMode = process.env.STUB_BACKFILL || 'all';
 // hand-written copy of what I hope it returns.
 const { summariseAdsCurrency } = require(path.join(__dirname, '..', 'backend', 'src', 'services', 'adsCurrency'));
 // The real model list and feature groups, for the same reason: a drive that
-// checks the Models screen should see the groups OMI actually routes, not a
+// checks the Models screen should see the groups Corbel actually routes, not a
 // convenient five. getMap() reads the database, so the saved routing is the
 // one thing supplied here — empty, which is every feature on the default.
 const aiModels = require(path.join(__dirname, '..', 'backend', 'src', 'services', 'aiModels'));
@@ -177,6 +177,12 @@ const API = {
   // is per page, so the same file can check what the agency sees and what a
   // client sees in one run.
   '/api/auth/me': { id: 'u1', username: 'daniel', role: 'admin' },
+  // The tenants a platform admin can borrow. October is the admin's own, and
+  // the band filters it out of the picker by home_organisation_id.
+  '/api/platform/organisations': [
+    { id: 'org-oct', name: 'October Communications', slug: 'october', is_active: true },
+    { id: 'org-caro', name: 'Caro Communications', slug: 'caro', is_active: true },
+  ],
   // Produce → Studio. Until these existed the editor rendered its empty state
   // in every drive, so nothing about the editor could be checked in a browser
   // and the critique had to intercept /api/compose/* in a script of its own.
@@ -328,7 +334,7 @@ const API = {
     features: aiModels.FEATURES,
     map: {},
   },
-  // The mailboxes OMI reads. Three rows, one of each state the panel has to
+  // The mailboxes Corbel reads. Three rows, one of each state the panel has to
   // tell apart: a Google mailbox with a grant, one still waiting for its
   // grant, and an old app-password mailbox.
   '/api/settings/inboxes': { inboxes: [
@@ -957,6 +963,14 @@ const OPP_SEED = () => ({
       source_name: 'Architecture Today',
       raw_content: 'Entries invited for the 2027 garden and landscape awards.',
       matches: [
+        // Declined, deliberately. Without a client who HAS matches but has
+        // nothing waiting, the drive's "a client with nothing waiting gets no
+        // read-out" assertion passes because that client is absent from the
+        // summary entirely — which is a different thing, and leaves the guard
+        // that suppresses an empty read-out untested.
+        { id: 'm5', client_id: 'c3', client_name: 'Falcon Interiors', match_score: '0.60',
+          match_reason: 'Landscape work, but out of region for this one.',
+          status: 'declined', outcome: null, owner_name: null, owner_email: null },
         { id: 'm4', client_id: 'c2', client_name: 'Hillcroft Gardens', match_score: '0.79',
           match_reason: 'Two completed garden schemes in the UK, which is what the award asks for.',
           status: 'new', outcome: null, owner_name: null, owner_email: null },
@@ -1053,6 +1067,31 @@ function oppRoute(req, res, url) {
       return true;
     }
     return send(200, { settings: oppSettings() });
+  }
+  // The per-client read-out. Derived from the same fixture the list is built
+  // from, so the stub cannot show a count the list does not justify — which is
+  // the only way a read-out drive is worth running.
+  if (url === '/api/opportunities/summary/by-client') {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const by = {};
+    for (const o of OPP.opportunities) {
+      if (!o.type || o.type === 'noise') continue;
+      const live = !o.deadline || new Date(o.deadline) >= today;
+      for (const m of o.matches) {
+        const st = m.status || 'new';
+        const row = by[m.client_id] || (by[m.client_id] = {
+          waiting: 0, entering: 0, awaiting_outcome: 0, next_deadline: null });
+        if (st === 'entering') row.entering += 1;
+        else if (st === 'awaiting_outcome') row.awaiting_outcome += 1;
+        else if (['new', 'reviewed'].includes(st) && live) {
+          row.waiting += 1;
+          if (o.deadline && (!row.next_deadline || o.deadline < row.next_deadline)) {
+            row.next_deadline = o.deadline;
+          }
+        }
+      }
+    }
+    return send(200, { clients: by });
   }
   if (url === '/api/opportunities/status/summary') {
     return send(200, {
@@ -1291,6 +1330,23 @@ const handler = (req, res) => {
     return res.end(JSON.stringify({ id: 'u2', username: 'oculi', role: 'client', client_id: 'c1' }));
   }
 
+  // The act-as band's two states, by cookie, the same way stubrole=client
+  // works above. `platform` is a platform admin at home; `actas` is the same
+  // admin inside Caro, with a deadline 94 minutes out so the countdown has
+  // something real to render.
+  if (url === '/api/auth/me' && /(?:^|;\s*)stubrole=(platform|actas)(?:;|$)/.test(req.headers.cookie || '')) {
+    const acting = /(?:^|;\s*)stubrole=actas(?:;|$)/.test(req.headers.cookie || '');
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({
+      id: 'u1', username: 'daniel', role: 'admin',
+      is_platform_admin: true,
+      home_organisation_id: 'org-oct',
+      acting_as: acting ? 'org-caro' : null,
+      act_as_expires_at: acting ? new Date(Date.now() + 94 * 60 * 1000).toISOString() : null,
+      organisation: { name: acting ? 'Caro Communications Ltd' : 'October Communications Ltd', legal_footer: '' },
+    }));
+  }
+
   if (req.method === 'GET') {
     for (const [re, make] of ONE) {
       const m = url.match(re);
@@ -1402,6 +1458,21 @@ const handler = (req, res) => {
   // Shaped by the real service's output. The over-burn row matters: a drive
   // that only ever sees healthy clients would not notice the percentage being
   // clamped at 100, which is the one number worth reading on this screen.
+  // What the top-bar timer panel opens with. Recent clients are deliberately
+  // NOT every client in the same order: the panel pins the page's client first
+  // and then orders by when this person last logged against each, so a stub
+  // that returned them alphabetically would hide a broken sort.
+  if (url === '/api/time/recent' && req.method === 'GET') {
+    { res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({
+        clients: C.filter(c => c.active !== false).map(c => ({ id: c.id, name: c.name })),
+        recent: [
+          { client_id: 'c3', last_at: '2026-12-30' },
+          { client_id: 'c1', last_at: '2026-12-22' },
+        ],
+        today_minutes: 95,
+      })); }
+  }
   if (url.startsWith('/api/time/burn')) {
     { res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({
@@ -1580,9 +1651,9 @@ const handler = (req, res) => {
         'Content-Type': 'application/pdf',
         'Content-Disposition': 'attachment; filename="social-hillcroft-gardens-2026-10-31.pdf"',
         'X-Report-Posts': connected ? '7' : '2',
-        'X-Report-Via-Omi': '2',
+        'X-Report-Via-Corbel': '2',
         'X-Report-Connected': connected ? '1' : '0',
-        'Access-Control-Expose-Headers': 'X-Report-Posts, X-Report-Via-Omi, X-Report-Connected',
+        'Access-Control-Expose-Headers': 'X-Report-Posts, X-Report-Via-Corbel, X-Report-Connected',
       });
       res.end(pdf);
     });

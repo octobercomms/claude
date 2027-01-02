@@ -42,7 +42,7 @@ class OctoberMI_Settings {
 			// enabled_modules: machine ids of switched-on capabilities.
 			// run_mode: 'standalone' (you provide the keys) | 'integrated'
 			//   (managed by the platform — keys and image generation come from
-			//   OMI, nothing is entered on the site).
+			//   Corbel, nothing is entered on the site).
 			'enabled_modules' => array( 'blog' ),
 			'run_mode'        => 'standalone',
 			'claude_api_key'  => '',
@@ -129,7 +129,7 @@ class OctoberMI_Settings {
 		return 'integrated' === self::get( 'run_mode', 'standalone' ) ? 'integrated' : 'standalone';
 	}
 
-	/** Is this site managed by the platform (keys + images come from OMI)? */
+	/** Is this site managed by the platform (keys + images come from Corbel)? */
 	public static function is_integrated() {
 		return 'integrated' === self::run_mode();
 	}

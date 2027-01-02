@@ -864,7 +864,7 @@ async function recipientPage({ release, like, orderBy, limit, offset }) {
 
 // Is reply polling actually running? The poll reads one fixed inbox and returns
 // a silent `skipped` when it is not configured, so an operator whose press
-// reply-to points somewhere OMI cannot read has no way to learn that unsubscribe
+// reply-to points somewhere Corbel cannot read has no way to learn that unsubscribe
 // replies are never picked up. This puts it on the screen where the
 // consequences show up.
 router.get('/releases/:id/reply-status', async (req, res) => {
@@ -874,7 +874,7 @@ router.get('/releases/:id/reply-status', async (req, res) => {
     assertClientAccess(req, rows[0].client_id);
     const state = await require('../services/outreachReplies').pollState();
     // The address journalists actually reply to. When it differs from the
-    // inbox being polled, the replies are landing somewhere OMI never looks —
+    // inbox being polled, the replies are landing somewhere Corbel never looks —
     // which is the failure that looks exactly like "the feature is broken".
     const sender = await outreachSender.resolveSender(rows[0].client_id).catch(() => null);
     const replyTo = sender?.reply_to || sender?.from_email || null;
@@ -882,7 +882,7 @@ router.get('/releases/:id/reply-status', async (req, res) => {
     res.json({
       ...state,
       reply_to: replyTo,
-      // A set, not a single value: OMI now reads several mailboxes, and the
+      // A set, not a single value: Corbel now reads several mailboxes, and the
       // question is whether ANY of them receives this campaign's replies.
       // Comparing against one address is what let press@ go unread while the
       // banner reported polling as healthy on hello@.
@@ -896,7 +896,7 @@ router.get('/releases/:id/reply-status', async (req, res) => {
 // Unsubscribe a batch of journalists by email address, for one client.
 //
 // The automatic path is the one-click link and the reply poll. This is for what
-// those cannot reach: a reply that landed in a mailbox OMI has no access to, or
+// those cannot reach: a reply that landed in a mailbox Corbel has no access to, or
 // someone who said it to your face. Paste the addresses, they come off the
 // list. Per-client, same as every other opt-out — these are journalists, and
 // one client's list is not another's.
@@ -2074,7 +2074,7 @@ router.post('/segments/:segId/send', async (req, res) => {
 
 // ── Countries ────────────────────────────────────────────────────────────────
 //
-// Country on a journalist is derived from data OMI already holds (the outlet's
+// Country on a journalist is derived from data Corbel already holds (the outlet's
 // country, the location text, the email TLD) with no model call. An unresolved
 // country stays NULL, because a guess would silently send a release to someone
 // the operator told it to hold back. See services/contactCountry.js.

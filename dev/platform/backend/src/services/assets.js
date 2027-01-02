@@ -4,7 +4,7 @@
  * Every tool in Produce, and every production step in Shared, Earned and Paid,
  * records what it made here. The producing tables stay the record of each
  * production run; this is the index that makes them findable, and the only
- * thing in OMI that can answer "what have we made for this client".
+ * thing in Corbel that can answer "what have we made for this client".
  *
  * Recording is deliberately forgiving. An asset that fails to index is a
  * findability problem, not a production failure, and a render that threw away

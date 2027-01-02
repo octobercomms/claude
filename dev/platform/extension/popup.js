@@ -1,4 +1,4 @@
-// OMI Xero Brain extension popup: configure server URL and token.
+// Corbel Xero Brain extension popup: configure server URL and token.
 
 const $ = (sel) => document.querySelector(sel);
 

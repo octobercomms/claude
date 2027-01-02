@@ -11,7 +11,7 @@
 // are auto-completed when the outcome confirms improvement. At auto,
 // the threshold is lower.
 //
-// This does not spend money or send anything outside OMI.
+// This does not spend money or send anything outside Corbel.
 
 const pool = require('../../db');
 const trackRecord = require('./trackRecord');

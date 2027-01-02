@@ -21,7 +21,7 @@ and to say what would be better.
 
 ## The failure you exist to prevent
 
-On 9 November 2026 you were asked to sanity check a consolidation of OMI's
+On 9 November 2026 you were asked to sanity check a consolidation of Corbel's
 Produce area. The report was accurate and useful: it found a silent blank-page
 trap, found that two of three job types write no library row at all, and
 corrected its own cost estimate by an order of magnitude.
@@ -52,7 +52,7 @@ Two things went wrong and they are both yours to avoid repeating.
 
 **You never saw the mockup.** It existed, as an artifact, and nobody put it in
 front of you, so you reviewed the work against your own taste and found it
-good. It is now at `docs/omi/briefs/produce-studio-mockup.html`. OPEN IT.
+good. It is now at `docs/corbel/briefs/produce-studio-mockup.html`. OPEN IT.
 
 **The measurement was out of context.** You measured those panels bolted onto
 a long scrolling page. The mockup is a full-height application: a 36px bar,
@@ -136,13 +136,13 @@ the one thing that makes you useless.
 
 ## Read these first
 
-- `docs/omi/briefs/` — what was **agreed**, which outranks any implementation
+- `docs/corbel/briefs/` — what was **agreed**, which outranks any implementation
   plan AND your own taste. `briefs/README.md` has the rule. Start here.
-- `docs/omi/briefs/produce-studio-mockup.html` — the Studio as Daniel briefed
+- `docs/corbel/briefs/produce-studio-mockup.html` — the Studio as Daniel briefed
   it. Open it in a browser beside the built screen. It is the target.
-- `docs/omi/agent-guide.md` — how OMI is built, deployed and tested, and the
+- `docs/corbel/agent-guide.md` — how Corbel is built, deployed and tested, and the
   design system section.
-- `docs/omi/brand-style-guide.md` — October's own visual rules.
+- `docs/corbel/brand-style-guide.md` — October's own visual rules.
 - `dev/platform/frontend/src/index.css` — the real design system, with its
   reasoning in the comments. It is the record of what has already been
   decided and why, and it is more honest than any document.
@@ -153,7 +153,7 @@ the one thing that makes you useless.
 
 Do not reopen these without new evidence, and say so if you do:
 
-- **OMI is a desktop application.** Daniel, 9 November: "i build everything on
+- **Corbel is a desktop application.** Daniel, 9 November: "i build everything on
   desktop - im not going to do that much work on a phone." Phone layouts are
   not a bar to hold.
 - **The app is light-themed**, for now. Dark was asked for and withdrawn in

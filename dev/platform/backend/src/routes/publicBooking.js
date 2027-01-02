@@ -1,4 +1,4 @@
-// Public book-a-call endpoints (docs/omi/booking.md). No auth. Embedded on
+// Public book-a-call endpoints (docs/corbel/booking.md). No auth. Embedded on
 // octobercomms.com via a one-line loader, like the Growth Snapshot widget.
 //   GET  /slots                  → open times (ISO, UTC) + form options
 //   POST /                       → book: creates the Google Meet event
@@ -8,6 +8,7 @@
 //   GET  /embed, /embed.js       → the widget and its loader
 
 const express = require('express');
+const { runForPublicFunnel } = require('../tenantScope');
 const fs = require('fs');
 const path = require('path');
 const rateLimit = require('express-rate-limit');
@@ -31,6 +32,23 @@ function fail(res, err) {
   }
   res.status(400).json({ error: err.message || 'Something went wrong.' });
 }
+
+// Every data route here is reached by a visitor with no login and no token, so
+// none of them carries a tenant and each would be refused by row-level security
+// (snapshot_leads and bookings carry organisation_id directly, so an insert
+// with no tenant gets NULL and WITH CHECK rejects it). This funnel is October's
+// own lead generation, settled 1 Jan 2027, and migration 277 records which
+// tenant owns it. One middleware covers every route below it, the same shape as
+// wpConnect's verifySignature.
+//
+// /embed and /embed.js serve a static snippet and touch no table, so they are
+// skipped: serving an embed should not start failing because a setting is
+// missing. They are registered after this middleware, hence the explicit skip
+// rather than ordering.
+router.use((req, res, next) => {
+  if (req.path === '/embed' || req.path === '/embed.js') return next();
+  runForPublicFunnel(() => next()).catch(next);
+});
 
 router.get('/slots', readLimiter, async (req, res) => {
   try { res.setHeader('Cache-Control', 'no-store'); res.json(await booking.slots()); }

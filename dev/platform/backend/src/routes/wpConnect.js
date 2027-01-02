@@ -7,6 +7,8 @@
 // secret issued at pairing. The contract is docs/october-mi-wp/API.md.
 
 const express = require('express');
+const { runForOrganisation } = require('../tenantScope');
+const { compatHeader } = require('../utils/compatHeader');
 const crypto = require('crypto');
 const pool = require('../db');
 const { encrypt, decrypt } = require('../utils/encryption');
@@ -27,8 +29,13 @@ router.post('/pair', async (req, res) => {
     const { token, site_url, site_name } = req.body || {};
     if (!token) return res.status(400).json({ message: 'Missing pairing token.' });
 
-    const { rows } = await pool.query(
-      `SELECT t.client_id, t.used_at, t.expires_at, c.name AS client_name
+    // identityQuery: the pairing token IS the credential, and answering "whose
+    // site is this" has to happen before there is a tenant to scope by.
+    // pairing_tokens reaches its tenant through clients, so it inherits the
+    // SELECT-only escape in migration 276. The organisation comes back with it
+    // so the writes below can run inside it.
+    const { rows } = await pool.identityQuery(
+      `SELECT t.client_id, t.used_at, t.expires_at, c.name AS client_name, c.organisation_id
          FROM pairing_tokens t
          JOIN clients c ON c.id = t.client_id
         WHERE t.token = $1 AND t.surface = 'wordpress'`,
@@ -43,44 +50,48 @@ router.post('/pair', async (req, res) => {
     }
 
     const clientId = row.client_id;
-    const refreshSecret = crypto.randomBytes(32).toString('hex');
-    const creds = {
-      client_id: clientId,
-      refresh_secret: refreshSecret,
-      site_url: site_url || null,
-      site_name: site_name || null,
-    };
 
-    // Upsert the single wordpress_plugin connector for this client.
-    const existing = await pool.query(
-      `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
-      [clientId]
-    );
-    if (existing.rows.length) {
-      await pool.query(
-        `UPDATE connectors SET credentials = $1, status = 'active', error_message = NULL, last_checked = NOW(), updated_at = NOW() WHERE id = $2`,
-        [JSON.stringify(encrypt(creds)), existing.rows[0].id]
+    // From here on it writes, so it needs a tenant or WITH CHECK refuses it.
+    return runForOrganisation(row.organisation_id, async () => {
+      const refreshSecret = crypto.randomBytes(32).toString('hex');
+      const creds = {
+        client_id: clientId,
+        refresh_secret: refreshSecret,
+        site_url: site_url || null,
+        site_name: site_name || null,
+      };
+
+      // Upsert the single wordpress_plugin connector for this client.
+      const existing = await pool.query(
+        `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
+        [clientId]
       );
-    } else {
-      await pool.query(
-        `INSERT INTO connectors (client_id, connector_type, credentials, status, store_label, last_checked)
-         VALUES ($1, 'wordpress_plugin', $2, 'active', $3, NOW())`,
-        [clientId, JSON.stringify(encrypt(creds)), site_name || null]
+      if (existing.rows.length) {
+        await pool.query(
+          `UPDATE connectors SET credentials = $1, status = 'active', error_message = NULL, last_checked = NOW(), updated_at = NOW() WHERE id = $2`,
+          [JSON.stringify(encrypt(creds)), existing.rows[0].id]
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO connectors (client_id, connector_type, credentials, status, store_label, last_checked)
+           VALUES ($1, 'wordpress_plugin', $2, 'active', $3, NOW())`,
+          [clientId, JSON.stringify(encrypt(creds)), site_name || null]
+        );
+      }
+
+      // The runtime, from the moment of pairing, so a site that has not pushed
+      // an event yet still answers "what is it running".
+      const paired = await pool.query(
+        `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
+        [clientId]
       );
-    }
+      if (paired.rows.length) noteRuntime(paired.rows[0].id, req.body, null);
 
-    // The runtime, from the moment of pairing, so a site that has not pushed
-    // an event yet still answers "what is it running".
-    const paired = await pool.query(
-      `SELECT id FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
-      [clientId]
-    );
-    if (paired.rows.length) noteRuntime(paired.rows[0].id, req.body, null);
+      // Burn the token.
+      await pool.query(`UPDATE pairing_tokens SET used_at = NOW() WHERE token = $1`, [token]);
 
-    // Burn the token.
-    await pool.query(`UPDATE pairing_tokens SET used_at = NOW() WHERE token = $1`, [token]);
-
-    return res.json({ client_id: clientId, refresh_secret: refreshSecret, client_name: row.client_name });
+      return res.json({ client_id: clientId, refresh_secret: refreshSecret, client_name: row.client_name });
+    });
   } catch (err) {
     console.error('[wp-connect] pair failed:', err.message);
     return res.status(500).json({ message: 'Pairing failed — please try again.' });
@@ -90,7 +101,7 @@ router.post('/pair', async (req, res) => {
 // ─── SIGNATURE VERIFICATION ──────────────────────────────────────────────────
 async function verifySignature(req, res, next) {
   try {
-    const clientId = req.get('X-OMI-Client');
+    const clientId = compatHeader(req, 'X-Corbel-Client', 'X-OMI-Client');
     const signature = req.get('X-Signature');
     const timestamp = req.get('X-Timestamp');
     if (!clientId || !signature || !timestamp) {
@@ -102,8 +113,14 @@ async function verifySignature(req, res, next) {
       return res.status(401).json({ message: 'Timestamp outside the acceptable window.' });
     }
 
-    const { rows } = await pool.query(
-      `SELECT id, status, credentials FROM connectors WHERE client_id = $1 AND connector_type = 'wordpress_plugin' LIMIT 1`,
+    // identityQuery, and it has to come before the signature check: the secret
+    // being checked is the one stored on this row. The client id is still
+    // unauthenticated at this point, which is why nothing below acts on it
+    // until the HMAC has matched.
+    const { rows } = await pool.identityQuery(
+      `SELECT n.id, n.status, n.credentials, c.organisation_id
+         FROM connectors n JOIN clients c ON c.id = n.client_id
+        WHERE n.client_id = $1 AND n.connector_type = 'wordpress_plugin' LIMIT 1`,
       [clientId]
     );
     if (!rows.length) return res.status(404).json({ message: 'Site not paired.' });
@@ -129,11 +146,20 @@ async function verifySignature(req, res, next) {
     req.omiConnectorId = rows[0].id;
     req.omiConnectorStatus = rows[0].status;
     req.omiMonthlyCap = Number(creds.monthly_cap_usd) > 0 ? Number(creds.monthly_cap_usd) : null;
-    // Every signed push carries what the site is running. Recorded here, after
-    // the signature has been checked, so an unauthenticated caller cannot
-    // write a version into a client's row.
-    noteRuntime(rows[0].id, req.body, req.get('X-OMI-Version'));
-    next();
+
+    // The signature has matched, so the client id is now trustworthy and the
+    // tenant can be established. Every route behind this middleware runs
+    // inside it, the same way middleware/auth.js does it for logged-in
+    // requests, which is what keeps those routes from having to know about
+    // tenancy at all.
+    return runForOrganisation(rows[0].organisation_id, () => {
+      // Every signed push carries what the site is running. Recorded here,
+      // after the signature has been checked, so an unauthenticated caller
+      // cannot write a version into a client's row. Fire and forget, and it
+      // keeps this tenant: the context follows the call, not the await.
+      noteRuntime(rows[0].id, req.body, compatHeader(req, 'X-Corbel-Version', 'X-OMI-Version'));
+      next();
+    });
   } catch (err) {
     console.error('[wp-connect] signature check failed:', err.message);
     return res.status(500).json({ message: 'Signature verification failed.' });
@@ -205,7 +231,7 @@ function ingest(fallbackType) {
 
 // ─── MANAGED-KEY PROXY ───────────────────────────────────────────────────────
 // The plugin never holds an Anthropic key: in managed mode it posts the model
-// request here and OMI performs the call with the platform-held key, enforcing
+// request here and Corbel performs the call with the platform-held key, enforcing
 // a model allow-list and a per-client monthly cost cap, and logging the spend.
 
 const {

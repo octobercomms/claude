@@ -1,6 +1,6 @@
 -- AI Social Audit. Stores the Claude-generated audit of a client's published
 -- social performance (content mix, timing, what's working, competitor read,
--- recommendations) run over the engagement data OMI already ingests.
+-- recommendations) run over the engagement data Corbel already ingests.
 -- See services/socialAudit.js.
 
 CREATE TABLE IF NOT EXISTS social_audits (

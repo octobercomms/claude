@@ -3,9 +3,9 @@
 > **Status:** Design brief for discussion → implementation. Not yet built.
 > **Codebase:** `dev/hillcroft-gardens` (the WordPress plugin). This is a native
 > extension of the plugin's existing render pipeline — **not** a new app and
-> **not** the OMI "Visualise" module (see §1).
+> **not** the Corbel "Visualise" module (see §1).
 > **Docs home:** `docs/hillcroft-gardens/` (this file), per the repo two-folder rule.
-> **Related:** `docs/omi/visualise-studio.md` — the OMI module this borrows its
+> **Related:** `docs/corbel/visualise-studio.md` — the Corbel module this borrows its
 > *technique and discipline* from. Read §1 for the relationship.
 
 ---
@@ -27,18 +27,18 @@ plot, instead of rescuing a random one.
 
 ---
 
-## 1. Relationship to OMI "Visualise" (don't merge them)
+## 1. Relationship to Corbel "Visualise" (don't merge them)
 
-OMI's Visualise module (`docs/omi/visualise-studio.md`) is the canonical statement
+Corbel's Visualise module (`docs/corbel/visualise-studio.md`) is the canonical statement
 of the correction-loop technique. **Hillcroft does not consume that module** — it
 would be the wrong boundary (a WordPress plugin on the client's own host coupling
-to OMI's Node/Postgres/multi-tenant service, cross-auth and cross-language; and
-Visualise is scoped to OMI's own clients).
+to Corbel's Node/Postgres/multi-tenant service, cross-auth and cross-language; and
+Visualise is scoped to Corbel's own clients).
 
 Instead, Hillcroft borrows the **technique and the discipline**, because — per the
 Visualise brief's own thesis (its D2: *"generic engine + presets; adding a vertical
 is configuration, not code"*) — **Hillcroft is simply another vertical of the same
-engine**: "Garden Render" alongside lolo's "Costume Character." The parts OMI reuses
+engine**: "Garden Render" alongside lolo's "Costume Character." The parts Corbel reuses
 internally, Hillcroft already owns natively (§6). So we port the *pattern*, not the
 code.
 
@@ -237,6 +237,6 @@ step lineage columns; the faithful-upscale export.
   back if the model won't guarantee it (§B2.3).
 - **Do NOT** export by re-rendering at higher resolution — faithful upscale only (§B3).
 - **Do NOT** hardcode fal model slugs without verifying them.
-- **Do NOT** couple Hillcroft to OMI's Visualise module — port the pattern (§1).
+- **Do NOT** couple Hillcroft to Corbel's Visualise module — port the pattern (§1).
 - **Do NOT** treat site photos and the design sketch as interchangeable — photos are
   ground truth for what exists; the sketch is design intent (§A3.2).

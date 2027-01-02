@@ -94,7 +94,7 @@ export const action = async ({ request }) => {
       {
         ok: false,
         error:
-          "We couldn't verify that token with October Marketing Intelligence. Please confirm it and try again.",
+          "We couldn't verify that token with Corbel. Please confirm it and try again.",
       },
       { status: 502 },
     );
@@ -125,7 +125,7 @@ export default function Index() {
 
   return (
     <Page>
-      <TitleBar title="October Marketing Intelligence" />
+      <TitleBar title="Corbel" />
       <Layout>
         <Layout.Section>
           {connected ? (
@@ -152,7 +152,7 @@ export default function Index() {
 
                 <Text as="p" tone="subdued">
                   Store activity from <strong>{shop}</strong> is syncing to
-                  October Marketing Intelligence in real time.
+                  Corbel in real time.
                 </Text>
 
                 <InlineGrid columns={{ xs: 1, sm: 2 }} gap="400">
@@ -197,7 +197,7 @@ export default function Index() {
             <Card>
               <BlockStack gap="400">
                 <Text as="h2" variant="headingMd">
-                  Pair this store with your October Marketing Intelligence
+                  Pair this store with your Corbel
                   account
                 </Text>
                 <Text as="p" tone="subdued">
@@ -258,7 +258,7 @@ export default function Index() {
               <Text as="p" tone="subdued" variant="bodySm">
                 Orders, refunds, customers, products, inventory levels, theme
                 publishes and abandoned checkouts — read-only and forwarded
-                securely to October Marketing Intelligence.
+                securely to Corbel.
               </Text>
               <Text as="p" tone="subdued" variant="bodySm">
                 October MI never writes to your store and only requests

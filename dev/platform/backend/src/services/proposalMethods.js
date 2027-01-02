@@ -1,4 +1,4 @@
-// The offer, as data (docs/omi/sales-pipeline.md).
+// The offer, as data (docs/corbel/sales-pipeline.md).
 //
 // A method is what October sells: a name, a price in each market, and the
 // objectives, KPIs, strategy and tactics that it delivers. Those four content

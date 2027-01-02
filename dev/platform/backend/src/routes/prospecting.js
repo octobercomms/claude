@@ -1,7 +1,7 @@
 // Selective Outreach ("Prospecting") — admin API. Agency-staff only (the
 // read-only `client` role is blocked). The approval queue is the product:
 // prospects and messages are proposed by AI, but a human approves every one and
-// owns every send. See docs/platform/outreach/PLAN.md.
+// owns every send. See docs/corbel/outreach/PLAN.md.
 //
 // Public opt-out lives in routes/prospectingOptout.js (no auth, token-gated).
 

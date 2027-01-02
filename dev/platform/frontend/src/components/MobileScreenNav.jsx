@@ -31,7 +31,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { sectionForPath, screenForPath, phoneGroups, slugOf, labelForTab, navCtx } from '../nav/sections';
+import { sectionForPath, screenForPath, phoneGroups, slugOf, labelForTab, navCtx, defaultTabFor } from '../nav/sections';
 import { useAuth } from '../context/AuthContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 
@@ -68,7 +68,7 @@ export default function MobileScreenNav() {
 
   const section = sectionForPath(location.pathname);
   const clientId = (location.pathname.match(/^\/clients\/([^/]+)/) || [])[1];
-  const activeTab = screenForPath(location.pathname) || section?.defaultTab;
+  const activeTab = screenForPath(location.pathname) || defaultTabFor(section, ctx);
 
   // Recorded on every section visit, phone or not: the history is about where
   // this person works, and they do not stop using the product when they pick

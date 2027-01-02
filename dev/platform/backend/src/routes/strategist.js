@@ -7,6 +7,7 @@ const { authenticate } = require('../middleware/auth');
 const { loadVisibleClientIds, requireClientAccess, assertClientAccess } = require('../middleware/clientAccess');
 const strategistReport = require('../services/strategistReport');
 const briefing = require('../services/strategist/briefing');
+const organisationIdentity = require('../services/organisationIdentity');
 const briefingExport = require('../services/strategist/briefingExport');
 const pdfService = require('../services/pdfService');
 
@@ -92,10 +93,11 @@ router.get('/reports/:id/pdf', async (req, res) => {
       period,
       markdownHtml,
     });
+    // The first line is the point of this footer and is not the tenant's to
+    // set. The rest is whose briefing it is.
     const footerLines = [
       'Internal · Strategist briefing for the AM — not for client distribution.',
-      process.env.REPORT_FOOTER_LINE_2,
-      process.env.REPORT_FOOTER_LINE_3,
+      ...(await organisationIdentity.footerLines({ confidential: false })).slice(1),
     ].filter(Boolean);
     const pdfPath = await pdfService.generatePDF(`strategist-${report.id}`, html, { printFooter: true, footerLines });
 

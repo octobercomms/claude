@@ -1,6 +1,6 @@
 # October Coverage Capture
 
-A Chrome extension that logs the article in your current tab to an OMI client's
+A Chrome extension that logs the article in your current tab to an Corbel client's
 editorial log, using the publisher's own published metadata.
 
 Code: `dev/coverage-capture/`. It has no build step; load it unpacked.
@@ -9,7 +9,7 @@ Code: `dev/coverage-capture/`. It has no build step; load it unpacked.
 
 ## What problem this solves
 
-OMI already logs coverage from a pasted link. On most of the design press that
+Corbel already logs coverage from a pasted link. On most of the design press that
 works: the extractor reads the page's `NewsArticle` block and fills in the
 outlet, byline, headline, date, standfirst, lead image and whether the piece is
 free to read.
@@ -62,13 +62,13 @@ first is the one that matters:
   opens  https://<your-omi>/coverage-capture#<the capture>
         │
         ▼
-  OMI's capture screen parses it server-side, shows you the piece,
+  Corbel's capture screen parses it server-side, shows you the piece,
   you pick the client and log it
 ```
 
 **The extension holds no credential and never calls the API.** The capture
 travels in the URL fragment, which browsers never send to a server, so it goes
-from the extension to the OMI page and nowhere else. The POST happens from that
+from the extension to the Corbel page and nowhere else. The POST happens from that
 page with the session cookie the browser already has. Nothing to store in an
 extension profile, nothing to leak, nothing new to authenticate. The page clears
 the fragment from the address bar as soon as it has read it.
@@ -81,17 +81,17 @@ route, so the two cannot drift apart.
 
 1. Chrome → `chrome://extensions` → switch on **Developer mode**.
 2. **Load unpacked** → choose `dev/coverage-capture`.
-3. It opens its options page on first install. Put in your OMI address
+3. It opens its options page on first install. Put in your Corbel address
    (`https://omi.octobercomms.com` unless you are pointing it at a local
    instance) and save.
 4. Pin it to the toolbar.
 
-Be signed in to OMI in the same browser. If you are not, the capture screen
+Be signed in to Corbel in the same browser. If you are not, the capture screen
 sends you to the login page and back.
 
 ## Using it
 
-Open the article. Press the button. A new tab opens on OMI's capture screen
+Open the article. Press the button. A new tab opens on Corbel's capture screen
 with the piece already read. Pick the client, check it is the right article,
 press **Log as published**.
 
@@ -105,7 +105,7 @@ full set for the rare case where the page is wrong.
 |---|---|
 | "Open the article first" | You pressed it on a `chrome://` page, the Web Store or a new tab. Chrome does not let any extension read those. |
 | "Nothing to capture on this page" | The page gave no URL. Rare; usually a `view-source:` or a PDF viewer. |
-| "This page carries too much data to hand over" | The page's structured data is over the fragment limit. Log it from its link in OMI instead. |
+| "This page carries too much data to hand over" | The page's structured data is over the fragment limit. Log it from its link in Corbel instead. |
 | The capture screen says "Nothing was handed over" | You opened `/coverage-capture` directly rather than through the button. |
 
 ## Testing it
@@ -133,10 +133,10 @@ check by name.
 | `manifest.json` | MV3. Permissions are `activeTab`, `scripting`, `storage`. No host permissions, so it has no standing access to any site. |
 | `background.js` | The service worker. Injects the reader on click, builds the capture URL, opens the tab. |
 | `reader.js` | What runs in the page. Defines one function with nothing closed over, because `executeScript({func})` serialises the source and sends it to the tab. |
-| `options.html` / `options.js` | The OMI address, and nothing else. |
+| `options.html` / `options.js` | The Corbel address, and nothing else. |
 | `reader.browser.test.js` | The browser test above. |
 
-## What is on the OMI side
+## What is on the Corbel side
 
 | Path | What it does |
 |---|---|

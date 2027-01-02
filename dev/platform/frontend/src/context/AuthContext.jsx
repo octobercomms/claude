@@ -34,6 +34,13 @@ export function AuthProvider({ children }) {
     setUser(u);
     // Their own scale, not whatever the last person on this browser had.
     loadScale();
+    // The login response carries identity only; /me also carries the tenant's
+    // feature switches. Without this, a session stays feature-less until the
+    // next reload, and every gated section reads as off for that whole visit.
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(full => { if (full) setUser(full); })
+      .catch(() => { /* keep the login payload; gated sections stay hidden */ });
   }
 
   function logout() {

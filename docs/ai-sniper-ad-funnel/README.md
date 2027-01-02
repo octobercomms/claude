@@ -142,17 +142,17 @@ This is not a greenfield build — most pieces exist in the repo:
 | Prospect/ICP definition | `prospecting` skill (`b2b-prospecting`, `saas-prospecting`) | — |
 | Ad creative | `ad-creative` + `ads` skills; `dev/meta-ads` (Meta integration); `dev/oc-ad-manager` | Wire creative gen → Meta ad manager. |
 | Landing page + qual form | `dev/oc-forms`, `dev/landing-pages`, `cro` + `copywriting` skills | A reusable **qualify-then-book** LP template with revenue gating. |
-| Email nurture + CRM | `dev/oc-mail`, `emails` skill; `dev/platform` (OMI) for CRM/contacts | Pre-call warm-up sequence + booking reminders. |
-| Feedback loop | `dev/platform` (OMI) contacts intelligence + `revops` skill | Offline-conversion feedback wiring back to Meta/analytics. |
+| Email nurture + CRM | `dev/oc-mail`, `emails` skill; `dev/platform` (Corbel) for CRM/contacts | Pre-call warm-up sequence + booking reminders. |
+| Feedback loop | `dev/platform` (Corbel) contacts intelligence + `revops` skill | Offline-conversion feedback wiring back to Meta/analytics. |
 
 **If we productize it,** the natural home is either:
 - a **template pack** under `docs/ai-sniper-ad-funnel/` + a thin skill that orchestrates
   the existing marketing skills in order, or
-- a **funnel-in-a-box** feature inside OMI (`dev/platform`) that runs the sequence end
+- a **funnel-in-a-box** feature inside Corbel (`dev/platform`) that runs the sequence end
   to end.
 
 > Note: per repo `CLAUDE.md`, code for any build goes in `dev/<app-name>/` and docs stay
-> here in `docs/ai-sniper-ad-funnel/`. Don't brand any OMI-side feature "nvelope."
+> here in `docs/ai-sniper-ad-funnel/`. Don't brand any Corbel-side feature "nvelope."
 
 ---
 
@@ -168,7 +168,7 @@ This is not a greenfield build — most pieces exist in the repo:
   creative → qualify → nurture → close → feed data back. Ads are step 3, not step 1.
 
 **Suggested next step:** decide whether we want (a) just this teardown, (b) the reusable
-**template pack**, or (c) a full **OMI funnel-in-a-box** build. Each is a distinct scope.
+**template pack**, or (c) a full **Corbel funnel-in-a-box** build. Each is a distinct scope.
 
 ---
 

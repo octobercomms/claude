@@ -3,6 +3,14 @@
 // and accepts. Tight limiters: these are unauthenticated writes.
 
 const express = require('express');
+const { runForToken } = require('../tenantScope');
+
+// Every route here is reached with a share token and no login, so none of them
+// carries a tenant and each would read and write nothing under row-level
+// security. The token names the proposal, the proposal names its client, and
+// that is the tenant the whole request runs in.
+const BY_TOKEN = `SELECT client_id FROM proposals WHERE token = $1`;
+
 const rateLimit = require('express-rate-limit');
 const proposals = require('../services/proposals');
 
@@ -13,16 +21,20 @@ const acceptLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 
 router.get('/:token', readLimiter, async (req, res) => {
   try {
-    const p = await proposals.getByToken(req.params.token);
-    if (!p || p.status === 'draft' || p.status === 'lost') return res.status(404).json({ error: 'Not found' });
-    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    res.json(await proposals.publicPayload(p));
+    const found = await runForToken(BY_TOKEN, req.params.token, async () => {
+      const p = await proposals.getByToken(req.params.token);
+      if (!p || p.status === 'draft' || p.status === 'lost') return res.status(404).json({ error: 'Not found' });
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.json(await proposals.publicPayload(p));
+    });
+    if (!found) return res.status(404).json({ error: 'Not found' });
   } catch (err) { res.status(500).json({ error: 'Something went wrong' }); }
 });
 
 router.post('/:token/open', readLimiter, express.json(), async (req, res) => {
   try {
-    await proposals.recordOpen(req.params.token, req.body?.session, req.headers['user-agent']);
+    await runForToken(BY_TOKEN, req.params.token,
+      () => proposals.recordOpen(req.params.token, req.body?.session, req.headers['user-agent']));
     res.status(204).end();
   } catch { res.status(204).end(); }
 });
@@ -33,7 +45,8 @@ router.post('/:token/ping', pingLimiter, express.text({ type: 'text/plain' }), a
   try {
     let b = req.body;
     if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
-    await proposals.recordPing(req.params.token, b?.session, b?.sections);
+    await runForToken(BY_TOKEN, req.params.token,
+      () => proposals.recordPing(req.params.token, b?.session, b?.sections));
     res.status(204).end();
   } catch { res.status(204).end(); }
 });
@@ -43,10 +56,13 @@ router.post('/:token/accept', acceptLimiter, express.json(), async (req, res) =>
     // No package in the body: the proposal carries one priced method and
     // acceptance accepts it, so a prospect cannot pick a cheaper level than
     // the one the document states.
-    const out = await proposals.accept(req.params.token, {
-      name: req.body?.name, agreed: !!req.body?.agreed,
+    let out = null;
+    const found = await runForToken(BY_TOKEN, req.params.token, async () => {
+      out = await proposals.accept(req.params.token, {
+        name: req.body?.name, agreed: !!req.body?.agreed,
+      });
     });
-    if (!out) return res.status(404).json({ error: 'Not found' });
+    if (!found || !out) return res.status(404).json({ error: 'Not found' });
     res.json(out);
   } catch (err) { res.status(400).json({ error: err.message }); }
 });

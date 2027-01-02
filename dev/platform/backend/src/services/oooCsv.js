@@ -104,7 +104,7 @@ function buildSuggestions(items, opts = {}) {
     if (g.kind === 'moved') {
       // One row per person; a reply almost always carries a single move. The
       // direction matters and is easy to get backwards: source_sender is the
-      // address OMI already holds, and `email` is the new one. Reversed, an
+      // address Corbel already holds, and `email` is the new one. Reversed, an
       // apply overwrites the wrong record.
       for (const [i, r] of g.rows.entries()) {
         const flags = extract.gate({ email: r.email, name: r.name, quote: r.quote, sourceDate: g.date }, { staleMonths });
@@ -172,7 +172,7 @@ function buildSuggestions(items, opts = {}) {
  * Parse, validate, group and queue a CSV.
  *
  * Nothing is applied. The return value is the report the upload screen shows:
- * how many suggestions were queued, how many are from a sender OMI recognises,
+ * how many suggestions were queued, how many are from a sender Corbel recognises,
  * and the flag tally — the numbers the reviewer needs before pressing go.
  */
 async function importCsv(text, opts = {}) {

@@ -344,7 +344,7 @@ export default function ClientStrategyPanel({ clientId }) {
           {!(strat.phases || []).some(p => (p.items || []).some(i => (i.how || []).length)) && (
             <p className="body-sm text-muted" style={{ marginTop: 'calc(-1 * var(--s2))', marginBottom: 'var(--s4)', maxWidth: 640, lineHeight: 1.5 }}>
               These are the stock actions for this playbook, and each phase below opens with
-              how to work it and which OMI screens do the job. Tailoring rewrites the actions
+              how to work it and which Corbel screens do the job. Tailoring rewrites the actions
               for this client and puts the steps under each one.
             </p>
           )}
@@ -374,7 +374,7 @@ export default function ClientStrategyPanel({ clientId }) {
                           {method.steps.map((step, i) => <li key={i}>{step}</li>)}
                         </ol>
                         <p className="body-xs text-subtle" style={{ margin: 'var(--s2) 0 0' }}>
-                          In OMI: {method.omi}
+                          In Corbel: {method.omi}
                         </p>
                       </details>
                     );

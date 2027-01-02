@@ -2,7 +2,7 @@
 -- than one client (e.g. a walkthrough relevant to several), and moved between
 -- them. recordings.client_id stays as a legacy/creation hint; this join table is
 -- the source of truth for "which clients can see this video". Backfills existing
--- single-client rows. See docs/omi/loom-replacement-plan.md.
+-- single-client rows. See docs/corbel/loom-replacement-plan.md.
 
 CREATE TABLE IF NOT EXISTS recording_clients (
   recording_id UUID NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,

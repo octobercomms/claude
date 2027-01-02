@@ -15,10 +15,11 @@
 //
 // Agency-only. A client login has no setup to do and no connectors to fix.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../utils/api';
 import ClientSwitcher from './ClientSwitcher';
+import TimerControl from './TimerControl';
 import { SearchIcon } from './GlobalSearch';
 
 // What each health state means, and how loudly to say it.
@@ -34,6 +35,35 @@ export default function ClientTopBar({ clientId, analystOpen, onToggleAnalyst, o
   const navigate = useNavigate();
   const location = useLocation();
   const [health, setHealth] = useState(null);
+  const barRef = useRef(null);
+
+  // Publish this bar's real width, because the page behind it has to keep out
+  // of its way and the bar is `position: fixed` so it takes no layout space.
+  //
+  // The Studio used to reserve a hardcoded 300px (index.css, `.studio-bar`).
+  // That number went stale the moment a control was added: the bar grew to
+  // 332px when the timer joined it, the Studio's Export button ended up under
+  // the search icon, and Playwright could not click it. The drive caught it;
+  // nothing else would have, because the screen still LOOKED right.
+  //
+  // Measured rather than counted, so the next control costs nobody an
+  // afternoon. Cleared on unmount: outside a client this bar does not exist
+  // and the page should get its width back.
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const publish = () => {
+      document.documentElement.style.setProperty(
+        '--client-topbar-w', `${Math.ceil(el.getBoundingClientRect().width)}px`);
+    };
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--client-topbar-w');
+    };
+  }, []);
 
   // Re-read on navigation as well as on a client change: fixing a connector
   // happens on the Connectors tab, and leaving it should clear the red.
@@ -62,7 +92,7 @@ export default function ClientTopBar({ clientId, analystOpen, onToggleAnalyst, o
   // Clicking anywhere outside the panel dismisses it, so the bar does not need
   // to stay reachable to give you a way out.
   return (
-    <div className="client-topbar">
+    <div className="client-topbar" ref={barRef}>
       {/* Search leads the row. It is the only one of the four that answers
           "where is that thing", which is the question you have before you have
           a page in mind — the other three act on the page you are already on.
@@ -77,6 +107,10 @@ export default function ClientTopBar({ clientId, analystOpen, onToggleAnalyst, o
       >
         <SearchIcon />
       </button>
+      {/* The timer, right after search, matching the global bar's order. It
+          knows which client's page this is, so it offers "start on this one"
+          first and warns when the clock is running on a different client. */}
+      <TimerControl clientId={clientId} />
 
       <button
         type="button"
@@ -137,7 +171,7 @@ function CogIcon() {
 }
 
 // Exported: the Database assistant's bubble uses the same glyph, so the two
-// chat panels in OMI are opened by the same mark rather than by two drawings
+// chat panels in Corbel are opened by the same mark rather than by two drawings
 // of a speech bubble that drift apart.
 export function ChatIcon() {
   return (

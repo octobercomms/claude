@@ -83,7 +83,7 @@ function runAlert(rows, { now, weeklyDay = 1 } = {}) {
   const prevSettings = require.cache[settingsPath];
   require.cache[settingsPath] = {
     id: settingsPath, filename: settingsPath, loaded: true,
-    exports: { buildTransporter: () => ({ sendMail: async (m) => { sent.push(m); } }) },
+    exports: { mailTransport: async () => ({ sendMail: async (m) => { sent.push(m); } }) },
   };
   require.cache[dbPath].exports.query = async () => ({ rows });
 

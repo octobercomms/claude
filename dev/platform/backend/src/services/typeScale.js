@@ -19,7 +19,7 @@
 // Bounds are not taste. Below the minimum the interface stops being readable
 // and the only way back is a database edit; above the maximum the shell breaks
 // (the sidebar labels wrap, table cells blow out of their columns). A user can
-// make OMI ugly from here. They must not be able to make it unusable.
+// make Corbel ugly from here. They must not be able to make it unusable.
 
 // `affects` names the roles each size governs, in words, because the roles are
 // not one-to-one with the sizes: .h1 and .h2 share --fs-section, and .h3 shares

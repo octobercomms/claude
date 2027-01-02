@@ -70,7 +70,7 @@ from becoming a trap:
 
 - **Systematise delivery** (AI-drafted newsletters and social, templated
   playbooks). That leverage raises how many managed festivals one person carries.
-  The OMI tools plus AI content are that lever, so the systematised marketing
+  The Corbel tools plus AI content are that lever, so the systematised marketing
   playbook is product work, not a nicety.
 - **Plugin scales, managed does not.** Plugin and premium are the volume; managed
   stays for the few who pay properly.

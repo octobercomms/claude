@@ -1,4 +1,4 @@
-# OMI WordPress connector — API contract
+# Corbel WordPress connector — API contract
 
 This documents the platform endpoints the WordPress plugin calls, and the one
 route the plugin exposes for the platform to call back. It is the **spec the
@@ -20,13 +20,13 @@ Every outbound request (except `pair`, which has no secret yet) carries:
 |---|---|
 | `X-Signature` | lowercase hex `HMAC-SHA256(raw_request_body, refresh_secret)` |
 | `X-Timestamp` | Unix seconds at send time |
-| `X-OMI-Client` | the `client_id` issued at pairing |
-| `X-OMI-Version` | plugin version, e.g. `1.0.0` |
+| `X-Corbel-Client` | the `client_id` issued at pairing |
+| `X-Corbel-Version` | plugin version, e.g. `1.0.0` |
 | `User-Agent` | `OctoberMI-WP/<version>` |
 
 **Verification (platform side):**
 
-1. Look up the `refresh_secret` by `X-OMI-Client`.
+1. Look up the `refresh_secret` by `X-Corbel-Client`.
 2. Recompute `HMAC-SHA256` over the **exact raw body bytes** and compare to
    `X-Signature` in constant time.
 3. Reject if `X-Timestamp` is outside an acceptable window (e.g. ±5 minutes) to

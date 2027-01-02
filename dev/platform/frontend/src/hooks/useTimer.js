@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../utils/api';
+// Re-exported so a caller needs one import, not two.
+export { elapsedSeconds, formatStopwatch, timerTone } from '../utils/stopwatch';
 
 // The running timer, shared by the Time page and the quick control on a
 // client's own page.
@@ -41,10 +43,31 @@ export function useTimer({ onStopped } = {}) {
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  const start = useCallback(async ({ client_id, note } = {}) => {
+  // The control mounts once per session, so one fetch on mount is not enough:
+  // start a timer in a second tab and this one would show nothing for the rest
+  // of the day. The backend's own comment anticipates the second tab; nothing
+  // in the frontend acted on it until now.
+  //
+  // Re-read on focus and on becoming visible, which covers the common case
+  // cheaply, plus a slow poll for a tab left open and in view.
+  useEffect(() => {
+    const again = () => { if (!document.hidden) refresh(); };
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('focus', again);
+    const every = setInterval(again, 60000);
+    return () => {
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('focus', again);
+      clearInterval(every);
+    };
+  }, [refresh]);
+
+  const start = useCallback(async ({ client_id, kind, note } = {}) => {
     setBusy(true);
     try {
-      await api.post('/time/timer/start', { client_id, note: note || null });
+      // kind rides along for internal and new-business time, which carry no
+      // client. Dropping it here sends a clientless start the server refuses.
+      await api.post('/time/timer/start', { client_id, kind, note: note || null });
       await refresh();
       return { ok: true };
     } catch (e) {
@@ -71,7 +94,7 @@ export function useTimer({ onStopped } = {}) {
   // Stop whatever is running and start on this client, in one gesture. Two
   // calls because the server refuses a second concurrent timer, which is the
   // behaviour we want: this is the one place a person actually means "move it".
-  const switchTo = useCallback(async ({ client_id, note } = {}) => {
+  const switchTo = useCallback(async ({ client_id, kind, note } = {}) => {
     setBusy(true);
     try {
       const current = await api.get('/time/timer');
@@ -79,7 +102,7 @@ export function useTimer({ onStopped } = {}) {
         const r = await api.post('/time/timer/stop', {});
         if (onStopped) onStopped(r);
       }
-      await api.post('/time/timer/start', { client_id, note: note || null });
+      await api.post('/time/timer/start', { client_id, kind, note: note || null });
       await refresh();
       return { ok: true };
     } catch (e) {

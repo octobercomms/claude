@@ -23,7 +23,7 @@
  *
  * It is deliberately conservative. A literal is only treated as SQL when it
  * begins as a complete statement, and the parts of it that are not SQL — line
- * comments, `${}` interpolations, quoted strings like 'Revoked from OMI' —
+ * comments, `${}` interpolations, quoted strings like 'Revoked from Corbel' —
  * are blanked before anything is matched, because a FROM inside prose is not
  * a source.
  */

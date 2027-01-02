@@ -67,6 +67,15 @@ SKIP=$(echo "${OMI_DB_SKIP:-}" | tr ',' ' ')
 admin() { node tests/db-admin.js "$1"; }
 
 ALL=""
+# Run with the same variables the db-tests job has, and no more.
+#
+# The job sets DB_HOST/PORT/USER/PASSWORD and nothing else, so a suite that
+# needs ENCRYPTION_KEY, JWT_SECRET or PLATFORM_URL has to supply its own
+# default. Four of them do. Locally the shell usually has all three exported,
+# which hid a missing default in tenant-settings-save until CI failed on it:
+# green here, 500 there. Clearing them makes a local run tell the truth.
+unset ENCRYPTION_KEY JWT_SECRET PLATFORM_URL
+
 for f in tests/*.db.test.js; do ALL="$ALL $(basename "$f" .db.test.js)"; done
 
 # A name that matches nothing is a typo or a rename, and either way the suite
@@ -106,6 +115,17 @@ fi
 if ! DB_NAME="$TEMPLATE" node migrations/run.js >/tmp/omi-dbtest-migrate.log 2>&1; then
   echo "The migrations did not run. Last lines:"
   tail -5 /tmp/omi-dbtest-migrate.log
+  exit 1
+fi
+
+# organisation_id is NOT NULL with no default, so that production refuses a row
+# with no tenant. Test suites are not about tenancy and should not each carry
+# tenancy boilerplate, so the template gets a default; production never does.
+# tenant-isolation.db.test.js sets organisations explicitly and is the suite
+# that actually proves separation.
+if ! DB_NAME="$TEMPLATE" node tests/apply-test-defaults.js >/tmp/omi-dbtest-defaults.log 2>&1; then
+  echo "Could not apply the test-only organisation defaults. Last lines:"
+  tail -5 /tmp/omi-dbtest-defaults.log
   exit 1
 fi
 

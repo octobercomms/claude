@@ -103,16 +103,16 @@
   </style>
 </head>
 <body>
-  <h1><span class="dot" id="statusDot"></span> OMI Xero Brain</h1>
+  <h1><span class="dot" id="statusDot"></span> Corbel Xero Brain</h1>
 
   <div id="setupView">
     <div class="section">
-      <label>OMI Server URL</label>
+      <label>Corbel Server URL</label>
       <input type="url" id="serverUrl" placeholder="https://your-omi.example.com">
     </div>
     <div class="section">
       <label>Extension Token</label>
-      <input type="text" id="token" placeholder="Paste token from OMI Settings">
+      <input type="text" id="token" placeholder="Paste token from Corbel Settings">
     </div>
     <div class="actions">
       <button class="btn btn-primary" id="saveBtn">Save &amp; Test</button>
@@ -122,7 +122,7 @@
 
   <div id="connectedView" style="display: none;">
     <div class="status status-ok" id="connectedStatus">
-      Connected to OMI. The brain will advise on the Xero reconciliation page.
+      Connected to Corbel. The brain will advise on the Xero reconciliation page.
     </div>
     <div class="actions" style="margin-top: 12px;">
       <button class="btn btn-danger" id="disconnectBtn">Disconnect</button>
@@ -130,7 +130,7 @@
   </div>
 
   <p class="info">
-    Generate a token in OMI under Settings &gt; Accounts &gt; Extension Tokens.
+    Generate a token in Corbel under Settings &gt; Accounts &gt; Extension Tokens.
     The extension reads payee names from the Xero reconciliation page and shows
     coding suggestions. It never writes to Xero.
   </p>

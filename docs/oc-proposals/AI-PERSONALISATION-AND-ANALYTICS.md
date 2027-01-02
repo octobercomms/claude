@@ -75,23 +75,23 @@ Concrete levers, mostly automatic once the content model is in place:
 The "you stay in control / no lock-in / 14-day pause" reassurance sits **next to the price
 and the CTA** (see mockup), not buried in a pricing footnote. Ties to the pause feature.
 
-## 8. Live "current-state" diagnostics — two tiers  *(grounded in OMI + DataForSEO)*
+## 8. Live "current-state" diagnostics — two tiers  *(grounded in Corbel + DataForSEO)*
 
 The audit's strongest personalisation idea (the `sg-d.com 4/100` SEO snapshot) becomes
 **automated**, using infrastructure you already own:
 
 - **Tier 1 — cold prospect (no access to their accounts):** pull **public** SEO metrics via
-  the **DataForSEO** connector already referenced in OMI — domain rating, estimated organic
+  the **DataForSEO** connector already referenced in Corbel — domain rating, estimated organic
   traffic, keyword visibility, top competitors. Enter the prospect's domain → Claude writes a
   short "where you are now vs your competitors" snapshot. Works **before** they're a client,
   which is exactly when a proposal needs it.
-- **Tier 2 — engaged/existing client (accounts connected):** call the **OMI platform API**
+- **Tier 2 — engaged/existing client (accounts connected):** call the **Corbel platform API**
   (it already integrates GA4, Search Console, Google Ads, Meta, etc. per client) to pull
   richer current-state — real traffic, conversions, channel mix — for renewal/expansion
   proposals.
 
-**Build dependency:** OMI needs a small **read API** (e.g. `GET /api/v1/clients/{id}/summary`)
-the proposal plugin can call with a key. Flagged as a cross-app task in OMI's backlog. Tier 1
+**Build dependency:** Corbel needs a small **read API** (e.g. `GET /api/v1/clients/{id}/summary`)
+the proposal plugin can call with a key. Flagged as a cross-app task in Corbel's backlog. Tier 1
 (DataForSEO) has no such dependency and can ship first.
 
 ## 9. Engagement analytics + Claude feedback loop  *(yes, in detail)*
@@ -121,7 +121,7 @@ Two layers:
 - **Claude services:** per-proposal content re-angle (#2), case-study drafting from uploads
   (#5), diagnostics summary (#8), engagement reports (#9) — all behind one `OCP_Claude` class
   with guardrails, mirroring `HGD_Claude`.
-- **Integrations:** DataForSEO (Tier-1 diagnostics, now), OMI read-API (Tier-2, pending OMI),
+- **Integrations:** DataForSEO (Tier-1 diagnostics, now), Corbel read-API (Tier-2, pending Corbel),
   Microsoft Clarity (analytics), Loom player events.
 - **Phasing:** #1/#3/#4/#6/#7 are P1 (content model + CTA). #2/#5 land with the Claude layer
-  (P2). #8 Tier-1 + #9 Clarity are P2; #8 Tier-2 (OMI API) + Claude reporting are P3.
+  (P2). #8 Tier-1 + #9 Clarity are P2; #8 Tier-2 (Corbel API) + Claude reporting are P3.

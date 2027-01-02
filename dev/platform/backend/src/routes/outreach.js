@@ -1134,7 +1134,7 @@ router.post('/clients/:clientId/contacts/:contactId/resubscribe', async (req, re
 });
 
 // Manually mark a contact unsubscribed for this client — the AM's belt-and
-// -braces for a journalist who opted out some way OMI can't auto-detect (told
+// -braces for a journalist who opted out some way Corbel can't auto-detect (told
 // them in person, replied "take me off", etc.). Mirrors the public one-click
 // route: flips the membership timestamp and cancels this client's pending
 // sends to them, so they never receive another email. Per-client only;
@@ -1170,8 +1170,8 @@ router.post('/clients/:clientId/contacts/:contactId/unsubscribe', async (req, re
 
 // ── Out-of-office contact updates — the review queue (authenticated) ──
 // Three doors feed the queue: MailFlow's token-gated POST (/api/ooo), a CSV
-// upload of a MailFlow export, and OMI's own IMAP reply poll. These are the
-// AM-facing endpoints: review, apply, undo, dismiss. OMI owns the apply
+// upload of a MailFlow export, and Corbel's own IMAP reply poll. These are the
+// AM-facing endpoints: review, apply, undo, dismiss. Corbel owns the apply
 // decision, and nothing below writes to a contact without an explicit call.
 const ooo = require('../services/oooSuggestions');
 const oooCsv = require('../services/oooCsv');
@@ -1186,7 +1186,7 @@ function actor(req) { return req.user?.username || req.user?.id || null; }
 router.get('/ooo/suggestions', async (req, res) => {
   try {
     const status = req.query.status === 'all' ? null : (req.query.status || 'pending');
-    // 'known' = the sender is a contact OMI holds; 'unknown' = anyone else.
+    // 'known' = the sender is a contact Corbel holds; 'unknown' = anyone else.
     // The second list is the safety valve for the automatic feed, which reads
     // all of October's mail rather than only press mail.
     const bucket = ['known', 'unknown'].includes(req.query.bucket) ? req.query.bucket : 'all';
@@ -1332,7 +1332,7 @@ router.post('/contacts/:id/clear-bounce', async (req, res) => {
 });
 
 // Workspace-wide "do not contact" for a journalist from the media database —
-// the AM's manual opt-out for someone who unsubscribed a way OMI can't detect.
+// the AM's manual opt-out for someone who unsubscribed a way Corbel can't detect.
 // Durable: sets the global do-not-contact status (so they're kept OUT of future
 // audiences too), marks every client membership unsubscribed, and cancels all
 // their pending sends. Reversible via the /allow endpoint below.

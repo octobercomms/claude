@@ -5,6 +5,7 @@
 // what the other jobs already queued and links to the review screen.
 
 const pool = require('./db');
+const { alertRecipient } = require('../utils/mailConfig');
 const contactDedup = require('./contactDedup');
 const emailService = require('./emailService');
 
@@ -80,7 +81,7 @@ async function runWeekly({ log = () => {} } = {}) {
   const digest = await buildDigest();
   if (!digest.counts.total) { log('mediaDeskDigest: nothing to report — skipping.'); return { sent: false, counts: digest.counts }; }
 
-  const to = (process.env.ALERT_EMAIL || '').split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+  const to = String((await alertRecipient()) || '').split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
   if (!to.length) { log('mediaDeskDigest: ALERT_EMAIL not set — skipping send.'); return { sent: false, counts: digest.counts }; }
 
   await emailService.sendMediaDeskDigest({ to, ...digest });

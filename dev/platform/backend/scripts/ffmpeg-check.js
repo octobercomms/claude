@@ -196,7 +196,7 @@ check('libass burns a caption with the platform fonts', async (dir) => {
     `Style: D,${family},28,&H00FFFFFF,-1,2,10`, '',
     '[Events]',
     'Format: Layer, Start, End, Style, Text',
-    'Dialogue: 0,0:00:00.00,0:00:02.00,D,OMI',
+    'Dialogue: 0,0:00:00.00,0:00:02.00,D,Corbel',
   ].join('\n'));
   const src = path.join(dir, 'cap-src.mp4');
   await run(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'lavfi',

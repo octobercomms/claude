@@ -1,7 +1,7 @@
-// Original research from OMI's own cross-client data.
+// Original research from Corbel's own cross-client data.
 //
 // The one piece of 2026 search advice nobody can copy: publish a figure that
-// exists nowhere else. OMI holds site audits, AI visibility runs and rank
+// exists nowhere else. Corbel holds site audits, AI visibility runs and rank
 // history across every client it runs, so "we audited N UK architecture and
 // design practice websites" is a true sentence with a query behind it.
 //
@@ -105,7 +105,7 @@ ok('the floor is a real number, not zero', () => {
     assert.ok(r.ok, `flagged ${r.invented.join(', ')} / ${r.worded.join(', ')}`);
   });
 
-  ok('a threshold OMI defined is not treated as invented', () => {
+  ok('a threshold Corbel defined is not treated as invented', () => {
     // "scoring under 50" is the metric's own definition. The first version of
     // this check did not read the label or the claim, so every study failed
     // verification on its own first sentence.

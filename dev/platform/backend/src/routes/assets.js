@@ -36,7 +36,7 @@ router.use(loadVisibleClientIds);
 // The rule at the top of this file is that assets are created by whichever
 // tool produced them, never by posting here. This is the one case where the
 // upload *is* the producer: footage shot on a phone has no production run
-// behind it, and before this it could only enter OMI by being dropped into a
+// behind it, and before this it could only enter Corbel by being dropped into a
 // single-clip editor, which made one clip into one draft and gave you nowhere
 // to put the other four.
 //

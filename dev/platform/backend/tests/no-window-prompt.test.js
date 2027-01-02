@@ -1,4 +1,4 @@
-// Nothing in OMI calls window.prompt() any more.
+// Nothing in Corbel calls window.prompt() any more.
 //
 // I removed one prompt() from the Journalists delete and wrote the reason in
 // the commit message: in some embedded views prompt() shows nothing and

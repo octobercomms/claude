@@ -1,6 +1,6 @@
 <?php
 /**
- * Self-updater that pulls new versions from the October Marketing Intelligence
+ * Self-updater that pulls new versions from the Corbel
  * platform — not from GitHub directly.
  *
  * The platform is the single distribution point: it serves the current plugin
@@ -77,7 +77,7 @@ class OctoberMI_Updater {
 			'version'   => (string) $data['version'],
 			'package'   => (string) $data['package'],
 			'changelog' => isset( $data['changelog'] ) ? (string) $data['changelog'] : '',
-			'name'      => isset( $data['name'] ) ? (string) $data['name'] : 'October Marketing Intelligence',
+			'name'      => isset( $data['name'] ) ? (string) $data['name'] : 'Corbel',
 			'homepage'  => isset( $data['homepage'] ) ? (string) $data['homepage'] : 'https://octobercomms.com',
 		);
 		set_transient( $this->cache_key, $info, 3 * HOUR_IN_SECONDS );

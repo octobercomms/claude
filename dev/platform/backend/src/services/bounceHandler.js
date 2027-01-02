@@ -13,6 +13,7 @@
 // A soft bounce is logged but not suppressed (the scheduler will retry).
 
 const pool = require('../db');
+const { forEachClientOf, inFirstTenantYielding } = require('../tenantScope');
 
 // SES bounce categorisation. Permanent.* and undetermined-with-known-DSN-codes
 // count as hard; everything else is soft.
@@ -44,8 +45,16 @@ function looksLikeSyncHardBounce(errorMessage) {
   return SYNC_HARD_BOUNCE_PATTERNS.some(rx => rx.test(String(errorMessage || '')));
 }
 
+// Marks the contact in every tenant holding it. A hard bounce means the address
+// is dead, which is true for whoever is mailing it, so suppressing it in one
+// tenant and not another would leave the other still sending to a dead address.
+// Returns how many tenants were written so a caller can tell the difference.
 async function markBounced(contactId, reason) {
-  if (!contactId) return;
+  if (!contactId) return 0;
+  return forEachClientOf(contactId, () => markBouncedHere(contactId, reason));
+}
+
+async function markBouncedHere(contactId, reason) {
   await pool.query(
     `UPDATE outreach_contacts
         SET bounced_at = COALESCE(bounced_at, NOW()),
@@ -65,20 +74,30 @@ async function markBounced(contactId, reason) {
 // Look up the outreach_sends row by SES message id and return the linked
 // contact id. Falls back to email lookup when the message id isn't on
 // the row (older sends that pre-date the provider_message_id column).
+//
+// SNS signs the notification but names no tenant, so both lookups use the
+// SELECT-only escape from migration 276: without it they return nothing, the
+// bounce is dropped without a trace, and a dead address keeps being emailed.
 async function contactForSesMessage(sesMessageId, fallbackEmail) {
   if (sesMessageId) {
-    const { rows } = await pool.query(
+    const { rows } = await pool.identityQuery(
       'SELECT contact_id FROM outreach_sends WHERE provider_message_id = $1 LIMIT 1',
       [sesMessageId]
     );
     if (rows.length) return rows[0].contact_id;
   }
   if (fallbackEmail) {
-    const { rows } = await pool.query(
-      'SELECT id AS contact_id FROM outreach_contacts WHERE LOWER(email) = LOWER($1) LIMIT 1',
-      [fallbackEmail]
-    );
-    if (rows.length) return rows[0].contact_id;
+    // outreach_contacts belongs to the organisation since 278, so the identity
+    // escape does not reach it. A bounce is rare and tenants are few, so asking
+    // each in turn is cheaper than widening the escape to contact data.
+    const contactId = await inFirstTenantYielding(async () => {
+      const { rows } = await pool.query(
+        'SELECT id FROM outreach_contacts WHERE LOWER(email) = LOWER($1) LIMIT 1',
+        [fallbackEmail]
+      );
+      return rows.length ? rows[0].id : null;
+    });
+    if (contactId) return contactId;
   }
   return null;
 }
@@ -96,7 +115,10 @@ async function handleSesEvent(message) {
       .filter(Boolean).join(' / ');
     for (const r of (message.bounce.bouncedRecipients || [])) {
       const contactId = await contactForSesMessage(sesMessageId, r.emailAddress);
-      if (contactId) await markBounced(contactId, reason);
+      if (contactId && !(await markBounced(contactId, reason))) {
+        console.warn('[SES webhook] hard bounce for contact %s reached no tenant — ' +
+          'it has no client, so it cannot be suppressed', contactId);
+      }
     }
     return { handled: true, kind: 'hard-bounce' };
   }
@@ -107,7 +129,10 @@ async function handleSesEvent(message) {
     // a clear reason string so reporting still distinguishes them.
     for (const r of (message.complaint.complainedRecipients || [])) {
       const contactId = await contactForSesMessage(sesMessageId, r.emailAddress);
-      if (contactId) await markBounced(contactId, `Complaint · ${message.complaint.complaintFeedbackType || 'unspecified'}`);
+      if (contactId && !(await markBounced(contactId, `Complaint · ${message.complaint.complaintFeedbackType || 'unspecified'}`))) {
+        console.warn('[SES webhook] complaint for contact %s reached no tenant — ' +
+          'it has no client, so it cannot be suppressed', contactId);
+      }
     }
     return { handled: true, kind: 'complaint' };
   }

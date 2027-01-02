@@ -46,7 +46,7 @@ export default class ErrorBoundary extends React.Component {
     return (
       <div className="auth-page" style={{ background: "var(--surface-raised)" }}>
         <div className="card">
-          <div className="caption mb-5">October Marketing Intelligence</div>
+          <div className="caption mb-5">Corbel</div>
           <h1 className="h2 mb-3">Something went wrong here.</h1>
           <p className="body mb-5">
             A part of the page hit an unexpected error. Your work is safe — nothing was lost. You can either

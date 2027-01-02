@@ -9,7 +9,7 @@
 // (only when open) so a heavy panel doesn't mount until you look at it —
 // matching the old one-tab-at-a-time behaviour.
 //
-// Styling lives in index.css (.accordion*), built from OMI's own tokens — no
+// Styling lives in index.css (.accordion*), built from Corbel's own tokens — no
 // new colour, two-tone + accent-as-action preserved.
 
 import React, { createContext, useContext, useRef } from 'react';

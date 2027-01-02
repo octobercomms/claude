@@ -1,16 +1,16 @@
-// OMI Xero Brain content script.
-// Reads payee names from the Xero reconciliation page, queries the OMI supplier
+// Corbel Xero Brain content script.
+// Reads payee names from the Xero reconciliation page, queries the Corbel supplier
 // brain, and injects a read-only advisory element below each bank line.
 //
 // Compliance: strictly read-only. No clicks, no field population, no form
-// submission, no DOM mutation beyond injecting .omi-brain-advice elements
+// submission, no DOM mutation beyond injecting .corbel-brain-advice elements
 // and the diagnostic banner.
 
 (function () {
   'use strict';
 
   const LOOKUP_CACHE = new Map();
-  const PROCESSED_ATTR = 'data-omi-brain';
+  const PROCESSED_ATTR = 'data-corbel-brain';
   const DEBOUNCE_MS = 300;
   const DIAG = true;
   let config = null;
@@ -41,7 +41,7 @@
   });
 
   function removeAllAdvice() {
-    document.querySelectorAll('.omi-brain-advice').forEach((el) => el.remove());
+    document.querySelectorAll('.corbel-brain-advice').forEach((el) => el.remove());
     document.querySelectorAll(`[${PROCESSED_ATTR}]`).forEach((el) => {
       el.removeAttribute(PROCESSED_ATTR);
     });
@@ -73,16 +73,16 @@
     });
 
     if (res.error) {
-      return { error: res.error, message: res.message || 'Cannot reach OMI' };
+      return { error: res.error, message: res.message || 'Cannot reach Corbel' };
     }
 
     if (res.status === 401) {
-      const result = { error: 'auth', message: 'Extension token expired or revoked. Reconnect in the OMI extension popup.' };
+      const result = { error: 'auth', message: 'Extension token expired or revoked. Reconnect in the Corbel extension popup.' };
       LOOKUP_CACHE.set(cacheKey, result);
       return result;
     }
     if (!res.ok) {
-      return { error: 'server', message: `OMI returned ${res.status}` };
+      return { error: 'server', message: `Corbel returned ${res.status}` };
     }
 
     LOOKUP_CACHE.set(cacheKey, res.data);
@@ -111,37 +111,37 @@
   }
 
   function confidenceClass(counter) {
-    if (counter >= 5) return 'omi-brain-advice--high';
-    if (counter >= 3) return 'omi-brain-advice--medium';
-    return 'omi-brain-advice--low';
+    if (counter >= 5) return 'corbel-brain-advice--high';
+    if (counter >= 3) return 'corbel-brain-advice--medium';
+    return 'corbel-brain-advice--low';
   }
 
   function createAdviceElement(payee, result) {
     const el = document.createElement('div');
-    el.className = 'omi-brain-advice';
+    el.className = 'corbel-brain-advice';
     el.setAttribute(OMI_INJECTED, '1');
 
     if (result.error) {
-      el.classList.add('omi-brain-advice--error');
+      el.classList.add('corbel-brain-advice--error');
       el.innerHTML = `
-        <svg class="omi-brain-icon" viewBox="0 0 16 16" fill="currentColor">
+        <svg class="corbel-brain-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm-.75 4a.75.75 0 011.5 0v3a.75.75 0 01-1.5 0V5zm.75 6.5a1 1 0 110-2 1 1 0 010 2z"/>
         </svg>
-        <div class="omi-brain-content">
-          <div class="omi-brain-label">${escapeHtml(result.message)}</div>
+        <div class="corbel-brain-content">
+          <div class="corbel-brain-label">${escapeHtml(result.message)}</div>
         </div>`;
       return el;
     }
 
     if (!result.found) {
-      el.classList.add('omi-brain-advice--not-found');
+      el.classList.add('corbel-brain-advice--not-found');
       el.innerHTML = `
-        <svg class="omi-brain-icon" viewBox="0 0 16 16" fill="currentColor">
+        <svg class="corbel-brain-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm-.75 4.75a.75.75 0 011.5 0v.5a.75.75 0 01-1.5 0v-.5zm0 3a.75.75 0 011.5 0v.5a.75.75 0 01-1.5 0v-.5z"/>
         </svg>
-        <div class="omi-brain-content">
-          <div class="omi-brain-label">Unknown supplier</div>
-          <div class="omi-brain-detail">No match for "${escapeHtml(payee)}" in the supplier brain.</div>
+        <div class="corbel-brain-content">
+          <div class="corbel-brain-label">Unknown supplier</div>
+          <div class="corbel-brain-detail">No match for "${escapeHtml(payee)}" in the supplier brain.</div>
         </div>`;
       return el;
     }
@@ -152,40 +152,40 @@
 
     if (s.type === 'transfer') {
       el.innerHTML = `
-        <svg class="omi-brain-icon" viewBox="0 0 16 16" fill="currentColor">
+        <svg class="corbel-brain-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M2 8a.75.75 0 01.75-.75h8.69L9.22 5.03a.75.75 0 011.06-1.06l3.5 3.5a.75.75 0 010 1.06l-3.5 3.5a.75.75 0 01-1.06-1.06l2.22-2.22H2.75A.75.75 0 012 8z"/>
         </svg>
-        <div class="omi-brain-content">
-          <div class="omi-brain-label">${escapeHtml(s.displayName)}</div>
-          <div class="omi-brain-detail">
+        <div class="corbel-brain-content">
+          <div class="corbel-brain-label">${escapeHtml(s.displayName)}</div>
+          <div class="corbel-brain-detail">
             <span><strong>Transfer to ${escapeHtml(s.destinationBankAccountName || '?')}</strong></span>
           </div>
-          <div class="omi-brain-confidence">${confidenceLabel(conf)} (${conf} confirmed)</div>
+          <div class="corbel-brain-confidence">${confidenceLabel(conf)} (${conf} confirmed)</div>
         </div>
-        <button class="omi-brain-correct-btn" data-supplier-id="${s.id}" title="Correct this coding">Correct</button>`;
+        <button class="corbel-brain-correct-btn" data-supplier-id="${s.id}" title="Correct this coding">Correct</button>`;
     } else {
       const vatLabel = formatVat(s.vatTreatment);
       const rcBadge = s.isReverseCharge ? ' <strong style="color:#b45309">[RC]</strong>' : '';
       const codingNote = s.codingTrigger
-        ? `<span class="omi-brain-coding-trigger">(matched: ${escapeHtml(s.codingTrigger)})</span>`
+        ? `<span class="corbel-brain-coding-trigger">(matched: ${escapeHtml(s.codingTrigger)})</span>`
         : '';
 
       el.innerHTML = `
-        <svg class="omi-brain-icon" viewBox="0 0 16 16" fill="currentColor">
+        <svg class="corbel-brain-icon" viewBox="0 0 16 16" fill="currentColor">
           <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm-.75 3.75a.75.75 0 011.5 0v4.5a.75.75 0 01-1.5 0v-4.5zm.75 7.25a1 1 0 110-2 1 1 0 010 2z"/>
         </svg>
-        <div class="omi-brain-content">
-          <div class="omi-brain-label">${escapeHtml(s.displayName)} ${codingNote}</div>
-          <div class="omi-brain-detail">
+        <div class="corbel-brain-content">
+          <div class="corbel-brain-label">${escapeHtml(s.displayName)} ${codingNote}</div>
+          <div class="corbel-brain-detail">
             <span><strong>${escapeHtml(s.accountCode || '?')}</strong> ${escapeHtml(s.accountName || '')}</span>
             <span>VAT: ${vatLabel}${rcBadge}</span>
           </div>
-          <div class="omi-brain-confidence">${confidenceLabel(conf)} (${conf} confirmed)</div>
+          <div class="corbel-brain-confidence">${confidenceLabel(conf)} (${conf} confirmed)</div>
         </div>
-        <button class="omi-brain-correct-btn" data-supplier-id="${s.id}" title="Correct this coding">Correct</button>`;
+        <button class="corbel-brain-correct-btn" data-supplier-id="${s.id}" title="Correct this coding">Correct</button>`;
     }
 
-    const btn = el.querySelector('.omi-brain-correct-btn');
+    const btn = el.querySelector('.corbel-brain-correct-btn');
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       showCorrectionForm(el, s);
@@ -195,20 +195,20 @@
   }
 
   function showCorrectionForm(adviceEl, supplier) {
-    if (adviceEl.querySelector('.omi-brain-correct-form')) return;
+    if (adviceEl.querySelector('.corbel-brain-correct-form')) return;
 
     const isTransfer = supplier.type === 'transfer';
     const form = document.createElement('form');
-    form.className = 'omi-brain-correct-form';
+    form.className = 'corbel-brain-correct-form';
 
     form.innerHTML = `
-      <div class="omi-brain-form-row">
-        <select name="type" class="omi-brain-type-select">
+      <div class="corbel-brain-form-row">
+        <select name="type" class="corbel-brain-type-select">
           <option value="expense"${!isTransfer ? ' selected' : ''}>Expense</option>
           <option value="transfer"${isTransfer ? ' selected' : ''}>Transfer</option>
         </select>
       </div>
-      <div class="omi-brain-expense-fields"${isTransfer ? ' style="display:none"' : ''}>
+      <div class="corbel-brain-expense-fields"${isTransfer ? ' style="display:none"' : ''}>
         <input type="text" name="accountCode" placeholder="Account code" value="${escapeHtml(supplier.accountCode || '')}" style="width:80px">
         <select name="vatTreatment">
           <option value="">VAT treatment</option>
@@ -221,8 +221,8 @@
           <option value="REVERSECHARGES"${supplier.vatTreatment === 'REVERSECHARGES' ? ' selected' : ''}>Reverse charges</option>
         </select>
       </div>
-      <div class="omi-brain-transfer-fields"${!isTransfer ? ' style="display:none"' : ''}>
-        <select name="destinationBankAccountId" class="omi-brain-bank-select">
+      <div class="corbel-brain-transfer-fields"${!isTransfer ? ' style="display:none"' : ''}>
+        <select name="destinationBankAccountId" class="corbel-brain-bank-select">
           <option value="">Loading bank accounts...</option>
         </select>
       </div>
@@ -230,9 +230,9 @@
       <button type="submit">Save</button>
       <button type="button" class="cancel">Cancel</button>`;
 
-    const typeSelect = form.querySelector('.omi-brain-type-select');
-    const expenseFields = form.querySelector('.omi-brain-expense-fields');
-    const transferFields = form.querySelector('.omi-brain-transfer-fields');
+    const typeSelect = form.querySelector('.corbel-brain-type-select');
+    const expenseFields = form.querySelector('.corbel-brain-expense-fields');
+    const transferFields = form.querySelector('.corbel-brain-transfer-fields');
 
     typeSelect.addEventListener('change', () => {
       const isT = typeSelect.value === 'transfer';
@@ -245,7 +245,7 @@
       const cfg = await getConfig();
       if (!cfg) return;
       const accounts = await fetchBankAccounts(cfg);
-      const bankSelect = form.querySelector('.omi-brain-bank-select');
+      const bankSelect = form.querySelector('.corbel-brain-bank-select');
       bankSelect.innerHTML = '<option value="">Select bank account</option>';
       for (const a of accounts) {
         const opt = document.createElement('option');
@@ -263,7 +263,7 @@
       e.preventDefault();
       const fd = new FormData(form);
       const type = fd.get('type');
-      const bankSelect = form.querySelector('.omi-brain-bank-select');
+      const bankSelect = form.querySelector('.corbel-brain-bank-select');
       const selectedOption = bankSelect.options[bankSelect.selectedIndex];
 
       const body = {
@@ -313,7 +313,7 @@
           const parent = adviceEl.parentElement;
           adviceEl.remove();
           if (parent) {
-            const row = parent.closest('[data-omi-brain]');
+            const row = parent.closest('[data-corbel-brain]');
             if (row) row.removeAttribute(PROCESSED_ATTR);
           }
           scanPage();
@@ -323,7 +323,7 @@
       }
     });
 
-    adviceEl.querySelector('.omi-brain-content').appendChild(form);
+    adviceEl.querySelector('.corbel-brain-content').appendChild(form);
   }
 
   function formatVat(treatment) {
@@ -350,7 +350,7 @@
   const OMI_INJECTED = 'data-omi-injected';
 
   function isOmiElement(el) {
-    return el.closest && (el.closest('.omi-brain-advice') || el.closest('#omi-brain-diag') || el.hasAttribute(OMI_INJECTED));
+    return el.closest && (el.closest('.corbel-brain-advice') || el.closest('#corbel-brain-diag') || el.hasAttribute(OMI_INJECTED));
   }
 
   function isStatementLine(el) {
@@ -395,7 +395,7 @@
 
   function getCleanText(el) {
     const clone = el.cloneNode(true);
-    clone.querySelectorAll('.omi-brain-advice, [data-omi-injected]').forEach(n => n.remove());
+    clone.querySelectorAll('.corbel-brain-advice, [data-omi-injected]').forEach(n => n.remove());
     return clone.textContent || '';
   }
 
@@ -519,7 +519,7 @@
   function ensureBanner() {
     if (bannerEl && document.body.contains(bannerEl)) return bannerEl;
     bannerEl = document.createElement('div');
-    bannerEl.id = 'omi-brain-diag';
+    bannerEl.id = 'corbel-brain-diag';
     bannerEl.setAttribute(OMI_INJECTED, '1');
     bannerEl.style.cssText = `
       position: fixed; bottom: 8px; right: 8px; z-index: 999999;
@@ -537,14 +537,14 @@
     const b = ensureBanner();
     const colors = { ok: '#4ade80', warn: '#fbbf24', err: '#f87171', wait: '#94a3b8' };
     const dot = `<span style="color:${colors[level] || colors.wait}">&#9679;</span>`;
-    b.innerHTML = `${dot} OMI Brain: ${escapeHtml(msg)}`;
+    b.innerHTML = `${dot} Corbel Brain: ${escapeHtml(msg)}`;
   }
 
   const diagMessages = [];
   function diagLog(msg) {
     if (!DIAG) return;
     diagMessages.push(msg);
-    console.log('[OMI Brain]', msg);
+    console.log('[Corbel Brain]', msg);
   }
 
   function diagDump() {
@@ -555,7 +555,7 @@
       messages: diagMessages.slice(-30),
       domSnapshot: domSnapshot(),
     };
-    console.log('[OMI Brain] Diagnostic dump:', JSON.stringify(info, null, 2));
+    console.log('[Corbel Brain] Diagnostic dump:', JSON.stringify(info, null, 2));
     return info;
   }
 
@@ -592,7 +592,7 @@
     for (const m of mutations) {
       for (const node of m.addedNodes) {
         if (node.nodeType === 1 && (node.hasAttribute && node.hasAttribute(OMI_INJECTED))) continue;
-        if (node.nodeType === 1 && (node.classList && node.classList.contains('omi-brain-advice'))) continue;
+        if (node.nodeType === 1 && (node.classList && node.classList.contains('corbel-brain-advice'))) continue;
         hasNewContent = true;
         break;
       }

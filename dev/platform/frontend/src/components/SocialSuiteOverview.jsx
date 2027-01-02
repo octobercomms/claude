@@ -53,7 +53,7 @@ export default function SocialSuiteOverview({
           removed; the Overview tab already does the suite pitch, so
           repeating it on Performance was duplicate surface. */}
       {/* Off is the normal state, not a fault. The autopilot is the one
-          thing in OMI that posts without anybody clicking go, so a client is
+          thing in Corbel that posts without anybody clicking go, so a client is
           only on it deliberately — which means a warning-coloured callout
           saying "paused" was shouting about the default. It says what posting
           by hand looks like instead, and only where it is actually on does it

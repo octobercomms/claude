@@ -7,7 +7,7 @@
 //
 // The first attempt at fixing that added a paragraph explaining that the
 // guidance would arrive later, which is not guidance. This is: the method for
-// each of the six phases, and the screens in OMI that do the work. It is
+// each of the six phases, and the screens in Corbel that do the work. It is
 // deliberately phase-level rather than item-level — a stock item has no client
 // behind it, so item-level advice would be invented, and invented advice reads
 // exactly like real advice. Phase-level advice is true for every item in the

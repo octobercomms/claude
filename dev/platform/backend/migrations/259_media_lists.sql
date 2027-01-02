@@ -5,7 +5,7 @@
 -- the coverage monitor, a standing query run on a cadence against the open
 -- web. One section with two meanings for one phrase makes "re-run the saved
 -- search" ambiguous for everyone who works here. Media list is the industry's
--- own word and does not collide with "audience", which in OMI means a list
+-- own word and does not collide with "audience", which in Corbel means a list
 -- attached to a release and locked for sending.
 --
 -- Two tables, because a list is two different things at once.
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS media_lists (
   client_id     UUID NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
   name          VARCHAR(200)  NOT NULL DEFAULT '',
   -- How the story was given, so a re-run reproduces the same search. A list
-  -- built from a release in OMI keeps the id as well as the text, so it can
+  -- built from a release in Corbel keeps the id as well as the text, so it can
   -- say which release it came from after the text has been edited.
   release_id    UUID,
   source_url    VARCHAR(2000) NOT NULL DEFAULT '',

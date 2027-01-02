@@ -115,8 +115,16 @@ jobs:
             # table — a fault that made the product uninstallable anywhere
             # new and that no job here could see, because nothing started
             # from zero.
+            # db-tests joined this list on 1 January 2027, after the gate's own
+            # test had been reporting its absence to nobody. The gate job only
+            # runs when a workflow file changes, so the gap sat unseen from
+            # before 23 December: a PR could merge green while the .db suites
+            # were red. That now includes tenant-isolation, which is the suite
+            # that proves one agency cannot read another's rows, so leaving it
+            # ungated while licensing the product to a competitor was the worst
+            # possible time for this particular hole.
             if printf '%s\n' "$files" | grep -q '^dev/platform/'; then
-              required="backend frontend migrations"
+              required="backend frontend migrations db-tests"
             fi
             # oc-forms has its own checks workflow, because platform-checks is
             # scoped to dev/platform/** and would never run on a change to the
@@ -135,7 +143,7 @@ jobs:
             if printf '%s\n' "$files" | grep -q '^dev/october-mi-wp/'; then
               required="$required plugin"
             fi
-            # The briefs guard runs in the backend job and reads docs/omi/, the
+            # The briefs guard runs in the backend job and reads docs/corbel/, the
             # root CLAUDE.md and .claude/agents/. platform-checks lists those
             # paths precisely because deleting the pointer out of
             # agent-guide.md is a docs-only commit — but the gate required
@@ -145,7 +153,7 @@ jobs:
             # against platform-deploy.yml's paths, so a second one here would
             # silently become the thing it checks.
             needs_backend=false
-            printf '%s\n' "$files" | grep -q '^docs/omi/' && needs_backend=true
+            printf '%s\n' "$files" | grep -q '^docs/corbel/' && needs_backend=true
             printf '%s\n' "$files" | grep -q '^CLAUDE.md$' && needs_backend=true
             printf '%s\n' "$files" | grep -q '^.claude/agents/' && needs_backend=true
             if [ "$needs_backend" = true ]; then
@@ -159,6 +167,11 @@ jobs:
             # the wake list, but nothing required it: the file that decides
             # unattended merges could merge with its guard still running. #2108
             # did exactly that, finishing nine seconds before the merge.
+            # platform-nightly.yml watches paths of its own but was mapped to
+            # no required check, so a PR editing it was required to pass
+            # nothing at all. Same class of gap as the oc-forms one above.
+            printf '%s\n' "$files" | grep -q '^.github/workflows/platform-nightly.yml$' && required="$required backend"
+
             needs_gate=false
             printf '%s\n' "$files" | grep -q '^.github/workflows/auto-merge-claude.yml$' && needs_gate=true
             printf '%s\n' "$files" | grep -q '^.github/workflows/auto-merge-gate.test.js$' && needs_gate=true

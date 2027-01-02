@@ -1,4 +1,4 @@
-# Pre-merge checks for the OMI platform.
+# Pre-merge checks for the Corbel platform.
 #
 # Until now nothing ran on a PR, so the auto-merge bot's "every check is green"
 # test was vacuously true and a change could only be found broken in production.
@@ -38,12 +38,12 @@ on:
       # dev/platform/ nor this file, so without this path the guard would not
       # run on the one change that breaks the pairing it exists to protect.
       - '.github/workflows/platform-nightly.yml'
-      # The briefs guard reads docs/omi/ and the root CLAUDE.md, so a change
+      # The briefs guard reads docs/corbel/ and the root CLAUDE.md, so a change
       # that only touches those is exactly the change that breaks it: deleting
       # the pointer out of agent-guide.md, or adding a brief and not indexing
       # it, is a docs-only commit. Without these paths the guard never runs on
       # the one kind of PR it exists to catch.
-      - 'docs/omi/**'
+      - 'docs/corbel/**'
       - 'CLAUDE.md'
       # The same guard pins .claude/agents/ux-critic.md, the standing design
       # authority. Editing or deleting an agent definition touches neither
@@ -201,6 +201,14 @@ jobs:
             exit 1
           fi
           tail -1 /tmp/second-run.log
+      # organisation_id is NOT NULL with no default, so production refuses a row
+      # with no tenant. The plain tests below insert clients and users and are
+      # not about tenancy, so this job's database gets the same test-only
+      # default that tests/run-db-tests.sh applies to its template. Production
+      # never gets it: the helper is under tests/ and is called from nowhere
+      # else, so it cannot reach a real database by accident.
+      - name: Test-only organisation defaults
+        run: node tests/apply-test-defaults.js
       - name: Press segments
         run: node tests/press-segments.test.js
       - name: Press audience routes
@@ -253,16 +261,16 @@ jobs:
         run: node src/services/proposalMethods.test.js
       - name: Guard — a refused calendar call says why
         run: node src/services/googleCalendar.test.js
-      - name: Guard — the social report counts the posts OMI did not publish
+      - name: Guard — the social report counts the posts Corbel did not publish
         run: node tests/social-report.test.js
       - name: Guard — the autopilot is off unless somebody turned it on
         run: node tests/autopilot-off.test.js
       # Sits next to the autopilot guard on purpose. Both answer the same
-      # question: what in OMI acts on the live world without a human
+      # question: what in Corbel acts on the live world without a human
       # clicking go. The Xero one is here because the answer used to be
       # "the accounts pre-coding cron", and it wrote 236 fictional
       # transactions into October's live books before anyone noticed.
-      - name: Guard — OMI is read-only against Xero
+      - name: Guard — Corbel is read-only against Xero
         run: node tests/xero-read-only.test.js
       - name: Guard — the radar reads robots, deadlines and reminders correctly
         run: node tests/opportunity-radar.test.js
@@ -280,6 +288,12 @@ jobs:
         run: node tests/design-studio.test.js
       - name: Guard — the type scale editor reaches every token, and offers no weight the font lacks
         run: node tests/type-scale.test.js
+      - name: Guard — headers that cross a deploy boundary still accept the old name
+        run: node tests/compat-headers.test.js
+      - name: Guard — every scheduled job runs once per tenant, in that tenant's context
+        run: node tests/tenant-cron.test.js
+      - name: Guard — an Instagram share link resolves to something yt-dlp accepts
+        run: node tests/swipe-share-links.test.js
       - name: Guard — the content autopilot drafts to WordPress and can never publish
         run: node tests/content-autopilot.test.js
       - name: Guard — drafts are written to Yoast's own thresholds, and the right page type
@@ -299,6 +313,14 @@ jobs:
       # does not have — see the note at the top of that file.
       - name: Guard — retainer burn counts no running timer and no mixed currency
         run: node tests/time-tracking.test.js
+      - name: Guard — a borrowed tenant lapses after two hours, not a whole day
+        run: node tests/act-as-expiry.test.js
+      - name: Guard — a person's own account record is not read through the tenant connection
+        run: node tests/tenant-scoped-reads.test.js
+      - name: Guard — outbound mail uses the sending tenant's own credentials
+        run: node tests/mail-per-tenant.test.js
+      - name: Guard — one tenant's AI spend cannot pause another tenant's AI
+        run: node tests/budget-cache-tenancy.test.js
       - name: Guard — an IMAP socket error cannot take the backend down
         run: node tests/imap-client.test.js
       - name: Guard — PHP support dates are right, so a client site is not called safe
@@ -388,7 +410,7 @@ jobs:
       # This reads the options the service actually passes out of its own
       # source and checks the installed renderer still takes each one. It
       # does not render: that needs a browser and ~50s, and the measured
-      # before/after is in docs/omi/dependency-audit.md.
+      # before/after is in docs/corbel/dependency-audit.md.
       - name: Guard — the remotion API the render service calls still exists
         run: node tests/remotion-contract.test.js
       - name: Guard — a library clip the editor can open is not refused
@@ -663,7 +685,7 @@ jobs:
         run: node tests/month-end.test.js
       - name: Guard — a trending sound links to a page that opens
         run: node tests/tiktok-sound.test.js
-      - name: Guard — a mailbox OMI reads can be opened without a password
+      - name: Guard — a mailbox Corbel reads can be opened without a password
         run: node tests/mailbox-oauth.test.js
       - name: Guard — Earned's Results emphasises one tile, and not in black
         run: node tests/earned-results-tiles.test.js
@@ -875,7 +897,7 @@ jobs:
       # so every future way into a composition reproduces the fault without it.
       - name: Guard — the editor can see the media it owns
         run: node tests/asset-file-route.test.js
-      # A brief is what was agreed before a build started, and docs/omi/briefs/
+      # A brief is what was agreed before a build started, and docs/corbel/briefs/
       # exists because one that lived only as a chat link was lost: the Produce
       # studio layout was agreed, mocked, and then production shipped six
       # separate nav rows against it for four sessions. Nothing loads briefs/
@@ -1048,7 +1070,33 @@ jobs:
       #
       # The box installs with --omit=dev, so this asks about that tree only.
       # It replaced 59 findings (1 critical) on 31 Oct 2026; see
-      # docs/omi/dependency-audit.md for what was fixed and what is accepted.
+      # docs/corbel/dependency-audit.md for what was fixed and what is accepted.
+      - name: Guard — no known-vulnerable production dependencies
+        run: node scripts/audit-check.js --all
+
+      # LAST in this job, deliberately, and it is the only step here whose
+      # position is load-bearing.
+      #
+      # The box installs with --omit=dev, so this asks about that tree only.
+      # It replaced 59 findings (1 critical) on 31 Oct 2026; see
+      # docs/corbel/dependency-audit.md for what was fixed and what is accepted.
+      #
+      # It used to sit at step 60 of 189, and a plain `run:` step that fails
+      # makes GitHub skip every step after it. So from 23 December, when the
+      # audit went red on a transitive dependency with no upstream fix, this
+      # job silently stopped running two thirds of itself. Measured across the
+      # eight commits of the branch that found this: never more than 59 steps
+      # of 189, and twice fewer still. Skipped along with the rest were the
+      # composition, fx and render guards, the archiver and PDF guards, and the
+      # cheerio parse5 guard that exists to catch the very upstream breakage
+      # this audit is waiting on. The job reported "red" throughout and was
+      # read as "red on the audit, fine otherwise", which it had no way to know.
+      #
+      # An audit of what the dependencies are should not decide whether the
+      # tests of what the code does get to run. Last means the job still fails
+      # on a vulnerable tree, and everything above still reports when it does.
+      # Adding a step after this one puts it back behind the same wall, so add
+      # it above instead.
       - name: Guard — no known-vulnerable production dependencies
         run: node scripts/audit-check.js --all
 

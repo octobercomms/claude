@@ -1,7 +1,7 @@
 // Social → Performance → AI Audit. Runs Claude over this account's own
 // published-post performance (content mix, timing, what's working, competitor
 // read) and shows a structured audit with recommendations. Built on the
-// engagement data OMI already ingests — no third-party connector.
+// engagement data Corbel already ingests — no third-party connector.
 
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../utils/api';
@@ -71,7 +71,7 @@ export default function SocialAuditPanel({ clientId }) {
       </div>
       <p className="body" style={{ maxWidth: 640 }}>
         Claude reads your own published-post performance — content mix, best posting times, what's working, and how you
-        compare to competitors — and tells you what to change next. Runs on the engagement OMI already pulls daily, and
+        compare to competitors — and tells you what to change next. Runs on the engagement Corbel already pulls daily, and
         refreshes itself weekly once you've run it the first time.
       </p>
 

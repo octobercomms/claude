@@ -31,15 +31,25 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { allScreens, SECTIONS } from '../nav/sections';
+import { allScreens, SECTIONS, navCtx } from '../nav/sections';
 import { matchScreens, matchSettings, screenWhere } from '../nav/screenSearch';
-import { settingsEntries } from '../settings/catalogue';
+import { settingsEntries, KEY_GROUPS } from '../settings/catalogue';
 import { api } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import { OPEN_PARAM } from '../hooks/useOpenRecord';
 
 const DEBOUNCE_MS = 220;
 
 export default function GlobalSearch({ onClose, clientId = null, readOnly = false, canVisualise = false }) {
+  // Through navCtx, not read off the user here. sectionPanel.test.mjs guards
+  // this: a nav rule derived inline is how the rail and the section rows came
+  // to disagree about Visualise, and then about Open calls. One answer, one
+  // place.
+  const { user } = useAuth();
+  // Memoised on the user object, as SectionPanel and MobileScreenNav do: navCtx
+  // builds a fresh features array per call, and the memos below take it as a
+  // dependency.
+  const features = useMemo(() => navCtx(user).features, [user]);
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [records, setRecords] = useState([]);
@@ -60,15 +70,19 @@ export default function GlobalSearch({ onClose, clientId = null, readOnly = fals
   // that for the Workspace link and a second reader of the same key is a
   // second convention to keep in step.
   const screens = useMemo(
-    () => allScreens({ readOnly, canVisualise }).filter(s => clientId || s.scope !== 'client'),
-    [readOnly, canVisualise, clientId],
+    () => allScreens({ readOnly, canVisualise, features }).filter(s => clientId || s.scope !== 'client'),
+    [readOnly, canVisualise, clientId, features],
   );
   const screenHits = useMemo(() => matchScreens(q, screens), [q, screens]);
 
   // Credentials. The catalogue is a constant, so this is as instant as the
   // screens and needs no round trip. A read-only client login never sees
   // Settings, so there is nothing to offer it.
-  const settings = useMemo(() => (readOnly ? [] : settingsEntries()), [readOnly]);
+  // Key groups belonging to a switched-off feature drop out too. Without this
+  // the section is unreachable but searching "xero" still offers its keys.
+  const settings = useMemo(
+    () => (readOnly ? [] : settingsEntries(KEY_GROUPS.filter(g => !g.feature || features.includes(g.feature)))),
+    [readOnly, features]);
   const settingHits = useMemo(() => matchSettings(q, settings), [q, settings]);
 
   // Client names, so a record says whose it is. One fetch per open session of

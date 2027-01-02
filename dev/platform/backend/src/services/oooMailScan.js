@@ -1,19 +1,19 @@
 // The automatic door: reading contact changes straight out of the inbox.
 //
-// OMI already polls the outreach reply inbox over IMAP every scheduler cycle
+// Corbel already polls the outreach reply inbox over IMAP every scheduler cycle
 // (services/outreachReplies.js pollReplies). Until now it used each message
 // only to mark a send replied and to catch unsubscribes, then threw the body
 // away -- so an auto-reply naming three other journalists was read, understood
 // to be a reply, and discarded. This module is what that poll now does with it.
 //
 // No MailFlow involvement. MailFlow is a window onto the same Gmail/IMAP
-// mailboxes rather than a store of its own, so OMI reading them directly avoids
+// mailboxes rather than a store of its own, so Corbel reading them directly avoids
 // a shared token, a push contract, and any change to the AGPL fork patch in
 // dev/oc-mail. The CSV and MailFlow-push doors still work and converge on the
 // same rows.
 //
 // The safety position: this reads ALL mail, most of which is not press. So
-// every suggestion it raises records whether the sender is someone OMI already
+// every suggestion it raises records whether the sender is someone Corbel already
 // holds, and an unknown sender lands in a separate review list that is never
 // pre-ticked. Nothing here writes to a contact.
 
@@ -180,7 +180,7 @@ async function ingestMessage({ raw, source = null, fromEmail, subject, date, own
 
   // Set per mailbox. A personal or finance account produces auto-replies all
   // day from people who will never be press contacts; each extracts perfectly
-  // well and is worth nothing. Holding those mailboxes to senders OMI already
+  // well and is worth nothing. Holding those mailboxes to senders Corbel already
   // knows keeps "my colleague has taken over" for someone you track while
   // leaving supplier mail out of the queue entirely.
   if (knownSendersOnly && !(await ooo.matchContact(fromEmail))) {

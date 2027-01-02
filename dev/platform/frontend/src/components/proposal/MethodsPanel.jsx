@@ -245,7 +245,7 @@ function MethodForm({ method, currencies, onDone, onCancel }) {
       <div className="body-sm text-muted mb-2" style={{ maxWidth: '62ch' }}>
         Two tiers, and the split is what makes them work. Commit to your own output, because that
         is a promise you can keep. Report the outcome, because nobody can make a journalist publish
-        and a prospect who has bought PR before knows it. Keep every reported line to something OMI
+        and a prospect who has bought PR before knows it. Keep every reported line to something Corbel
         already measures, so the proposal can print their current number beside the target.
       </div>
       <Field label="What we commit to — one per line. Your own deliverables">

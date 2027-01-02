@@ -1,6 +1,6 @@
 // SEO drift baselining ("Git for SEO") — Integration E.
 //
-// Snapshots the SEO signals OMI already computes into seo_drift_baselines, then
+// Snapshots the SEO signals Corbel already computes into seo_drift_baselines, then
 // diffs the current signals against a chosen baseline and severity-codes every
 // change. Nothing here calls an external API — it reads tables the platform
 // already populates (rankings, site audits, backlinks, manual authority) — so a

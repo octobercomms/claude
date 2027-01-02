@@ -68,9 +68,9 @@ const SECTIONS = [
   {
     id: 'getting-started',
     title: 'Getting started',
-    summary: 'What OMI is, in 30 seconds.',
+    summary: 'What Corbel is, in 30 seconds.',
     body: [
-      'OMI (October Marketing Intelligence) is one workspace per client that plans, makes and measures marketing across every channel — grounded in that client\'s own brand, strategy and live data.',
+      'Corbel is one workspace per client that plans, makes and measures marketing across every channel — grounded in that client\'s own brand, strategy and live data.',
       'Two roles: **Admin** (you) sees everything and Settings; **Viewer** (e.g. a client login or a demo user) sees only the clients you assign, and no admin config.',
       'It pulls **live data** when you click — it doesn\'t store dashboards. Every view is "as of right now", never stale, but live API calls cost real money.',
       'Most actions are **pay-per-use** (Claude, DataForSEO, Replicate, Ideogram…) not subscription. Watch spend on **Settings → Connections → Spend (Costs & usage)**.',
@@ -231,7 +231,7 @@ const SECTIONS = [
     body: [
       'Three sections, each grouped into labelled bentos: **Connections · Workspace · Account**.',
       '**Connections** — **Spend** (Costs & usage: latest balance / monthly spend per provider, colour-coded, auto-refreshed nightly at 02:00) · **Marketing data** (Ad platforms · E-commerce · SEO) · **AI & outreach** (AI models · Email sending · Outreach finders) · **Platform** (Integrations · Other).',
-      'For Anthropic **spend tracking**, add an `ANTHROPIC_ADMIN_KEY` alongside the Claude key — it\'s the only provider that exposes an actual £/$ figure. The figure covers the key OMI uses, not the whole Anthropic account: anything else you run on that account is billed to you but is not OMI\u2019s cost, so it is left out. Providers without a balance API (Replicate, Ideogram, Serper) are estimated from a manual checkpoint you enter.',
+      'For Anthropic **spend tracking**, add an `ANTHROPIC_ADMIN_KEY` alongside the Claude key — it\'s the only provider that exposes an actual £/$ figure. The figure covers the key Corbel uses, not the whole Anthropic account: anything else you run on that account is billed to you but is not Corbel\u2019s cost, so it is left out. Providers without a balance API (Replicate, Ideogram, Serper) are estimated from a manual checkpoint you enter.',
       '**Workspace** — **Library** (Journalists · Publications · Tags — reusable across clients) and **Templates & tools** (Strategy templates · PR Gmail add-on).',
       '**Account** — **Access**: Users & access (add users, set role, assign clients — viewers see only what you tick) and Security. Change **your own password** from the sidebar footer on any page.',
     ],

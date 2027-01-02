@@ -1,9 +1,9 @@
-# Configuration for the October Marketing Intelligence Shopify app.
+# Configuration for the Corbel Shopify app.
 # Generated/maintained to match the standard Shopify Remix app template.
 # Run `shopify app config link` to bind this to your Partner app, and
 # `shopify app deploy` to push config + webhook subscriptions.
 
-name = "October Marketing Intelligence"
+name = "Corbel"
 client_id = "REPLACE_WITH_PARTNER_APP_CLIENT_ID"
 application_url = "https://omi.octobercomms.com"
 embedded = true

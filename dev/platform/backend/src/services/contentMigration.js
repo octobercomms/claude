@@ -5,7 +5,7 @@
 // already exist in worse form, and the old posts hold the figures the new ones
 // need to be worth citing.
 //
-// The decision needs two facts about every URL and OMI only had one.
+// The decision needs two facts about every URL and Corbel only had one.
 // content_audits already said which pages are THIN. Nothing said which are
 // quietly EARNING, because Search Console was pulled for reporting and never
 // stored per page. Those are different questions and only one of them should

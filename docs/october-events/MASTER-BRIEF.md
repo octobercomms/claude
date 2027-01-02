@@ -67,7 +67,7 @@ Read this brief first, then the canonical doc for the topic you're working on.
 **Track B — productization**
 - [`SELF-SERVE-PLATFORM-2027.md`](SELF-SERVE-PLATFORM-2027.md) — the self-serve organizer feature spec.
 - [`PRODUCTISATION-PLAN.md`](PRODUCTISATION-PLAN.md) + [`GO-TO-MARKET.md`](GO-TO-MARKET.md) — the earn model, pricing, positioning. **Merge into one Track B GTM doc is pending.**
-- [`PLATFORM-ARCHITECTURE.md`](PLATFORM-ARCHITECTURE.md) — **PARKED.** A standalone non-WordPress multi-tenant app + OMI merge; conflicts with productize-in-place. Reference only, not an active plan.
+- [`PLATFORM-ARCHITECTURE.md`](PLATFORM-ARCHITECTURE.md) — **PARKED.** A standalone non-WordPress multi-tenant app + Corbel merge; conflicts with productize-in-place. Reference only, not an active plan.
 
 **Security**
 - [`security-audit.md`](security-audit.md) — security / performance audit record.
@@ -221,9 +221,9 @@ gets its own spec.
 - **Retire the festival staff SPA** (`dev/october-platform`, served at
   `platform.atlantadesignfestival.net`): the plugin's own admin now does the job,
   so the separate front end is duplicated work. See housekeeping.
-- **Keep OMI** (`dev/platform`): it is a **separate, live product** with its own
-  users, deploy and biz-dev pipeline (`../../CLAUDE.md`, `docs/omi/agent-guide.md`).
-  OMI is **not** being retired and is **not** merged into the plugin.
+- **Keep Corbel** (`dev/platform`): it is a **separate, live product** with its own
+  users, deploy and biz-dev pipeline (`../../CLAUDE.md`, `docs/corbel/agent-guide.md`).
+  Corbel is **not** being retired and is **not** merged into the plugin.
 
 ---
 
@@ -233,7 +233,7 @@ gets its own spec.
   does; in the plugin remove the dashboard **"Platform" link** (`platform_url`)
   and the **CORS origin** (`platform_origins`); redirect the domain; **archive**
   `dev/october-platform` (don't delete). Confirm nothing one-of-a-kind is lost
-  first. **Do not touch `dev/platform` (OMI).**
+  first. **Do not touch `dev/platform` (Corbel).**
 - **Per-user dashboard access** (owned by [`CREW-MODULE.md`](CREW-MODULE.md)):
   today every plugin admin page is gated on `manage_options` (all-or-nothing,
   `includes/Access.php` stub). Build **section-level capabilities** (`oe_tickets`,
@@ -294,7 +294,7 @@ gets its own spec.
   (`Cors.php`).
 
 **Housekeeping / infra**
-- Confirm staff-SPA retire (and that OMI stays)
+- Confirm staff-SPA retire (and that Corbel stays)
 - Dashboard access: presets vs per-user, and who sees what
 - Ad manager integration: which flavor (conversions / audiences / wire-in)
 - Nextcloud hosting: managed (per entity) vs VPS; confirm the entity split applies stack-wide

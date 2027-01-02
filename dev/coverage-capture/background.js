@@ -1,11 +1,11 @@
 // October Coverage Capture — the whole extension, apart from the reader it
-// injects and the options page that holds the OMI address.
+// injects and the options page that holds the Corbel address.
 //
-// Press the toolbar button on an article and it opens OMI's capture screen
-// with what the page published about itself. OMI shows the piece, you pick the
+// Press the toolbar button on an article and it opens Corbel's capture screen
+// with what the page published about itself. Corbel shows the piece, you pick the
 // client, you log it.
 //
-// WHY THIS EXISTS: OMI can already log coverage from a pasted link, and on most
+// WHY THIS EXISTS: Corbel can already log coverage from a pasted link, and on most
 // of the design press that works. It fails on two things, and neither is a
 // paywall. A Cloudflare rule or a WAF returns 403 to a datacentre IP, and a
 // JS-rendered page returns a shell with no article in it. Both happen on free
@@ -13,10 +13,10 @@
 // blocked and has already run the JavaScript, so the same data is sitting
 // there in the tab.
 //
-// WHY IT HOLDS NO CREDENTIAL: the capture travels in the URL fragment, and OMI
+// WHY IT HOLDS NO CREDENTIAL: the capture travels in the URL fragment, and Corbel
 // posts it from the tab with the session cookie it already has. Fragments are
-// never sent to a server, so the payload goes from the extension to the OMI
-// page and nowhere else. Nothing is stored in the extension but the OMI
+// never sent to a server, so the payload goes from the extension to the Corbel
+// page and nowhere else. Nothing is stored in the extension but the Corbel
 // address, there is no token to leak from a browser profile, and uninstalling
 // it takes nothing with it.
 //
@@ -49,7 +49,7 @@ function captureUrl(base, payload) {
   return `${base}/coverage-capture#${frag}`;
 }
 
-/** A banner in the tab, for the cases where there is no OMI screen to show. */
+/** A banner in the tab, for the cases where there is no Corbel screen to show. */
 async function sayInTab(tabId, message) {
   try {
     await chrome.scripting.executeScript({
@@ -103,8 +103,8 @@ chrome.action.onClicked.addListener(async (tab) => {
   const url = captureUrl(base, read);
   if (!url) {
     // Worth saying rather than hiding: the operator can still paste the link
-    // into OMI, which is the same route minus the page's own data.
-    await sayInTab(tab.id, 'This page carries too much data to hand over. Log it in OMI from the link instead.');
+    // into Corbel, which is the same route minus the page's own data.
+    await sayInTab(tab.id, 'This page carries too much data to hand over. Log it in Corbel from the link instead.');
     return;
   }
 
@@ -112,7 +112,7 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 // First install: open the options page, because the extension does nothing
-// useful until it knows which OMI to send to, and a button that silently goes
+// useful until it knows which Corbel to send to, and a button that silently goes
 // to the wrong host is worse than one that asks.
 chrome.runtime.onInstalled.addListener(async (details) => {
   if (details.reason !== 'install') return;

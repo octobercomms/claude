@@ -4,7 +4,7 @@ import ProposalDocument, { PROPOSAL_CSS } from '../components/proposal/ProposalD
 
 // Public, token-gated proposal page. No login, plain fetch. Measures which
 // section is on screen each second the tab is visible and reports the deltas
-// every 10s (and on hide via sendBeacon), so OMI's alerts can say what the
+// every 10s (and on hide via sendBeacon), so Corbel's alerts can say what the
 // prospect actually read. ?preview=1 renders without tracking.
 
 function sessionKey() {
@@ -136,7 +136,7 @@ function Accept({ token, data }) {
         <button className="btn" onClick={go} disabled={busy || !agreed || !name.trim()}>{busy ? 'one moment…' : 'agree and set up direct debit'}</button>
         <a className="btn ghost" href={`mailto:${data.contact_email}?subject=${encodeURIComponent('Question on the proposal')}`}>ask a question first</a>
         {/* The print stylesheet in PROPOSAL_CSS makes this the same document
-            OMI renders as a PDF, so a prospect who wants it on paper to show a
+            Corbel renders as a PDF, so a prospect who wants it on paper to show a
             partner gets the designed version rather than a wrecked screenshot. */}
         <button className="btn ghost" onClick={() => window.print()}>save as pdf</button>
       </div>

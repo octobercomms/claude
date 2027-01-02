@@ -15,7 +15,7 @@
 //   5. alert   — tell the owner about new matches above the threshold.
 //   6. chase   — 30, 14 and 3 days out for anything marked entering.
 //
-// The brief at docs/omi/briefs/opportunity-radar.md outranks any plan that
+// The brief at docs/corbel/briefs/opportunity-radar.md outranks any plan that
 // disagrees with this.
 
 const ingest = require('./ingest');

@@ -13,7 +13,7 @@ export function setApiReadOnly(v) { _readOnly = !!v; }
 async function request(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   // Visualise is the one module a read-only (client) login may write to, when
-  // granted can_use_visualise — see docs/omi/visualise-studio.md §6. The server
+  // granted can_use_visualise — see docs/corbel/visualise-studio.md §6. The server
   // enforces the capability; this just stops the client-side guard from
   // pre-empting those writes. All other non-GET client requests stay blocked.
   if (_readOnly && !['GET', 'HEAD', 'OPTIONS'].includes(method) && !path.startsWith('/auth/') && !path.startsWith('/visualise')) {
@@ -211,7 +211,7 @@ export const api = {
       // report that quietly left out half an account is the failure here.
       report: {
         posts: num('X-Report-Posts'),
-        viaOmi: num('X-Report-Via-Omi'),
+        viaCorbel: num('X-Report-Via-Corbel'),
         connected: res.headers.get('X-Report-Connected') === '1',
       },
     };

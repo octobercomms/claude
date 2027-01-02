@@ -29,7 +29,7 @@ export default function ClientVideoTab() {
   //
   // This was component state, so a reel could not be linked, pasted into a
   // message or reached with Back, and a refresh landed on whatever the editor
-  // would have picked. Every other record type in OMI reads its open record
+  // would have picked. Every other record type in Corbel reads its open record
   // from `?open=` — see the note on `useOpenState`, which describes this
   // situation while talking about press campaigns: "the id is not an
   // instruction, it is the address of what you are looking at".

@@ -2,7 +2,7 @@
 // Shows the suite's major stages (not every tool) with derived ✓, flags the
 // next step, and each stage links into the relevant tab. The "what do I do
 // next?" answer at the level the overwhelm lives. See
-// docs/omi/process-rails-plan.md.
+// docs/corbel/process-rails-plan.md.
 //
 // steps: [{ key, title, sub, onClick }] — status is fetched per key.
 

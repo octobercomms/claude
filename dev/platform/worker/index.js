@@ -1,4 +1,4 @@
-// OMI Video Studio — dedicated worker entrypoint.
+// Corbel Video Studio — dedicated worker entrypoint.
 //
 // Polls the platform's worker API for the next queued job, runs the matching
 // pipeline stage on this box (ffmpeg / transcription / Claude QA), and reports

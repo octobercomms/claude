@@ -239,7 +239,7 @@ ok( 'an ending with no heading still renders something', function () {
 // ── the outcome has to be stored, not just rendered ─────────────────────────
 
 ok( 'the resolved outcome is a storable label, not a sentence', function () {
-	// It goes into a VARCHAR(40) and is read back by OMI to answer "how many
+	// It goes into a VARCHAR(40) and is read back by Corbel to answer "how many
 	// qualified enquiries did this client have". A label that varies by
 	// punctuation cannot be grouped.
 	$schema = form_schema();

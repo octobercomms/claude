@@ -10,6 +10,7 @@
 // problem; the digest names the client so the gap is visible and fixable.
 
 const pool = require('../../db');
+const { alertRecipient } = require('../../utils/mailConfig');
 const emailService = require('../emailService');
 const match = require('./match');
 
@@ -61,7 +62,8 @@ async function sharedRecipients() {
   const s = await match.settings();
   const configured = Array.isArray(s.shared_recipients) ? s.shared_recipients : [];
   if (configured.length) return configured.filter(Boolean);
-  return process.env.ALERT_EMAIL ? [process.env.ALERT_EMAIL] : [];
+  const fallback = await alertRecipient();
+  return fallback ? [fallback] : [];
 }
 
 // Record a send. Returns false when this exact (match, stage, recipient) has
@@ -81,7 +83,7 @@ async function claim(matchId, stage, recipient) {
 // Email bodies
 // ---------------------------------------------------------------------------
 
-// Where OMI lives, so the alert can be acted on. Without this the email asks
+// Where Corbel lives, so the alert can be acted on. Without this the email asks
 // for a decision and gives no way to record one, which is how an alert becomes
 // another unread message.
 function appUrl() {
@@ -99,7 +101,7 @@ function alertHtml(m, { stage = 'new' } = {}) {
     : '<strong>not stated</strong> — someone needs to check the page';
 
   const lead = stage === 'new'
-    ? `OMI matched a new opportunity to <strong>${escapeHtml(m.client_name)}</strong>.`
+    ? `Corbel matched a new opportunity to <strong>${escapeHtml(m.client_name)}</strong>.`
     : `<strong>${escapeHtml(m.client_name)}</strong> is marked as entering this, and it closes in ${days} day${days === 1 ? '' : 's'}.`;
 
   return `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:640px;">
@@ -112,14 +114,14 @@ function alertHtml(m, { stage = 'new' } = {}) {
     ${row('Entry fee', escapeHtml(money(m.entry_fee, m.currency)))}
   </table>
   <div style="margin:0 0 16px;padding:11px 13px;background:#f3f6fb;border-radius:3px;">
-    <p style="font-size:11px;color:#667;margin:0 0 4px;text-transform:uppercase;letter-spacing:0.4px;">OMI's read${m.match_score != null ? ` · ${escapeHtml(String(m.match_score))}` : ''}</p>
+    <p style="font-size:11px;color:#667;margin:0 0 4px;text-transform:uppercase;letter-spacing:0.4px;">Corbel's read${m.match_score != null ? ` · ${escapeHtml(String(m.match_score))}` : ''}</p>
     <p style="font-size:13px;color:#1a1a1a;margin:0;">${escapeHtml(m.match_reason || 'no reason recorded')}</p>
   </div>
   ${m.eligibility_text ? `<p style="font-size:12px;color:#444;margin:0 0 16px;padding:10px 12px;background:#f7f7f7;border-left:3px solid #ddd;"><strong>Eligibility as published:</strong> ${escapeHtml(m.eligibility_text)}</p>` : ''}
   ${m.url ? `<p style="margin:0 0 18px;"><a href="${escapeHtml(m.url)}" style="font-size:13px;color:#0b5cad;">${escapeHtml(m.url)}</a></p>` : ''}
-  ${m.needs_manual_check ? '<p style="font-size:12px;color:#8a5300;margin:0 0 14px;">OMI could not read a deadline from this page with confidence. Check it before relying on the date above.</p>' : ''}
-  <p style="margin:0 0 6px;"><a href="${escapeHtml(appUrl())}/open-calls${m.opportunity_id ? `/radar?call=${escapeHtml(String(m.opportunity_id))}` : ''}" style="font-size:13px;color:#0b5cad;">Decide this in OMI</a></p>
-  <p style="font-size:11px;color:#999;margin:14px 0 0;">Opportunity Radar, October Marketing Intelligence. Mark it entering, entered or declined there to control the reminders.</p>
+  ${m.needs_manual_check ? '<p style="font-size:12px;color:#8a5300;margin:0 0 14px;">Corbel could not read a deadline from this page with confidence. Check it before relying on the date above.</p>' : ''}
+  <p style="margin:0 0 6px;"><a href="${escapeHtml(appUrl())}/open-calls${m.opportunity_id ? `/radar?call=${escapeHtml(String(m.opportunity_id))}` : ''}" style="font-size:13px;color:#0b5cad;">Decide this in Corbel</a></p>
+  <p style="font-size:11px;color:#999;margin:14px 0 0;">Opportunity Radar, Corbel. Mark it entering, entered or declined there to control the reminders.</p>
 </div>`;
 }
 
@@ -324,7 +326,7 @@ async function runMissedSweep({ log = () => {} } = {}) {
   // thing anyone learned to skip.
   //
   // So below the line gets its own word. `not_pursued` is not a miss and not a
-  // decision: OMI scored it, judged it was not for this client, and said
+  // decision: Corbel scored it, judged it was not for this client, and said
   // nothing to anybody. It is visible behind "Near misses" for threshold
   // tuning, counted apart in the quarterly review, and absent from the digest.
   // Hard rule 8 is why this exists at all; this is its third case, after

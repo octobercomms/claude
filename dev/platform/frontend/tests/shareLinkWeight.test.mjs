@@ -1,7 +1,7 @@
 // What a client downloads when they click a video share link.
 //
 // WatchPage used to be a static import in App.jsx, which put it in the main
-// bundle alongside every OMI screen. Opening /watch/:token meant fetching
+// bundle alongside every Corbel screen. Opening /watch/:token meant fetching
 // 2.69MB of JavaScript (718KB gzipped) and parsing it before the <video>
 // element existed. None of that code runs on that page. Measured after the
 // split: 287KB raw, 83KB gzipped, one chunk.

@@ -1,13 +1,13 @@
 ---
 name: october-design-system
-description: Apply October's house visual design system to any app in this repo. Use when the user wants to style, restyle, theme, or "lift"/"polish"/"modernise" an app's UI to match October Marketing Intelligence (OMI) — the two-tone look (white surfaces, black text, one accent), Brockmann type, thick 2px borders, chunky radii, sanctioned semantic colours, and the soft depth/polish layer (shadows, frosted overlays, canvas warmth, hover lift). Also use when the user mentions "October design system," "OMI design," "design tokens," "house style," "make it look like the platform," "apply the design settings," "add depth/polish," "design effects," or "brand this app." For greenfield generic UI/UX decisions unrelated to October's house style, see ui-ux-pro-max instead.
+description: Apply October's house visual design system to any app in this repo. Use when the user wants to style, restyle, theme, or "lift"/"polish"/"modernise" an app's UI to match Corbel — the two-tone look (white surfaces, black text, one accent), Brockmann type, thick 2px borders, chunky radii, sanctioned semantic colours, and the soft depth/polish layer (shadows, frosted overlays, canvas warmth, hover lift). Also use when the user mentions "October design system," "Corbel design," "design tokens," "house style," "make it look like the platform," "apply the design settings," "add depth/polish," "design effects," or "brand this app." For greenfield generic UI/UX decisions unrelated to October's house style, see ui-ux-pro-max instead.
 metadata:
   version: 1.0.0
 ---
 
 # October Design System
 
-October's apps share one visual language, first codified in **OMI** (October
+October's apps share one visual language, first codified in **Corbel** (October
 Marketing Intelligence, `dev/platform/frontend`). This skill packages that
 language so it can be applied to any other app in the repo consistently.
 
@@ -98,9 +98,9 @@ for whisper-subtle; raise them for a bolder lift.
 4. **Wire the polish layer.** Add `.oc-canvas` to the scroll container,
    `.oc-rail` to any dark sidebar, and `.oc-lift` to clickable cards.
 5. **Respect the brand rules** (CLAUDE.md): the two-tone discipline, accent =
-   action only, the three sanctioned hues only. **Do not** rebrand OMI as
+   action only, the three sanctioned hues only. **Do not** rebrand Corbel as
    "nvelope"; the nvelope funnel apps (`dev/oc-forms`, `dev/brevo-widgets`,
-   `dev/meta-ads`) keep their own identity — don't force OMI styling onto
+   `dev/meta-ads`) keep their own identity — don't force Corbel styling onto
    them unless asked.
 6. **Build & verify.** Build the app, and if it has no preview deploy, offer
    to screenshot the key surfaces so the user can review before shipping.

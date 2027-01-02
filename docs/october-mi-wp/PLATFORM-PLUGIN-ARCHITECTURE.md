@@ -5,7 +5,7 @@ the standalone framing in `BLOG-AUTOPILOT-PLAN.md` (still the reference for the 
 *pipeline* and editorial method). The plugin that ships all of this is `dev/october-mi-wp`.
 
 Client-facing name everywhere visible: **October Marketing Platform** — never an acronym.
-"OMI" stays internal to this repo and the backend only. Internal code slugs
+"Corbel" stays internal to this repo and the backend only. Internal code slugs
 (`october-mi` text domain, `OCTOBERMI_` constants, `octobermi_*` options) are not
 client-visible and are kept as-is to avoid a disruptive rename.
 
@@ -70,7 +70,7 @@ automatically from Settings:
 **Why proxy managed keys — the trap it avoids:** if the plugin were ever handed October's
 raw key, a client who locked October out of their WP admin would keep the key on their
 server and keep spending October's money, unrecoverably. Proxying means one action in the
-OMI dashboard cuts off everything. A `401/403/409` from the generate endpoint is treated
+Corbel dashboard cuts off everything. A `401/403/409` from the generate endpoint is treated
 as "connection revoked" and the plugin degrades gracefully (falls back to a local key, or
 stops if none).
 
@@ -78,7 +78,7 @@ Client-owned keys need no revocation — it's the client's key and cost.
 
 ---
 
-## 4. OMI-side work brief (platform / `dev/platform`)
+## 4. Corbel-side work brief (platform / `dev/platform`)
 
 The plugin half of connected mode is built; these are the **platform-side** pieces to
 implement so managed keys and the remote kill-switch work. They slot onto the existing
@@ -117,7 +117,7 @@ Apply the repo's **`october-security`** skill on the build. Baked in so far / re
 - **AI output is sanitised** (`wp_kses`) before it is ever saved as a post — model text is
   never trusted as HTML/executable. *(enforced in the pipeline increment)*
 - **SSRF-hardened crawler** — the site learner restricts fetches to the client's own
-  domain and blocks internal/link-local IPs (port OMI's `utils/urlSafety.js`).
+  domain and blocks internal/link-local IPs (port Corbel's `utils/urlSafety.js`).
   *(pipeline increment)*
 - **Rate limits + per-site cost caps** on generation. *(pipeline increment)*
 
@@ -134,7 +134,7 @@ Apply the repo's **`october-security`** skill on the build. Baked in so far / re
 
 ## 7. Design
 
-Admin UI follows the **`october-design-system`** skill (OMI house style) so the plugin
+Admin UI follows the **`october-design-system`** skill (Corbel house style) so the plugin
 reads as a native part of the platform.
 
 ---
@@ -151,5 +151,5 @@ DataForSEO/Serper research + clusters/briefs; grounded writer → optimise (SEO/
 → fact-check → schema/images; editorial queue + one-click approve/publish; weekly
 scheduler. Method and prior-art in `BLOG-AUTOPILOT-PLAN.md` / `BLOG-AUTOPILOT-PRIOR-ART.md`.
 
-**OMI-side (separate, `dev/platform`):** the §4 brief — generate proxy, revoke control,
+**Corbel-side (separate, `dev/platform`):** the §4 brief — generate proxy, revoke control,
 enrichment endpoints.

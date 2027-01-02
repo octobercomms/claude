@@ -3,7 +3,7 @@
 // Each suite maps a step_key to an async check against real data ("is this
 // step actually done?"). Manual overrides in client_suite_progress win over the
 // derived value, for the few steps that have no signal to derive from.
-// See docs/omi/process-rails-plan.md.
+// See docs/corbel/process-rails-plan.md.
 
 const pool = require('../db');
 

@@ -94,6 +94,15 @@ app.use(cors({
 // signed.
 app.use(express.json({ limit: '10mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 
+// Health check. Registered HERE, ahead of every router and the global rate
+// limiter, because routes/assets.js mounts at '/api' and calls router.use(
+// authenticate) unconditionally — so anything under /api declared after it
+// gets a 401 before it is ever reached. This endpoint sat at the bottom of
+// this file and had been answering 401 to every caller as a result. It also
+// belongs in front of the limiter: a monitor polling every few minutes should
+// not eat into the dashboard's per-IP cap.
+app.get('/api/health', (req, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));
+
 // WordPress plugin ingest — called by client WP sites with per-request HMAC
 // auth (no platform session). Mounted before the global per-IP limiter so a
 // busy store's event stream isn't throttled by the dashboard cap; it has its
@@ -165,7 +174,7 @@ app.use('/api/prospecting-optout', require('./routes/prospectingOptout'));
 // Public Growth Snapshot front door (embedded on octobercomms.com). No auth —
 // its own strict limiter + daily cap + SSRF guard live in the route/service.
 app.use('/api/public/snapshot', require('./routes/publicSnapshot'));
-// Public watch endpoints for the in-OMI recorder (token-gated playback + view
+// Public watch endpoints for the in-Corbel recorder (token-gated playback + view
 // analytics). No auth — reached via an unguessable public_token share link.
 app.use('/api/public/watch', require('./routes/watchPublic'));
 // Public proposal page data + engagement tracking + accept. No auth; the
@@ -192,6 +201,10 @@ app.use('/api/coverage-attachments', express.static(path.join(__dirname, '../cov
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/change-password', authLimiter);
 app.use('/api/auth', require('./routes/auth'));
+// Platform operator only. Authenticates itself and 404s anyone without
+// users.is_platform_admin, so it is deliberately not behind the shared
+// authenticate() mount below. See migration 280.
+app.use('/api/platform', require('./routes/platformAdmin'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/clients', require('./routes/clients'));
 app.use('/api/connectors', require('./routes/connectors'));
@@ -230,8 +243,14 @@ app.use('/api/search', require('./routes/search'));
 app.use('/api/transcripts', require('./routes/transcripts'));
 app.use('/api/audio', require('./routes/audio'));
 app.use('/api/compose', require('./routes/compose'));
-app.use('/api/accounts/brain', require('./routes/brain'));
-app.use('/api/accounts', require('./routes/accounts'));
+// Accounts is switched off for every tenant (src/features.js). Both mounts are
+// gated rather than removed, so turning it back on is one registry line and not
+// an archaeology exercise. brain carries its own extension token and has no
+// req.user, hence the other guard. 404 not 403: Daniel asked for no evidence of
+// the section on the front end, and that includes the API admitting it exists.
+const { requireFeature, requireFeatureAnywhere } = require('./features');
+app.use('/api/accounts/brain', requireFeatureAnywhere('accounts'), require('./routes/brain'));
+app.use('/api/accounts', require('./middleware/auth').authenticate, requireFeature('accounts'), require('./routes/accounts'));
 app.use('/api/strategist', require('./routes/strategist'));
 app.use('/api/october-forms', require('./routes/octoberForms'));
 app.use('/api/waitlist', require('./routes/waitlist'));
@@ -281,9 +300,6 @@ app.use('/pdfs', require('./middleware/auth').authenticate, express.static(path.
 // client-facing coverage report without forcing the client to log in.
 app.use('/coverage-attachments', express.static(path.join(__dirname, '../coverage-attachments')));
 
-// Health check
-app.get('/api/health', (req, res) => res.json({ status: 'ok', ts: new Date().toISOString() }));
-
 // Start server, then load DB settings BEFORE registering cron jobs. The
 // scheduler registers crons (e.g. the 10am weekly-report run) on require, and
 // those jobs need the real API keys — which live in the encrypted
@@ -291,7 +307,7 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok', ts: new Date().toI
 // (awaited) avoids the failure mode where the first scheduled run fires with a
 // placeholder key still in process.env. PR #421 follow-up.
 const server = app.listen(PORT, async () => {
-  console.log(`October Marketing Intelligence backend running on port ${PORT}`);
+  console.log(`Corbel backend running on port ${PORT}`);
   try {
     await loadSettingsFromDb();
   } catch (err) {

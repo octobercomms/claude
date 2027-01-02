@@ -32,15 +32,23 @@ let lastSpendSql = '';
 // ── stubs ───────────────────────────────────────────────────────────────────
 require.cache[require.resolve(path.join(BE, 'src/db.js'))] = {
   id: path.join(BE, 'src/db.js'), filename: path.join(BE, 'src/db.js'), loaded: true,
-  exports: {
-    query: async (sql, params) => {
+  exports: (() => {
+    const answer = async (sql) => {
       if (/FROM connectors/.test(sql)) {
-        return { rows: [{ id: 'conn-1', status: connectorStatus, credentials: 'enc' }] };
+        // organisation_id comes back with the connector because verifySignature
+        // establishes the tenant from it before calling next(). A stub without
+        // it sends the route down the "no organisation" path, not the one
+        // under test.
+        return { rows: [{ id: 'conn-1', status: connectorStatus, credentials: 'enc',
+                          organisation_id: '0c70be40-0000-4000-8000-00000000cafe' }] };
       }
       if (/api_cost_events/.test(sql)) { lastSpendSql = sql; return { rows: spendRows }; }
       return { rows: [] };
-    },
-  },
+    };
+    // identityQuery answers the same way: which of the two a caller uses is
+    // about the tenant on the connection, which a stub has no notion of.
+    return { query: answer, identityQuery: answer };
+  })(),
 };
 require.cache[require.resolve(path.join(BE, 'src/utils/encryption.js'))] = {
   id: 'enc', filename: 'enc', loaded: true,
@@ -70,8 +78,8 @@ async function post(body, { clientId = 'client-1', skew = 0, badSig = false } = 
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-OMI-Client': clientId, 'X-Signature': sig, 'X-Timestamp': ts,
-      'X-OMI-Version': '1.18.0',
+      'X-Corbel-Client': clientId, 'X-Signature': sig, 'X-Timestamp': ts,
+      'X-Corbel-Version': '1.18.0',
     },
     body: raw,
   });

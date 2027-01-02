@@ -69,7 +69,7 @@ whereas "no named quote, no measurement, no third-party validation" is.
 | Schema | `includes/class-oo-database.php` | Extend `oo_press_releases`: `brief_json LONGTEXT`, `humanity_json LONGTEXT`, `humanity_checked_at DATETIME`. |
 | UI | `admin/views/press.php` | Brief panel (slot form) + Humanity panel (gap list) beside the editor. |
 | AJAX | `admin/class-oo-ajax.php` | `oo_analyse_humanity`, `oo_build_brief`. |
-| REST | `includes/class-oo-rest.php` | Expose analysis on `oo/v1` so the OMI front end and Gmail add-on can read it. |
+| REST | `includes/class-oo-rest.php` | Expose analysis on `oo/v1` so the Corbel front end and Gmail add-on can read it. |
 | Settings | `admin/views/settings.php` | Optional third-party detector API key; toggle for legacy draft generation. |
 
 Phase 9 already ships the wizard (brief → draft → `draft/in_review/approved/sent`

@@ -4,14 +4,14 @@ import { useToast } from '../context/ToastContext';
 
 // Review queue for contact changes read out of out-of-office replies.
 //
-// Three doors feed it: OMI's own IMAP reply poll (the automatic one), a CSV
+// Three doors feed it: Corbel's own IMAP reply poll (the automatic one), a CSV
 // upload of a MailFlow export, and MailFlow's token-gated push. Detection
 // happens upstream; this screen is the approve-and-apply, and nothing is
 // written to a contact until a person presses a button here.
 //
-// The two lists are the point. "In OMI" is a reply from someone already on the
+// The two lists are the point. "In Corbel" is a reply from someone already on the
 // contact list -- press mail, in practice -- and can be worked through in a
-// batch. "Not in OMI" is everyone else the inbox carries: suppliers,
+// batch. "Not in Corbel" is everyone else the inbox carries: suppliers,
 // accountants, personal mail. Their auto-replies extract exactly as cleanly and
 // are worth nothing, so they are listed apart, never pre-ticked, and decided
 // one at a time.
@@ -49,8 +49,8 @@ function fmtDate(d) {
 }
 
 const TABS = [
-  { key: 'known', label: 'In OMI', status: 'pending' },
-  { key: 'unknown', label: 'Not in OMI', status: 'pending' },
+  { key: 'known', label: 'In Corbel', status: 'pending' },
+  { key: 'unknown', label: 'Not in Corbel', status: 'pending' },
   { key: 'applied', label: 'Applied', status: 'applied' },
 ];
 
@@ -101,7 +101,7 @@ export default function OooReviewPanel() {
     setAltPick((prev) => ({ ...prev, [s.id]: next }));
   }
 
-  // A suggestion is offered for the batch only in the "In OMI" list and only
+  // A suggestion is offered for the batch only in the "In Corbel" list and only
   // when nothing is flagged and something is actually ticked.
   const batchable = useMemo(() => suggestions.filter((s) => (
     active.key === 'known' && !(s.flags || []).length
@@ -265,7 +265,7 @@ export default function OooReviewPanel() {
             {report.rows_read != null && <span>{report.rows_read} rows read · </span>}
             {report.scanned != null && <span>{report.scanned} messages read · {report.auto_replies || 0} auto-replies · </span>}
             <strong>{report.suggestions_queued}</strong> queued for review
-            {report.from_known_sender != null && <> · {report.from_known_sender} from a contact in OMI, {report.from_unknown_sender} from someone else</>}
+            {report.from_known_sender != null && <> · {report.from_known_sender} from a contact in Corbel, {report.from_unknown_sender} from someone else</>}
             {/* Recovered from messages an older reader had written off. Shown
                 because "N queued" alone cannot tell you a re-read did anything,
                 and the whole point of versioning the reader was to find out. */}
@@ -302,7 +302,7 @@ export default function OooReviewPanel() {
 
       <div className="card" style={{ marginBottom: 'var(--s3)', padding: 'var(--s3)', fontSize: 'var(--fs-caption)', color: 'var(--text-muted)' }}>
         {active.key === 'known' && 'Replies from people already on the contact list. Tick the ones you want and apply them together.'}
-        {active.key === 'unknown' && 'Replies from senders OMI does not hold — not all of your mail is press. Each one is a separate decision, and none is ticked for you.'}
+        {active.key === 'unknown' && 'Replies from senders Corbel does not hold — not all of your mail is press. Each one is a separate decision, and none is ticked for you.'}
         {active.key === 'applied' && 'Already applied. Undo restores the exact values that were overwritten; a contact that has since been emailed is left in place and named.'}
       </div>
 
@@ -367,7 +367,7 @@ export default function OooReviewPanel() {
                   <span className="chip chip-accent">{isMoved ? 'Left / moved' : 'Names someone else'}</span>
                   <ClassChip cls={s.contact_class} />
                   {!s.sender_known && (
-                    <span className="chip" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>Sender not in OMI</span>
+                    <span className="chip" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>Sender not in Corbel</span>
                   )}
                   {s.origin && (
                     <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-subtle)' }}>{ORIGIN_LABEL[s.origin] || s.origin}</span>

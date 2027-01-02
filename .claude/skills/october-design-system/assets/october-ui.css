@@ -1,5 +1,5 @@
 /* ============================================================================
-   October Design System — portable stylesheet (v1, derived from OMI v3.1)
+   October Design System — portable stylesheet (v1, derived from Corbel v3.1)
    ----------------------------------------------------------------------------
    A self-contained, app-agnostic snapshot of the October house style:
    two-tone discipline (white surface + black text + one accent), Brockmann
@@ -7,8 +7,8 @@
    soft depth/polish layer. Drop this into any app, then build with the tokens
    and primitives below.
 
-   Canonical source of truth: dev/platform/frontend/src/index.css (OMI). This
-   file is the reusable subset — OMI-specific layout (hero, sequence builder,
+   Canonical source of truth: dev/platform/frontend/src/index.css (Corbel). This
+   file is the reusable subset — Corbel-specific layout (hero, sequence builder,
    chat, strategist, client switcher) is intentionally omitted.
 
    Brand rules: keep the accent reserved for action/active/highlight; only the

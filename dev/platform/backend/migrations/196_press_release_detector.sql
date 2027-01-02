@@ -18,4 +18,4 @@ ALTER TABLE pr_press_releases
 COMMENT ON COLUMN pr_press_releases.pangram_pct IS
   'Last detector reading, percent of the text read as machine-written. Advisory, and never blocks issuing a release.';
 COMMENT ON COLUMN pr_press_releases.pangram_json IS
-  'The provider response in full, plus fingerprint (sha256 of the checked text) and the OMI score at the time, so the pair can be read back later.';
+  'The provider response in full, plus fingerprint (sha256 of the checked text) and the Corbel score at the time, so the pair can be read back later.';

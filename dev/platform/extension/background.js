@@ -1,7 +1,7 @@
-// OMI Xero Brain background service worker.
+// Corbel Xero Brain background service worker.
 // Proxies fetch requests from the content script so they use the extension's
 // own origin (with host_permissions) instead of the page's origin, which is
-// subject to CORS and blocks cross-origin requests to the OMI backend.
+// subject to CORS and blocks cross-origin requests to the Corbel backend.
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'brain-fetch') {

@@ -18,6 +18,7 @@ import PressCampaignWizard from '../components/PressCampaignWizard';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import PressCampaignDetail from '../components/PressCampaignDetail';
 import PrBacklinkTotal from '../components/PrBacklinkTotal';
+import OpenCallsForClient from '../components/OpenCallsForClient';
 import { roWrite } from '../utils/readOnly';
 import { useAuth } from '../context/AuthContext';
 
@@ -1106,6 +1107,11 @@ export default function ClientPRPage() {
               table; per-campaign attribution now lives on each campaign's own
               Results, so all the screen had left was the total, and a screen
               for one total is a screen nobody opens. */}
+          {/* Open calls against this client: the second door the section never
+              had. Earned is where somebody sits when they are thinking about
+              this client's profile, so it is where an award deadline is worth
+              knowing about. */}
+          <OpenCallsForClient clientId={id} />
           <PrBacklinkTotal clientId={id} />
           {/* A search result whose row is not here. The list loads the most
               recent 500, so an old entry can be addressed and not present —
@@ -1125,7 +1131,7 @@ export default function ClientPRPage() {
           <div className="row between center wrap" style={{ gap: 'var(--s3)', marginBottom: 'var(--s4)' }}>
             <div className="row wrap" style={{ gap: 'var(--s2)', alignItems: 'center' }}>
               <button className="btn btn-primary" onClick={() => startEdit(null)}>+ Add entry</button>
-              <button className="btn btn-secondary" onClick={() => setUrlModal(true)} title="Paste a coverage URL — OMI reads the publication's own article data (headline, byline, date, standfirst, lead image), then asks to merge with a pending pitch or log as new">From a link</button>
+              <button className="btn btn-secondary" onClick={() => setUrlModal(true)} title="Paste a coverage URL — Corbel reads the publication's own article data (headline, byline, date, standfirst, lead image), then asks to merge with a pending pitch or log as new">From a link</button>
               <div className="menu-anchor" ref={importMenuRef}>
                 <button className="btn btn-secondary" disabled={importing} aria-haspopup="menu" aria-expanded={importOpen}
                   onClick={() => setImportOpen(o => !o)}>{importing ? 'Importing…' : '↑ Import ▾'}</button>

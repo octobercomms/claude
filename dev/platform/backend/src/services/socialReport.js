@@ -4,22 +4,22 @@
 // social media report I can download and send to clients", "Claude analyses
 // all posts that month, what worked, what didn't, what to do more of", and
 // two more saying Measure, Learn and Improve are the same report. The call
-// was **downloadable first, covering OMI and connected accounts**, with
+// was **downloadable first, covering Corbel and connected accounts**, with
 // scheduling to follow once the content is right.
 //
 // "And connected accounts" is the part that makes it a report rather than a
-// read-out of our own work. OMI stores engagement for the posts OMI
+// read-out of our own work. Corbel stores engagement for the posts Corbel
 // published; a client's account also carries posts the client, an intern or a
 // previous agency put up. A monthly report that silently omits those is not a
 // report on the account, and the client will notice before we do. So the
 // account's own feed is read where Meta is connected, each post marked
-// according to whether it came through OMI, and the report says which half of
+// according to whether it came through Corbel, and the report says which half of
 // the picture each number is from.
 //
-// What it does NOT claim. Where no account is connected, it reports OMI's own
+// What it does NOT claim. Where no account is connected, it reports Corbel's own
 // posts and says on the page that is all it covers, rather than presenting a
 // partial month as a whole one. TikTok has no reachable organic API without
-// the client's own login, so TikTok posts are OMI's record only, and the page
+// the client's own login, so TikTok posts are Corbel's record only, and the page
 // says so. An honest gap beats a number nobody can defend.
 
 const pool = require('../db');
@@ -69,7 +69,7 @@ async function metaCreds(clientId) {
   return { credentials, preferredIgId: igRow?.config?.value || null };
 }
 
-// The posts OMI published in the window, with the permalink it recorded. The
+// The posts Corbel published in the window, with the permalink it recorded. The
 // permalink is what ties our record to a row in the account's feed.
 async function omiPosts(clientId, days) {
   const { rows } = await pool.query(
@@ -102,11 +102,11 @@ function permalinkKey(url) {
 
 function num(v) { return Number.isFinite(Number(v)) ? Number(v) : 0; }
 
-// Fold the account's feed and OMI's record into one list of posts, each
+// Fold the account's feed and Corbel's record into one list of posts, each
 // saying where it came from.
 //
 // Numbers come from the account where the account has them, because that is
-// the client's own source of truth and the one they will check. OMI's stored
+// the client's own source of truth and the one they will check. Corbel's stored
 // engagement fills in for a post the feed did not carry, which is every post
 // on a platform that has no API we can read.
 function mergePosts({ feed, mine }) {
@@ -125,7 +125,7 @@ function mergePosts({ feed, mine }) {
     if (ours) matched.add(ours.id);
     posts.push({
       source: 'account',
-      via_omi: !!ours,
+      via_corbel: !!ours,
       platform: 'instagram',
       kind: m.media_type || null,
       hook: ours?.hook || null,
@@ -148,8 +148,8 @@ function mergePosts({ feed, mine }) {
   for (const p of mine) {
     if (matched.has(p.id)) continue;
     posts.push({
-      source: 'omi',
-      via_omi: true,
+      source: 'corbel',
+      via_corbel: true,
       platform: p.platform,
       kind: p.kind || null,
       hook: p.hook || null,
@@ -185,8 +185,8 @@ function totals(posts) {
   const interactions = posts.reduce((n, p) => n + num(p.interactions), 0);
   return {
     posts: posts.length,
-    via_omi: posts.filter(p => p.via_omi).length,
-    not_via_omi: posts.filter(p => !p.via_omi).length,
+    via_corbel: posts.filter(p => p.via_corbel).length,
+    not_via_omi: posts.filter(p => !p.via_corbel).length,
     reach,
     interactions,
     // A rate over the posts that actually reported reach, not over all of
@@ -207,13 +207,13 @@ function coverageNotes({ connected, feedCount, platforms, accountLabel }) {
       ? `Instagram is connected as ${accountLabel}, so this covers every post on that account in the window (${feedCount}), whoever published it.`
       : `Instagram is connected, so this covers every post on the account in the window (${feedCount}), whoever published it.`);
   } else {
-    notes.push('No Instagram account is connected to OMI, so this covers only the posts published through OMI. Connect Instagram to include the rest of the account.');
+    notes.push('No Instagram account is connected to Corbel, so this covers only the posts published through Corbel. Connect Instagram to include the rest of the account.');
   }
   if (platforms.includes('tiktok')) {
-    notes.push('TikTok has no organic API OMI can read without the client\'s own login, so TikTok posts here are OMI\'s own record.');
+    notes.push('TikTok has no organic API Corbel can read without the client\'s own login, so TikTok posts here are Corbel\'s own record.');
   }
   if (platforms.includes('linkedin')) {
-    notes.push('LinkedIn figures are OMI\'s own record of what it published.');
+    notes.push('LinkedIn figures are Corbel\'s own record of what it published.');
   }
   return notes;
 }
@@ -226,7 +226,7 @@ async function reportData(clientId, { days = WINDOW_DEFAULT } = {}) {
   const mine = await omiPosts(clientId, days);
 
   // The account's own feed, where it is reachable. A connector failure
-  // degrades to OMI's own posts and is reported, never swallowed: a report
+  // degrades to Corbel's own posts and is reported, never swallowed: a report
   // that quietly drops half the account is worse than one that says it could
   // not reach it.
   let feed = [];
@@ -289,11 +289,11 @@ async function reportData(clientId, { days = WINDOW_DEFAULT } = {}) {
 function buildSummaryPrompt(data) {
   const line = (p) => `- ${p.posted_at ? String(p.posted_at).slice(0, 10) : '?'} · ${p.platform}${p.kind ? `/${p.kind}` : ''}`
     + ` · reach ${p.reach ?? 'unknown'} · interactions ${p.interactions ?? 'unknown'}`
-    + `${p.framework ? ` · ${p.framework}` : ''}${p.via_omi ? '' : ' · not published through OMI'}`
+    + `${p.framework ? ` · ${p.framework}` : ''}${p.via_corbel ? '' : ' · not published through Corbel'}`
     + `\n  ${String(p.hook || p.caption || '').replace(/\s+/g, ' ').slice(0, 160)}`;
   return `Client: ${data.client.name}
 Window: the last ${data.days} days
-Posts: ${data.totals.posts} (${data.totals.via_omi} through OMI, ${data.totals.not_via_omi} published elsewhere on the account)
+Posts: ${data.totals.posts} (${data.totals.via_corbel} through Corbel, ${data.totals.not_via_omi} published elsewhere on the account)
 Total reach: ${data.totals.reach}
 Total interactions: ${data.totals.interactions}
 Engagement rate: ${data.totals.engagement_rate == null ? 'not calculable' : `${data.totals.engagement_rate}%`}
@@ -313,7 +313,7 @@ const SUMMARY_SYSTEM = `You write the analysis section of a monthly social repor
 Rules:
  - Say what worked and what did not, each with the number that shows it. Never a claim without its figure.
  - Where the data cannot answer something, say so in one clause rather than guessing. A post with unknown reach is not a failed post.
- - Where posts not published through OMI outperformed the ones that were, say that plainly. The client is paying for honesty, not for the agency to look good.
+ - Where posts not published through Corbel outperformed the ones that were, say that plainly. The client is paying for honesty, not for the agency to look good.
  - Three recommendations at most, each one a thing to do next month, each tied to something in the data above.
  - No preamble and no summary of the summary.
 
@@ -393,7 +393,7 @@ function postRow(p) {
     <td class="num">${fmtNum(p.reach)}</td>
     <td class="num">${fmtNum(p.interactions)}</td>
     <td class="num">${rate}</td>
-    <td>${p.via_omi ? 'OMI' : '<span class="dim">elsewhere</span>'}</td>
+    <td>${p.via_corbel ? 'Corbel' : '<span class="dim">elsewhere</span>'}</td>
   </tr>`;
 }
 
@@ -413,12 +413,12 @@ function buildHtml({ data, summary = null }) {
       <h2 class="sec">Next month</h2>
       <ol class="recs">${summary.recommendations.map(r => `<li>${esc(r)}</li>`).join('')}</ol>` : ''}` : '';
 
-  // The posts not published through OMI, called out rather than blended in.
+  // The posts not published through Corbel, called out rather than blended in.
   // If somebody else's post beat ours, the client should see that from us.
-  const theirs = data.posts.filter(p => !p.via_omi);
+  const theirs = data.posts.filter(p => !p.via_corbel);
   const elsewhere = theirs.length ? `
-    <h2 class="sec">Posted outside OMI <span class="src">${theirs.length} of ${t.posts}</span></h2>
-    <div class="note">Posts on the account that did not come through OMI. They count towards the account's figures above, and they are listed so the comparison is like for like.</div>
+    <h2 class="sec">Posted outside Corbel <span class="src">${theirs.length} of ${t.posts}</span></h2>
+    <div class="note">Posts on the account that did not come through Corbel. They count towards the account's figures above, and they are listed so the comparison is like for like.</div>
     <table><thead><tr><th>Date</th><th>Where</th><th>Opening</th><th class="num">Reach</th><th class="num">Interactions</th><th class="num">Rate</th><th>Source</th></tr></thead>
     <tbody>${theirs.slice(0, 20).map(postRow).join('')}</tbody></table>` : '';
 
@@ -463,7 +463,7 @@ function buildHtml({ data, summary = null }) {
     <div class="sub">${esc(data.client.name)}</div>
 
     <div class="metrics">
-      ${metricBox('Posts', t.posts, `${t.via_omi} through OMI`)}
+      ${metricBox('Posts', t.posts, `${t.via_corbel} through Corbel`)}
       ${metricBox('Reach', fmtNum(t.reach), t.posts_with_reach < t.posts ? `${t.posts_with_reach} of ${t.posts} reported it` : null)}
       ${metricBox('Interactions', fmtNum(t.interactions))}
       ${metricBox('Engagement rate', t.engagement_rate == null ? '—' : `${t.engagement_rate}%`, 'interactions ÷ reach')}
