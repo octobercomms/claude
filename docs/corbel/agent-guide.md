@@ -6312,3 +6312,32 @@ rewritten. If you make a widely-called helper async, rename it.
 `HomePage.jsx` still carries October's company number, and should. It is the
 public page where October sells Corbel+; no tenant is logged in and October is
 genuinely the vendor. Do not "fix" it.
+
+## Do not touch the tree while the plain suite runs (2 Jan 2027)
+
+`tests/mutation-restore.test.js` deliberately mutates a tracked file
+(`shared/compositionFx.mjs`, flipping `H/2` to `W/2` in the radial alpha ramp),
+kills the runner, and asserts that `git status` comes back clean. That is the
+point of the test: it guards the signal handler that restores a mutated file
+when a mutation run is interrupted.
+
+It also means the suite is **not safe to run while you are editing files or
+committing.** Twice in one session this ended with `compositionFx.mjs` left
+mutated in the working tree:
+
+- once because a background run was SIGKILLed mid-mutation;
+- once because a sweep ran while docs were being edited in another command, and
+  the test reported a failure that was entirely my own concurrency.
+
+The second time the suite reported `174 passed, 1 failed` and the suite in
+question passed in isolation immediately afterwards. If exactly
+`mutation-restore` fails and nothing else does, **suspect yourself before the
+code**: check `git status`, and if `compositionFx.mjs` is modified, the fix is
+
+```bash
+git checkout HEAD -- dev/platform/shared/compositionFx.mjs
+```
+
+and then re-run the sweep on a quiet tree. Do not commit that diff. It is a
+deliberate one-character regression and committing it ships a gradient that
+renders an ellipse as a circle.
