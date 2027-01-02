@@ -73,19 +73,47 @@ check('3. and nothing redirects the challenge away before it is served', () => {
   }
 });
 
-check('4. no TLS block names a certificate for a host without one', () => {
-  // A 443 block pointing at a certificate that does not exist fails nginx -t,
-  // and update.sh validates before reloading — so the whole config rolls back,
-  // including changes that have nothing to do with that host. Certificates are
-  // issued first, then the block goes in.
-  const ISSUED = ['platform.octobercomms.com'];
+check('4. every hostname served over TLS is covered by that block\'s certificate', () => {
+  // The weaker version of this only checked the certificate's *name* against a
+  // hand-kept list. That was enough while one block served one hostname. It
+  // stops being enough the moment a block serves three on one certificate:
+  // the name matches, and nothing asks whether the certificate actually covers
+  // corbel.plus. A browser asking for a name the certificate omits gets a
+  // name-mismatch warning, which is indistinguishable, to the person looking
+  // at it, from the site being broken.
+  //
+  // So coverage is read from deploy.sh's own certbot call rather than restated
+  // here. Add a server_name without adding its -d and this fails; the two
+  // cannot drift, because there is only one list.
+  const deploy = fs.readFileSync(path.join(__dirname, '..', '..', 'deploy.sh'), 'utf8')
+    .split('\n').map(l => l.replace(/#.*/, '')).join('\n');
+
+  // certbot invocations, each as one logical line (continuations joined).
+  const calls = deploy.replace(/\\\n/g, ' ').split('\n').filter(l => /\bcertbot\b/.test(l));
+  assert.ok(calls.length > 0, 'deploy.sh issues no certificates at all');
+
+  const coverage = {};
+  for (const call of calls) {
+    const certName = (call.match(/--cert-name\s+(\S+)/) || [])[1];
+    const domains = [...call.matchAll(/-d\s+(\S+)/g)].map(m => m[1]);
+    if (!domains.length) continue;
+    // Without --cert-name, certbot names the lineage after the first -d.
+    coverage[certName || domains[0]] = domains;
+  }
+
   for (const b of blocks.filter(b => /listen\s+443/.test(b))) {
+    const served = names(b);
     const cert = (b.match(/ssl_certificate\s+\/etc\/letsencrypt\/live\/([^/]+)\//) || [])[1];
-    assert.ok(cert, `a TLS block for "${names(b).join(' ')}" names no letsencrypt certificate`);
-    assert.ok(ISSUED.includes(cert),
-      `a TLS block uses the certificate for "${cert}", which is not in the issued list. ` +
-      'Issue it with `certbot certonly --webroot -w /var/www/certbot -d <host>` and add it ' +
-      'to ISSUED here in the same change.');
+    assert.ok(cert, `a TLS block for "${served.join(' ')}" names no letsencrypt certificate`);
+    assert.ok(coverage[cert],
+      `a TLS block uses the certificate "${cert}", which deploy.sh never issues. ` +
+      'Add it to the certbot call in deploy.sh in the same change.');
+    for (const host of served) {
+      assert.ok(coverage[cert].includes(host),
+        `the block serving "${host}" uses the certificate "${cert}", which deploy.sh ` +
+        `issues for [${coverage[cert].join(', ')}] — ${host} is not among them, so a ` +
+        'browser asking for it gets a name mismatch. Add `-d ' + host + '` to that certbot call.');
+    }
   }
 });
 
@@ -121,7 +149,7 @@ check('6. certbot registers a mailbox that exists', () => {
   }
 });
 
-check('6. the deploy scripts are executable in git, not just on the box', () => {
+check('7. the deploy scripts are executable in git, not just on the box', () => {
   // update.sh ends with `git reset --hard origin/main`, so the file mode comes
   // from the repository. Both scripts were committed 100644, which means
   // `./update.sh` gives "Permission denied" on the box, and a chmod +x there is
@@ -133,7 +161,18 @@ check('6. the deploy scripts are executable in git, not just on the box', () => 
   const SCRIPTS = ['dev/platform/update.sh', 'dev/platform/deploy.sh'];
 
   const out = execFileSync('git', ['ls-files', '-s', ...SCRIPTS], { cwd: repo, encoding: 'utf8' });
-  const modes = out.trim().split('\n').map(l => l.split(/\s+/));
+  const rows = out.trim().split('\n').map(l => l.split(/\s+/));
+
+  // Stage 0 only. During an unresolved merge `git ls-files -s` lists a
+  // conflicted path once per stage (1=base, 2=ours, 3=theirs), so two scripts
+  // come back as four rows and the count assertion below fails with a number
+  // that tells you nothing about the real problem. Seen on 2 Jan 2027 while
+  // merging main into this very branch.
+  const conflicted = [...new Set(rows.filter(r => r[2] !== '0').map(r => r[3]))];
+  assert.strictEqual(conflicted.length, 0,
+    `unresolved merge conflict in ${conflicted.join(', ')} — resolve and \`git add\` before this can check modes`);
+
+  const modes = rows.filter(r => r[2] === '0');
   assert.strictEqual(modes.length, SCRIPTS.length, `expected ${SCRIPTS.length} scripts, got ${modes.length}`);
 
   for (const [mode, , , file] of modes) {
