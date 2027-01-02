@@ -1,7 +1,8 @@
 # TLS certificate incident & renewal runbook — Aug 2026
 
-**Status:** platform ✅ fixed · omi + shopify-app ❌ **EXPIRED 2026-09-07** — the
-deadline below passed and nothing stopped it.
+**Status:** ✅ **CLOSED 2 Jan 2027.** platform fixed Aug 2026; omi and
+shopify-app expired 2026-09-07 and were **retired** rather than renewed.
+Nothing here is outstanding. Kept for the failure modes, not as a task list.
 
 > **Read this before the rest.** When this document was written the deadline was
 > four weeks away and the fix was one DNS edit. The edit was never made. Both
@@ -133,11 +134,44 @@ subdomain with a fresh Shopify registration, so there is nothing to migrate.
 Both dropped from `TLS_MONITOR_DOMAINS`, since watching a host that is meant to
 have no certificate means an alert every morning about nothing.
 
-**Order matters when deleting the certificates.** An nginx site still naming a
+### Done on the box, 2 Jan 2027
+
+    rm /etc/nginx/sites-enabled/omi.octobercomms.com \
+       /etc/nginx/sites-enabled/shopify-app.octobercomms.com
+    nginx -t && systemctl reload nginx
+    certbot delete --cert-name omi.octobercomms.com --non-interactive
+    certbot delete --cert-name shopify-app.octobercomms.com --non-interactive
+
+Verified after: `certbot certificates` lists only `platform.octobercomms.com`
+(covering corbel.plus and www.corbel.plus) and a redundant standalone
+`corbel.plus` lineage; `platform.octobercomms.com` returns 200 on `/` and
+`/api/health`.
+
+**Order matters, and we got it wrong first.** An nginx site still naming a
 deleted certificate path fails `nginx -t`, and nginx then refuses to reload or
-start — taking the platform down with it. Disable the vhosts first, prove the
-config, then delete. The Shopify app also holds `default_server` on 443, so
-disabling it changes which block catches unmatched hostnames.
+start — taking the platform down with it. On the night, the `rm` failed on a
+shell syntax error while the two `certbot delete` calls in the same paste
+succeeded, leaving both vhosts enabled and pointing at files that no longer
+existed. Nothing broke immediately, because a running nginx holds its config in
+memory; it would have failed at the next reload or reboot, and the next deploy
+runs `nginx -t`. Disable the vhosts, prove the config, *then* delete.
+
+### What actually made corbel.plus show the Shopify page
+
+**No site declared `default_server` at all.** When none does, nginx falls back
+to the first server block in load order, and `sites-enabled` loads
+alphabetically — `omi` before `platform`. Every unmatched hostname reached the
+Shopify app because of where "o" sits in the alphabet.
+
+With both retired, `platform.octobercomms.com` is the only site left and is
+therefore the default by the same rule. Confirmed: an unmatched
+`nothing.corbel.plus` returns 200 from the Corbel+ app. That also defuses the
+wildcard `*.corbel.plus` A record, since anything unmatched now reaches the
+right place.
+
+If a second site is ever added back, this reverts to alphabetical chance. Give
+the platform block an explicit `default_server` at that point — and only one
+site may have it per port, or nginx refuses to start.
 
 ---
 
@@ -201,7 +235,11 @@ defaults to watching just the `PLATFORM_URL` host.
 
 ---
 
-## Checklist — unchanged since Aug 2026, still the work (4 months overdue)
+## Original checklist — superseded, kept for the record
+
+The work below was never done and is no longer the work: both hosts were
+retired instead. Steps 1–4 concern DNS records that do not exist (see the
+correction above). Steps 5–6 still apply to the live box.
 - [ ] my.20i.com → delete `AAAA` for `omi` and `shopify-app` (value `2a07:7800::127`)
 - [ ] `dig +short AAAA … @ns1.stackdns.com` returns empty for both
 - [ ] `certbot renew --cert-name omi… --dry-run` and shopify-app → success
